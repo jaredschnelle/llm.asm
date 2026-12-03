@@ -84,3 +84,10 @@ outside `/usr/share/OVMF`.
 ```sh
 python3 tests/repeat_3090.py --iso build/baremetal-m0.iso --gpu "$GPU_BDF" --log gpu.serial
 ```
+
+On December 3, 2026, a headless RTX 3090 (PCI ID 10de:2204, subsystem
+10de:147d) passed both boots under QEMU 8.2.2, Q35/KVM and OVMF. Each boot
+completed the 256-thread M2 compute and DMA readback test. The guest produced
+the same 20-token Qwen3-0.6B answer both times and shut down through ACPI S5.
+The guest reported 702.8 and 703.4 tok/s on this short boot prompt.
+[Serial transcript](evidence/rtx3090-guest-reset.txt)
