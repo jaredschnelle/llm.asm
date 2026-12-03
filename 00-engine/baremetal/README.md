@@ -104,9 +104,21 @@ python3 tests/pair_3090.py --iso build/ga10x-pair.iso --ovmf /usr/share/OVMF --l
 python3 tests/pair_3090.py --iso build/ga10x-pair.iso --ovmf /usr/share/OVMF --gpus "$RANK0_BDF" "$RANK1_BDF" --log pair.serial
 ```
 
-The physical run expects two RTX 3090s already assigned to VFIO. It checks the
-guest PCI addresses, runs the 256-thread compute and DMA test on each card,
-and sends 4 KiB in each direction through guest RAM. Each transfer uses its
-own data pattern and checks all 1,024 words after reading destination VRAM.
-The runner repeats these checks after a guest reset. Direct GPU peer reads
-and writes require a separately verified peer mapping.
+The physical run expects two RTX 3090s already assigned to VFIO. The guest
+checks both PCI identities and BAR0 chip IDs before it initializes either
+card. It runs the 256-thread compute and DMA test on each card, then sends
+4 KiB in each direction. The first transfer uses two staging pages and a CPU
+copy. The second uses a single coherent guest-RAM page mapped into both
+GPUs. Each receiver checks all 1,024 words after reading destination VRAM.
+
+The guest also requests PCIe peer read and write capabilities from each
+device's R610 GSP with the common-switch flag clear. The runner requires
+valid, repeatable status codes on both boots. Direct peer DMA still needs
+a verified mapping and its own data check.
+
+The first staged transfer passed in both directions on two physical guest
+boots at commit `7e152f2`. On a later handoff, rank 1 returned an all-ones
+chip ID and the host restarted before the shared-page and capability tests.
+A software-emulated guest with that register value stopped before either
+GPU initialized on both boots. The physical cause of the restart is unresolved.
+[Serial excerpts](evidence/rtx3090-pair-bringup.txt)

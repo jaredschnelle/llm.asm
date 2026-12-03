@@ -9,6 +9,22 @@ from pexpect import EOF
 from pexpect.popen_spawn import PopenSpawn
 
 
+# NV0000_P2P_CAPS_STATUS_* from the pinned R610 ctrl0000system.h
+PCIE_STATUS = ("OK", "chipset unsupported", "GPU unsupported",
+               "I/O topology unsupported", "disabled by registry", "unsupported")
+
+
+def read_peer_caps(guest, slot):
+    pattern = (f"PAIR R610 PCIe caps BDF={slot << 3:016X} ".encode()
+               + rb"read=([0-9A-F]{16}) write=([0-9A-F]{16})\r?\n")
+    if guest.expect([pattern, b"PAIR FAILED", b"PAIR PCIe capability query failed", b"m0> "]) != 0:
+        raise RuntimeError(f"Missing or invalid R610 capability report for slot {slot}")
+    result = tuple(int(value, 16) for value in guest.match.groups())
+    if any(value >= len(PCIE_STATUS) for value in result):
+        raise RuntimeError(f"Unknown R610 PCIe status {result}")
+    return result
+
+
 def check_boot(guest, hardware):
     guest.expect_exact(b"M0 EFI x64 / boot-device filesystem")
     guest.expect_exact(b"verified CRC32=000000000DEF2D78")
@@ -20,13 +36,17 @@ def check_boot(guest, hardware):
             markers += [f"PAIR rank={rank:016X} guest BDF={slot << 3:016X}".encode(),
                         b"*** M2 PASS: 256/256"]
         markers += [b"PAIR staged 0->1 PASS 1024/1024 dwords",
-                    b"PAIR staged 1->0 PASS 1024/1024 dwords", b"PAIR staged control PASS"]
+                    b"PAIR staged 1->0 PASS 1024/1024 dwords", b"PAIR staged control PASS",
+                    b"PAIR shared RAM DMA 0->1 PASS 1024/1024 dwords",
+                    b"PAIR shared RAM DMA 1->0 PASS 1024/1024 dwords"]
     else:
         markers = [b"PAIR requires exactly two GA102 devices, found 0000000000000000"]
     for marker in markers:
         if guest.expect_exact([marker, *failures]) != 0:
             raise RuntimeError(f"Guest failed before {marker!r}")
+    caps = tuple(read_peer_caps(guest, slot) for slot in (5, 6)) if hardware else ()
     guest.expect_exact(b"m0> ")
+    return caps
 
 
 def main():
@@ -35,7 +55,10 @@ def main():
     parser.add_argument("--ovmf", type=Path, required=True)
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--gpus", nargs=2, metavar=("RANK0", "RANK1"))
+    parser.add_argument("--tcg", action="store_true", help="use software emulation for the no-GPU control")
     args = parser.parse_args()
+    if args.tcg and args.gpus:
+        parser.error("the physical test requires KVM")
     devices = []
     if args.gpus:
         if len(set(args.gpus)) != 2:
@@ -52,7 +75,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp, args.log.open("xb", buffering=0) as log:
         variables = Path(tmp) / "vars.fd"
         shutil.copyfile(args.ovmf / "OVMF_VARS_4M.fd", variables)
-        cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host",
+        accel, cpu = ("tcg", "max") if args.tcg else ("kvm", "host")
+        cmd = ["qemu-system-x86_64", "-machine", f"q35,accel={accel}", "-cpu", cpu,
                "-smp", "1", "-m", "4G", "-vga", "std", "-display", "none", "-nic", "none",
                "-serial", "stdio", "-monitor", "none", "-boot", "order=d",
                "-global", "q35-pcihost.pci-hole64-size=128G",
@@ -62,9 +86,10 @@ def main():
         guest = PopenSpawn(cmd, timeout=120)
         guest.logfile_read = log
         try:
-            check_boot(guest, bool(devices))
+            caps = check_boot(guest, bool(devices))
             guest.send(b"reboot\r")
-            check_boot(guest, bool(devices))
+            if check_boot(guest, bool(devices)) != caps:
+                raise RuntimeError("PCIe P2P capability changed across guest reboot")
             guest.send(b"shutdown\r")
             guest.expect_exact(b"ACPI S5 shutdown")
             guest.expect(EOF, timeout=10)
@@ -74,7 +99,12 @@ def main():
             if guest.proc.poll() is None:
                 guest.proc.kill()
                 guest.proc.wait(timeout=10)
-    print("PASS two boots:", "both physical GPUs and both staged directions" if devices else "absent-pair control")
+    if devices:
+        print("PASS two boots: both GPUs, private and shared RAM staging in both directions")
+        for rank, (read, write) in enumerate(caps):
+            print(f"R610 rank {rank} {args.gpus[rank]}: read={PCIE_STATUS[read]}, write={PCIE_STATUS[write]}")
+    else:
+        print("PASS two boots: absent-pair control")
 
 
 if __name__ == "__main__":

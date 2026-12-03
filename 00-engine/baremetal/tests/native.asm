@@ -40,6 +40,27 @@ _start:
     jz .failed
     cmp qword [sections+8],0x5053000
     jne .failed
+    ; Rehearse the device disappearing between ECAM discovery and BAR access.
+    lea rdi,[identity_record]
+    lea rax,[identity_pci]
+    mov [rdi+56],rax
+    lea rax,[identity_bar]
+    mov [rdi+8],rax
+    call ga10x_pair_device_status
+    test eax,eax
+    jne .failed
+    mov dword [identity_bar],-1
+    call ga10x_pair_device_status
+    cmp eax,3
+    jne .failed
+    mov dword [identity_pci+4],0
+    call ga10x_pair_device_status
+    cmp eax,2
+    jne .failed
+    mov dword [identity_pci],-1
+    call ga10x_pair_device_status
+    cmp eax,1
+    jne .failed
     call shared_selftest
     test eax,eax
     jnz .failed
@@ -56,9 +77,14 @@ _start:
     mov eax,60
     syscall
 %include "tests/shared.inc"
-message: db 'PASS native NASM executable: real R610 ELF, wire XOR, Radix3, GMMU',10
+%include "drivers/nvidia_ga10x/ga10x_identity.inc"
+message: db 'PASS native NASM executable: real R610 ELF, wire XOR, Radix3, GMMU, GPU identity guard',10
 msg_len equ $-message
+section .data
+identity_pci: dd 0x220410de,7
+identity_bar: dd 0xb72000a1
 section .bss
 align 4096
 guest_workspace: resb 32*4096
 sections: resq 6
+identity_record: resb 64

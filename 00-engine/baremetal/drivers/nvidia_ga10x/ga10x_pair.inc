@@ -17,6 +17,24 @@ ga10x_select:
     wrmsr
     ret
 
+%include "drivers/nvidia_ga10x/ga10x_identity.inc"
+
+; Both ranks must be readable before either starts its firmware. The probe
+; repeats the same check immediately before it copies a device's ROM.
+ga10x_pair_check_record:
+    call ga10x_pair_device_status
+    test eax,eax
+    jz .done
+    push rax
+    show32 pair_invalid_bdf,[rdi]
+    pop rax
+    push rax
+    show32 pair_invalid_reason,eax
+    call nl
+    pop rax
+.done:
+    ret
+
 ga10x_pair_test:
     cmp dword [ga102_count],2
     jne .wrong_count
@@ -27,6 +45,19 @@ ga10x_pair_test:
     lea r12,[pci_list]
     mov r13d,[pci_count]
     xor r14d,r14d
+.preflight:
+    cmp qword [r12+56],0
+    je .next_preflight
+    mov rdi,r12
+    call ga10x_pair_check_record
+    test eax,eax
+    jnz .fail
+.next_preflight:
+    add r12,64
+    dec r13d
+    jnz .preflight
+    lea r12,[pci_list]
+    mov r13d,[pci_count]
 .scan:
     cmp qword [r12+56],0
     je .next
@@ -58,6 +89,7 @@ ga10x_pair_test:
     jne .fail
     lea r12,[ga10x_state_begin]
     lea r13,[ga10x_second]
+    xor ebp,ebp                       ; CPU copies between two private staging pages
     mov r14d,0x13802000
     call ga10x_staged_copy
     test eax,eax
@@ -70,6 +102,35 @@ ga10x_pair_test:
     jz .fail
     say pair_reverse
     say pair_pass
+
+    ; Repeat with one common system-memory page. Only the copy engines move
+    ; the payload between the producer VRAM, shared page and consumer VRAM.
+    mov ebp,1
+    xchg r12,r13
+    mov r14d,0x17bf0000
+    call ga10x_staged_copy
+    test eax,eax
+    jz .fail
+    say pair_dma_forward
+    xchg r12,r13
+    mov r14d,0x93a00000
+    call ga10x_staged_copy
+    test eax,eax
+    jz .fail
+    say pair_dma_reverse
+
+    ; Ask both GSPs for their PCIe peer read/write status using the physical
+    ; topology. DHD's two endpoints attach to separate root ports.
+    mov rdi,r13                       ; rank 0
+    call ga10x_select
+    call ga10x_pcie_peer_caps
+    test eax,eax
+    jz .fail
+    mov rdi,r12                       ; rank 1
+    call ga10x_select
+    call ga10x_pcie_peer_caps
+    test eax,eax
+    jz .fail
     jmp .restore
 .fail:
     say pair_fail
@@ -83,7 +144,8 @@ ga10x_pair_test:
     field pair_count,[ga102_count]
     jmp nl
 
-; r12/r13 = source/destination contexts, r14d = seed. Checks each CE fence,
+; r12/r13 = source/destination contexts, r14d = seed, ebp = shared-page mode.
+; Checks each CE fence,
 ; writes the destination VRAM with a poison value, and compares every word.
 ga10x_staged_copy:
     mov rdi,r13
@@ -123,6 +185,16 @@ ga10x_staged_copy:
     test eax,eax
     jz .done
     mov rdi,M2_VA_QMD+PAIR_OUTPUT
+    test ebp,ebp
+    jz .read_source
+    ; Poison first so a stale page cannot satisfy a skipped producer DMA.
+    lea rdi,[pair_stage_page]
+    mov eax,0xfedcfedc
+    mov ecx,PAIR_WORDS
+    rep stosd
+    sfence
+    mov rdi,M2_VA_PAIR_STAGE
+.read_source:
     mov rsi,PAIR_VRAM
     mov edx,PAIR_BYTES
     call m2_dma_copy
@@ -132,10 +204,13 @@ ga10x_staged_copy:
     gpu_addr r15,m2_qmd_buf+PAIR_OUTPUT
     mov rdi,r13
     call ga10x_select
+    test ebp,ebp
+    jnz .receive
     mov rsi,r15
     gpu_addr rdi,m2_qmd_buf+PAIR_INPUT
     mov ecx,PAIR_BYTES/8
     rep movsq
+.receive:
     gpu_addr rdi,m2_qmd_buf+PAIR_OUTPUT
     mov eax,0xcafebabe
     mov ecx,PAIR_WORDS
@@ -143,6 +218,10 @@ ga10x_staged_copy:
     sfence
     mov rdi,PAIR_VRAM
     mov rsi,M2_VA_QMD+PAIR_INPUT
+    test ebp,ebp
+    jz .upload
+    mov rsi,M2_VA_PAIR_STAGE
+.upload:
     mov edx,PAIR_BYTES
     call m2_dma_copy
     test eax,eax
@@ -171,6 +250,56 @@ ga10x_staged_copy:
     xor eax,eax
     ret
 
+; R610 NV2080_CTRL_INTERNAL_GET_PCIE_P2P_CAPS_PARAMS has three bytes.
+; Return success for a valid capability report, including an explicit denial.
+; The runner records the two statuses independently for each physical rank.
+ga10x_pcie_peer_caps:
+    gpu_addr rcx,m2_params
+    mov byte [rcx],0                  ; no common physical PCIe switch
+    mov word [rcx+1],0xffff           ; detect an incomplete response
+    mov edi,[GPU_FIELD(m2_static_sum+24)]
+    mov esi,[GPU_FIELD(m2_static_sum+40)]
+    mov edx,0x20800ab8                ; INTERNAL_GET_PCIE_P2P_CAPS
+    mov r8d,3
+    call m2_rm_control
+    test eax,eax
+    jz .error
+    ; RPC_CONTROL returns a 32-byte RPC header plus the 40-byte control
+    ; envelope and its payload. Also require the echoed command/paramsSize.
+    cmp dword [GPU_FIELD(gsp_rx_wire+16+8)],32+40+3
+    jb .error
+    cmp dword [GPU_FIELD(gsp_rx_wire+48+8)],0x20800ab8
+    jne .error
+    cmp dword [GPU_FIELD(gsp_rx_wire+48+16)],3
+    jne .error
+    mov rbx,[GPU_FIELD(gpu_pci_record)]
+    show32 pair_caps_bdf,[rbx]
+    movzx esi,byte [GPU_FIELD(m2_params+1)]
+    lea rdi,[pair_caps_read]
+    call field_reg
+    movzx esi,byte [GPU_FIELD(m2_params+2)]
+    lea rdi,[pair_caps_write]
+    call field_reg
+    call nl
+    cmp byte [GPU_FIELD(m2_params+1)],5
+    ja .error
+    cmp byte [GPU_FIELD(m2_params+2)],5
+    ja .error
+    mov eax,1
+    ret
+.error:
+    say pair_caps_error
+    xor eax,eax
+    ret
+
+pair_dma_forward: db "PAIR shared RAM DMA 0->1 PASS 1024/1024 dwords",13,10,0
+pair_dma_reverse: db "PAIR shared RAM DMA 1->0 PASS 1024/1024 dwords",13,10,0
+pair_invalid_bdf: db "PAIR inaccessible GPU BDF=",0
+pair_invalid_reason: db " reason=",0
+pair_caps_bdf: db "PAIR R610 PCIe caps BDF=",0
+pair_caps_read: db " read=",0
+pair_caps_write: db " write=",0
+pair_caps_error: db "PAIR PCIe capability query failed",13,10,0
 pair_rank: db "PAIR rank=",0
 pair_bdf: db " guest BDF=",0
 pair_count: db "PAIR requires exactly two GA102 devices, found ",0

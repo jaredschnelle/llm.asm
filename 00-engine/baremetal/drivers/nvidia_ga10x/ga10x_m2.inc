@@ -49,6 +49,9 @@
 %define M2_VA_QMD                       0x0000001000030000  ; 64 KiB (QMD + cbuf0 @ +0x100 + out_host @ +0x3000)
 %define M2_VA_CODE                      0x0000001000040000  ; 64 KiB (SM86 SASS code)
 %define M2_VA_LMEM                      0x0000001000050000  ; 64 KiB (shader local mem)
+%ifdef GA10X_PAIR
+%define M2_VA_PAIR_STAGE                0x0000001000060000  ; One coherent page shared by the two copy engines
+%endif
 %define M2_VA_SMOKE_VRAM                0x0000002000000000  ; 2 MiB GDDR6X VRAM test buffer!
 
 %define M2_GPU_LOCAL_MEM_WINDOW         0x0000729300000000
@@ -1031,6 +1034,17 @@ ga102_run_m2:
     call m2_map_pages_4k
     test eax,eax
     jz .err10
+
+%ifdef GA10X_PAIR
+    mov rdi,M2_VA_PAIR_STAGE
+    lea rsi,[pair_stage_page]
+    mov edx,1
+    mov ecx,2                           ; coherent system memory
+    mov r8d,1
+    call m2_map_pages_4k
+    test eax,eax
+    jz .err10
+%endif
 
     ; Map 2 MiB of REAL GDDR6X VRAM at M2_VA_SMOKE_VRAM (aperture=0 VIDMEM, vol=0)!
     mov rdi,M2_VA_SMOKE_VRAM

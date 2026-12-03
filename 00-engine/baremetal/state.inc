@@ -200,6 +200,7 @@ m2_grctx_mem:   resb 24*1024*1024
 reserve_align 4096
 ga10x_state_end:
 ga10x_second: resb ga10x_state_end - ga10x_state_begin
+pair_stage_page: resb 4096
 %endif
 ; --- UI & M3 Bare-Metal Qwen3-0.6B Q8_0 Inference State ---
 background:     resd 1

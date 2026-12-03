@@ -90,6 +90,12 @@ gpu_probe:
 
 .bar0_regs:
     mov r14,[GPU_FIELD(gpu_bar0)]
+%ifdef GA10X_PAIR
+    mov rdi,r12
+    call ga10x_pair_check_record
+    test eax,eax
+    jnz .done
+%endif
     show64 k_gpu_bar0,r14
     show64 k_gpu_bar1,[GPU_FIELD(gpu_bar1)]
     show64 k_gpu_bar3,[GPU_FIELD(gpu_bar3)]
@@ -124,6 +130,12 @@ gpu_probe:
     call nl
 
     ; Copy 1 MiB VBIOS ROM via 32-bit UC reads from BAR0 + 0x300000 (NV_PROM_DATA)
+%ifdef GA10X_PAIR
+    mov rdi,r12
+    call ga10x_pair_check_record
+    test eax,eax
+    jnz .done
+%endif
     lea rsi,[r14+0x300000]
     gpu_addr rbp,vbios_buf
     mov rdi,rbp
