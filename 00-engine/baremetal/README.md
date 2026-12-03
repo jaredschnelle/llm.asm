@@ -50,3 +50,37 @@ Build products are `build/BOOTX64.EFI`, `build/baremetal-m0.iso` and `build/bare
 | [Native verification](evidence/offline.txt) | Clang offsets, vendor wire helpers, full-record comparisons, real firmware reconstruction and UVM entry comparisons |
 
 The serial capture removes OVMF screen-control escapes and carriage returns. [Architecture and assembly interfaces](ARCHITECTURE.md)
+
+## RTX 3090 repeatability test
+
+The dense Qwen3-0.6B image exercises the M2 SM86 compute and DMA readback
+test, then generates an answer to the built-in M3 prompt. To build its
+media, run the upstream model export from the repository root and use the
+R610.43.02 firmware and NVIDIA source tree described above.
+
+```sh
+bash scripts/ci_fetch_model.sh 0.6b q8_0
+cd 00-engine/baremetal
+make media MODEL="$(realpath ../../models/qwen3-0.6b-q8_0.asmbin)" NVIDIA=/path/to/open-gpu-kernel-modules-610.43.02
+```
+
+Run the serial test as a user with KVM access and Python's `pexpect`
+package. Each invocation uses fresh OVMF variables, reboots the guest once
+in the same QEMU process, and checks its ACPI shutdown. Give each invocation
+a fresh log filename. The control checks both payloads and runs the guest
+firmware self-test on each boot.
+
+```sh
+python3 tests/repeat_3090.py --iso build/baremetal-m0.iso --log control.serial
+```
+
+For the hardware run, supply the full PCI address of an RTX 3090 that the
+host administrator has already made available through VFIO. The test needs
+read/write access to its VFIO group and enough locked memory for a 4 GiB
+guest. It checks the M2 readback, the M3 reply text and its nonzero token
+count on both boots. Use `--ovmf DIR` if the 4 MiB OVMF files are installed
+outside `/usr/share/OVMF`.
+
+```sh
+python3 tests/repeat_3090.py --iso build/baremetal-m0.iso --gpu "$GPU_BDF" --log gpu.serial
+```
