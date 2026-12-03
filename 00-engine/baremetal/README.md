@@ -91,3 +91,22 @@ completed the 256-thread M2 compute and DMA readback test. The guest produced
 the same 20-token Qwen3-0.6B answer both times and shut down through ACPI S5.
 The guest reported 702.8 and 703.4 tok/s on this short boot prompt.
 [Serial transcript](evidence/rtx3090-guest-reset.txt)
+
+## Two-card GA102 bring-up
+
+Build the pair diagnostic with the same pinned inputs as the single-card build.
+The optical image contains the EFI application and GSP firmware. It uses one
+vCPU and assigns guest slots 5 and 6 to ranks 0 and 1.
+
+```bash
+make pair-media MODEL="$MODEL" FIRMWARE="$FIRMWARE" NVIDIA="$NVIDIA"
+python3 tests/pair_3090.py --iso build/ga10x-pair.iso --ovmf /usr/share/OVMF --log control.serial
+python3 tests/pair_3090.py --iso build/ga10x-pair.iso --ovmf /usr/share/OVMF --gpus "$RANK0_BDF" "$RANK1_BDF" --log pair.serial
+```
+
+The physical run expects two RTX 3090s already assigned to VFIO. It checks the
+guest PCI addresses, runs the 256-thread compute and DMA test on each card,
+and sends 4 KiB in each direction through guest RAM. Each transfer uses its
+own data pattern and checks all 1,024 words after reading destination VRAM.
+The runner repeats these checks after a guest reset. Direct GPU peer reads
+and writes require a separately verified peer mapping.

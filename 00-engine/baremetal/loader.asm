@@ -72,7 +72,9 @@ entry:
 %ifdef QWEN35_ENGINE
     call load_qwen35_payloads
 %else
+%ifndef GA10X_PAIR
     call find_payload_volume
+%endif
     lea r12,[manifest]
     lea r13,[payloads]
     mov ebx,2
@@ -226,7 +228,11 @@ entry:
 %ifndef QWEN35_ENGINE
     call net_stack_init
 %endif
+%ifdef GA10X_PAIR
+    call ga10x_pair_test
+%else
     call gpu_probe
+%endif
     cmp byte [net_up],0
     jne .enter_shell
     call net_stack_init
@@ -490,9 +496,13 @@ crc32:
 %include "drivers/nvidia_ga10x/radix3.asm"
 %include "drivers/nvidia_ga10x/vbios_fwsec.asm"
 %include "drivers/nvidia_ga10x/gmmu_v2.asm"
+%include "drivers/nvidia_ga10x/ga10x_context.inc"
 %include "drivers/nvidia_ga10x/ga10x_probe.inc"
 %include "drivers/nvidia_ga10x/ga10x_m1.inc"
 %include "drivers/nvidia_ga10x/ga10x_m2.inc"
+%ifdef GA10X_PAIR
+%include "drivers/nvidia_ga10x/ga10x_pair.inc"
+%endif
 %ifdef QWEN35_ENGINE
 %include "drivers/nvidia_ga10x/ga10x_qwen35.inc"
 %include "ui/tui_hud.inc"

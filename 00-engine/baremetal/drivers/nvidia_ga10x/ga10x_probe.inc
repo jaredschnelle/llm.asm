@@ -29,6 +29,15 @@ gpu_probe:
     push r14
     push r15
 
+%ifdef GA10X_PAIR
+    ; Caller selected the context and populated its record and ECAM.
+    mov r12,[GPU_FIELD(gpu_pci_record)]
+    mov eax,[r12+4]
+    call gpu_match_pci_id
+    test rax,rax
+    jz .no_gpu
+    jmp .found_gpu
+%endif
     ; Locate any supported Ampere GA10x GPU in pci_list via HAL gpu_match_pci_id
     lea r12,[pci_list]
     mov r13d,[pci_count]
@@ -49,26 +58,26 @@ gpu_probe:
 
 .found_gpu:
     mov ecx,[r12+4]
-    mov [gpu_pci_id],ecx
+    mov [GPU_FIELD(gpu_pci_id)],ecx
     lea rsi,[gpu_pci_id_table]
     mov edx,[rax+GPU_PCI_NAME_OFF]
     add rdx,rsi
-    mov [gpu_name_ptr],rdx
+    mov [GPU_FIELD(gpu_name_ptr)],rdx
     mov edx,[rax+GPU_PCI_ARCH_OFF]
     add rdx,rsi
-    mov [gpu_arch_ptr],rdx
+    mov [GPU_FIELD(gpu_arch_ptr)],rdx
     mov edx,[rax+GPU_PCI_TDP_OFF]
     add rdx,rsi
-    mov [gpu_tdp_ptr],rdx
+    mov [GPU_FIELD(gpu_tdp_ptr)],rdx
     mov rax,[r12+8]             ; BAR0
-    mov [gpu_bar0],rax
+    mov [GPU_FIELD(gpu_bar0)],rax
     mov rax,[r12+16]            ; BAR1
-    mov [gpu_bar1],rax
+    mov [GPU_FIELD(gpu_bar1)],rax
     mov rax,[r12+32]            ; BAR3
-    mov [gpu_bar3],rax
+    mov [GPU_FIELD(gpu_bar3)],rax
 
     ; Enable PCI Memory Space (bit 1) + Bus Master (bit 2) via ECAM
-    mov r15,[gpu_ecam]
+    mov r15,[GPU_FIELD(gpu_ecam)]
     test r15,r15
     jz .bar0_regs
     mov ax,[r15+4]
@@ -80,10 +89,10 @@ gpu_probe:
     call nl
 
 .bar0_regs:
-    mov r14,[gpu_bar0]
+    mov r14,[GPU_FIELD(gpu_bar0)]
     show64 k_gpu_bar0,r14
-    show64 k_gpu_bar1,[gpu_bar1]
-    show64 k_gpu_bar3,[gpu_bar3]
+    show64 k_gpu_bar1,[GPU_FIELD(gpu_bar1)]
+    show64 k_gpu_bar3,[GPU_FIELD(gpu_bar3)]
     call nl
 
     ; Core chip ID & VRAM geometry
@@ -116,7 +125,7 @@ gpu_probe:
 
     ; Copy 1 MiB VBIOS ROM via 32-bit UC reads from BAR0 + 0x300000 (NV_PROM_DATA)
     lea rsi,[r14+0x300000]
-    lea rbp,[vbios_buf]
+    gpu_addr rbp,vbios_buf
     mov rdi,rbp
     mov ecx,262144
 .rom_copy:
@@ -152,7 +161,7 @@ gpu_probe:
     jmp .done
 
 .rom_found:
-    mov [vbios_rom_off],rbx
+    mov [GPU_FIELD(vbios_rom_off)],rbx
     show64 k_rom_off,rbx
     call nl
 
@@ -160,17 +169,17 @@ gpu_probe:
     lea rdi,[rbp+rbx]
     mov esi,1048576
     sub esi,ebx
-    lea rdx,[vbios_out]
+    gpu_addr rdx,vbios_out
     call vbios_fwsec
     test eax,eax
     jz .fwsec_fail
 
     say k_fwsec_ok
-    show64 k_fw_bit,[vbios_out+0]
-    show64 k_fw_desc,[vbios_out+8]
-    show64 k_fw_img,[vbios_out+16]
-    show64 k_fw_dmem,[vbios_out+24]
-    show64 k_fw_if,[vbios_out+32]
+    show64 k_fw_bit,[GPU_FIELD(vbios_out+0)]
+    show64 k_fw_desc,[GPU_FIELD(vbios_out+8)]
+    show64 k_fw_img,[GPU_FIELD(vbios_out+16)]
+    show64 k_fw_dmem,[GPU_FIELD(vbios_out+24)]
+    show64 k_fw_if,[GPU_FIELD(vbios_out+32)]
     call nl
     call ga102_run_fwsec_frts
     test eax,eax
@@ -178,7 +187,9 @@ gpu_probe:
     call ga102_run_m2
     test eax,eax
     jz .done
-%ifdef QWEN35_ENGINE
+%ifdef GA10X_PAIR
+    jmp .return_status
+%elifdef QWEN35_ENGINE
     call ga102_run_qwen35
 %else
     call ga102_run_m3
@@ -282,6 +293,10 @@ gpu_probe:
     inc r12d
     jmp .scan_bit
 .done:
+%ifdef GA10X_PAIR
+    xor eax,eax
+.return_status:
+%endif
     pop r15
     pop r14
     pop r13

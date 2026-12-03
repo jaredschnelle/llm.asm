@@ -211,6 +211,9 @@ scan_pci:
     call gpu_match_pci_id
     test rax,rax
     jz .chk_nic
+%ifdef GA10X_PAIR
+    mov [rdi+56],rsi               ; ECAM of this GPU, after the six BAR slots
+%endif
     inc dword [ga102_count]
     cmp qword [gpu_ecam],0
     jne .chk_nic

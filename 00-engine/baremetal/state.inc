@@ -69,6 +69,16 @@ reserve_align 4096
 guest_workspace: resb 32*4096
 fw_tables: resb 43*4096
 fw_frames: resq 20563
+%ifdef GA10X_PAIR
+fs_count: resq 1
+fs_handles: resq 1
+active_ga10x_context: resq 1
+reserve_align 4096
+ga10x_state_begin:
+pair_fw_tables: resb 43*4096
+pair_fw_frames: resq 20563
+pair_fw_count: resq 1
+%endif
 gpu_ecam: resq 1
 gpu_pci_record: resq 1
 gpu_bar0: resq 1
@@ -81,8 +91,10 @@ gpu_arch_ptr: resq 1
 gpu_tdp_ptr: resq 1
 vbios_rom_off: resq 1
 vbios_out: resq 5
+%ifndef GA10X_PAIR
 fs_count: resq 1
 fs_handles: resq 1
+%endif
 m1_usable_fb: resq 1
 m1_vga_ws: resq 1
 m1_mmu_lock: resq 1
@@ -184,6 +196,11 @@ reserve_align 4096
 m2_lmem_buf:    resb 65536
 reserve_align 4096
 m2_grctx_mem:   resb 24*1024*1024
+%ifdef GA10X_PAIR
+reserve_align 4096
+ga10x_state_end:
+ga10x_second: resb ga10x_state_end - ga10x_state_begin
+%endif
 ; --- UI & M3 Bare-Metal Qwen3-0.6B Q8_0 Inference State ---
 background:     resd 1
 scroll_top:     resd 1

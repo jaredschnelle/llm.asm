@@ -99,7 +99,7 @@ m2_rpc_call:
     push r14
     push r15
     mov r12d,edx                        ; expected fn
-    mov r14,[gpu_bar0]
+    mov r14,[GPU_FIELD(gpu_bar0)]
     mov ecx,1                           ; peer_linked = 1
     call gsp_send_rpc
     test eax,eax
@@ -110,27 +110,27 @@ m2_rpc_call:
     or rax,rdx
     mov r15,rax
 .poll:
-    lea rdi,[gsp_mq_buf+0x41000]        ; STATUS queue
-    lea rsi,[gsp_mq_buf+0x1000]         ; CMD queue
-    lea rdx,[gsp_rx_wire]
+    gpu_addr rdi,gsp_mq_buf+0x41000        ; STATUS queue
+    gpu_addr rsi,gsp_mq_buf+0x1000         ; CMD queue
+    gpu_addr rdx,gsp_rx_wire
     mov ecx,65536
     call queue_pop
     test rax,rax
     jz .spin
 
-    mov ebx,[gsp_rx_wire+16+12]         ; R610_RPC.function
+    mov ebx,[GPU_FIELD(gsp_rx_wire+16+12)]         ; R610_RPC.function
     cmp ebx,r12d
     je .matched
 
     ; Async GSP event while waiting for reply
     show32 k_m1_ev_fn,ebx
-    show32 k_m1_ev_res,[gsp_rx_wire+16+16]
+    show32 k_m1_ev_res,[GPU_FIELD(gsp_rx_wire+16+16)]
     call nl
     cmp ebx,RPC_EV_LOAD_EXEC_HS_BINARY
     jne .poll
-    lea rdi,[gsp_rx_wire+16]
-    mov esi,[gsp_rx_wire+16+8]
-    lea rdx,[gsp_hs_ev]
+    gpu_addr rdi,gsp_rx_wire+16
+    mov esi,[GPU_FIELD(gsp_rx_wire+16+8)]
+    gpu_addr rdx,gsp_hs_ev
     call hs_binary_event
     test eax,eax
     jz .poll
@@ -153,7 +153,7 @@ m2_rpc_call:
     jmp .fail
 
 .matched:
-    mov eax,[gsp_rx_wire+16+16]         ; R610_RPC.result
+    mov eax,[GPU_FIELD(gsp_rx_wire+16+16)]         ; R610_RPC.result
     test eax,eax
     jnz .rpc_err
     mov eax,1
@@ -181,7 +181,7 @@ m2_rm_alloc:
     push rbx
     push r12
     ; Build rpc_gsp_rm_alloc_v (32B header + paramsSize inline) in m2_rpc_body
-    lea rbx,[m2_rpc_body]
+    gpu_addr rbx,m2_rpc_body
     mov [rbx+0],edi                     ; hClient
     mov [rbx+4],esi                     ; hParent
     mov [rbx+8],edx                     ; hObject
@@ -205,7 +205,7 @@ m2_rm_alloc:
     test eax,eax
     jz .fail
     ; Check inline rpc_gsp_rm_alloc_v.status at gsp_rx_wire + 48 + 16
-    mov eax,[gsp_rx_wire+48+16]
+    mov eax,[GPU_FIELD(gsp_rx_wire+48+16)]
     test eax,eax
     jnz .rm_err
     mov eax,1
@@ -235,7 +235,7 @@ m2_rm_control:
     mov r12d,edx                        ; cmd
     mov r13,rcx                         ; pParams
     mov r14d,r8d                        ; paramsSize
-    lea rbx,[m2_rpc_body]
+    gpu_addr rbx,m2_rpc_body
     mov [rbx+0],edi                     ; hClient
     mov [rbx+4],esi                     ; hObject
     mov [rbx+8],edx                     ; cmd
@@ -258,14 +258,14 @@ m2_rm_control:
     call m2_rpc_call
     test eax,eax
     jz .fail
-    mov eax,[gsp_rx_wire+48+12]         ; inline rm_control.status
+    mov eax,[GPU_FIELD(gsp_rx_wire+48+12)]         ; inline rm_control.status
     test eax,eax
     jnz .rm_err
     ; Copy returned params back into caller's pParams!
     test r14d,r14d
     jz .ok
     mov rdi,r13
-    lea rsi,[gsp_rx_wire+48+40]
+    gpu_addr rsi,gsp_rx_wire+48+40
     mov ecx,r14d
     rep movsb
 .ok:
@@ -304,7 +304,7 @@ m2_map_pages_4k:
 .lp:
     test r14,r14
     jz .ok
-    lea rdi,[m2_gmmu_ctx]
+    gpu_addr rdi,m2_gmmu_ctx
     mov rsi,r12
     mov rdx,r13
     mov ecx,12                          ; 4 KiB leaf
@@ -349,7 +349,7 @@ m2_map_pages_2m:
 .lp:
     test r14,r14
     jz .ok
-    lea rdi,[m2_gmmu_ctx]
+    gpu_addr rdi,m2_gmmu_ctx
     mov rsi,r12
     mov rdx,r13
     mov ecx,21                          ; 2 MiB huge page leaf
@@ -386,7 +386,7 @@ m2_or_leaf_4k:
 .pg:
     test r9,r9
     jz .done
-    mov r10,[m2_gmmu_ctx+0]             ; PD3
+    mov r10,[GPU_FIELD(m2_gmmu_ctx+0)]             ; PD3
     mov ecx,47
 .d:
     mov rax,r8
@@ -426,8 +426,8 @@ m2_or_leaf_4k:
 ; ----------------------------------------------------------------------------
 m2_tlb_invalidate:
     mfence
-    mov r8,[gpu_bar0]
-    mov rax,[m2_gmmu_ctx+8]             ; PD3 PA (coherent sysmem)
+    mov r8,[GPU_FIELD(gpu_bar0)]
+    mov rax,[GPU_FIELD(m2_gmmu_ctx+8)]             ; PD3 PA (coherent sysmem)
     mov rdx,rax
     shr rax,12
     shl eax,4
@@ -455,7 +455,7 @@ m2_tlb_invalidate:
 m2_submit_comp:
     push r9
     push r10
-    mov rcx,[m2_comp_put]
+    mov rcx,[GPU_FIELD(m2_comp_put)]
     mov r9,rcx
     and r9,M2_GPFIFO_MASK
     mov rax,rsi
@@ -463,16 +463,16 @@ m2_submit_comp:
     mov rdx,(1<<41)
     or rax,rdx
     or rax,rdi
-    lea r10,[m2_gpfifo_comp]
+    gpu_addr r10,m2_gpfifo_comp
     mov [r10+r9*8],rax
     inc rcx
-    mov [m2_comp_put],rcx
+    mov [GPU_FIELD(m2_comp_put)],rcx
     and ecx,M2_GPFIFO_MASK
     sfence
-    mov [m2_userd_comp+M2_USERD_GPPUT],ecx
+    mov [GPU_FIELD(m2_userd_comp+M2_USERD_GPPUT)],ecx
     sfence
-    mov r11,[gpu_bar0]
-    mov eax,[m2_tok_comp]
+    mov r11,[GPU_FIELD(gpu_bar0)]
+    mov eax,[GPU_FIELD(m2_tok_comp)]
     mov [r11+M2_BAR0_DOORBELL],eax
     sfence
     pop r10
@@ -506,7 +506,7 @@ m2_wait_u64:
     inc r11d
     test r11d,0xff
     jnz .no_gr_s
-    mov rcx,[gpu_bar0]
+    mov rcx,[GPU_FIELD(gpu_bar0)]
     test rcx,rcx
     jz .no_gr_s
     inc qword [hud_wait_tot]
@@ -544,10 +544,10 @@ m2_dma_copy:
     mov r12,rdi                         ; dst_va
     mov r13,rsi                         ; src_va
     mov r14,rdx                         ; size_bytes
-    lea r8,[m2_pb_buf]
+    gpu_addr r8,m2_pb_buf
     mov r9,M2_VA_PB+0x8000              ; sem GPU VA
-    inc qword [m2_sem_seq]
-    mov r10,[m2_sem_seq]
+    inc qword [GPU_FIELD(m2_sem_seq)]
+    mov r10,[GPU_FIELD(m2_sem_seq)]
 
     xor ecx,ecx
     mov dword [r8+rcx*4],M2_NVM_HDR(4, M2_NVC7B5_OFFSET_IN_UPPER, 4)
@@ -601,7 +601,7 @@ m2_dma_copy:
     mov rsi,rcx
     call m2_submit_copy
 
-    lea rdi,[m2_pb_buf+0x8000]
+    gpu_addr rdi,m2_pb_buf+0x8000
     mov rsi,r10
     call m2_wait_u64
 
@@ -720,10 +720,10 @@ m2_build_chan_params:
     mov r14,rdx                         ; userd_pa
     mov r15d,ecx                        ; cid
 
-    lea rdi,[m2_params]
+    gpu_addr rdi,m2_params
     mov rcx,376
     call m2_zero
-    lea rbx,[m2_params]
+    gpu_addr rbx,m2_params
 
     mov [rbx+8],r12                     ; gpFifoOffset (GPU VA)
     mov dword [rbx+16],M2_GPFIFO_ENTRIES ; gpFifoEntries = 4096
@@ -752,12 +752,12 @@ m2_build_chan_params:
     mov dword [rbx+200+20],0
 
     ; mthdbufMem @ +224 (24B) - give each channel its own 64 KiB slice of m2_mthdbuf!
-    lea rax,[m2_mthdbuf]
+    gpu_addr rax,m2_mthdbuf
     mov edx,r15d
     shl rdx,16
     add rax,rdx
     mov [rbx+224+0],rax
-    mov eax,[m2_mthdbuf_size]
+    mov eax,[GPU_FIELD(m2_mthdbuf_size)]
     mov [rbx+224+8],rax
     mov dword [rbx+224+16],1
     mov dword [rbx+224+20],0
@@ -787,34 +787,34 @@ ga102_run_m2:
     say k_m2_start
 
     ; === Step 1: GET_GSP_STATIC_INFO (fn 65, 1600B) ===
-    lea rdi,[m2_static_info]
+    gpu_addr rdi,m2_static_info
     mov rcx,1600
     call m2_zero
-    lea rdi,[m2_static_info]
+    gpu_addr rdi,m2_static_info
     mov esi,1600
     mov edx,RPC_GET_STATIC_INFO
     call m2_rpc_call
     test eax,eax
     jz .err1
 
-    lea rdi,[m2_static_info]
-    lea rsi,[gsp_rx_wire+48]
+    gpu_addr rdi,m2_static_info
+    gpu_addr rsi,gsp_rx_wire+48
     mov ecx,1600
     rep movsb
 
-    lea rdi,[m2_static_info]
+    gpu_addr rdi,m2_static_info
     mov esi,1600
-    lea rdx,[m2_static_sum]
+    gpu_addr rdx,m2_static_sum
     call static_summary
     test eax,eax
     jz .err2
 
     say k_m2_si_ok
-    mov rax,[m2_static_sum+0]
+    mov rax,[GPU_FIELD(m2_static_sum+0)]
     call hex
-    show32 k_m2_icli,[m2_static_sum+24]
-    show32 k_m2_idev,[m2_static_sum+32]
-    show32 k_m2_isub,[m2_static_sum+40]
+    show32 k_m2_icli,[GPU_FIELD(m2_static_sum+24)]
+    show32 k_m2_idev,[GPU_FIELD(m2_static_sum+32)]
+    show32 k_m2_isub,[GPU_FIELD(m2_static_sum+40)]
     call nl
 
     ; Scan all FB regions and pick the largest usable (non-protected, non-blacklisted) region
@@ -822,9 +822,9 @@ ga102_run_m2:
     xor r13,r13                         ; best_base
     xor r14,r14                         ; best_size
 .reg_lp:
-    cmp r12d,[m2_static_info+STATIC_REGION_COUNT]
+    cmp r12d,[GPU_FIELD(m2_static_info+STATIC_REGION_COUNT)]
     jae .reg_done
-    lea rdi,[m2_static_info]
+    gpu_addr rdi,m2_static_info
     mov esi,1600
     mov edx,r12d
     call static_region
@@ -860,104 +860,104 @@ ga102_run_m2:
     cmova rax,r13
     add rax,0x1fffff
     and rax,-0x200000
-    mov [m2_vram_base],rax
-    mov [m2_vram_cur],rax
+    mov [GPU_FIELD(m2_vram_base)],rax
+    mov [GPU_FIELD(m2_vram_cur)],rax
     lea rax,[r13+r14]
     and rax,-0x200000
-    mov [m2_vram_limit],rax
+    mov [GPU_FIELD(m2_vram_limit)],rax
 
     ; === Step 2: Query CE fault method buffer size (0x20802a08) + PERF_BOOST_2X ===
-    mov dword [m2_params],0
-    mov edi,[m2_static_sum+24]          ; hInternalClient
-    mov esi,[m2_static_sum+40]          ; hInternalSubdevice
+    mov dword [GPU_FIELD(m2_params)],0
+    mov edi,[GPU_FIELD(m2_static_sum+24)]          ; hInternalClient
+    mov esi,[GPU_FIELD(m2_static_sum+40)]          ; hInternalSubdevice
     mov edx,M2_CTRL_CE_MTHDBUF_SIZE
-    lea rcx,[m2_params]
+    gpu_addr rcx,m2_params
     mov r8d,4
     call m2_rm_control
     test eax,eax
     jz .err3
-    mov eax,[m2_params]
+    mov eax,[GPU_FIELD(m2_params)]
     test eax,eax
     jnz .mbuf_nz
     mov eax,0x5000
 .mbuf_nz:
     cmp eax,131072
     ja .err3
-    mov [m2_mthdbuf_size],eax
+    mov [GPU_FIELD(m2_mthdbuf_size)],eax
     show32 k_m2_mbuf,eax
     call nl
 
     ; PERF_BOOST_2X (flags=0x52, duration=0 -> max clocks!)
-    lea rdi,[m2_rpc_body]
-    mov esi,[m2_static_sum+24]
-    mov edx,[m2_static_sum+40]
+    gpu_addr rdi,m2_rpc_body
+    mov esi,[GPU_FIELD(m2_static_sum+24)]
+    mov edx,[GPU_FIELD(m2_static_sum+40)]
     mov ecx,0x52
     xor r8d,r8d
     call perf_boost
-    lea rdi,[m2_rpc_body]
+    gpu_addr rdi,m2_rpc_body
     mov esi,48
     mov edx,RPC_CONTROL
     call m2_rpc_call
     ; Don't fail hard if boost returns non-zero on passthru, just log OK if succeeded
     test eax,eax
     jz .skip_boost_log
-    cmp dword [gsp_rx_wire+48+12],0
+    cmp dword [GPU_FIELD(gsp_rx_wire+48+12)],0
     jne .skip_boost_log
     say k_m2_boost
 .skip_boost_log:
 
     ; === Step 3: Allocate RM Client / Device / Subdevice / VASpace / ChGrp / CtxShare ===
     ; 3a. NV01_ROOT_CLIENT (0x41)
-    mov dword [m2_params],M2_H_CLIENT
+    mov dword [GPU_FIELD(m2_params)],M2_H_CLIENT
     mov edi,M2_H_CLIENT
     mov esi,M2_H_CLIENT
     mov edx,M2_H_CLIENT
     mov ecx,M2_NV01_ROOT_CLIENT
-    lea r8,[m2_params]
+    gpu_addr r8,m2_params
     mov r9d,4
     call m2_rm_alloc
     test eax,eax
     jz .err4
 
     ; 3b. NV01_DEVICE_0 (0x80, 56B NV0080_ALLOC_PARAMETERS)
-    lea rdi,[m2_params]
+    gpu_addr rdi,m2_params
     mov rcx,56
     call m2_zero
     mov edi,M2_H_CLIENT
     mov esi,M2_H_CLIENT
     mov edx,M2_H_DEVICE
     mov ecx,M2_NV01_DEVICE_0
-    lea r8,[m2_params]
+    gpu_addr r8,m2_params
     mov r9d,56
     call m2_rm_alloc
     test eax,eax
     jz .err5
 
     ; 3c. NV20_SUBDEVICE_0 (0x2080, 4B NV2080_ALLOC_PARAMETERS)
-    mov dword [m2_params],0
+    mov dword [GPU_FIELD(m2_params)],0
     mov edi,M2_H_CLIENT
     mov esi,M2_H_DEVICE
     mov edx,M2_H_SUBDEV
     mov ecx,M2_NV20_SUBDEVICE_0
-    lea r8,[m2_params]
+    gpu_addr r8,m2_params
     mov r9d,4
     call m2_rm_alloc
     test eax,eax
     jz .err6
 
     ; 3d. FERMI_VASPACE_A (0x90F1, 56B, externally-owned 49-bit VA)
-    lea rdi,[m2_params]
+    gpu_addr rdi,m2_params
     mov rcx,56
     call m2_zero
-    mov dword [m2_params+4],0x08        ; NV_VASPACE_ALLOCATION_FLAGS_IS_EXTERNALLY_OWNED
+    mov dword [GPU_FIELD(m2_params+4)],0x08        ; NV_VASPACE_ALLOCATION_FLAGS_IS_EXTERNALLY_OWNED
     mov rax,0x0001fffffb000000
-    mov [m2_params+8],rax               ; vaSize
-    mov qword [m2_params+40],0x1000     ; vaBase
+    mov [GPU_FIELD(m2_params+8)],rax               ; vaSize
+    mov qword [GPU_FIELD(m2_params+40)],0x1000     ; vaBase
     mov edi,M2_H_CLIENT
     mov esi,M2_H_DEVICE
     mov edx,M2_H_VASPACE
     mov ecx,M2_FERMI_VASPACE_A
-    lea r8,[m2_params]
+    gpu_addr r8,m2_params
     mov r9d,56
     call m2_rm_alloc
     test eax,eax
@@ -965,21 +965,21 @@ ga102_run_m2:
 
     ; === Step 4: Initialize Ampere GMMU v2 Page Tables + SET_PAGE_DIRECTORY ===
     ; (MUST happen BEFORE FERMI_CONTEXT_SHARE_A for externally-owned VA spaces!)
-    lea rax,[m2_gmmu_arena]
-    mov [m2_gmmu_ctx+0],rax             ; cpu_base
-    mov [m2_gmmu_ctx+8],rax             ; dma_base (identity-mapped!)
-    mov qword [m2_gmmu_ctx+16],512      ; 512 pages = 2 MiB capacity
-    mov qword [m2_gmmu_ctx+24],0
-    mov qword [m2_gmmu_ctx+32],2        ; table aperture = COHERENT_SYSMEM
-    mov qword [m2_gmmu_ctx+40],1        ; pointer policy = UVM volatile
-    lea rdi,[m2_gmmu_ctx]
+    gpu_addr rax,m2_gmmu_arena
+    mov [GPU_FIELD(m2_gmmu_ctx+0)],rax             ; cpu_base
+    mov [GPU_FIELD(m2_gmmu_ctx+8)],rax             ; dma_base (identity-mapped!)
+    mov qword [GPU_FIELD(m2_gmmu_ctx+16)],512      ; 512 pages = 2 MiB capacity
+    mov qword [GPU_FIELD(m2_gmmu_ctx+24)],0
+    mov qword [GPU_FIELD(m2_gmmu_ctx+32)],2        ; table aperture = COHERENT_SYSMEM
+    mov qword [GPU_FIELD(m2_gmmu_ctx+40)],1        ; pointer policy = UVM volatile
+    gpu_addr rdi,m2_gmmu_ctx
     call gmmu_init
     test eax,eax
     jz .err10
 
     ; Map all M2 control buffers into GPU VA (coherent sysmem aperture=2, vol=1)
     mov rdi,M2_VA_GPFIFO_COMP
-    lea rsi,[m2_gpfifo_comp]
+    gpu_addr rsi,m2_gpfifo_comp
     mov edx,8                           ; 32 KiB
     mov ecx,2
     mov r8d,1
@@ -988,7 +988,7 @@ ga102_run_m2:
     jz .err10
 
     mov rdi,M2_VA_GPFIFO_COPY
-    lea rsi,[m2_gpfifo_copy]
+    gpu_addr rsi,m2_gpfifo_copy
     mov edx,8                           ; 32 KiB
     mov ecx,2
     mov r8d,1
@@ -997,7 +997,7 @@ ga102_run_m2:
     jz .err10
 
     mov rdi,M2_VA_PB
-    lea rsi,[m2_pb_buf]
+    gpu_addr rsi,m2_pb_buf
     mov edx,16                          ; 64 KiB
     mov ecx,2
     mov r8d,1
@@ -1006,7 +1006,7 @@ ga102_run_m2:
     jz .err10
 
     mov rdi,M2_VA_QMD
-    lea rsi,[m2_qmd_buf]
+    gpu_addr rsi,m2_qmd_buf
     mov edx,16                          ; 64 KiB
     mov ecx,2
     mov r8d,1
@@ -1015,7 +1015,7 @@ ga102_run_m2:
     jz .err10
 
     mov rdi,M2_VA_CODE
-    lea rsi,[m2_code_buf]
+    gpu_addr rsi,m2_code_buf
     mov edx,16                          ; 64 KiB
     mov ecx,2
     mov r8d,1
@@ -1024,7 +1024,7 @@ ga102_run_m2:
     jz .err10
 
     mov rdi,M2_VA_LMEM
-    lea rsi,[m2_lmem_buf]
+    gpu_addr rsi,m2_lmem_buf
     mov edx,16                          ; 64 KiB
     mov ecx,2
     mov r8d,1
@@ -1034,8 +1034,8 @@ ga102_run_m2:
 
     ; Map 2 MiB of REAL GDDR6X VRAM at M2_VA_SMOKE_VRAM (aperture=0 VIDMEM, vol=0)!
     mov rdi,M2_VA_SMOKE_VRAM
-    mov rsi,[m2_vram_cur]
-    add qword [m2_vram_cur],0x200000
+    mov rsi,[GPU_FIELD(m2_vram_cur)]
+    add qword [GPU_FIELD(m2_vram_cur)],0x200000
     mov edx,1                           ; 1 x 2 MiB huge page
     xor ecx,ecx                         ; aperture = 0 (VIDEO_MEMORY!)
     xor r8d,r8d                         ; vol = 0 (GPU L2 cacheable!)
@@ -1046,54 +1046,54 @@ ga102_run_m2:
 
     ; Bind PD3 root to M2_H_VASPACE via RPC_SET_PD (54)!
     ; packed input for set_page_directory: [hClient, hDevice, pasid, physAddr(u64), numEntries(u32), hVASpace(u32)]
-    lea rsi,[m2_params]
+    gpu_addr rsi,m2_params
     mov dword [rsi+0],M2_H_CLIENT
     mov dword [rsi+4],M2_H_DEVICE
     mov dword [rsi+8],0
-    lea rax,[m2_gmmu_arena]
+    gpu_addr rax,m2_gmmu_arena
     mov [rsi+12],rax
     mov dword [rsi+20],4                ; 4 entries for 49-bit Ampere PD3
     mov dword [rsi+24],M2_H_VASPACE
-    lea rdi,[m2_rpc_body]
+    gpu_addr rdi,m2_rpc_body
     call set_page_directory
     ; Set APERTURE_SYSMEM_COH (bit 0) alongside ALL_CHANNELS_TRUE (bit 3 = 8) => flags = 9!
-    or dword [m2_rpc_body+28],1
-    lea rdi,[m2_rpc_body]
+    or dword [GPU_FIELD(m2_rpc_body+28)],1
+    gpu_addr rdi,m2_rpc_body
     mov esi,SET_PD_BYTES
     mov edx,RPC_SET_PD
     call m2_rpc_call
     test eax,eax
     jz .err11
 
-    show64 k_m2_pdok,[m2_gmmu_ctx+8]
+    show64 k_m2_pdok,[GPU_FIELD(m2_gmmu_ctx+8)]
     call nl
 
     ; 3e. KEPLER_CHANNEL_GROUP_A (0xA06C, 20B, engineType=GRAPHICS)
-    lea rdi,[m2_params]
+    gpu_addr rdi,m2_params
     mov rcx,20
     call m2_zero
-    mov dword [m2_params+12],1          ; ENGINE_TYPE_GRAPHICS
+    mov dword [GPU_FIELD(m2_params+12)],1          ; ENGINE_TYPE_GRAPHICS
     mov edi,M2_H_CLIENT
     mov esi,M2_H_DEVICE
     mov edx,M2_H_CHGRP
     mov ecx,M2_KEPLER_CHANNEL_GROUP_A
-    lea r8,[m2_params]
+    gpu_addr r8,m2_params
     mov r9d,20
     call m2_rm_alloc
     test eax,eax
     jz .err8
 
     ; 3f. FERMI_CONTEXT_SHARE_A (0x9067, 12B)
-    lea rdi,[m2_params]
+    gpu_addr rdi,m2_params
     mov rcx,12
     call m2_zero
-    mov dword [m2_params+0],M2_H_VASPACE
-    mov dword [m2_params+4],0           ; SYNC (subctx 0 - required for first-boot GR golden ctx!)
+    mov dword [GPU_FIELD(m2_params+0)],M2_H_VASPACE
+    mov dword [GPU_FIELD(m2_params+4)],0           ; SYNC (subctx 0 - required for first-boot GR golden ctx!)
     mov edi,M2_H_CLIENT
     mov esi,M2_H_CHGRP
     mov edx,M2_H_CTXSHARE
     mov ecx,M2_FERMI_CONTEXT_SHARE_A
-    lea r8,[m2_params]
+    gpu_addr r8,m2_params
     mov r9d,12
     call m2_rm_alloc
     test eax,eax
@@ -1104,15 +1104,15 @@ ga102_run_m2:
     ; === Step 5: Allocate Compute + Copy GPFIFO channels + 0xC7C0 + 0xC7B5 ===
     ; 5a. Compute channel (cid=0)
     mov rdi,M2_VA_GPFIFO_COMP
-    lea rsi,[m2_inst_comp]
-    lea rdx,[m2_userd_comp]
+    gpu_addr rsi,m2_inst_comp
+    gpu_addr rdx,m2_userd_comp
     xor ecx,ecx                         ; cid = 0
     call m2_build_chan_params
     mov edi,M2_H_CLIENT
     mov esi,M2_H_CHGRP
     mov edx,M2_H_CH_COMP
     mov ecx,M2_AMPERE_CHANNEL_GPFIFO_A
-    lea r8,[m2_params]
+    gpu_addr r8,m2_params
     mov r9d,376
     call m2_rm_alloc
     test eax,eax
@@ -1140,17 +1140,17 @@ ga102_run_m2:
     jz .err13
 
     ; 5c. Get Compute work submit token
-    mov dword [m2_params],-1
+    mov dword [GPU_FIELD(m2_params)],-1
     mov edi,M2_H_CLIENT
     mov esi,M2_H_CH_COMP
     mov edx,M2_CTRL_GET_WORK_SUBMIT_TOKEN
-    lea rcx,[m2_params]
+    gpu_addr rcx,m2_params
     mov r8d,4
     call m2_rm_control
     test eax,eax
     jz .err14
-    mov eax,[m2_params]
-    mov [m2_tok_comp],eax
+    mov eax,[GPU_FIELD(m2_params)]
+    mov [GPU_FIELD(m2_tok_comp)],eax
 
     ; 5e. Attach AMPERE_DMA_COPY_B (0xC7B5 / GRCE) directly to Compute channel (subc 4)!
     mov edi,M2_H_CLIENT
@@ -1162,38 +1162,38 @@ ga102_run_m2:
     call m2_rm_alloc
     test eax,eax
     jz .err16
-    mov eax,[m2_tok_comp]
-    mov [m2_tok_copy],eax
+    mov eax,[GPU_FIELD(m2_tok_comp)]
+    mov [GPU_FIELD(m2_tok_copy)],eax
 
     ; 5f2. Query GR context buffer sizes (0x20800a32) & promote GR ctx buffers (AFTER all TSG channels exist!)
-    lea rdi,[m2_grctx_info]
+    gpu_addr rdi,m2_grctx_info
     mov rcx,1664
     call m2_zero
-    mov edi,[m2_static_sum+24]          ; hInternalClient
-    mov esi,[m2_static_sum+40]          ; hInternalSubdevice
+    mov edi,[GPU_FIELD(m2_static_sum+24)]          ; hInternalClient
+    mov esi,[GPU_FIELD(m2_static_sum+40)]          ; hInternalSubdevice
     mov edx,M2_CTRL_GR_CTX_BUF_INFO
-    lea rcx,[m2_grctx_info]
+    gpu_addr rcx,m2_grctx_info
     mov r8d,1664
     call m2_rm_control
     test eax,eax
     jz .err13
 
     ; Build NV2080_CTRL_GPU_PROMOTE_CTX_PARAMS (560B) in m2_params for ALL GR ctx buffers
-    lea rdi,[m2_params]
+    gpu_addr rdi,m2_params
     mov rcx,560
     call m2_zero
-    mov dword [m2_params+0],1           ; engineType = GRAPHICS (GR0)
-    mov dword [m2_params+12],M2_H_CLIENT ; hChanClient
-    mov dword [m2_params+16],M2_H_CHGRP ; hObject = Channel Group (binds BOTH Compute + Copy/GRCE channels!)
+    mov dword [GPU_FIELD(m2_params+0)],1           ; engineType = GRAPHICS (GR0)
+    mov dword [GPU_FIELD(m2_params+12)],M2_H_CLIENT ; hChanClient
+    mov dword [GPU_FIELD(m2_params+16)],M2_H_CHGRP ; hObject = Channel Group (binds BOTH Compute + Copy/GRCE channels!)
 
     mov r12,0x0000001800000000          ; GPU VA cursor (16 MiB stride = naturally size-aligned!)
     xor r13d,r13d                       ; entryCount
-    lea r14,[m2_params+48]              ; &promoteEntry[0]
-    lea r15,[m2_grctx_mem]              ; 100% zeroed coherent sysmem cursor!
+    gpu_addr r14,m2_params+48              ; &promoteEntry[0]
+    gpu_addr r15,m2_grctx_mem              ; 100% zeroed coherent sysmem cursor!
 
     ; Macro: M2_ADD_GRBUF bufId, engIdx, bInit, extraBytes
     %macro M2_ADD_GRBUF 4
-        mov eax,[m2_grctx_info+(%2)*8]  ; exact size in bytes
+        mov eax,[GPU_FIELD(m2_grctx_info+(%2)*8)]  ; exact size in bytes
         test eax,eax
         jz %%skip
         cmp eax,-1
@@ -1248,7 +1248,7 @@ ga102_run_m2:
     M2_ADD_GRBUF 11, 0x18, 1, 0x10000   ; UNRESTRICTED_PRIV_ACCESS_MAP
     M2_ADD_GRBUF 0,  0x00, 1, 0x200000  ; MAIN (LAST! +2 MiB headroom for FECS golden image!)
 
-    mov [m2_params+40],r13d             ; entryCount
+    mov [GPU_FIELD(m2_params+40)],r13d             ; entryCount
     call m2_tlb_invalidate
     test eax,eax
     jz .err12
@@ -1256,18 +1256,18 @@ ga102_run_m2:
     mov edi,M2_H_CLIENT
     mov esi,M2_H_SUBDEV
     mov edx,M2_CTRL_GPU_PROMOTE_CTX
-    lea rcx,[m2_params]
+    gpu_addr rcx,m2_params
     mov r8d,560
     call m2_rm_control
     test eax,eax
     jz .err14
 
     ; 5g. Schedule channel group (bEnable=1, 3 bytes)
-    mov dword [m2_params],1
+    mov dword [GPU_FIELD(m2_params)],1
     mov edi,M2_H_CLIENT
     mov esi,M2_H_CHGRP
     mov edx,M2_CTRL_GPFIFO_SCHEDULE
-    lea rcx,[m2_params]
+    gpu_addr rcx,m2_params
     mov r8d,3
     call m2_rm_control
     test eax,eax
@@ -1278,21 +1278,21 @@ ga102_run_m2:
     test eax,eax
     jz .err19
 
-    show32 k_m2_chok,[m2_tok_comp]
-    show32 k_m2_tkcp,[m2_tok_copy]
+    show32 k_m2_chok,[GPU_FIELD(m2_tok_comp)]
+    show32 k_m2_tkcp,[GPU_FIELD(m2_tok_copy)]
     call nl
 
     ; === Step 6: Initialize Compute subc 1 (0xC7C0) & Copy subc 4 (0xC7B5) ===
-    mov qword [m2_comp_put],0
-    mov qword [m2_copy_put],0
-    mov qword [m2_sem_seq],0
-    mov qword [m2_pb_buf+0x8000],0
+    mov qword [GPU_FIELD(m2_comp_put)],0
+    mov qword [GPU_FIELD(m2_copy_put)],0
+    mov qword [GPU_FIELD(m2_sem_seq)],0
+    mov qword [GPU_FIELD(m2_pb_buf+0x8000)],0
 
     ; 6a-pre. Test bare subc-0 semaphore release first (no GR/Compute yet!)
-    lea r8,[m2_pb_buf]
+    gpu_addr r8,m2_pb_buf
     mov r9,M2_VA_PB+0x8000
-    inc qword [m2_sem_seq]
-    mov r10,[m2_sem_seq]
+    inc qword [GPU_FIELD(m2_sem_seq)]
+    mov r10,[GPU_FIELD(m2_sem_seq)]
     xor ecx,ecx
     mov dword [r8+rcx*4],M2_NVM_HDR(0, M2_NVC56F_SEM_ADDR_LO, 5)
     inc ecx
@@ -1313,17 +1313,17 @@ ga102_run_m2:
     mov rdi,M2_VA_PB
     mov rsi,rcx
     call m2_submit_comp
-    lea rdi,[m2_pb_buf+0x8000]
+    gpu_addr rdi,m2_pb_buf+0x8000
     mov rsi,r10
     call m2_wait_u64
     test eax,eax
     jz .err19
 
     ; 6a. Compute subc 1 init pushbuffer
-    lea r8,[m2_pb_buf]
+    gpu_addr r8,m2_pb_buf
     mov r9,M2_VA_PB+0x8000
-    inc qword [m2_sem_seq]
-    mov r10,[m2_sem_seq]
+    inc qword [GPU_FIELD(m2_sem_seq)]
+    mov r10,[GPU_FIELD(m2_sem_seq)]
     xor ecx,ecx
 
     mov dword [r8+rcx*4],M2_NVM_HDR(1, M2_NVC7C0_SET_OBJECT, 1)
@@ -1393,17 +1393,17 @@ ga102_run_m2:
     mov rsi,rcx
     call m2_submit_comp
 
-    lea rdi,[m2_pb_buf+0x8000]
+    gpu_addr rdi,m2_pb_buf+0x8000
     mov rsi,r10
     call m2_wait_u64
     test eax,eax
     jz .err20
 
     ; 6b. Copy subc 4 init pushbuffer
-    lea r8,[m2_pb_buf]
+    gpu_addr r8,m2_pb_buf
     mov r9,M2_VA_PB+0x8000
-    inc qword [m2_sem_seq]
-    mov r10,[m2_sem_seq]
+    inc qword [GPU_FIELD(m2_sem_seq)]
+    mov r10,[GPU_FIELD(m2_sem_seq)]
     xor ecx,ecx
 
     mov dword [r8+rcx*4],M2_NVM_HDR(4, M2_NVC7C0_SET_OBJECT, 1)
@@ -1437,7 +1437,7 @@ ga102_run_m2:
     mov rsi,rcx
     call m2_submit_copy
 
-    lea rdi,[m2_pb_buf+0x8000]
+    gpu_addr rdi,m2_pb_buf+0x8000
     mov rsi,r10
     call m2_wait_u64
     test eax,eax
@@ -1447,24 +1447,24 @@ ga102_run_m2:
 
     ; === Step 7: Launch 256-thread Hand-Assembled SM86 SASS Kernel on REAL RTX 3090! ===
     ; Copy SM86 SASS machine code into m2_code_buf (mapped at M2_VA_CODE)
-    lea rdi,[m2_code_buf]
+    gpu_addr rdi,m2_code_buf
     lea rsi,[m2_sass_hello]
     mov ecx,M2_SASS_HELLO_SIZE
     rep movsb
     sfence
 
     ; Build QMDv03_00 at m2_qmd_buf+0, cbuf0 at m2_qmd_buf+0x100
-    lea rdi,[m2_qmd_buf]
+    gpu_addr rdi,m2_qmd_buf
     mov rsi,M2_VA_CODE
     mov edx,M2_SASS_HELLO_SIZE
     mov rcx,M2_VA_QMD+0x100             ; cbuf0 GPU VA
-    lea r10,[m2_qmd_buf+0x100]          ; cbuf0 CPU ptr
+    gpu_addr r10,m2_qmd_buf+0x100          ; cbuf0 CPU ptr
     mov r8d,16                          ; regs = 16
     mov r9d,0x400                       ; shmem = 1 KiB
     call m2_fill_qmd_base
 
     ; Grid=(1,1,1), Block=(256,1,1)
-    lea r13,[m2_qmd_buf]
+    gpu_addr r13,m2_qmd_buf
     mov dword [r13+12*4],1
     mov dword [r13+18*4],(256<<16)|0x30
 
@@ -1485,7 +1485,7 @@ ga102_run_m2:
     mov dword [r13+27*4],0xcafebabe
 
     ; Compute pushbuffer at m2_pb_buf
-    lea r8,[m2_pb_buf]
+    gpu_addr r8,m2_pb_buf
     xor ecx,ecx
     mov dword [r8+rcx*4],M2_NVM_HDR(1, M2_NVC7C0_INV_CACHES_NO_WFI, 1)
     inc ecx
@@ -1508,7 +1508,7 @@ ga102_run_m2:
     mov esi,6
     call m2_submit_comp
 
-    lea rdi,[m2_qmd_buf+0x2000]
+    gpu_addr rdi,m2_qmd_buf+0x2000
     mov rsi,0xcafebabe12345678
     call m2_wait_u64
     test eax,eax
@@ -1517,7 +1517,7 @@ ga102_run_m2:
     say k_m2_semok
 
     ; Clear out_host at m2_qmd_buf + 0x3000, then DMA 1024B from GDDR6X -> Sysmem!
-    lea rdi,[m2_qmd_buf+0x3000]
+    gpu_addr rdi,m2_qmd_buf+0x3000
     mov rcx,1024
     call m2_zero
     mov rdi,M2_VA_QMD+0x3000            ; dst = sysmem
@@ -1528,7 +1528,7 @@ ga102_run_m2:
     jz .err23
 
     ; Verify all 256/256 GPU threads: out[tid] == tid * 3 + 0x1000!
-    lea r8,[m2_qmd_buf+0x3000]
+    gpu_addr r8,m2_qmd_buf+0x3000
     xor ecx,ecx
 .v_lp:
     cmp ecx,256
@@ -1561,9 +1561,9 @@ ga102_run_m2:
 %macro M2_ERR 1
 .err%1:
     show32 k_m2_fail,%1
-    show32 k_m2_res,[m2_userd_comp+M2_USERD_GPGET]
-    show32 k_m2_rmst,[m2_userd_comp+0x44]
-    mov r12,[gpu_bar0]
+    show32 k_m2_res,[GPU_FIELD(m2_userd_comp+M2_USERD_GPGET)]
+    show32 k_m2_rmst,[GPU_FIELD(m2_userd_comp+0x44)]
+    mov r12,[GPU_FIELD(gpu_bar0)]
     show32 k_m1_sq2,[r12+0x100e60]
     show32 k_gsp_rv,[r12+0x111388]
     call nl

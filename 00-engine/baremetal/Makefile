@@ -13,7 +13,7 @@ GGUF ?=
 ISO_OUT ?= build/llm-asm-$(TARGET).iso
 NVIDIA ?= build/open-gpu-kernel-modules-610.43.02
 
-.PHONY: all qwen35-efi iso media boot verify clean
+.PHONY: all qwen35-efi iso media pair-media boot verify clean
 
 all: build/BOOTX64.EFI build/libgpu.so
 
@@ -30,6 +30,12 @@ NET_DEPS := $(wildcard hal/*.inc drivers/net_e1000/*.inc net/*.inc)
 
 build/BOOTX64.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc
 	nasm -Wall -Werror $(NASMFLAGS) -f bin $< -o $@
+
+build/BOOTX64_PAIR.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc
+	nasm -Wall -Werror $(NASMFLAGS) -DGA10X_PAIR -DFAST_DEV -f bin $< -o $@
+
+pair-media: build/BOOTX64_PAIR.EFI
+	bash tests/pair_media.sh "$(FIRMWARE)"
 
 qwen35/build/qwen35_bm.bin: qwen35/bm_qwen35_main.asm qwen35/bm_qwen35.ld
 	$(MAKE) -C qwen35 GPU_ISA=$(GPU_ISA)

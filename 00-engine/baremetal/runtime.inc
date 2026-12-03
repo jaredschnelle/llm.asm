@@ -312,6 +312,16 @@ build_tables:
 .device:
     test r14d,r14d
     jz .framebuffer
+%ifdef GA10X_PAIR
+    mov rdi,[r12+56]
+    test rdi,rdi
+    jz .bars
+    mov rsi,rdi
+    mov r8d,1
+    mov r9d,UC_BITS
+    call map_pages
+.bars:
+%endif
     xor ebx,ebx
 .bar:
     mov r8,[r13+8+rbx*8]

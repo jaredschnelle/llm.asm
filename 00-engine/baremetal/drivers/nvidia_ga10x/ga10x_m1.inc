@@ -332,27 +332,27 @@ gsp_send_rpc:
     mov ecx,edx                         ; function
     mov rdx,rsi                         ; body_len
     mov rsi,rdi                         ; body
-    lea rdi,[gsp_tx_wire]
-    mov r8d,[gsp_tx_seq]
-    mov r9d,[gsp_rpc_seq]
+    gpu_addr rdi,gsp_tx_wire
+    mov r8d,[GPU_FIELD(gsp_tx_seq)]
+    mov r9d,[GPU_FIELD(gsp_rpc_seq)]
     call rpc_wire
     test rax,rax
     jz .bad
-    inc dword [gsp_tx_seq]
-    inc dword [gsp_rpc_seq]
+    inc dword [GPU_FIELD(gsp_tx_seq)]
+    inc dword [GPU_FIELD(gsp_rpc_seq)]
     mov rcx,rax                         ; padded wire bytes
-    lea rdx,[gsp_tx_wire]
-    lea rdi,[gsp_mq_buf+0x1000]         ; CMD queue
+    gpu_addr rdx,gsp_tx_wire
+    gpu_addr rdi,gsp_mq_buf+0x1000         ; CMD queue
     xor esi,esi                         ; peer = 0 before statq links
     test r12d,r12d
     jz .do_push
-    lea rsi,[gsp_mq_buf+0x41000]        ; STATUS queue as peer
+    gpu_addr rsi,gsp_mq_buf+0x41000        ; STATUS queue as peer
 .do_push:
     call queue_push
     test eax,eax
     jz .bad
     mfence
-    mov rax,[gpu_bar0]
+    mov rax,[GPU_FIELD(gpu_bar0)]
     mov dword [rax+NV_PGSP_QUEUE_HEAD0],0
     mov eax,1
     jmp .out
@@ -374,12 +374,12 @@ ga102_run_fwsec_frts:
     push r14
     push r15
 
-    mov r14,[gpu_bar0]
+    mov r14,[GPU_FIELD(gpu_bar0)]
 
     ; === M1a: Compute WPR2/FRTS layout & execute FWSEC-FRTS on GSP ===
     mov eax,[r14+NV_USABLE_FB_SIZE_IN_MB]
     shl rax,20
-    mov [m1_usable_fb],rax
+    mov [GPU_FIELD(m1_usable_fb)],rax
     show64 k_m1_fb,rax
 
     mov eax,[r14+NV_PDISP_VGA_WORKSPACE_BASE]
@@ -390,19 +390,19 @@ ga102_run_fwsec_frts:
     mov rdx,rax
     shl rdx,8
 .no_vga:
-    mov [m1_vga_ws],rdx
+    mov [GPU_FIELD(m1_vga_ws)],rdx
     show64 k_m1_vga,rdx
 
     ; GA102 does NOT use GA100's MMU_LOCK for WPR2 placement (WPR2 goes at top of 24 GiB FB!)
-    mov qword [m1_mmu_lock],0
+    mov qword [GPU_FIELD(m1_mmu_lock)],0
 
     ; Exact R610 WPR2 layout via verified wpr_layout()
-    lea rsi,[wpr_in]
-    mov rax,[m1_usable_fb]
+    gpu_addr rsi,wpr_in
+    mov rax,[GPU_FIELD(m1_usable_fb)]
     mov [rsi+0],rax
-    mov rax,[m1_vga_ws]
+    mov rax,[GPU_FIELD(m1_vga_ws)]
     mov [rsi+8],rax
-    mov rax,[m1_mmu_lock]
+    mov rax,[GPU_FIELD(m1_mmu_lock)]
     mov [rsi+16],rax
     mov qword [rsi+24],0                ; end_margin = 0
     mov qword [rsi+32],GSPRM_BOOT_SIZE  ; 24576 B bootloader
@@ -410,19 +410,19 @@ ga102_run_fwsec_frts:
     mov [rsi+40],rax
     mov qword [rsi+48],0x8100000        ; 129 MiB GSP heap
     mov qword [rsi+56],0x100000         ; 1 MiB non-WPR heap
-    lea rdi,[wpr_out]
+    gpu_addr rdi,wpr_out
     call wpr_layout
     test eax,eax
     jz .err_wpr
-    mov rax,[wpr_out+16]                ; frtsOffset
-    mov [m1_frts_off],rax
+    mov rax,[GPU_FIELD(wpr_out+16)]                ; frtsOffset
+    mov [GPU_FIELD(m1_frts_off)],rax
     show64 k_m1_frts,rax
     call nl
 
     ; Parse FALCON_UCODE_DESC_V3 from MSI RTX 3090 VBIOS
-    lea rbp,[vbios_buf]
-    add rbp,[vbios_rom_off]
-    mov rax,[vbios_out+8]
+    gpu_addr rbp,vbios_buf
+    add rbp,[GPU_FIELD(vbios_rom_off)]
+    mov rax,[GPU_FIELD(vbios_out+8)]
     lea rbx,[rbp+rax]
 
     movzx esi,byte [rbx+38]
@@ -451,10 +451,10 @@ ga102_run_fwsec_frts:
     bsr ecx,edx
     inc ecx
 .fuse_ready:
-    mov [m1_fuse_ver],rcx
+    mov [GPU_FIELD(m1_fuse_ver)],rcx
     show32 k_m1_fuse,ecx
 
-    mov ecx,[m1_fuse_ver]
+    mov ecx,[GPU_FIELD(m1_fuse_ver)]
     mov eax,1
     shl eax,cl
     movzx edx,word [rbx+40]
@@ -474,7 +474,7 @@ ga102_run_fwsec_frts:
     shr eax,1
     jmp .sig_scan
 .sig_found:
-    mov [m1_sig_off],rsi
+    mov [GPU_FIELD(m1_sig_off)],rsi
     show32 k_m1_soff,esi
     call nl
 
@@ -484,37 +484,37 @@ ga102_run_fwsec_frts:
     and ecx,-256
     cmp ecx,262144
     ja .err_size
-    lea rdi,[fwsec_dma_buf]
+    gpu_addr rdi,fwsec_dma_buf
     push rcx
     xor eax,eax
     shr ecx,3
     rep stosq
     pop rcx
-    lea rdi,[fwsec_dma_buf]
-    mov rax,[vbios_out+16]
+    gpu_addr rdi,fwsec_dma_buf
+    mov rax,[GPU_FIELD(vbios_out+16)]
     lea rsi,[rbp+rax]
     mov ecx,[rbx+4]
     rep movsb
 
     ; Patch DMEM mapper for FRTS
-    lea rdi,[fwsec_dma_buf]
+    gpu_addr rdi,fwsec_dma_buf
     mov eax,[rbx+20]
     add rdi,rax
     mov esi,[rbx+32]
     mov edx,[rbx+12]
-    mov rcx,[m1_frts_off]
+    mov rcx,[GPU_FIELD(m1_frts_off)]
     call fwsec_frts
     test eax,eax
     jz .err_patch
 
     ; Patch 384B RSA-3K signature
-    lea rdi,[fwsec_dma_buf]
+    gpu_addr rdi,fwsec_dma_buf
     mov eax,[rbx+20]
     add rdi,rax
     mov eax,[rbx+8]
     add rdi,rax
     lea rsi,[rbx+44]
-    add rsi,[m1_sig_off]
+    add rsi,[GPU_FIELD(m1_sig_off)]
     mov ecx,384/8
     rep movsq
 
@@ -526,8 +526,8 @@ ga102_run_fwsec_frts:
     test eax,eax
     jz .err_rst
 
-    lea rdi,[m1_hs_params]
-    lea rax,[fwsec_dma_buf]
+    gpu_addr rdi,m1_hs_params
+    gpu_addr rax,fwsec_dma_buf
     mov [rdi+0],rax
     mov dword [rdi+8],0
     mov eax,[rbx+16]
@@ -556,7 +556,7 @@ ga102_run_fwsec_frts:
     jz .err_exec
 
     say k_m1_frts_done
-    show32 k_m1_mb0,[m1_hs_params+56]
+    show32 k_m1_mb0,[GPU_FIELD(m1_hs_params+56)]
     show32 k_scratch14,[r14+NV_PBUS_VBIOS_SCRATCH_0E]
     show32 k_wpr2_lo,[r14+NV_PFB_PRI_MMU_WPR2_ADDR_LO]
     show32 k_wpr2_hi,[r14+NV_PFB_PRI_MMU_WPR2_ADDR_HI]
@@ -566,8 +566,8 @@ ga102_run_fwsec_frts:
     ; 1. Build 20,563-frame Radix3 of GSP.DAT .fwimage (reuse frame_alloc & fw_tables!)
     mov r12,[payloads+16]
     add r12,[fw_ranges+0]
-    lea r13,[fw_frames]
-    mov ebx,[fw_frame_count]
+    gpu_addr r13,pair_fw_frames
+    mov ebx,[GPU_FIELD(pair_fw_count)]
     cmp ebx,20563
     je .radix_build
 .radix_copy:
@@ -582,11 +582,11 @@ ga102_run_fwsec_frts:
     mov ecx,512
     rep movsq
     inc ebx
-    mov [fw_frame_count],ebx
+    mov [GPU_FIELD(pair_fw_count)],ebx
     cmp ebx,20563
     jb .radix_copy
 .radix_build:
-    lea rdi,[fw_tables]
+    gpu_addr rdi,pair_fw_tables
     mov esi,43*4096
     mov rdx,rdi
     mov rcx,r13
@@ -601,20 +601,20 @@ ga102_run_fwsec_frts:
     mov rcx,[fw_ranges+40]
     cmp rcx,16384
     ja .err_rx
-    lea rdi,[gsp_sig_buf]
+    gpu_addr rdi,gsp_sig_buf
     rep movsb
 
-    lea rax,[fw_tables]
+    gpu_addr rax,pair_fw_tables
     show64 k_m1_radix_ok,rax
     show64 k_m1_sig_sz,[fw_ranges+40]
     call nl
 
     ; 2. Initialize 516 KiB Message Queue shared memory (page table + CMDQ + STATQ)
-    lea rdi,[gsp_mq_buf]
+    gpu_addr rdi,gsp_mq_buf
     xor eax,eax
     mov ecx,(129*4096)/8
     rep stosq
-    lea rdi,[gsp_mq_buf]
+    gpu_addr rdi,gsp_mq_buf
     mov rax,rdi
     mov ecx,129
 .mq_pt:
@@ -623,112 +623,112 @@ ga102_run_fwsec_frts:
     add rax,4096
     dec ecx
     jnz .mq_pt
-    lea rdi,[gsp_mq_buf+0x1000]
+    gpu_addr rdi,gsp_mq_buf+0x1000
     call queue_init
 
     ; Zero all LIBOS3 log buffers + rmStateMonitor + CrashCat + NotifyOp and fill full PTE arrays!
-    lea rdi,[gsp_log_init]
+    gpu_addr rdi,gsp_log_init
     xor eax,eax
     mov ecx,(4*65536 + 2*262144 + 5*4096)/8
     rep stosq
-    lea rdi,[gsp_log_init]
+    gpu_addr rdi,gsp_log_init
     mov ecx,16
     call m1_fill_log_ptes
-    lea rdi,[gsp_log_intr]
+    gpu_addr rdi,gsp_log_intr
     mov ecx,64
     call m1_fill_log_ptes
-    lea rdi,[gsp_log_rm]
+    gpu_addr rdi,gsp_log_rm
     mov ecx,64
     call m1_fill_log_ptes
-    lea rdi,[gsp_log_mnoc]
+    gpu_addr rdi,gsp_log_mnoc
     mov ecx,16
     call m1_fill_log_ptes
-    lea rdi,[gsp_log_dbg]
+    gpu_addr rdi,gsp_log_dbg
     mov ecx,16
     call m1_fill_log_ptes
-    lea rdi,[gsp_log_root]
+    gpu_addr rdi,gsp_log_root
     mov ecx,1
     call m1_fill_log_ptes
-    lea rdi,[gsp_log_rmon]
+    gpu_addr rdi,gsp_log_rmon
     mov ecx,1
     call m1_fill_log_ptes
-    lea rdi,[gsp_log_krnl]
+    gpu_addr rdi,gsp_log_krnl
     mov ecx,16
     call m1_fill_log_ptes
 
     ; 3. Populate GSP_ARGUMENTS_CACHED (152 bytes) with bDmemStack=1 & rmStateMonitorBufferArgs
-    lea rdi,[gsp_args_cached]
-    lea rsi,[gsp_mq_buf]
-    lea rdx,[gsp_zero8]
+    gpu_addr rdi,gsp_args_cached
+    gpu_addr rsi,gsp_mq_buf
+    gpu_addr rdx,gsp_zero8
     call cached_args
-    mov byte [gsp_args_cached+80],1     ; bDmemStack = NV_TRUE
-    lea rax,[gsp_rm_mon_buf]
-    mov [gsp_args_cached+120],rax       ; rmStateMonitorBufferArgs.pa
-    mov qword [gsp_args_cached+128],4096 ; rmStateMonitorBufferArgs.size
+    mov byte [GPU_FIELD(gsp_args_cached+80)],1     ; bDmemStack = NV_TRUE
+    gpu_addr rax,gsp_rm_mon_buf
+    mov [GPU_FIELD(gsp_args_cached+120)],rax       ; rmStateMonitorBufferArgs.pa
+    mov qword [GPU_FIELD(gsp_args_cached+128)],4096 ; rmStateMonitorBufferArgs.size
 
     ; 4. Populate LibosMemoryRegionInitArgument table: all LIBOS3 logs + RMARGS
-    lea rdi,[gsp_libos_args]
+    gpu_addr rdi,gsp_libos_args
     xor eax,eax
     mov ecx,4096/8
     rep stosq
 
-    lea rdi,[gsp_libos_args+0*32]
+    gpu_addr rdi,gsp_libos_args+0*32
     lea rsi,[k_tag_loginit]
-    lea rdx,[gsp_log_init]
+    gpu_addr rdx,gsp_log_init
     mov ecx,65536
     call libos_region
 
-    lea rdi,[gsp_libos_args+1*32]
+    gpu_addr rdi,gsp_libos_args+1*32
     lea rsi,[k_tag_logintr]
-    lea rdx,[gsp_log_intr]
+    gpu_addr rdx,gsp_log_intr
     mov ecx,262144
     call libos_region
 
-    lea rdi,[gsp_libos_args+2*32]
+    gpu_addr rdi,gsp_libos_args+2*32
     lea rsi,[k_tag_logrm]
-    lea rdx,[gsp_log_rm]
+    gpu_addr rdx,gsp_log_rm
     mov ecx,262144
     call libos_region
 
-    lea rdi,[gsp_libos_args+3*32]
+    gpu_addr rdi,gsp_libos_args+3*32
     lea rsi,[k_tag_logmnoc]
-    lea rdx,[gsp_log_mnoc]
+    gpu_addr rdx,gsp_log_mnoc
     mov ecx,65536
     call libos_region
 
-    lea rdi,[gsp_libos_args+4*32]
+    gpu_addr rdi,gsp_libos_args+4*32
     lea rsi,[k_tag_logdbg]
-    lea rdx,[gsp_log_dbg]
+    gpu_addr rdx,gsp_log_dbg
     mov ecx,65536
     call libos_region
 
-    lea rdi,[gsp_libos_args+5*32]
+    gpu_addr rdi,gsp_libos_args+5*32
     lea rsi,[k_tag_logroot]
-    lea rdx,[gsp_log_root]
+    gpu_addr rdx,gsp_log_root
     mov ecx,4096
     call libos_region
 
-    lea rdi,[gsp_libos_args+6*32]
+    gpu_addr rdi,gsp_libos_args+6*32
     lea rsi,[k_tag_logrmon]
-    lea rdx,[gsp_log_rmon]
+    gpu_addr rdx,gsp_log_rmon
     mov ecx,4096
     call libos_region
 
-    lea rdi,[gsp_libos_args+7*32]
+    gpu_addr rdi,gsp_libos_args+7*32
     lea rsi,[k_tag_logkrnl]
-    lea rdx,[gsp_log_krnl]
+    gpu_addr rdx,gsp_log_krnl
     mov ecx,65536
     call libos_region
 
-    lea rdi,[gsp_libos_args+8*32]
+    gpu_addr rdi,gsp_libos_args+8*32
     lea rsi,[k_tag_rmargs]
-    lea rdx,[gsp_args_cached]
+    gpu_addr rdx,gsp_args_cached
     mov ecx,4096
     call libos_region
 
     ; 5. Populate GspFwWprMeta (256 bytes) via verified wpr_meta()
-    lea rdi,[gsp_wpr_pack]
-    lea rax,[fw_tables]
+    gpu_addr rdi,gsp_wpr_pack
+    gpu_addr rax,pair_fw_tables
     mov [rdi+0*8],rax                   ; sysmemAddrOfRadix3Elf
     mov rax,[fw_ranges+8]
     mov [rdi+1*8],rax                   ; sizeOfRadix3Elf
@@ -738,47 +738,47 @@ ga102_run_fwsec_frts:
     mov qword [rdi+4*8],GSPRM_BOOT_CODE_OFF
     mov qword [rdi+5*8],GSPRM_BOOT_DATA_OFF
     mov qword [rdi+6*8],GSPRM_BOOT_MANIFEST_OFF
-    lea rax,[gsp_sig_buf]
+    gpu_addr rax,gsp_sig_buf
     mov [rdi+7*8],rax                   ; sysmemAddrOfSignature
     mov rax,[fw_ranges+40]
     mov [rdi+8*8],rax                   ; sizeOfSignature
-    mov rax,[wpr_out+7*8]               ; nonWprHeapOffset (= gspFwRsvdStart)
+    mov rax,[GPU_FIELD(wpr_out+7*8)]               ; nonWprHeapOffset (= gspFwRsvdStart)
     mov [rdi+9*8],rax                   ; gspFwRsvdStart
     mov [rdi+10*8],rax                  ; nonWprHeapOffset
     mov qword [rdi+11*8],0x100000       ; nonWprHeapSize
-    mov rax,[wpr_out+6*8]
+    mov rax,[GPU_FIELD(wpr_out+6*8)]
     mov [rdi+12*8],rax                  ; gspFwWprStart
-    mov rax,[wpr_out+5*8]
+    mov rax,[GPU_FIELD(wpr_out+5*8)]
     mov [rdi+13*8],rax                  ; gspFwHeapOffset
-    mov rdx,[wpr_out+4*8]
+    mov rdx,[GPU_FIELD(wpr_out+4*8)]
     sub rdx,rax
     mov [rdi+14*8],rdx                  ; gspFwHeapSize
-    mov rax,[wpr_out+4*8]
+    mov rax,[GPU_FIELD(wpr_out+4*8)]
     mov [rdi+15*8],rax                  ; gspFwOffset
-    mov rax,[wpr_out+3*8]
+    mov rax,[GPU_FIELD(wpr_out+3*8)]
     mov [rdi+16*8],rax                  ; bootBinOffset
-    mov rax,[wpr_out+2*8]
+    mov rax,[GPU_FIELD(wpr_out+2*8)]
     mov [rdi+17*8],rax                  ; frtsOffset
     mov qword [rdi+18*8],0x100000       ; frtsSize
-    mov rax,[wpr_out+1*8]
+    mov rax,[GPU_FIELD(wpr_out+1*8)]
     mov [rdi+19*8],rax                  ; gspFwWprEnd
-    mov rax,[m1_usable_fb]
+    mov rax,[GPU_FIELD(m1_usable_fb)]
     mov [rdi+20*8],rax                  ; fbSize
-    mov rax,[wpr_out+0*8]
+    mov rax,[GPU_FIELD(wpr_out+0*8)]
     mov [rdi+21*8],rax                  ; vgaWorkspaceOffset
-    mov rdx,[m1_usable_fb]
+    mov rdx,[GPU_FIELD(m1_usable_fb)]
     sub rdx,rax
     mov [rdi+22*8],rdx                  ; vgaWorkspaceSize
     mov byte [rdi+23*8],0               ; flags = 0 (no clock boost needed for cold boot)
 
-    lea rsi,[gsp_wpr_pack]
-    lea rdi,[gsp_wpr_meta]
+    gpu_addr rsi,gsp_wpr_pack
+    gpu_addr rdi,gsp_wpr_meta
     call wpr_meta
 
-    lea rax,[gsp_wpr_meta]
+    gpu_addr rax,gsp_wpr_meta
     show64 k_m1_wpr_pa,rax
-    show64 k_m1_wpr_st,[wpr_out+6*8]
-    show64 k_m1_wpr_en,[wpr_out+1*8]
+    show64 k_m1_wpr_st,[GPU_FIELD(wpr_out+6*8)]
+    show64 k_m1_wpr_en,[GPU_FIELD(wpr_out+1*8)]
     call nl
 
     ; Program PTIMER to wall-clock epoch (~Dec 2026 in ns: TIME_1 first, TIME_0 triggers load!)
@@ -787,7 +787,7 @@ ga102_run_fwsec_frts:
 
     ; Program GA102 Sysmem Flush Buffer (NV_PFB_NISO_FLUSH_SYSMEM_ADDR / HI = pa >> 8)!
     ; Required by GSP-RM kmemsysAssertSysmemFlushBufferValid_GA100 before GSP_INIT_DONE!
-    lea rax,[gsp_crashcat_buf]
+    gpu_addr rax,gsp_crashcat_buf
     shr rax,8
     mov [r14+0x100c10],eax
     shr rax,32
@@ -802,17 +802,17 @@ ga102_run_fwsec_frts:
     jz .err_grv
 
     mfence
-    lea rax,[gsp_libos_args]
+    gpu_addr rax,gsp_libos_args
     mov [r14+GSP_FLCN_BASE+FLCN_MAILBOX0],eax
     shr rax,32
     mov [r14+GSP_FLCN_BASE+FLCN_MAILBOX1],eax
 
     ; 7. Prepare BooterLoad in fwsec_dma_buf + patch SEC2 RSA-3K signature
-    lea rdi,[fwsec_dma_buf]
+    gpu_addr rdi,fwsec_dma_buf
     xor eax,eax
     mov ecx,65536/8
     rep stosq
-    lea rdi,[fwsec_dma_buf]
+    gpu_addr rdi,fwsec_dma_buf
     lea rsi,[ga102_booter_load_img]
     mov ecx,BOOTER_LOAD_SIZE
     rep movsb
@@ -832,7 +832,7 @@ ga102_run_fwsec_frts:
     show32 k_m1_bl_sidx,ebx
     call nl
 
-    lea rdi,[fwsec_dma_buf+BOOTER_LOAD_PATCH_LOC]
+    gpu_addr rdi,fwsec_dma_buf+BOOTER_LOAD_PATCH_LOC
     imul eax,ebx,BOOTER_LOAD_SIG_SIZE
     lea rsi,[ga102_booter_load_sigs]
     add rsi,rax
@@ -847,8 +847,8 @@ ga102_run_fwsec_frts:
     test eax,eax
     jz .err_sec
 
-    lea rdi,[m1_hs_params]
-    lea rax,[fwsec_dma_buf]
+    gpu_addr rdi,m1_hs_params
+    gpu_addr rax,fwsec_dma_buf
     mov [rdi+0],rax
     mov dword [rdi+8],BOOTER_LOAD_CODE_OFF
     mov dword [rdi+12],0                ; imemPa = 0
@@ -862,7 +862,7 @@ ga102_run_fwsec_frts:
     mov dword [rdi+44],BOOTER_LOAD_ENG_MASK
     mov dword [rdi+48],BOOTER_LOAD_UCODE_ID
     mov dword [rdi+52],1                ; write/read MB0/MB1
-    lea rax,[gsp_wpr_meta]
+    gpu_addr rax,gsp_wpr_meta
     mov [rdi+56],eax                    ; MB0 = lo32(pa(WprMeta))
     shr rax,32
     mov [rdi+60],eax                    ; MB1 = hi32(pa(WprMeta))
@@ -871,49 +871,49 @@ ga102_run_fwsec_frts:
     call flcn_exec_hs
     test eax,eax
     jz .err_bl
-    cmp dword [m1_hs_params+56],0
+    cmp dword [GPU_FIELD(m1_hs_params+56)],0
     jne .err_bl
 
     say k_m1_bl_ok
-    show32 k_m1_mb0,[m1_hs_params+56]
+    show32 k_m1_mb0,[GPU_FIELD(m1_hs_params+56)]
     show32 k_m1_gsp_rv,[r14+GSP_RISCV_BASE+RISCV_CPUCTL]
     show32 k_wpr2_lo,[r14+NV_PFB_PRI_MMU_WPR2_ADDR_LO]
     show32 k_wpr2_hi,[r14+NV_PFB_PRI_MMU_WPR2_ADDR_HI]
     call nl
 
     ; === M1c: Send GSP_SET_SYSTEM_INFO + SET_REGISTRY & Wait for GSP_INIT_DONE! ===
-    mov dword [gsp_tx_seq],0
-    mov dword [gsp_rpc_seq],0
+    mov dword [GPU_FIELD(gsp_tx_seq)],0
+    mov dword [GPU_FIELD(gsp_rpc_seq)],0
 
     ; Build GspSystemInfo packed input
-    lea rdi,[gsp_sysinfo_in]
+    gpu_addr rdi,gsp_sysinfo_in
     xor eax,eax
     mov ecx,128/8
     rep stosq
-    lea rdi,[gsp_sysinfo_in]
-    mov rax,[gpu_bar0]
+    gpu_addr rdi,gsp_sysinfo_in
+    mov rax,[GPU_FIELD(gpu_bar0)]
     mov [rdi+0],rax                     ; gpuPhysAddr
-    mov rax,[gpu_bar1]
+    mov rax,[GPU_FIELD(gpu_bar1)]
     mov [rdi+8],rax                     ; gpuPhysFbAddr
-    mov rax,[gpu_bar3]
+    mov rax,[GPU_FIELD(gpu_bar3)]
     mov [rdi+16],rax                    ; gpuPhysInstAddr
     mov qword [rdi+24],0                ; gpuPhysIoAddr
     ; R610 gpuEncodeDomainBusDevice: domain[63:32], bus[15:8], slot[7:0].
     ; The ECAM record stores device/function together in its low byte.
-    mov rbx,[gpu_pci_record]
+    mov rbx,[GPU_FIELD(gpu_pci_record)]
     movzx eax,word [rbx+2]
     shl rax,32
     movzx edx,word [rbx]
     shr dl,3
     or rax,rdx
     mov [rdi+32],rax                    ; nvDomainBusDeviceFunc
-    lea rax,[gsp_notify_buf]
+    gpu_addr rax,gsp_notify_buf
     mov [rdi+48],rax                    ; notifyOpSharedSurfacePhysAddr
     mov rax,0x00007ffffffff000
     mov [rdi+72],rax                    ; maxUserVa
     mov dword [rdi+80],0x00088000       ; pciConfigMirrorBase (NV_PCFG)
     mov dword [rdi+84],0x00001000       ; pciConfigMirrorSize
-    mov rbx,[gpu_ecam]
+    mov rbx,[GPU_FIELD(gpu_ecam)]
     mov eax,[rbx+0x00]
     mov [rdi+88],eax                    ; PCIDeviceID (0x220410DE)
     mov eax,[rbx+0x2c]
@@ -927,13 +927,13 @@ ga102_run_fwsec_frts:
     mov dword [rdi+104],3               ; hypervisorType = OS_HYPERVISOR_KVM (3)
     mov qword [rdi+108],4096            ; hostPageSize
 
-    lea rdi,[gsp_sysinfo_buf]
-    lea rsi,[gsp_sysinfo_in]
+    gpu_addr rdi,gsp_sysinfo_buf
+    gpu_addr rsi,gsp_sysinfo_in
     call system_info
 
     ; Fill additional R610 GspSystemInfo fields (clPdbProperties + PCIe Cap LinkCap/DevCtl2)
-    mov qword [gsp_sysinfo_buf+112],1   ; clPdbProperties: PDB_PROP_CL_PCIE_CONFIG_ACCESSIBLE
-    mov rbx,[gpu_ecam]
+    mov qword [GPU_FIELD(gsp_sysinfo_buf+112)],1   ; clPdbProperties: PDB_PROP_CL_PCIE_CONFIG_ACCESSIBLE
+    mov rbx,[GPU_FIELD(gpu_ecam)]
     movzx ecx,byte [rbx+0x34]
     and ecx,0xfc
 .find_pcie_cap:
@@ -947,13 +947,13 @@ ga102_run_fwsec_frts:
     jmp .find_pcie_cap
 .pcie_cap_found:
     mov eax,[rbx+rcx+0x0c]
-    mov [gsp_sysinfo_buf+900],eax       ; pcieConfigReg.linkCap
+    mov [GPU_FIELD(gsp_sysinfo_buf+900)],eax       ; pcieConfigReg.linkCap
     mov eax,[rbx+rcx+0x28]
-    mov [gsp_sysinfo_buf+940],eax       ; pf0DeviceControl2Reg
+    mov [GPU_FIELD(gsp_sysinfo_buf+940)],eax       ; pf0DeviceControl2Reg
 .pcie_cap_done:
 
     ; Send RPC 72: GSP_SET_SYSTEM_INFO
-    lea rdi,[gsp_sysinfo_buf]
+    gpu_addr rdi,gsp_sysinfo_buf
     mov esi,SYSTEM_BYTES
     mov edx,RPC_FN_SET_SYSTEM_INFO
     xor ecx,ecx
@@ -982,7 +982,7 @@ ga102_run_fwsec_frts:
     mov rbx,15000000000                 ; ~5-6s at 2.5-3.5 GHz
 .wait_statq:
     lfence
-    lea rdi,[gsp_mq_buf+0x41000]
+    gpu_addr rdi,gsp_mq_buf+0x41000
     call queue_header_valid
     test eax,eax
     jnz .statq_ready
@@ -1000,19 +1000,19 @@ ga102_run_fwsec_frts:
     show32 k_m1_brret,[r14+GSP_RISCV_BASE+0x65c]
     call nl
     ; Dump statQ[0..3], cmdQ.readPtr, log_init[0..1]
-    show32 k_m1_sq0,[gsp_mq_buf+0x41000]
-    show32 k_m1_sq1,[gsp_mq_buf+0x41004]
-    show32 k_m1_sq2,[gsp_mq_buf+0x41008]
-    show32 k_m1_sq3,[gsp_mq_buf+0x4100c]
-    show32 k_m1_cqrd,[gsp_mq_buf+0x41020]
-    show64 k_m1_log0,[gsp_log_init]
-    show64 k_m1_log1,[gsp_log_intr]
-    show64 k_m1_log2,[gsp_log_rm]
-    show64 k_m1_logk,[gsp_log_krnl]
+    show32 k_m1_sq0,[GPU_FIELD(gsp_mq_buf+0x41000)]
+    show32 k_m1_sq1,[GPU_FIELD(gsp_mq_buf+0x41004)]
+    show32 k_m1_sq2,[GPU_FIELD(gsp_mq_buf+0x41008)]
+    show32 k_m1_sq3,[GPU_FIELD(gsp_mq_buf+0x4100c)]
+    show32 k_m1_cqrd,[GPU_FIELD(gsp_mq_buf+0x41020)]
+    show64 k_m1_log0,[GPU_FIELD(gsp_log_init)]
+    show64 k_m1_log1,[GPU_FIELD(gsp_log_intr)]
+    show64 k_m1_log2,[GPU_FIELD(gsp_log_rm)]
+    show64 k_m1_logk,[GPU_FIELD(gsp_log_krnl)]
     call nl
     ; Dump gsp_log_krnl first 32 qwords if timeout
     say k_m1_cc
-    lea r12,[gsp_log_krnl]
+    gpu_addr r12,gsp_log_krnl
     xor ebx,ebx
 .cc_dump:
     cmp ebx,32
@@ -1036,19 +1036,19 @@ ga102_run_fwsec_frts:
     or rax,rdx
     mov r15,rax
 .poll_ev:
-    lea rdi,[gsp_mq_buf+0x41000]        ; producer = STATUS queue
-    lea rsi,[gsp_mq_buf+0x1000]         ; peer = CMD queue (holds our RX readPtr)
-    lea rdx,[gsp_rx_wire]
+    gpu_addr rdi,gsp_mq_buf+0x41000        ; producer = STATUS queue
+    gpu_addr rsi,gsp_mq_buf+0x1000         ; peer = CMD queue (holds our RX readPtr)
+    gpu_addr rdx,gsp_rx_wire
     mov ecx,65536
     call queue_pop
     test rax,rax
     jz .ev_spin
 
     ; Got a GSP message! Print fn, len, res
-    mov ebx,[gsp_rx_wire+16+12]         ; R610_RPC.function
+    mov ebx,[GPU_FIELD(gsp_rx_wire+16+12)]         ; R610_RPC.function
     show32 k_m1_ev_fn,ebx
-    show32 k_m1_ev_len,[gsp_rx_wire+16+8]
-    show32 k_m1_ev_res,[gsp_rx_wire+16+16]
+    show32 k_m1_ev_len,[GPU_FIELD(gsp_rx_wire+16+8)]
+    show32 k_m1_ev_res,[GPU_FIELD(gsp_rx_wire+16+16)]
     call nl
 
     cmp ebx,RPC_EV_GSP_INIT_DONE
@@ -1056,9 +1056,9 @@ ga102_run_fwsec_frts:
 
     cmp ebx,RPC_EV_LOAD_EXEC_HS_BINARY
     jne .poll_ev
-    lea rdi,[gsp_rx_wire+16]
-    mov esi,[gsp_rx_wire+16+8]
-    lea rdx,[gsp_hs_ev]
+    gpu_addr rdi,gsp_rx_wire+16
+    mov esi,[GPU_FIELD(gsp_rx_wire+16+8)]
+    gpu_addr rdx,gsp_hs_ev
     call hs_binary_event
     test eax,eax
     jz .poll_ev
@@ -1083,15 +1083,15 @@ ga102_run_fwsec_frts:
 
 .init_done:
     say k_m1_init_done
-    mov esi,[gsp_rx_wire+16+16]
+    mov esi,[GPU_FIELD(gsp_rx_wire+16+16)]
     mov rax,rsi
     call hex
-    show64 k_m1_log0,[gsp_log_init]
-    show64 k_m1_log1,[gsp_log_intr]
-    show64 k_m1_log2,[gsp_log_rm]
-    show64 k_m1_logk,[gsp_log_krnl]
+    show64 k_m1_log0,[GPU_FIELD(gsp_log_init)]
+    show64 k_m1_log1,[GPU_FIELD(gsp_log_intr)]
+    show64 k_m1_log2,[GPU_FIELD(gsp_log_rm)]
+    show64 k_m1_logk,[GPU_FIELD(gsp_log_krnl)]
     call nl
-    cmp dword [gsp_rx_wire+16+16],0
+    cmp dword [GPU_FIELD(gsp_rx_wire+16+16)],0
     sete al
     movzx eax,al
     jmp .done_ret
@@ -1120,7 +1120,7 @@ ga102_run_fwsec_frts:
 .err_sec:   say k_m1_esec
             jmp .done
 .err_bl:    say k_m1_bl_fail
-            show32 k_m1_mb0,[m1_hs_params+56]
+            show32 k_m1_mb0,[GPU_FIELD(m1_hs_params+56)]
             show32 k_sec_cpu,[r14+SEC2_FLCN_BASE+FLCN_CPUCTL]
             call nl
             jmp .done
@@ -1163,7 +1163,7 @@ m1_handle_load_exec_hs:
     push r12
     push r13
     push r15
-    lea r15,[gsp_hs_ev]
+    gpu_addr r15,gsp_hs_ev
 
     ; 1. Wait for GSP processor suspend (GSP MAILBOX0 bit 31 = 0x80000000)
     mov ecx,40000000
@@ -1263,7 +1263,7 @@ m1_handle_load_exec_hs:
     test eax,eax
     jz .out
     mfence
-    lea rax,[gsp_libos_args]
+    gpu_addr rax,gsp_libos_args
     mov [r14+GSP_FLCN_BASE+FLCN_MAILBOX0],eax
     shr rax,32
     mov [r14+GSP_FLCN_BASE+FLCN_MAILBOX1],eax
