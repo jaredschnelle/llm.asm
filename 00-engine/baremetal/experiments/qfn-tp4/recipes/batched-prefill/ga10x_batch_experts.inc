@@ -184,7 +184,7 @@ bj_expert:
     hc_check BJ_ACT+BJ_ACT_BYTES,[bq_poison],16
     hc_check BJ_ACC+2*BD_LEN_PART,[bq_poison],16
     hc_check BJ_PART+BD_LEN_PART,[bq_poison],16
-    show32 bj_prompt,r15d
+    bp_show_window bj_prompt,r15d
     show32 bp_rank,r13d
     say bj_pass
     mov eax,1

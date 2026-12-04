@@ -6,7 +6,26 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False):
+def temporal_markers():
+    events = []
+    for prompt in range(2):
+        for offset in (0,512):
+            def marker(stage,rank,result):
+                label = (stage+" ") if stage else ""
+                return f"QFN BATCH {label}prompt={prompt:016X} offset={offset:016X} rank={rank:016X} PASS {result}".encode()
+            events.extend(marker("",rank,"512 live rows through the layer 0 DeltaNet") for rank in range(4))
+            for rank in range(4):
+                events.extend(marker(stage,rank,result) for stage,result in (
+                    ("REDUCTION","512 live four-rank residual rows"),
+                    ("FFN","512 live feed-forward mixer rows"),
+                    ("ROUTER","512 live top-10 expert selections and gates"),
+                    ("EXPERT","512 live routed expert partials")))
+            events.extend(marker("EXIT",rank,"512 live layer 0 output rows") for rank in range(4))
+    events.append(b"QFN BATCH PASS first 1024 rows of both prompts on four ranks")
+    return events
+
+
+def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False, two_chunks=False):
     router = router or experts
     ffn = ffn or router
     residual = residual or ffn
@@ -50,6 +69,8 @@ def verify(data, quant=False, projection=False, deltanet=False, residual=False, 
                     ordered.extend(f"QFN BATCH EXIT prompt={prompt:016X} rank={rank:016X} PASS 512 live layer 0 output rows".encode() for rank in range(4))
             results = ordered
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
+        if two_chunks:
+            results = temporal_markers()
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
             raise ValueError("unexpected prompt, rank or batch result")
         markers.extend([*results, command])
@@ -74,7 +95,8 @@ if __name__ == "__main__":
     parser.add_argument("--ffn", action="store_true", help="also require the feed-forward mixer on the live four-rank residual")
     parser.add_argument("--router", action="store_true", help="also require all layer-zero routing logits, choices and gates")
     parser.add_argument("--experts", action="store_true", help="also require the local expert partials and complete layer-zero output")
+    parser.add_argument("--two-chunks", action="store_true", help="require both successive 512-row layer-zero windows for each prompt")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks)
     with args.destination.open("xb") as output:
         output.write(checked)

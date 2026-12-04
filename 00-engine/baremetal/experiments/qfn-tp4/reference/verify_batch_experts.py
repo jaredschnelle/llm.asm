@@ -2,21 +2,19 @@
 import argparse
 from collections import Counter
 import ctypes as C
-import hashlib
 import json
 from pathlib import Path
 import re
 import struct
 
 from prompt_schedule_reference import idle, sha
-from verify_batch_router import GUARD, H, ROWS, prefix
+from verify_batch_router import GUARD, H, chunk_rows, prefix
 from verify_boundary import Device, U, call
 
 GROUPS = 513*5
 GU_Q, GU_S, DN_Q, DN_S = 327680, 10240, 163840, 5120
 GROUP_BYTES = GU_Q+GU_S+DN_Q+DN_S
 MAX_JOBS = 3072
-LIST_ROWS = ROWS*11
 
 
 class ColdTab(C.Structure):
@@ -46,8 +44,9 @@ def check_jobs(d, rows, descriptors, base):
     nj, = struct.unpack("<i", d.get("count", 4))
     if not 0 < nj <= MAX_JOBS or nj != len(descriptors):
         raise ValueError(f"computed {nj} jobs, expected {len(descriptors)}")
-    all_tokens = struct.unpack(f"<{LIST_ROWS}i", d.get("tl", LIST_ROWS*4))
-    all_weights = struct.unpack(f"<{LIST_ROWS}I", d.get("wl", LIST_ROWS*4))
+    list_rows = sum(map(len,rows))
+    all_tokens = struct.unpack(f"<{list_rows}i", d.get("tl", list_rows*4))
+    all_weights = struct.unpack(f"<{list_rows}I", d.get("wl", list_rows*4))
     start = 0
     for expert, entries in enumerate(rows):
         end = start + len(entries)
@@ -79,8 +78,10 @@ def run(a):
                      "down":"k_moe_dn_pfILi2E", "convert":"k_fx_to_fE"})
     max_group = 642
     d.alloc("groups", max_group*GROUP_BYTES)
-    sizes = {"count":4, "jobs":MAX_JOBS*48, "tl":LIST_ROWS*4, "wl":LIST_ROWS*4,
-             "act":LIST_ROWS*5*128*2, "acc":ROWS*H*8, "part":ROWS*H*4}
+    count = chunk_rows(a.row_offset)
+    list_rows = count*11
+    sizes = {"count":4, "jobs":MAX_JOBS*48, "tl":list_rows*4, "wl":list_rows*4,
+             "act":list_rows*5*128*2, "acc":count*H*8, "part":count*H*4}
     counts = {}
     with a.groups.open("rb") as weights_file:
         for rank in range(4):
@@ -102,44 +103,30 @@ def run(a):
                 ids = prefix(case, records, "expert-ids.i32", 40, a.row_offset)
                 gates = prefix(case, records, "expert-weights.f32", 40, a.row_offset)
                 shared = prefix(case, records, "shared-weight.f32", 4, a.row_offset)
-                rows, desc, used = expected_jobs(struct.unpack("<5120i",ids), struct.unpack("<5120I",gates),
-                                                 struct.unpack("<512I",shared),loc)
+                rows, desc, used = expected_jobs(struct.unpack(f"<{count*10}i",ids), struct.unpack(f"<{count*10}I",gates),
+                                                 struct.unpack(f"<{count}I",shared),loc)
                 if used > sizes["act"]//256 or len(desc)>MAX_JOBS:
                     raise ValueError("job geometry exceeds allocation")
                 d.put("ids",ids); d.put("gates",gates); d.put("shared",shared)
                 d.put("xh",prefix(case, records, "ff-input.f16", H*2, a.row_offset)+GUARD)
                 for key, n in sizes.items():
                     d.put(key, (bytes(n) if key=="acc" else b"\xcd"*n)+GUARD)
-                d.kernel("jobs",(1,1),512,ROWS,"map","groups",ColdTab(),ndev,"ids","gates","shared",
+                d.kernel("jobs",(1,1),512,count,"map","groups",ColdTab(),ndev,"ids","gates","shared",
                          "jobs","tl","wl","count",U(0))
                 nj = check_jobs(d, rows, desc, d.mem["groups"])
-                d.kernel("quant",(ROWS,1),160,"xh","xh",U(d.mem["xh"]+H))
+                d.kernel("quant",(count,1),160,"xh","xh",U(d.mem["xh"]+H))
                 d.kernel("gu",(nj*2,1),256,"jobs","count","tl","wl","xh",U(d.mem["xh"]+H),"act")
                 d.kernel("down",(20,nj),128,"jobs","count","tl","act","part","acc")
-                d.kernel("convert",(256,1),256,"acc","part",U(ROWS*H))
-                partfile = case / f"r{rank}-0-expert-partial.f32"
-                chunks = records[rank]["segments"]["moe"]
-                digest = hashlib.sha256()
-                for off, _, n in chunks:
-                    p = case/f"r{rank}-{off}-expert-partial.f32"
-                    if p.stat().st_size != n*H*4: raise ValueError(p)
-                    with p.open("rb") as f:
-                        while chunk := f.read(1<<20): digest.update(chunk)
-                if digest.hexdigest()!=records[rank]["fields"]["expert-partial.f32"]:
-                    raise ValueError("unverified expert partial reference")
-                with partfile.open("rb") as f:
-                    if chunks[0][0] != 0 or chunks[0][2] < a.row_offset+ROWS:
-                        raise ValueError("expert reference window exceeds the first saved segment")
-                    f.seek(a.row_offset*H*4)
-                    expected = f.read(ROWS*H*4)
-                got = d.get("part", ROWS*H*4)
+                d.kernel("convert",(256,1),256,"acc","part",U(count*H))
+                expected = prefix(case,records,"expert-partial.f32",H*4,a.row_offset,rank=rank)
+                got = d.get("part", count*H*4)
                 if got != expected:
                     i=next(i for i,(x,y) in enumerate(zip(got,expected)) if x!=y)//4
                     raise ValueError(f"{name} rank {rank} partial word {i}: got {got[4*i:4*i+4].hex()}, expected {expected[4*i:4*i+4].hex()}")
-                for key,n in {**sizes,"xh":ROWS*H*2}.items():
+                for key,n in {**sizes,"xh":count*H*2}.items():
                     if d.get(key,len(GUARD),n)!=GUARD: raise ValueError(f"{key} guard changed")
                 counts.setdefault(name, []).append(nj)
-                print(f"{name} rank {rank}: {nj} job descriptors, 5,632 weighted row entries and 1,310,720 local expert output words matched", flush=True)
+                print(f"{name} rank {rank}: {nj} job descriptors, {list_rows:,} weighted row entries and {count*H:,} local expert output words matched", flush=True)
     if a.report:
         with a.report.open("x") as out:
             json.dump(dict(capture_sha256=sha(a.capture/"layer-exit.json"), cubin_sha256=sha(a.cubin),
@@ -149,7 +136,7 @@ def run(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--row-offset", type=int, choices=(0,512), default=0)
+    p.add_argument("--row-offset", type=int, choices=(0,512,1024), default=0)
     for name in ("capture","packet","constants","cubin","groups"):
         p.add_argument(name,type=Path)
     p.add_argument("--report",type=Path)

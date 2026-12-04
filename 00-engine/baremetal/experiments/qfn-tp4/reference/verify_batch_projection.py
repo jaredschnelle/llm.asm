@@ -16,13 +16,24 @@ def run(a, after_projection=None):
     quant = json.loads((a.quant / "quant.json").read_text())
     if sha(a.cubin) != quant["cubin"]:
         raise ValueError("projection module differs from verified quantizer")
-    gemm, reduce = trace["launches"][1:3]
-    if not ("gemm_i8v_kernel" in gemm["symbol"] and "sk_reduce_kernel" in reduce["symbol"]
-            and gemm["grid"] == [82,1,1] and reduce["grid"] == [320,1,1]
-            and all(s["block"] == [256,1,1] for s in (gemm,reduce))):
+    rows = trace["cases"]["rank-0"][0]["rows"]
+    gemm = trace["launches"][1]
+    if rows not in (70,512) or "gemm_i8v_kernel" not in gemm["symbol"] or gemm["block"] != [256,1,1]:
         raise ValueError("unexpected stock projection launches")
-    dev.load(a.cubin, {"gemm":gemm["symbol"], "reduce":reduce["symbol"]})
-    rows, n, k = 512, 4096, 2560
+    kernels = {"gemm":gemm["symbol"]}
+    if rows == 512:
+        reduce = trace["launches"][2]
+        if (gemm["grid"] != [82,1,1] or "sk_reduce_kernel" not in reduce["symbol"]
+                or reduce["grid"] != [320,1,1] or reduce["block"] != [256,1,1]):
+            raise ValueError("unexpected 512-row stream-K reduction")
+        kernels["reduce"] = reduce["symbol"]
+        full, rem, parts = 246, 10, 4
+    else:
+        if gemm["grid"] != [48,1,1] or gemm["dynamic_shared"] != 19152 or "k_rows_gemv" not in trace["launches"][2]["symbol"]:
+            raise ValueError("unexpected 70-row projection geometry")
+        full, rem, parts = 48, 0, 1
+    dev.load(a.cubin, kernels)
+    n, k = 4096, 2560
     qbytes, sbytes = n*k//2, n*k//64
     stride = qbytes + sbytes + n*4*4
     source = a.weights.read_bytes()
@@ -31,7 +42,6 @@ def run(a, after_projection=None):
         raise ValueError("unexpected rank-local weight fixture")
     # 32 row tiles by 8 token tiles, scheduled across 82 workers.
     # The last 10 tiles each have four K partitions in the pinned plan.
-    full, rem, parts = 246, 10, 4
     guard = b"\xda"*16
     partial_size = rem*parts*128*64*4
     for name in ("rank-0", "rank-1"):
@@ -47,11 +57,12 @@ def run(a, after_projection=None):
             dev.put("output", b"\xa5"*(rows*n*4) + guard)
             dev.put("scratch", b"\x5a"*partial_size + guard)
             dev.put("counter", bytes(4) + guard)
-            dev.kernel("gemm", (82,1), 256, "weight","scales",n,k,"packed","records",rows,
+            dev.kernel("gemm", tuple(gemm["grid"][:2]), 256, "weight","scales",n,k,"packed","records",rows,
                        "output",n,C.c_bool(False),"counter","scratch",full,parts,8,U(0),U(0),C.c_bool(False),
                        shared=gemm["dynamic_shared"])
-            dev.kernel("reduce", (320,1), 256, "scratch",parts,rem,full,32,128,64,n,rows,
-                       "output",n,C.c_bool(False),C.c_bool(True),8,C.c_bool(False))
+            if rem:
+                dev.kernel("reduce", (320,1), 256, "scratch",parts,rem,full,32,128,64,n,rows,
+                           "output",n,C.c_bool(False),C.c_bool(True),8,C.c_bool(False))
             golden = a.reference / name / f"r{rank}-projection.f32"
             if golden.stat().st_size != rows*n*4 or sha(golden) != trace["cases"][name][rank]["fields"]["projection.f32"]:
                 raise ValueError(golden)

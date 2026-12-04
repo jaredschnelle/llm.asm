@@ -1,5 +1,23 @@
 ; Stock deterministic prefill for a 512-row chunk, using the November SM86 kernels.
 %define BP_ROWS 512
+%ifdef QFN_BATCH_TWO_CHUNKS
+%define BP_WINDOWS 4
+%else
+%define BP_WINDOWS 2
+%endif
+%macro bp_show_window 2
+%ifdef QFN_BATCH_TWO_CHUNKS
+    mov eax,%2
+    shr eax,1
+    show32 %1,eax
+    mov eax,%2
+    and eax,1
+    shl eax,9
+    show32 bp_offset,eax
+%else
+    show32 %1,%2
+%endif
+%endmacro
 %define BP_R (M2_VA_SMOKE_VRAM+0x4000000)
 %define BP_FX (BP_R+BP_ROWS*HC_ROW)
 %define BP_FSS (BP_FX+BP_ROWS*4*336*8)
@@ -188,7 +206,7 @@ bp_probe:
     test eax,eax
     jz .failed
 %endif
-    show32 bp_prompt,r13d
+    bp_show_window bp_prompt,r13d
     show32 bp_rank,r12d
     say bp_pass
     inc r12d
@@ -200,7 +218,7 @@ bp_probe:
     jz .failed
 %endif
     inc r13d
-    cmp r13d,2
+    cmp r13d,BP_WINDOWS
     jb .prompt
     say bp_complete
     mov eax,1
@@ -221,7 +239,10 @@ bp_probe:
     ret
 bp_prompt: db "QFN BATCH prompt=",0
 bp_rank: db " rank=",0
-%ifdef QFN_BATCH_DELTANET
+%ifdef QFN_BATCH_TWO_CHUNKS
+bp_offset: db " offset=",0
+bp_pass: db " PASS 512 live rows through the layer 0 DeltaNet",13,10,0
+%elifdef QFN_BATCH_DELTANET
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and complete stock layer 0 DeltaNet",13,10,0
 %elifdef QFN_BATCH_PROJECTION
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and checked INT8 input and W4A8 projection",13,10,0
@@ -230,13 +251,17 @@ bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and 
 %else
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs",13,10,0
 %endif
+%ifdef QFN_BATCH_TWO_CHUNKS
+bp_complete: db "QFN BATCH PASS first 1024 rows of both prompts on four ranks",13,10,0
+%else
 bp_complete: db "QFN BATCH PASS both prompt openings on four ranks",13,10,0
+%endif
 bp_fail: db "QFN BATCH FAILED prompt=",0
 align 16, db 0
 bp_zeros: times BP_U-BP_FX db 0
 bp_ids: incbin "build/bp_ids.bin"
 bp_refs: incbin "build/bp_refs.bin"
-bp_ref_bytes equ ($-bp_refs)/2
+bp_ref_bytes equ ($-bp_refs)/BP_WINDOWS
 bp_literal: incbin "build/bp_fx_cb2.bin"
 %macro bp_text 1
 align 16, db 0

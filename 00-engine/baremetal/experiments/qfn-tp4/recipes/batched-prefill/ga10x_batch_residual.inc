@@ -89,13 +89,13 @@ br_collect:
 %ifdef QFN_BATCH_EXPERTS
     test ebp,ebp
     jz .attention_pass
-    show32 bj_exit_prompt,r15d
+    bp_show_window bj_exit_prompt,r15d
     show32 bp_rank,r13d
     say bj_exit_pass
     jmp .next_rank
 .attention_pass:
 %endif
-    show32 br_prompt,r15d
+    bp_show_window br_prompt,r15d
     show32 bp_rank,r13d
     say br_pass
 %ifdef QFN_BATCH_FFN

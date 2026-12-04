@@ -131,6 +131,22 @@ bd_disk_compare:
     bd_literal %1,%2
 %endmacro
 
+%ifdef QFN_BATCH_TWO_CHUNKS
+; Per-rank storage for two live tensors while the per-chunk scratch is cleared.
+%define BD_CARRY (M2_VA_SMOKE_VRAM+0x14800000)
+%if BD_CARRY+BD_LEN_HIST+BD_LEN_STATE > M2_VA_SMOKE_VRAM+0x15000000
+%error "Carried DeltaNet state exceeds the range below the expert kernel"
+%endif
+%macro bd_copy 3
+    mov rdi,%1
+    mov rsi,%2
+    mov edx,%3
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+%endmacro
+%endif
+
 bd_forward:
     push rbx
     push rbp
@@ -142,7 +158,14 @@ bd_forward:
     lea eax,[r13*4+rbp]
     imul r14d,eax,BD_RANK_SECTORS
     add r14d,BD_FIRST_SECTOR
-    ; The first batch starts with zero committed state and no pending rows.
+%ifdef QFN_BATCH_TWO_CHUNKS
+    test r13d,1
+    jz .reset_scratch
+    bd_copy BD_CARRY,BD_HIST,BD_LEN_HIST
+    bd_copy BD_CARRY+BD_LEN_HIST,BD_STATE,BD_LEN_STATE
+.reset_scratch:
+%endif
+    ; Each new prompt starts with zero state and no pending rows.
     mov r15,BD_BASE
     mov ebx,BD_MIB
 .zero:
@@ -150,6 +173,13 @@ bd_forward:
     add r15,1048576
     dec ebx
     jnz .zero
+%ifdef QFN_BATCH_TWO_CHUNKS
+    test r13d,1
+    jz .have_state
+    bd_copy BD_HIST,BD_CARRY,BD_LEN_HIST
+    bd_copy BD_STATE,BD_CARRY+BD_LEN_HIST,BD_LEN_STATE
+.have_state:
+%endif
     bd_guard BD_GATE,BD_LEN_GATE
     bd_guard BD_CV,BD_LEN_CONV
     bd_guard BD_HIST,BD_LEN_HIST

@@ -74,7 +74,7 @@ bt_route:
     bt_check BT_SHARED,BT_SHARED_SECTOR,4
     hc_check BT_PACK+BP_ROWS*2560,[bq_poison],16
     hc_check BT_QS+BP_ROWS*20*8,[bq_poison],16
-    show32 bt_prompt,r15d
+    bp_show_window bt_prompt,r15d
     show32 bp_rank,r13d
     say bt_pass
 %ifdef QFN_BATCH_EXPERTS

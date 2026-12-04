@@ -387,3 +387,31 @@ then consumes those outputs through shared guest RAM. All four GPUs matched
 the 5,242,880 FP32 words at the layer-zero exit for the first 512 rows of
 each November prompt on two physical boots. Use
 `check_batch_mixer.py --experts SERIAL DESTINATION` to check the transcript.
+
+For a two-chunk layer-zero guest, keep the expert arguments and append
+`--two-chunks DIRECTORY`. Its second-window references are `mixer-512/`,
+`chunk-512/`, `quant-512/` and `experts-512.json`. Build the chunk reference
+from the position-aware DeltaNet and mixer captures with
+`reference/prepare_chunk_reference.py 512 CAPTURE MIXER DESTINATION`.
+The first two 512-row windows run consecutively for each November prompt.
+Each rank preserves its own live convolution history and recurrent state
+between windows. Each new prompt begins with cleared history and state.
+Packed comparison extents allow QEMU to open the disk and all VFIO devices
+with its default file descriptor limit. Use
+`check_batch_mixer.py --two-chunks SERIAL DESTINATION` to check both guest
+boots. DHD reproduced all 1,024 layer-zero output rows on each of four
+GPUs for each prompt, including both four-rank reductions.
+
+The Linux references accept the short final 70-row window at offset
+1,024. Its projection uses the stock single-part W4A8 kernel and the
+DeltaNet launch geometry captured for that window. The router and expert
+verifiers take `--row-offset 1024`. The Linux replay matched both prompts'
+quantized inputs, projection, recurrence, router selections and rank-local
+expert partials. The guest results above cover the first 1,024 rows.
+
+`reference/trace_prompt_layers.py` records SHA-256 digests at the input
+of each stock attention mixer during prefill. Supply the pinned runtime,
+November launch JSON, prompt reference directory, model, CLI, initial mixer
+capture, later mixer directory and a fresh output directory. It checks
+four-rank agreement at all 48 layers across 512, 512 and 70 rows and
+requires all 512 generated token IDs for each prompt to match the archive.

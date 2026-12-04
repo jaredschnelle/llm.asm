@@ -12,45 +12,87 @@ FIELDS = (("gate", "ab-gates.f32", 512*24*4), ("conv", "convolution.f32", 512*25
           ("part", "partial.f32", 512*2560*4))
 
 
-def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries, rank=None, schedule="moe"):
+def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries, rank=None, schedule="moe", row_offset=0):
     records = exit_trace["cases"][case]
     if [r["rank"] for r in records] != list(range(4)) or (rank is None and len({r["fields"][field] for r in records}) != 1):
         raise ValueError(f"inconsistent rank capture for {field}")
     index = 0 if rank is None else rank
     segments = records[index]["segments"][schedule]
-    if segments[0][0] != 0 or segments[0][2] < 512:
-        raise ValueError("incomplete first batch segment")
+    selected = None
+    consumed = 0
     digest = hashlib.sha256()
     for offset, _, n in segments:
         src = residual/case/f"r{index}-{offset}-{field}"
-        if src.stat().st_size != n*row_bytes:
+        if offset != consumed or src.stat().st_size != n*row_bytes:
             raise ValueError(src)
+        consumed += n
+        if offset <= row_offset and row_offset+512 <= offset+n:
+            selected = (src, (row_offset-offset)*row_bytes)
         with src.open("rb") as stream:
             while block := stream.read(1 << 20):
                 digest.update(block)
-    if digest.hexdigest() != records[index]["fields"][field]:
+    if selected is None or selected[1]%512 or digest.hexdigest() != records[index]["fields"][field]:
         raise ValueError(f"{field} digest mismatch")
-    name = f"{case}-{field}.bin" if rank is None else f"{case}-r{index}-{field}.bin"
-    (media/name).symlink_to((residual/case/f"r{index}-0-{field}").resolve(strict=True))
+    label = case if not row_offset else f"{case}-at{row_offset}"
+    name = f"{label}-{field}.bin" if rank is None else f"{label}-r{index}-{field}.bin"
+    (media/name).symlink_to(selected[0].resolve(strict=True))
     # 512 rows times row_bytes, in 512-byte disk sectors.
-    entries.append(f'RW {row_bytes} FLAT "{name}" 0')
+    entries.append(f'RW {row_bytes} FLAT "{name}" {selected[1]//512}')
     return row_bytes
 
 
-def append_fields(residual, trace, fields, media, entries, sectors, header_file, prefix):
+def append_fields(residual, trace, fields, media, entries, sectors, header_file, prefix, windows):
     header = [f"%define {prefix}_FIRST_SECTOR {sectors}"]
-    for case in ("rank-0", "rank-1"):
+    for case, row_offset in windows:
         start = sectors
         for label, field, row_bytes in fields:
-            if case == "rank-0":
+            if case == "rank-0" and row_offset == 0:
                 header.append(f"%define {prefix}_{label}_SECTOR {sectors-start}")
-            sectors += append_prefill_field(residual, trace, case, field, row_bytes, media, entries)
+            sectors += append_prefill_field(residual, trace, case, field, row_bytes, media, entries, row_offset=row_offset)
     header.append(f"%define {prefix}_PROMPT_SECTORS {sectors-start}")
     header_file.write_text("\n".join(header)+"\n")
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False):
+def pack_comparisons(media, entries):
+    # QEMU keeps files open for all VMDK extents. Pack the verified oracle
+    # slices in their original sector order so longer prompts fit its FD limit.
+    packed = []
+    stream = None
+    try:
+        for entry in entries:
+            m = re.fullmatch(r'RW (\d+) FLAT "([^"/]+)" (\d+)',entry)
+            if not m:
+                raise ValueError(entry)
+            length = int(m[1])*512
+            if length > 1<<30:
+                raise ValueError("individual comparison exceeds one GiB")
+            if stream is None or used+length > 1<<30:
+                if stream is not None:
+                    stream.close()
+                    packed.append(f'RW {used//512} FLAT "{name}" 0')
+                name = f"batch-comparisons-{len(packed)}.bin"
+                stream = (media/name).open("xb")
+                used = 0
+            with (media/m[2]).open("rb") as source:
+                source.seek(int(m[3])*512)
+                left = length
+                while left:
+                    buf = source.read(min(left,1<<20))
+                    if not buf:
+                        raise ValueError(f"truncated comparison extent: {entry}")
+                    stream.write(buf)
+                    left -= len(buf)
+            used += length
+        if stream is not None:
+            packed.append(f'RW {used//512} FLAT "{name}" 0')
+    finally:
+        if stream is not None:
+            stream.close()
+    return packed
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -73,19 +115,25 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
     first=sectors
     entries=[]
     offsets=[]
-    for case in ("rank-0","rank-1"):
-        for rank,record in enumerate(trace["cases"][case]):
+    chunks = {0:(capture,trace)}
+    if later:
+        chunks[512] = later
+    windows = [(case,off) for case in ("rank-0","rank-1") for off in chunks]
+    for case, off in windows:
+        directory, report = chunks[off]
+        for rank,record in enumerate(report["cases"][case]):
             if record["rank"]!=rank or record["rows"]!=512:
                 raise ValueError(record)
             start=sectors
             for short,field,size in FIELDS:
-                src=(capture/case/f"r{rank}-{field}").resolve(strict=True)
+                src=(directory/case/f"r{rank}-{field}").resolve(strict=True)
                 if src.stat().st_size!=size or size%512:
                     raise ValueError(src)
                 with src.open("rb") as stream:
                     if hashlib.file_digest(stream,"sha256").hexdigest()!=record["fields"][field]:
                         raise ValueError(src)
-                name=f"{case}-r{rank}-{short}.bin"
+                label = case if off==0 else f"{case}-at{off}"
+                name=f"{label}-r{rank}-{short}.bin"
                 (media/name).symlink_to(src)
                 entries.append(f'RW {size//512} FLAT "{name}" 0')
                 if start==first:
@@ -94,7 +142,7 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
                 sectors+=size//512
     if sectors>=2**32:
         raise ValueError("disk exceeds guest sector range")
-    offsets += [f"%define BD_FIRST_SECTOR {first}", f"%define BD_RANK_SECTORS {(sectors-first)//8}"]
+    offsets += [f"%define BD_FIRST_SECTOR {first}", f"%define BD_RANK_SECTORS {(sectors-first)//(len(windows)*4)}"]
     if residual is not None:
         exit_trace = json.loads((residual/"layer-exit.json").read_text())
         if exit_trace["library_sha256"] != trace["library_sha256"]:
@@ -102,23 +150,23 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
         row_bytes = 4*2560*4
         (fixture/"br_fields.inc").write_text(
             f"%define BR_FIRST_SECTOR {sectors}\n%define BR_RESIDUAL_SECTORS {row_bytes}\n")
-        for case in ("rank-0", "rank-1"):
-            sectors += append_prefill_field(residual, exit_trace, case, "attention-residual.f32", row_bytes, media, entries)
+        for case, off in windows:
+            sectors += append_prefill_field(residual, exit_trace, case, "attention-residual.f32", row_bytes, media, entries, row_offset=off)
         if ffn:
             fields = (("INJECT", "ff-inject.f32", 16), ("X", "ff-input.bf16", 5120), ("XH", "ff-input.f16", 5120))
-            sectors = append_fields(residual, exit_trace, fields, media, entries, sectors, fixture/"bf_fields.inc", "BF")
+            sectors = append_fields(residual, exit_trace, fields, media, entries, sectors, fixture/"bf_fields.inc", "BF", windows)
         if router:
             fields = (("LOGITS", "router-logits.f32", 528*4), ("IDS", "expert-ids.i32", 40),
                       ("WEIGHTS", "expert-weights.f32", 40), ("SHARED", "shared-weight.f32", 4))
-            sectors = append_fields(residual, exit_trace, fields, media, entries, sectors, fixture/"bt_fields.inc", "BT")
+            sectors = append_fields(residual, exit_trace, fields, media, entries, sectors, fixture/"bt_fields.inc", "BT", windows)
         if experts:
             header = [f"%define BJ_FIRST_SECTOR {sectors}", "%define BJ_PART_SECTORS 10240"]
-            for case in ("rank-0","rank-1"):
+            for case, off in windows:
                 for rank in range(4):
-                    sectors += append_prefill_field(residual,exit_trace,case,"expert-partial.f32",10240,media,entries,rank=rank)
+                    sectors += append_prefill_field(residual,exit_trace,case,"expert-partial.f32",10240,media,entries,rank=rank,row_offset=off)
             header += [f"%define BJ_EXIT_SECTOR {sectors}"]
-            for case in ("rank-0","rank-1"):
-                sectors += append_prefill_field(residual,exit_trace,case,"layer-exit.f32",row_bytes,media,entries,schedule="ple")
+            for case, off in windows:
+                sectors += append_prefill_field(residual,exit_trace,case,"layer-exit.f32",row_bytes,media,entries,schedule="ple",row_offset=off)
             (fixture/"bj_fields.inc").write_text("\n".join(header)+"\n")
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
@@ -126,5 +174,7 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
     (build_dir/"dc_constants.inc").write_text(constants.replace(definition,f"%define DC_CAPACITY {sectors}\n"))
     index=lines.index(original[-1])+1
     target=media/"deltanet.vmdk"
+    if later:
+        entries=pack_comparisons(media,entries)
     target.write_text("\n".join(lines[:index]+entries+lines[index:])+"\n")
     return target

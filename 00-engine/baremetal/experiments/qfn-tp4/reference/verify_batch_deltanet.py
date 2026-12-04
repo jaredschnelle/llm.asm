@@ -28,20 +28,24 @@ def replay(args):
     chunk.restype=None
     def forward(d, report, case, rank):
         ops = report["launches"]
+        rankdata = report["cases"][case][rank]
+        rows, ch, vcols = rankdata["rows"],2560,1536
+        start_op = 2 if rows==70 else 3
+        body = ops[start_op:]
+        if len(body) != 11:
+            raise ValueError("unexpected recurrent launch count")
         if not d.ops.get("gate"):
             # The stock constructor opts in to per-block shared memory above 48 KiB.
             lib._Z13dn_chunk_initv()
-            d.load(args.flash, {k: ops[i]["symbol"] for k,i in (("gate",3),("compact",4),("conv",5),
-                   ("hist",6),("commit",7),("qk",8),("norm",11))})
-            d.load(args.cubin, {"quantize":ops[12]["symbol"], "outgemm":ops[13]["symbol"]})
+            d.load(args.flash, {k: body[i]["symbol"] for k,i in (("gate",0),("compact",1),("conv",2),
+                   ("hist",3),("commit",4),("qk",5),("norm",8))})
+            d.load(args.cubin, {"quantize":body[9]["symbol"], "outgemm":body[10]["symbol"]})
         if library_sha != report["library_sha256"]:
             raise ValueError("wrong stock chunked DeltaNet runtime")
         weights = constants["TR_DN_PARAMS"] + rank*184680
         for key,n in (("abw",163840),("cw",20480),("A",48),("dt",48),("normw",256),("step",4),("accepted",4)):
             d.put(key, packet[weights:weights+n])
             weights += n
-        rankdata = report["cases"][case][rank]
-        rows, ch, vcols = 512,2560,1536
         x = args.reference / case / f"r{rank}-x.bf16"
         if sha(x) != rankdata["fields"]["x.bf16"]:
             raise ValueError(x)
@@ -49,7 +53,7 @@ def replay(args):
         sizes={"gatepad":rows*32*4, "gate24":rows*24*4, "history":3*ch*4, "pending":32*ch*4,
                "cv":rows*ch*4, "state":12*128*128*4, "recpend":2*17*12*258*4, "qkbuf":rows*2*4*128*4,
                "gb":rows*24*4, "rec":rows*vcols*4, "ab":rows*vcols*2, "part":rows*2560*4, "zero":4,
-               "outpack":rows*vcols, "outrecords":rows*(vcols//128)*8*4}
+               "outpack":rows*vcols, "outrecords":((rows+15)//16*16)*(vcols//128)*8*4}
         guard=b"\xe7"*16
         for key,n in sizes.items():
             initial = bytes(n)
@@ -69,10 +73,10 @@ def replay(args):
             if got!=wanted:
                 off=next(i for i,(x,y) in enumerate(zip(got,wanted)) if x!=y)
                 raise ValueError(f"{case} rank {rank} {field} differs at byte {off}")
-        d.kernel("gate",(2,64),256,"abw",U(0),2560,"x",2560,"gatepad",32,rows)
-        d.kernel("compact",(48,1),256,"gatepad","gate24",rows,24,32)
+        d.kernel("gate",tuple(body[0]["grid"][:2]),256,"abw",U(0),2560,"x",2560,"gatepad",32,rows)
+        d.kernel("compact",tuple(body[1]["grid"][:2]),256,"gatepad","gate24",rows,24,32)
         check("gate24","ab-gates.f32")
-        d.kernel("conv",(10,32),256,"output",4096,ch,"cw","history","pending","accepted","cv",rows)
+        d.kernel("conv",tuple(body[2]["grid"][:2]),256,"output",4096,ch,"cw","history","pending","accepted","cv",rows)
         d.kernel("hist",(10,1),256,"output",4096,ch,"history","pending","accepted",rows)
         check("history","history.f32")
         check("cv","convolution.f32")
@@ -102,9 +106,10 @@ def replay(args):
         d.put("outq",packet[start:start+1966080])
         d.put("outs",packet[start+1966080:start+2027520])
         d.kernel("quantize",(rows,1),256,"ab",vcols,vcols,"outpack","outrecords","counter",1)
-        d.kernel("outgemm",(160,1),256,"outq","outs",2560,vcols,"outpack","outrecords",rows,"part",2560,
-                 C.c_bool(False),"counter","scratch",160,1,8,U(0),U(0),C.c_bool(False),
-                 shared=ops[13]["dynamic_shared"])
+        grid = tuple(body[10]["grid"][:2])
+        d.kernel("outgemm",grid,256,"outq","outs",2560,vcols,"outpack","outrecords",rows,"part",2560,
+                 C.c_bool(False),"counter","scratch",grid[0],1,8,U(0),U(0),C.c_bool(False),
+                 shared=body[10]["dynamic_shared"])
         check("part","partial.f32")
         print(f"{case} rank {rank}: gates, convolution, history, normalized Q/K, decay, state, recurrent output, "
               "BF16 projection input and FP32 local output match",flush=True)

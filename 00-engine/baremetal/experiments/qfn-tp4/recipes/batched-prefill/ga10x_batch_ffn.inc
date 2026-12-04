@@ -21,7 +21,7 @@ bf_mixer:
     bf_compare BP_INJ,BF_INJECT_SECTOR,BP_ROWS*16
     bf_compare BP_X,BF_X_SECTOR,BP_ROWS*5120
     bf_compare BP_XH,BF_XH_SECTOR,BP_ROWS*5120
-    show32 bf_prompt,r15d
+    bp_show_window bf_prompt,r15d
     show32 bp_rank,r13d
     say bf_pass
 %ifdef QFN_BATCH_ROUTER

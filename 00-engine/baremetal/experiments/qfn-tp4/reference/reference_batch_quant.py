@@ -19,14 +19,15 @@ def fp32(x):
     return FP32.unpack(FP32.pack(x))[0]
 
 
-def scalar(raw):
+def scalar(raw, rows=ROWS):
     words = array.array("H")
     words.frombytes(raw)
-    if len(words) != ROWS * WIDTH or sys.byteorder != "little":
-        raise ValueError("expected little-endian 512 by 2560 BF16")
+    if len(words) != rows * WIDTH or sys.byteorder != "little":
+        raise ValueError("expected little-endian BF16 prompt rows")
     values = {w: FP32.unpack(U32.pack(w << 16))[0] for w in set(words)}
     packed = bytearray(len(words))
-    records = bytearray(ROWS * (WIDTH // 128) * 8 * 4)
+    padded = (rows+15)//16*16
+    records = bytearray([0xa5]) * (padded * (WIDTH // 128) * 8 * 4)
     permutation = (0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15)
     reciprocal_127 = fp32(1.0 / 127.0)
     for first in range(0, len(words), 64):
@@ -53,7 +54,8 @@ def run(args):
     device = Device("0000:81:00.0")
     report = json.loads((args.reference / "deltanet.json").read_text())
     launch = report["launches"][0]
-    if ("x_to_i8_kernelILi64ELi2" not in launch["symbol"] or launch["grid"] != [512, 1, 1]
+    rows = report["cases"]["rank-0"][0]["rows"]
+    if (rows not in (70,512) or "x_to_i8_kernelILi64ELi2" not in launch["symbol"] or launch["grid"] != [rows, 1, 1]
             or launch["block"] != [256, 1, 1] or launch["dynamic_shared"]):
         raise ValueError("unexpected stock quantizer")
     device.load(args.cubin, {"quant": launch["symbol"]})
@@ -62,15 +64,15 @@ def run(args):
     poison = b"\xa5" * 16
     for name in ("rank-0", "rank-1"):
         src = args.reference / name / "r0-x.bf16"
-        if any(sha(src) != rank["fields"]["x.bf16"] for rank in report["cases"][name]):
+        if any(sha(src) != rank["fields"]["x.bf16"] or rank["rows"] != rows for rank in report["cases"][name]):
             raise ValueError("input disagrees with stock ranks")
         raw = src.read_bytes()
-        expected = dict(zip(("packed", "records"), scalar(raw)))
+        expected = dict(zip(("packed", "records"), scalar(raw, rows)))
         expected["counter"] = bytes(4)
         device.put("input", raw)
         for field, gold in expected.items():
             device.put(field, b"\xa5" * len(gold) + poison)
-        device.kernel("quant", (ROWS, 1), 256, "input", WIDTH, WIDTH, "packed", "records", "counter", 1)
+        device.kernel("quant", (rows, 1), 256, "input", WIDTH, WIDTH, "packed", "records", "counter", 1)
         out = args.output / name
         out.mkdir()
         fields = {}
