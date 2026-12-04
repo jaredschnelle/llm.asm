@@ -40,6 +40,16 @@ void Worker::moe(Layer& layer, int rows) {
     save(directory, p_.rank, offset, "ff-input.bf16", x_, count * H * sizeof(bf16), st_);
     save(directory, p_.rank, offset, "ff-input.f16", xh_, count * H * sizeof(half), st_);
     original(this, layer, rows);
+    if (std::getenv("QFN_CAPTURE_ROUTER")) {
+        if (!layer.router8.q || moe_pre_) {
+            std::fprintf(stderr, "unexpected layer-zero prefill router\n");
+            std::abort();
+        }
+        save(directory, p_.rank, offset, "router-logits.f32", rlog_, count * 528 * sizeof(float), st_);
+        save(directory, p_.rank, offset, "expert-ids.i32", gsel_, count * TOPK * sizeof(int), st_);
+        save(directory, p_.rank, offset, "expert-weights.f32", gw_, count * TOPK * sizeof(float), st_);
+        save(directory, p_.rank, offset, "shared-weight.f32", gsh_, count * sizeof(float), st_);
+    }
     save(directory, p_.rank, offset, "expert-partial.f32", part_, count * H * sizeof(float), st_);
     std::fprintf(stderr, "EXIT TRACE moe rank=%d offset=%d native=%d saved=%zu\n", p_.rank, offset, rows, count);
     offset += count;
