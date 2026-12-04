@@ -319,3 +319,27 @@ In the earlier post-UEFI attempt pair-vfio-duZA5I, Linux enumeration and
 upstream module load succeeded, then opening the first card failed with
 EIO, before a pair report existed. 8c4c required a host recovery reboot.
 The cause of that initial failure was not isolated.
+
+### Native owner mapping and the peer qualification gate
+
+The native guest has an RM client, allocation and control RPCs, a live
+8 KiB local framebuffer object and a BAR1 VA reservation. NVIDIA's R610
+CPU-side mapping entry point looks up the calling client's memory object.
+For local VRAM it requests a unicast mapping from the owning GPU's bus
+manager, records the returned range and uses that range for CPU access.
+The bus manager implements the dynamic mapping when its static range is
+unavailable. Integrating this path into the native guest requires a
+CPU-side implementation that owns the mapping's descriptor, address
+space, access rights and lifetime. The present guest has no such BAR1
+mapping implementation. The offset query can describe an existing
+client mapping. It cannot create one.
+[NVIDIA CPU map entry](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/rmapi/mapping_cpu.c#L1177-L1245)
+· [Local framebuffer map](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/rmapi/mapping_cpu.c#L445-L548)
+· [Dynamic mapping](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/gpu/bus/arch/maxwell/kern_bus_gm107.c#L3376-L3404)
+· [Offset lookup](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/gpu/mem_mgr/mem_mgr_ctrl.c#L310-L332).
+
+On the December 4 slot layout, sysfs places the four compute cards
+under separate root ports. NVML reported all NVLinks inactive.
+The pair test covers 8c4c and d09c. A native CPU mapping would provide
+an owner-side result only. A direct peer benchmark needs a supported
+pair mapping and a separately verified cross-GPU payload.
