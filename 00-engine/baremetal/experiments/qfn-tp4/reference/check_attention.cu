@@ -1,0 +1,109 @@
+// Compare the offline files against Chevron's actual SM86 quantizer and W16 repacker.
+#include "reference_io.cuh"
+#include <iomanip>
+#include <sstream>
+
+const char* buses[]={"0000:84:00.0","0000:81:00.0","0000:83:00.0","0000:82:00.0"};
+constexpr int hd=flash::HD, local_heads=flash::NQ/4, qkv_rows=(local_heads*2+2*flash::NKV)*hd;
+static_assert(qkv_rows==4096 && local_heads==6 && hd==256);
+
+const bf16* weight(const SafeTensors& st,const std::string& name,int n,int k) {
+    const auto& item=st.get(name);
+    require(item.dtype=="BF16" && item.shape==std::vector<long long>{n,k},"Checkpoint shape mismatch");
+    return reinterpret_cast<const bf16*>(item.data);
+}
+
+void compare(const void* stock,const char* candidate,size_t bytes,const fs::path& file) {
+    if(std::memcmp(stock,candidate,bytes)) {
+        const auto* a=static_cast<const unsigned char*>(stock);
+        size_t i=0;
+        while(i<bytes && a[i]==static_cast<unsigned char>(candidate[i])) ++i;
+        throw std::runtime_error(file.string()+" differs at buffer byte "+std::to_string(i));
+    }
+}
+
+void save_rows(const fs::path& file,const std::vector<float>& output) {
+    for(float value:output) require(std::isfinite(value),"Non-finite projection result");
+    std::ofstream out(file,std::ios::binary);
+    out.exceptions(std::ios::failbit|std::ios::badbit);
+    append(out,output);
+}
+
+void verify_w8(const fs::path& file,const std::vector<bf16>& matrix,int n,int k,
+               const bf16* input=nullptr,const fs::path& golden={}) {
+    Device<bf16> src(matrix.size()),scales(size_t(n)*(k/128));
+    Device<uint4> quant(matrix.size()/sizeof(uint4));
+    src.put(matrix);
+    quantize_w8(src.p,n,k,quant.p,scales.p,nullptr);
+    auto q=quant.get(quant.count); auto s=scales.get(scales.count);
+    auto packed=read<char>(file,matrix.size()+s.size()*sizeof(bf16));
+    compare(q.data(),packed.data(),matrix.size(),file);
+    compare(s.data(),packed.data()+matrix.size(),s.size()*sizeof(bf16),file);
+    if(input) {
+        Device<float> y(4*n);
+        gemv_w8(W8{quant.p,scales.p,n,k},input,k,y.p,n,4,nullptr);
+        save_rows(golden,y.get(y.count));
+    }
+}
+
+int main(int argc,char** argv) try {
+    require(argc==5,"Usage: check MODEL PACKED EMBEDDINGS NEW_GOLDEN");
+    const fs::path model=argv[1], packed=argv[2], golden=argv[4];
+    require(fs::create_directory(golden),"Golden directory must be new");
+    const auto embed=read<bf16>(argv[3],4*hidden);
+    const auto plans=flash::make_plan(4,{1,1,1,1});
+    size_t count=0,bytes=0;
+    for(int l=3;l<flash::LAYERS;l+=4) {
+        std::ostringstream number; number<<std::setw(2)<<std::setfill('0')<<l;
+        const std::string layer="L"+number.str(), pre="model.language_model.layers."+std::to_string(l)+".self_attn.";
+        SafeTensors st; st.open((model/("layer-"+number.str()+".safetensors")).string());
+        const auto* q=weight(st,pre+"q_proj.weight",2*flash::NQ*hd,hidden);
+        const auto* k=weight(st,pre+"k_proj.weight",flash::NKV*hd,hidden);
+        const auto* v=weight(st,pre+"v_proj.weight",flash::NKV*hd,hidden);
+        const auto* o=weight(st,pre+"o_proj.weight",hidden,flash::NQ*hd);
+        const int ix=(flash::IDX_NH+1)*flash::IDX_HD;
+        const auto* iq=weight(st,pre+"indexer.index_qk_proj.weight",ix,hidden);
+        for(const auto& p:plans) {
+            int device; ck(cudaDeviceGetByPCIBusId(&device,buses[p.rank])); ck(cudaSetDevice(device)); ck(cudaFree(nullptr));
+            Device<bf16> x(embed.size()); x.put(embed);
+            const std::string label=layer+"-r"+std::to_string(p.rank);
+            std::vector<bf16> matrix;
+            matrix.reserve(qkv_rows*hidden);
+            for(int part=0;part<2;++part) for(int h=p.q0;h<p.q1;++h) {
+                const auto* b=q+size_t(2*h+part)*hd*hidden;
+                matrix.insert(matrix.end(),b,b+hd*hidden);
+            }
+            for(const auto* src:{k,v}) matrix.insert(matrix.end(),src,src+flash::NKV*hd*hidden);
+            require(matrix.size()==size_t(qkv_rows)*hidden,"Nonstandard plan");
+            auto path=packed/(label+"-qkv.bin");
+            verify_w8(path,matrix,qkv_rows,hidden,l==3?x.p:nullptr,golden/(label+"-qkv.f32"));
+            bytes+=fs::file_size(path); ++count;
+            matrix.clear();
+            for(int row=0;row<hidden;++row) {
+                const auto* b=o+size_t(row)*flash::NQ*hd+p.q0*hd;
+                matrix.insert(matrix.end(),b,b+(p.q1-p.q0)*hd);
+            }
+            path=packed/(label+"-out.bin");
+            verify_w8(path,matrix,hidden,local_heads*hd);
+            bytes+=fs::file_size(path); ++count;
+            if(p.rank==0 || l==3) {
+                Device<bf16> source(size_t(ix)*hidden); source.put(std::vector<bf16>(iq,iq+source.count));
+                Device<uint4> fragment(source.count*sizeof(bf16)/sizeof(uint4));
+                repack_w16(source.p,ix,hidden,fragment.p,nullptr);
+                path=packed/(layer+"-index.bin");
+                auto ref=fragment.get(fragment.count); auto file=read<char>(path,source.count*sizeof(bf16));
+                compare(ref.data(),file.data(),file.size(),path);
+                if(p.rank==0) { bytes+=file.size(); ++count; }
+                if(l==3) {
+                    Device<float> y(4*ix);
+                    gemv_w16(W16{fragment.p,ix,hidden},x.p,hidden,y.p,ix,4,nullptr);
+                    save_rows(golden/(label+"-index.f32"),y.get(y.count));
+                }
+            }
+        }
+        std::cout<<"PASS "<<layer<<" all four rank-local QKV/gate and output matrices plus replicated indexer\n";
+    }
+    require(count==108,"Not all trunk matrices were checked");
+    std::cout<<"PASS "<<count<<" independent packed files, "<<bytes<<" bytes. "
+             <<"Layer 3 W8 QKV/gate and W16 indexer reference outputs saved for four embedding inputs per rank.\n";
+} catch(const std::exception& e) { std::cerr<<e.what()<<"\n"; return 1; }

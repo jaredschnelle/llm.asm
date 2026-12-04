@@ -1,0 +1,137 @@
+{
+  "efi_sha256": "d8df2f59c0b45920c8e315e5485c288f73cbfd93b90e2336bcd6197fb937d68e",
+  "inputs": {
+    "ck_constants.inc": {
+      "bytes": 63,
+      "sha256": "70a9f3b828e13c077b13bb0ba10096d8e5c3a0620f0393e65b3bda217955f722"
+    },
+    "dn_conv.sass": {
+      "bytes": 7040,
+      "sha256": "64c91aea4e6635d906f5a40ccf5abff5b3893a2c5fb20c3ba7ea51532f9a6374"
+    },
+    "dn_conv_fixture.bin": {
+      "bytes": 1228800,
+      "sha256": "71bf3449f8a6453245ddbc4173c40cc64a8fb738dfb2a77b9cde11f84b6037d7"
+    },
+    "ffn_gold.bin": {
+      "bytes": 204864,
+      "sha256": "4d108f79db01fa9d871d25cc78e3a39a82c9ded845f3cb6ed05bf0ec4889eecf"
+    },
+    "ffn_weights.bin": {
+      "bytes": 6894080,
+      "sha256": "5699af19c43434f038772b96f6a8cf67909d24391e4e74bf20c0300dddc09adc"
+    },
+    "four_reduce.sass": {
+      "bytes": 768,
+      "sha256": "c573a3efaf7735cc318883463c61dfcb25009c29da7e067a6683e268dc625eda"
+    },
+    "four_vectors.bin": {
+      "bytes": 819200,
+      "sha256": "a6faf1b34db0731474727cb49dea84bd2ed1e73fa6413184ad1faff63176c0ec"
+    },
+    "ga102_blobs.inc": {
+      "bytes": 466961,
+      "sha256": "5e4c3310554cb728230263e8444e9dd4a5442c955fc513cd6ddfdca61f436919"
+    },
+    "gate.sass": {
+      "bytes": 6528,
+      "sha256": "480a64351c2d018bb5c0c8a5d7d6d9120bbeeb83cdefa147934428fd4c2dcc12"
+    },
+    "hc_down.sass": {
+      "bytes": 10624,
+      "sha256": "b24b892c52f169c42148d2d69ce42d8f5faac47aabe8d68f22d5c3ffaa62a194"
+    },
+    "hc_mid.sass": {
+      "bytes": 13056,
+      "sha256": "771196a1bc1eac3b80e1ae3c826bef56fb2281d5d83bc5da8b8a8c68d8ca0cb3"
+    },
+    "hc_mix_gold.bin": {
+      "bytes": 41024,
+      "sha256": "8552ceecd3df53b23369ada57ba4a8a8cc76ed671745f6fa9c95266d14ade613"
+    },
+    "hc_proj_gold.bin": {
+      "bytes": 262144,
+      "sha256": "6dc4b6df7643760ea0c2c243358b23d8e7c364361d6a4d40eeb612f10a50e246"
+    },
+    "hc_test_ids.bin": {
+      "bytes": 16,
+      "sha256": "5d4e5ea5d1e77d78532bf717ea086a3204e21239eb019c6f5d4552d202754920"
+    },
+    "hc_up.sass": {
+      "bytes": 17920,
+      "sha256": "a7d34c19a75a798db90790ebd0a016f2736017a2cbc68ca6259dc2fdf07e2aa5"
+    },
+    "hc_weights.bin": {
+      "bytes": 6894080,
+      "sha256": "9f4eb37294d58b3511127c29cb05ab0a75cc1396a189d3b695ae03160bc3b60e"
+    },
+    "idx_global.sass": {
+      "bytes": 9600,
+      "sha256": "735abc40d958c29077d4bd311461ae2bced6476801bbc6cdce6b45faa82bce60"
+    },
+    "idx_local.sass": {
+      "bytes": 7552,
+      "sha256": "5a3f9ffa9261be5017b2c2456dc9ec16c753dd16062ddf86968fe0d0279e0406"
+    },
+    "manifest.inc": {
+      "bytes": 191,
+      "sha256": "1e703c69064572297887c9b116201ae043255437266e6b65abde580c5aeb6edf"
+    },
+    "norm.sass": {
+      "bytes": 1792,
+      "sha256": "0a1a5b2341413f0f4a45d56b0d1d28e7a1eb6255955dd111d0183d594fc74fec"
+    },
+    "out_fixture.bin": {
+      "bytes": 8483840,
+      "sha256": "b88837532d08271a8b24f15477d72ead0f8bfc3bbdc5f172f58010ea8d383747"
+    },
+    "pair_reduce.sass": {
+      "bytes": 512,
+      "sha256": "7817b964d19c3a01074ed34a6094f9fbf2b637f1814e57acf2cb192f84b8a08f"
+    },
+    "pair_vectors.bin": {
+      "bytes": 614400,
+      "sha256": "7b48cab6e9d99e6349ad11bc372e28a78913774bfeccccab3169e81e5234b3c3"
+    },
+    "qfn_w4.sass": {
+      "bytes": 9984,
+      "sha256": "5729b1848ed8558a698c6a05eb2c93765aacd96d92090488c465c048bb8768ab"
+    },
+    "qfn_w4_fixture.bin": {
+      "bytes": 21909504,
+      "sha256": "6e1edea714be8b889cd57b245d163fbd493e53927dc08bb39972887aa44003d4"
+    },
+    "qsa_index.bin": {
+      "bytes": 3287040,
+      "sha256": "ed7930795afbf049638a08a79a685db6dba93149d81910494f57a86b7a97115c"
+    },
+    "qsa_input_ranks.bin": {
+      "bytes": 42860544,
+      "sha256": "15a84c86d16b4e682c60fdd5e0b9766ca348344a6c9d66e5b6c7485881e0f456"
+    },
+    "qsa_w8.sass": {
+      "bytes": 8960,
+      "sha256": "f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67"
+    },
+    "rec.sass": {
+      "bytes": 6528,
+      "sha256": "f226c7db0dce537186e0c5ece11eb219ad25c386daab99e9a14422fa4102fbff"
+    },
+    "rec_fixture.bin": {
+      "bytes": 15321216,
+      "sha256": "f549d92b7add31ea325d0f287047ec6e90ce2a8d7113f74869bf450b371ba190"
+    },
+    "reduced.f32": {
+      "bytes": 71680,
+      "sha256": "37f388b5225734b0b1d226e2e65011db8bc67d4b57572b272530c7931ef9377e"
+    },
+    "selection.bin": {
+      "bytes": 164064,
+      "sha256": "6fde36ddadfab6fa28f37e1cf37975a13f40390faebc6678b7353ef50a243120"
+    },
+    "w4h.sass": {
+      "bytes": 10496,
+      "sha256": "ce14cbc1c6e27626c49be5597e1098eec1f4fcf56a9fa10f49a8400a6e2f58b6"
+    }
+  }
+}

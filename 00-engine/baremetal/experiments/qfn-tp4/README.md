@@ -1,0 +1,57 @@
+# Four-GPU Qwen Flash Next UEFI checkpoint
+
+This development image runs four opening prompt tokens through the first
+DeltaNet attention sublayer and its feed-forward input mixer on four physical
+RTX 3090s under QEMU/OVMF. It checks the live device values against a separate
+Chevron Linux run. It also checks deferred recurrent state at widths two and one.
+The end-to-end model loop, generated tokens, speculative decoding, and throughput
+measurements are pending.
+
+## Assemble the tested image
+
+Use Python 3.11 or newer and NASM on Linux. The `firmware` directory contains
+the changed assembly sources. The other includes come from `00-engine/baremetal`
+in this repository. Supply the generated input directory from the experiment.
+`inputs.json` identifies each kernel, generated include, packed tensor, and
+comparison fixture by length and SHA-256. Model and firmware payloads stay on
+the build machine.
+
+```sh
+python3 build.py /path/to/generated/build /path/to/new/BOOTX64.EFI
+bash ../../tests/pair_media.sh /path/to/gsp_ga10x.bin /path/to/new/BOOTX64.EFI /path/to/guest.iso
+```
+
+The EFI builder checks the complete artifact against the tested binary. The media
+script sizes the FAT image for the actual EFI and GSP files and uses mtools and xorriso.
+
+## Run the serial checks
+
+Use `check_guest.py` with the same read-only checkpoint VMDK and its extent files,
+the OVMF directory, and a fresh serial-log path. The hardware path expects the
+four chosen GPUs already bound to VFIO. The host supplies its own driver handoff
+and restoration. The test boots the guest twice and requests ACPI shutdown.
+
+```sh
+python3 check_guest.py --tcg --four --qfn --dn-conv --iso guest.iso \
+  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --log control.serial
+python3 check_guest.py --four --qfn --dn-conv --reverse-declarations --iso guest.iso \
+  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --log physical.serial \
+  --gpus 0000:84:00.0 0000:81:00.0 0000:83:00.0 0000:82:00.0
+```
+
+The four BDFs are the tested DHD topology. The first command checks image boot
+and the zero-device path. The second checks the four-rank data path.
+
+## Reference data and previous checkpoints
+
+`reference/` holds the packers and Linux/CUDA comparators for resident
+embeddings, DeltaNet, sparse attention, routing, and the feed-forward mixer.
+The CUDA comparators use the corresponding installed Chevron source, library,
+and SM86 kernels. `recipes/` preserves the assembly and image-generation steps
+used on DHD, including their historical staging paths.
+
+On two physical boots the guest matched all four ranks through the opening
+DeltaNet reduction, then matched 40,960 updated feed-forward residual values,
+16 gates, 10,240 BF16 activations, 10,240 FP16 activations, and 10,240 cleared
+accumulator words per rank and boot. The expert routing and local expert outputs
+in this checkpoint have Linux reference data. Their guest integration is pending.
