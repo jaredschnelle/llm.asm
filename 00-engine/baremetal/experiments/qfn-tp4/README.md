@@ -252,3 +252,19 @@ shards and token maps matched 712,519,680 stock bytes. Pass the packer's
 output directory to either media builder with `--packed`. All 47 streamed
 trunk packet hashes and the vocabulary disk extents reproduced the guest
 test media exactly.
+
+### Stock single-token decode references
+
+`reference/run_decode_reference.py` captures the four-token opening and two
+archived 1,094-token prompts using two Linux CLIs with drafting disabled.
+The eager configuration produced opening IDs 248046 and 198. Its two long
+continuations differed from the archived December stock server. Use
+`reference/compare_decode_archive.py` to locate the first divergent ID.
+
+`reference/replay_november_cli.py` loads the pinned November library,
+November logical rank order, expert kernel settings and copy-engine
+transport. It checks both 512-token continuations against the original
+responses preserved in the December pinned-server replay, including exact
+retokenization. This is the stock target for the November comparison.
+The later December stock0/stock3 server uses different output sequences.
+The guest still needs to carry its first emitted ID into ordinary decode.
