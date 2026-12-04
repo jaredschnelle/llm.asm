@@ -526,3 +526,10 @@ weights, and checks the live rank-local DeltaNet partials and the gathered
 input to sparse layer three. The compact boundary reference avoids another
 full set of per-kernel comparison tensors. Both complete November prompts
 passed on all four cards twice. Use `check_batch_mixer.py --stream-layer2`.
+
+To check the first sparse layer, capture the completed stock rank-local
+tensors with `trace_prompt_layers.py --sparse-launches --sparse-layer 3`.
+Use `verify_sparse_projections.py CAPTURE PACKET CONSTANTS FLASH_CUBIN`
+to reproduce QKV and index projections from each real input window, and
+the output projection from each rank's recorded combined attention rows.
+All three projections matched on both full prompts and every rank.

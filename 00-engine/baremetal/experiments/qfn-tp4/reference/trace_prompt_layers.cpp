@@ -179,6 +179,27 @@ void Worker::qsa(Layer& layer, int li, int pos, int m) {
         sparse_call = {li,position,p_.rank,"front"};
 #endif
     stock(this,layer,li,pos,m);
+    const char* sparse_directory = std::getenv("QFN_SPARSE_CAPTURE");
+    const char* sparse_layer = std::getenv("QFN_SPARSE_LAYER");
+    if (position >= 0 && sparse_directory && sparse_layer && li == std::atoi(sparse_layer)) {
+        if (qsa_split_ && qsa_deferred_) {
+            std::fprintf(stderr,"raw sparse observer requires a completed forward call\n");
+            std::abort();
+        }
+        const int heads = p_.q1-p_.q0;
+        auto save = [&](const char* field, const void* buffer, size_t width) {
+            const auto path = std::string(sparse_directory)+"/r"+std::to_string(p_.rank)+"-"+
+                              std::to_string(position)+"-"+field;
+            const auto hash = capture(buffer,size_t(m)*width,st_,path);
+            std::fprintf(stderr,"SPARSE FIELD %d %d %d %d %d %d %d %s %s\n",li,p_.rank,position,m,
+                         p_.q0,p_.q1,layer.qkv.n,field,hash.c_str());
+        };
+        save("x.bf16",x_,H*2);
+        save("qkv.f32",qsa_split_ && qsa_buf_ ? projB_ : proj_,layer.qkv.n*4);
+        save("index.f32",proj2_,(IDX_NH+1)*IDX_HD*4);
+        save("combined.bf16",ab_,heads*HD*2);
+        save("partial.f32",part_,H*4);
+    }
 #ifdef QFN_PLE_LAUNCHES
     if (sparse_call.layer >= 0 && qsa_split_ && qsa_deferred_) {
         sparse_pending[qsa_buf_] = sparse_call;

@@ -151,6 +151,7 @@ def run(a):
     ple_cases = {}
     owners = {}
     sparse_cases = {}
+    sparse_fields = {}
     launches = {}
     expected = {(li,rank,off) for li in range(48) for rank in range(4) for off in mixers}
     for name in ("rank-0","rank-1"):
@@ -159,9 +160,11 @@ def run(a):
         run_env = dict(env,LD_PRELOAD=str(so))
         if a.sparse_launches:
             run_env["QFN_SPARSE_LAUNCHES"] = "1"
-        if a.ple_exit_capture or a.attention_inputs or a.owner_layer is not None:
+        if a.ple_exit_capture or a.attention_inputs or a.owner_layer is not None or a.sparse_layer is not None:
             folder = a.out/name
             folder.mkdir()
+        if a.sparse_layer is not None:
+            run_env.update(QFN_SPARSE_CAPTURE=str(folder),QFN_SPARSE_LAYER=str(a.sparse_layer))
         if a.owner_layer is not None:
             run_env.update(QFN_OWNER_CAPTURE=str(folder),QFN_OWNER_LAYER=str(a.owner_layer))
             if a.owner_router:
@@ -205,6 +208,32 @@ def run(a):
                 layer[off] = dict(input_bf16=x)
             result.append(layer)
         cases[name] = result
+        if a.sparse_layer is not None:
+            captured = {}
+            for entry in re.findall(r"^SPARSE FIELD (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\S+) ([a-f0-9]{64})$",text,re.M):
+                li,rank,off,n,q0,q1,ld = map(int,entry[:7])
+                field,digest = entry[7:]
+                widths={"x.bf16":5120,"qkv.f32":ld*4,"index.f32":640*4,
+                        "combined.bf16":(q1-q0)*256*2,"partial.f32":10240}
+                if (li!=a.sparse_layer or rank not in range(4) or not 0<=q0<q1<=24 or ld<=0
+                        or off not in mixers or n!=mixers[off]["cases"][name]["rows"] or field not in widths):
+                    raise ValueError(f"unexpected sparse capture: {entry}")
+                path=folder/f"r{rank}-{off}-{field}"
+                if path.stat().st_size!=n*widths[field] or sha(path)!=digest:
+                    raise ValueError(path)
+                item=captured.setdefault((off,rank),dict(heads=[q0,q1],projection_width=ld,fields={}))
+                if item["heads"]!=[q0,q1] or item["projection_width"]!=ld or field in item["fields"]:
+                    raise ValueError(f"inconsistent sparse field {path}")
+                item["fields"][field]=digest
+            output={}
+            for off in mixers:
+                ranks=[captured[off,r] for r in range(4)]
+                if (sorted(h for r in ranks for h in range(*r["heads"]))!=list(range(24)) or
+                        any(len(r["fields"])!=5 or r["fields"]["x.bf16"]!=result[a.sparse_layer][off]["input_bf16"] for r in ranks)
+                        or len({r["fields"]["partial.f32"] for r in ranks})<2):
+                    raise ValueError(f"incomplete sparse output at {off}")
+                output[off]=ranks
+            sparse_fields[name]=output
         if a.sparse_launches:
             schedules = {}
             for line in text.splitlines():
@@ -265,6 +294,9 @@ def run(a):
     if sparse_cases:
         (a.out/"sparse-launches.json").write_text(json.dumps(dict(library_sha256=sha(library),
             cli_sha256=sha(a.cli),launch_sha256=sha(a.launch),cases=sparse_cases),indent=2)+"\n")
+    if sparse_fields:
+        (a.out/"sparse-fields.json").write_text(json.dumps(dict(layer=a.sparse_layer,library_sha256=sha(library),
+            cli_sha256=sha(a.cli),launch_sha256=sha(a.launch),cases=sparse_fields),indent=2)+"\n")
     if launches:
         (a.out/"ple-launches.json").write_text(json.dumps(dict(library_sha256=sha(library),windows=launches),indent=2)+"\n")
 
@@ -282,6 +314,7 @@ if __name__=="__main__":
                    help="check owner rows across this layer's expert block and the next attention input")
     p.add_argument("--owner-router",action="store_true",help="also record the owner-side quantized router input and logits")
     p.add_argument("--sparse-launches",action="store_true",help="record all sparse-attention forward and deferred kernels")
+    p.add_argument("--sparse-layer",type=int,choices=range(3,48,4),help="save sparse projections and completed rank outputs")
     args = p.parse_args()
     if args.owner_router and args.owner_layer is None:
         p.error("--owner-router requires --owner-layer")
