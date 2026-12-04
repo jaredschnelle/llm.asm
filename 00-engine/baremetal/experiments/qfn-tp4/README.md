@@ -648,3 +648,12 @@ attention inputs per rank, the 36 DeltaNet convolution histories and
 recurrent matrices, and the layer-one n-gram row and PLE history. The
 observed token transitions were 71093 to 12305 and 2 to 417. The manifest
 has SHA-256 `9e8c1e95171bb51985dfa1b4f38da59825321fb82c83803452e4fb1d57b234ae`.
+
+Both four-GPU UEFI boots passed the prefill-to-decode state check for the
+two 1,094-token prompts. For each rank the guest compared the live token
+embedding, n-gram input, PLE convolution history and all 36 DeltaNet
+states and convolution histories against the captured Chevron values.
+The distributed first greedy token was 71093 for prompt A and 2 for
+prompt B on each boot. Use the full-prompt state recipe and
+`check_full_prompt_state.py` to validate the 16 ordered handoff records.
+The complete second decode row and the 512-token streams remain open.
