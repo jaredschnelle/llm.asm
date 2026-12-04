@@ -22,7 +22,7 @@ def checked(path, size):
     return data
 
 
-def pack(trunk, run, mixers, cubin, dest):
+def pack(trunk, run, mixers, cubin, dest, packed=None):
     dest.mkdir()
     lines = (trunk / "trunk.vmdk").read_text().splitlines()
     extents = [line for line in lines if line.startswith("RW ")]
@@ -42,9 +42,15 @@ def pack(trunk, run, mixers, cubin, dest):
         for rank in range(4):
             def field(name, size):
                 return checked(run / "trace" / f"L48-r{rank}-head-{name}.bin", size)
-            q = field("q", ROWS * WIDTH)
-            scale = field("s", ROWS * WIDTH // 64)
-            maps.extend(field("map", ROWS * 4))
+            if packed is None:
+                q = field("q", ROWS * WIDTH)
+                scale = field("s", ROWS * WIDTH // 64)
+                maps.extend(field("map", ROWS * 4))
+            else:
+                weights = checked(packed / f"L48-r{rank}-head-w8.bin", ROWS * (WIDTH + WIDTH // 64))
+                q = weights[:ROWS * WIDTH]
+                scale = weights[ROWS * WIDTH:]
+                maps.extend(checked(packed / f"L48-r{rank}-head-map.bin", ROWS * 4))
             refs.extend(field("x", 4 * WIDTH * 2))
             refs.extend(field("logits", ROWS * 16))
             refs.extend(field("pairs", 32))
@@ -82,4 +88,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("trunk", "run", "mixers", "cubin", "dest"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--packed", type=Path, help="Use the offline checkpoint vocabulary and token maps")
     pack(**vars(parser.parse_args()))

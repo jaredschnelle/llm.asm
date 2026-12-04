@@ -227,5 +227,28 @@ target's compiler flags and link it with its other unchanged objects.
 DHD. `reference/check_sparse_boundary.py` checks both continuations,
 per-rank buffer sizes, retained history and the sparse selection.
 An initial capture with bulk prefill produced a different continuation
-from its control and was excluded. The guest still needs to reproduce
-the attention outputs on both sides of this boundary.
+from its control and was excluded.
+
+### Physical layer 3 sparse-history check
+
+Four passed-through 3090s reproduced the layer 3 projections, updated KV,
+block selection and final attention output on two UEFI boots at both 2,051
+and 2,052 visible tokens. Each rank matched all 2,560 FP32 output words at
+each position. This operator test imports the preceding logical KV history,
+index history and two stock layer inputs. The guest projects each input,
+adds its own new cache entry and computes attention. Replaying an entire
+long prompt in the guest is a separate token-parity test.
+
+`recipes/sparse-boundary/` contains the seven kernels, their Linux control,
+fixture builder, guest staging recipe and serial verifier. Run
+`check_boundary_serial.py` with the output-head and trunk verifiers and
+`--token 248046`. The physical transcript SHA-256 is
+`5bedb71b580dbf98621dc1dcd899361c0e872f09e4c1f17ddc8ff53db3783f0e`.
+
+`recipes/trunk/pack_router_head.py` reads the original checkpoint, the
+SM86 reciprocal table and the stock trunk and head comparison directories.
+Put `reference/` on `PYTHONPATH`. The 48 packed routers, four vocabulary
+shards and token maps matched 712,519,680 stock bytes. Pass the packer's
+output directory to either media builder with `--packed`. All 47 streamed
+trunk packet hashes and the vocabulary disk extents reproduced the guest
+test media exactly.

@@ -1,6 +1,54 @@
 {
-  "efi_sha256": "39ad4ef021afa5e688f3427f68be68cd019508d5ac2acf5a344e5c0b2295b466",
+  "efi_sha256": "4d0df7359909190ed1132800eab854ae96d61c46501eb6131ae8a47053496875",
   "inputs": {
+    "bs_attention.sass": {
+      "bytes": 31104,
+      "sha256": "1ce85ce6d5e57b35962f59225bba054459ffb6f3282f6629088f74b7e4390cd4"
+    },
+    "bs_combine.sass": {
+      "bytes": 1664,
+      "sha256": "cb2fd68c94e4fb5c492ebf4071b462c101db4fb7fce497dac6da1259b387190f"
+    },
+    "bs_expected.bin": {
+      "bytes": 5230624,
+      "sha256": "8a227f02143c426ba57c38d433a735cca89cd6348957c873fa07a18127748b49"
+    },
+    "bs_fields.inc": {
+      "bytes": 391,
+      "sha256": "331a8924d0e084a3a69cad6a1ab82dde657735509b2b6463904fdfcb826c6089"
+    },
+    "bs_index.sass": {
+      "bytes": 5248,
+      "sha256": "aba136e3520067ccc15217c02fa8458fdccd378318c2b7c4035dede2da5a0ef8"
+    },
+    "bs_inputs.bin": {
+      "bytes": 40960,
+      "sha256": "5cbd64e2e6b2d573c8df053c19a354893f03dce16bbf3bc820fc5ba3cc14e149"
+    },
+    "bs_launch.inc": {
+      "bytes": 406,
+      "sha256": "ffd592bf1fd8766587f27e32b13df7ae9996c61ec0ce6bfa4890254c8ef9fd2f"
+    },
+    "bs_merge_splits.sass": {
+      "bytes": 1920,
+      "sha256": "ececa3af1bef133264dc51966a5f51e55281bfe3a20bd9341c0bdc268ab2c052"
+    },
+    "bs_merge_warps.sass": {
+      "bytes": 1536,
+      "sha256": "e764c80705cb0231e56e89306876074bd14f17277415b6855c5c5d096966f2fc"
+    },
+    "bs_prep.sass": {
+      "bytes": 4224,
+      "sha256": "723565522d094b2086dc482629bbb44195fe37d8cf76e09f288e0b3b35cdf3f7"
+    },
+    "bs_score.sass": {
+      "bytes": 4608,
+      "sha256": "f6a80116647f2ffd60c4368d788d9f22a821b0f52f743cc8338248b8d0f2a36f"
+    },
+    "bs_seed.bin": {
+      "bytes": 2344192,
+      "sha256": "b8c1cb27fbc3712c2f500fb0ce60aea707280f9a1b906a0c53b508862459be6f"
+    },
     "ck_constants.inc": {
       "bytes": 63,
       "sha256": "70a9f3b828e13c077b13bb0ba10096d8e5c3a0620f0393e65b3bda217955f722"

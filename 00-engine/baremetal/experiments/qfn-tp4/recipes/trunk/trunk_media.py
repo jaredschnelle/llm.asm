@@ -74,7 +74,11 @@ def pack(a):
         for name,phase in (("attn_mix","attn"),("fm_mix","mlp")):
             key=f"{tag}-{phase}"
             add(name,checked(a.mixer/(key+".bin"),6894080,hyper[key]["sha256"]))
-        add("fm_router",field(0,"router-q",528*2560)+field(0,"router-s",528*2560//64))
+        if a.packed is None:
+            router = field(0,"router-q",528*2560) + field(0,"router-s",528*2560//64)
+        else:
+            router = checked(a.packed / f"{tag}-router.bin", 528 * (2560 + 2560 // 64))
+        add("fm_router",router)
         maps=bytearray()
         owners=[]
         refs=bytearray()
@@ -136,4 +140,5 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ("run","mixer","dn","qsa","norms","experts","dest"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("--packed", type=Path, help="Use the offline checkpoint router weights")
     pack(parser.parse_args())

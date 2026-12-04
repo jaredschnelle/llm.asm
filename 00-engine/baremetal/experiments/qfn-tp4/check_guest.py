@@ -172,6 +172,13 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
                     raise RuntimeError(f"Vocabulary head failed before {marker!r}")
         if guest.expect_exact([b"QFN HEAD PASS first output from four live input tokens", b"QFN HEAD FAILED", *failures]) != 0:
             raise RuntimeError("Missing output token")
+        for visible in (2051,2052):
+            for rank in range(4):
+                marker=f"QFN BOUNDARY rank={rank:016X} visible={visible:016X} PASS live projections, KV, selected blocks and attention output".encode()
+                if guest.expect_exact([marker,b"QFN BOUNDARY FAILED",*failures]) != 0:
+                    raise RuntimeError(f"Sparse history boundary failed before {marker!r}")
+        if guest.expect_exact([b"QFN BOUNDARY PASS dense 2051 and sparse 2052 with seeded history",*failures]) != 0:
+            raise RuntimeError("Missing sparse boundary result")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps
