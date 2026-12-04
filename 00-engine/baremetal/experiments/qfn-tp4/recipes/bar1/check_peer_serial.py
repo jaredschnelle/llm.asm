@@ -13,6 +13,7 @@ REPORTS = {
     b"QFN PEER static window disabled": "static mapping disabled",
 }
 OWNER = re.compile(rb"QFN PEER owner rank ([13]) PASS canary, both translations and unmapped guards")
+FB_TABLES = re.compile(rb"QFN PEER owner rank ([13]) PASS owner canary and framebuffer-backed tables")
 TARGET = re.compile(rb"QFN PEER static window target ([13])")
 EDGE = re.compile(rb"QFN PEER issuing rank=([0-9A-F]{16}) target=([0-9A-F]{16})")
 OP = re.compile(rb"QFN PEER operation=([0-9A-F]{16}) PASS 1024 words and both guards")
@@ -26,9 +27,12 @@ def check_boot(data, mode):
                                          b"FAILED transfer", b"BAR1 restore FAILED", b"private test window bound",
                                          b"owner mapping unavailable")):
         raise ValueError("failed test or unexpected change to the BAR binding")
-    if mode == "owner":
-        if OWNER.findall(body) != [b"3", b"1"] or OP.search(body):
+    if mode in ("owner", "tables"):
+        pattern = FB_TABLES if mode == "tables" else OWNER
+        if pattern.findall(body) != [b"3", b"1"] or OP.search(body):
             raise ValueError("expected both owner layout checks in order")
+        if mode == "tables":
+            return ["rank 3 framebuffer-backed tables verified", "rank 1 framebuffer-backed tables verified"]
         return ["rank 3 owner pages verified", "rank 1 owner pages verified"]
 
     if mode == "window":
@@ -74,7 +78,7 @@ def check(data, mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("owner", "window", "transfer"))
+    parser.add_argument("mode", choices=("owner", "tables", "window", "transfer"))
     parser.add_argument("serial", type=Path)
     args = parser.parse_args()
     for boot, results in enumerate(check(args.serial.read_bytes(), args.mode), 1):

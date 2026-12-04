@@ -3,6 +3,45 @@
 %define PEER_BAR_OFF 0x400000
 %define PEER_BIND_VREG 0xb80f40
 %define PEER_STATUS_VREG 0xb80f50
+%ifdef PEER_FB_TABLES
+%define PEER_TABLES_VA 0x3001000000
+
+; Allocate eight private framebuffer pages from this guest driver's rank
+; allocator. The local copy engine gets a VA for uploading table bytes.
+peer_alloc_fb_tables:
+    push rbx
+    mov rbx,[GPU_FIELD(m2_vram_cur)]
+    add rbx,4095
+    jc .bad
+    and rbx,-4096
+    mov rax,rbx
+    add rax,8*4096
+    jc .bad
+    cmp rax,[GPU_FIELD(m2_vram_limit)]
+    ja .bad
+    ; Reserve before mapping. If a map fails partway, this boot aborts the
+    ; diagnostic and the allocator cannot hand the same backing pages out.
+    mov [GPU_FIELD(m2_vram_cur)],rax
+    mov rdi,PEER_TABLES_VA
+    mov rsi,rbx
+    mov edx,8
+    xor ecx,ecx
+    xor r8d,r8d
+    call m2_map_pages_4k
+    test eax,eax
+    jz .bad
+    call m2_tlb_invalidate
+    mov rdx,[GPU_FIELD(gpu_bar0)]
+    test dword [rdx+0xb830b0],0x80000000
+    jnz .bad
+    mov rax,rbx
+    pop rbx
+    ret
+.bad:
+    xor eax,eax
+    pop rbx
+    ret
+%endif
 
 ; eax = requested BAR1 instance block. Verify the VREG alias and wait for the
 ; pending and outstanding flags to clear, as in kbusBar1InstBlkBind_TU102.
@@ -42,9 +81,19 @@ peer_export:
     gpu_addr rdi,peer_bar_ctx
     gpu_addr rax,peer_bar_tables
     mov [rdi],rax
+%ifdef PEER_FB_TABLES
+    call peer_alloc_fb_tables
+    test rax,rax
+    jz .done
+    gpu_addr rdi,peer_bar_ctx
+%endif
     mov [rdi+8],rax
     mov qword [rdi+16],8
+%ifdef PEER_FB_TABLES
+    mov qword [rdi+32],1            ; child tables reside in the owner's VRAM
+%else
     mov qword [rdi+32],2
+%endif
     mov qword [rdi+40],1
     call gmmu_init
     test eax,eax
@@ -63,6 +112,24 @@ peer_export:
     add r12d,4096
     cmp r12d,8192
     jb .page
+%ifdef PEER_FB_TABLES
+    ; The dynamic mapping will use child tables from the allocated arena.
+    ; Leave the live BAR1 root and binding untouched here.
+    cmp qword [GPU_FIELD(peer_bar_ctx+24)],5
+    jne .failed
+    mov rdi,PEER_TABLES_VA
+    gpu_addr rsi,peer_bar_tables
+    mov edx,5*4096
+    call red_upload
+    test eax,eax
+    jz .failed
+    mov rdi,PEER_TABLES_VA
+    gpu_addr rsi,peer_bar_tables
+    mov edx,5*4096
+    call dn_check_words
+    test eax,eax
+    jz .failed
+%else
     gpu_addr rdi,peer_bar_inst
     xor eax,eax
     mov ecx,4096/8
@@ -73,6 +140,7 @@ peer_export:
     mov [rdi+0x200],rax
     mov qword [rdi+0x208],PEER_BAR_OFF+8191
     sfence
+%endif
 %ifdef PEER_OWNER_LAYOUT
     ; Compare two independent VA spaces before installing any BAR binding.
     ; The compute engine already verified the contents through PEER_LOCAL.

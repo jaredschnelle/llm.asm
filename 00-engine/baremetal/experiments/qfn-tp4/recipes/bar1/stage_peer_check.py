@@ -24,6 +24,7 @@ p.add_argument("parent", type=Path)
 p.add_argument("copy_cubin", type=Path)
 mode = p.add_mutually_exclusive_group()
 mode.add_argument("--owner-layout", action="store_true", help="verify the two target pages without changing a BAR1 binding")
+mode.add_argument("--framebuffer-tables", action="store_true", help="build and verify the candidate BAR1 tables in each owner's allocated VRAM")
 mode.add_argument("--reported-window", action="store_true", help="query the existing static BAR1 mapping and check the owner's canary if offered")
 mode.add_argument("--reported-peer", action="store_true", help="require both SM transfer directions through verified reported windows")
 args = p.parse_args()
@@ -83,12 +84,14 @@ if args.reported_peer:
                 patterns.write(struct.pack("<1056I", *([guard] * 16 + words + [guard] * 16)))
 runner = (parent / "pair_3090.py").read_text()
 line = "    if ple and hardware:"
-if args.owner_layout:
+if args.owner_layout or args.framebuffer_tables:
+    result = ("PASS owner canary and framebuffer-backed tables" if args.framebuffer_tables else
+              "PASS canary, both translations and unmapped guards")
     runner = once(runner, line, '''        for target in (3, 1):
-            passed = f"QFN PEER owner rank {target} PASS canary, both translations and unmapped guards".encode()
+            passed = f"QFN PEER owner rank {target} EXPECTED_OWNER_RESULT".encode()
             if guest.expect_exact([passed, b"QFN PEER owner layout FAILED", b"QFN PEER diagnostic complete"]) != 0:
                 raise RuntimeError(f"BAR1 layout check failed before target {target}")
-''' + line)
+'''.replace("EXPECTED_OWNER_RESULT", result) + line)
 if args.reported_window or args.reported_peer:
     # Record the QEMU VFIO listener's mapping attempts and explicit skips.
     # These events alone cannot establish that a GPU can read the mapping.
@@ -135,8 +138,10 @@ efi = build/"BOOTX64_PEER_MAP.EFI"
 env = dict(os.environ, PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],
            LD_LIBRARY_PATH=str(root/"sysroot/usr/lib/x86_64-linux-gnu"))
 defines = ("GA10X_PAIR", "GA10X_FOUR", "GA10X_REDUCTION", "GA10X_QFN_W4", "QFN_DN_CONV", "FAST_DEV")
-if args.owner_layout:
+if args.owner_layout or args.framebuffer_tables:
     defines += ("PEER_OWNER_LAYOUT",)
+if args.framebuffer_tables:
+    defines += ("PEER_FB_TABLES",)
 if args.reported_window or args.reported_peer:
     defines += ("PEER_REPORTED_WINDOW",)
 if args.reported_peer:

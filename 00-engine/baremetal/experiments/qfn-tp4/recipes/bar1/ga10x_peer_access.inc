@@ -455,8 +455,13 @@ peer_report_disabled: db "QFN PEER static window disabled",13,10,0
 peer_report_fail: db "QFN PEER static window check FAILED",13,10,0
 %endif
 %ifdef PEER_OWNER_LAYOUT
+%ifdef PEER_FB_TABLES
+peer_layout_three: db "QFN PEER owner rank 3 PASS owner canary and framebuffer-backed tables",13,10,0
+peer_layout_one: db "QFN PEER owner rank 1 PASS owner canary and framebuffer-backed tables",13,10,0
+%else
 peer_layout_three: db "QFN PEER owner rank 3 PASS canary, both translations and unmapped guards",13,10,0
 peer_layout_one: db "QFN PEER owner rank 1 PASS canary, both translations and unmapped guards",13,10,0
+%endif
 peer_layout_fail: db "QFN PEER owner layout FAILED",13,10,0
 %endif
 peer_alias_result: db "QFN PEER owner BAR1 read=",0

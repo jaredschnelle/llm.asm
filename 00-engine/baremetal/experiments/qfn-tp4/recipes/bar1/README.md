@@ -147,3 +147,29 @@ the entire 4,224-byte allocation. Each prepared BAR1 translation resolved
 to the same framebuffer page as the live compute translation. The adjacent
 pages were unmapped. All five host GPUs returned at 225 W. Raw serial
 SHA-256 is `8270c2a2e56f0e7cf8477af253d275625dfbd2844df8364df58bf451cb65a418`.
+
+On both boots of `pair-vfio-CzKeX4` the two target subdevices returned a
+successful static BAR1 query with the enabled flag clear. The firmware
+returned its BAR1 page-directory base on each GPU. QEMU's VFIO listener
+attempted to map the complete 32 GiB BAR of each target. After all five
+GPUs were restored, the Linux RM returned enabled, start zero and size
+`0x5e9a00000` on the same two GPUs and host boot. No peer kernel was
+issued against an unavailable static window.
+
+With `--framebuffer-tables`, the guest takes the next eight aligned pages
+from each target's own VRAM allocator and builds the candidate two-page
+mapping using framebuffer-resident child tables. The copy engine uploads
+and verifies every byte of the five table pages in use. The software walker
+matches both data pages to the live compute mapping and checks the vacant
+guards. The live BAR1 page directory is unchanged at this point. Both GPUs
+passed on both real boots of `pair-vfio-GJgSip`. Run `check_peer_serial.py`
+with mode `tables` to verify the saved serial.
+
+For publication, the open NVIDIA RM falls back to its dynamic mapping
+allocator when a static mapping is unavailable. It allocates an aperture
+range for the requested memory descriptor. NVIDIA's default BAR1 table
+placement is framebuffer memory. [Dynamic aperture allocation](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/gpu/bus/arch/maxwell/kern_bus_gm107.c#L3035-L3048),
+[Allocation against the BAR VAS](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/gpu/bus/arch/maxwell/kern_bus_gm107.c#L3376-L3403),
+and [BAR1 table placement](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/gpu/mmu/kern_gmmu.c#L125-L132).
+
+Serial SHA-256 is `463b1298afecd0c0a2ad2d00ef977ff6fa145c78e071beceff987c4df4e54161`.
