@@ -1,3 +1,4 @@
+%define QFN_OPEN_SPARSE 1
 ; Two-card diagnostic. The VM assigns PCI functions in rank order. Both
 ; devices stay initialized. Host-staged traffic uses only guest-owned RAM.
 %define PAIR_BYTES 4096
@@ -464,3 +465,5 @@ pair_fail: db "PAIR FAILED",13,10,0
 
 %include "qfn_virtio_experts.inc"
 %include "drivers/nvidia_ga10x/ga10x_open_moe.inc"
+
+%include "drivers/nvidia_ga10x/ga10x_open_sparse.inc"

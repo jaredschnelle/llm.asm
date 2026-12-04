@@ -77,5 +77,22 @@ insert("    if (dh) k_dbg_hash<<<64, 256, 0, st_>>>(reinterpret_cast<const unsig
     opening_trace(p_.rank, li, m, "qsa-index", proj2_, size_t(m)*(IDX_NH+1)*IDX_HD*4, st_);
     opening_trace(p_.rank, li, m, "qsa-combined", ab_, size_t(m)*ql*HD*2, st_);
     opening_trace(p_.rank, li, m, "qsa-part", part_, size_t(m)*H*4, st_);
+    if (li == 3) {
+        for (int t=0; t<m; ++t) {
+            char label[32];
+            snprintf(label,sizeof(label),"qsa-q-row%d",t);
+            opening_trace(p_.rank,li,m,label,qbuf_+(size_t(t)*(NQ+4)+p_.q0)*HD,size_t(ql)*HD*4,st_);
+        }
+        opening_trace(p_.rank,li,m,"qsa-softmax-part",attn_x_,size_t(m)*NQ*(HD+2)*4,st_);
+        opening_trace(p_.rank,li,m,"qsa-index-query",gates_,size_t(m)*IDX_NH*IDX_HD*4,st_);
+        opening_trace(p_.rank,li,m,"qsa-index-tail",L.ik_tail,size_t(m)*IDX_HD*4,st_);
+        if (p_.own0 == 0) {
+            opening_trace(p_.rank,li,m,"qsa-k",L.kc,size_t(m)*NKV*HD,st_);
+            opening_trace(p_.rank,li,m,"qsa-v",L.vc,size_t(m)*NKV*HD,st_);
+            opening_trace(p_.rank,li,m,"qsa-ks",L.ks,size_t(m)*NKV*4,st_);
+            opening_trace(p_.rank,li,m,"qsa-vs",L.vs,size_t(m)*NKV*4,st_);
+            opening_trace(p_.rank,li,m,"qsa-index-pooled",L.ikb,IDX_HD*2,st_);
+        }
+    }
 ''')
 source.write_text(code)

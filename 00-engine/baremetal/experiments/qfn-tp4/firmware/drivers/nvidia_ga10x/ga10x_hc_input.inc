@@ -43,7 +43,7 @@
     mov r12d,%8
 %endmacro
 
-hc_decode_window:
+hc_decode_mixer:
     push rbx
     push r12
     hc_launch hc_down,hc_down_end,44,1024,21,10,128,0x484301
@@ -78,6 +78,17 @@ hc_decode_window:
     rec_ptr 0x1b8,HC_HH
     rec_ptr 0x1c0,HC_RINV
     call red_submit_prepared
+    test eax,eax
+    jz .done
+.done:
+    pop r12
+    pop rbx
+    ret
+
+hc_decode_window:
+    push rbx
+    push r12
+    call hc_decode_mixer
     test eax,eax
     jz .done
     hc_launch out_w4_code,out_w4_end,60,4096,QFN_N/16,1,HC_W4_THREADS,0x484304

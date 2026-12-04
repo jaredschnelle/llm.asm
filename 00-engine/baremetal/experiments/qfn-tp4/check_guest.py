@@ -143,12 +143,18 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
             mark = f"QFN L1 PLE rank={rank:016X} PASS live projections, gate, residual, pending and committed history".encode()
             if guest.expect_exact([mark,b"QFN L1 PLE FAILED",*failures]) != 0:
                 raise RuntimeError(f"PLE integration failed on rank {rank}")
-        for layer in (1, 2):
+        for layer in (1, 2, 3):
             guest.expect_exact(f"QFN OPEN layer={layer:016X}".encode())
-            for rank in range(4):
-                marker = f"QFN DN rank={rank:016X} PASS mixer, QKVZ, gates, convolution, recurrence, norm and output projection".encode()
-                if guest.expect_exact([marker,b"QFN DN FAILED",*failures]) != 0:
-                    raise RuntimeError(f"Opening DeltaNet failed on rank {rank}")
+            if layer == 3:
+                for rank in range(4):
+                    mark=f"QFN QSA rank={rank:016X} PASS live mixer, projections, KV, index, causal attention, output".encode()
+                    if guest.expect_exact([mark,b"QFN QSA FAILED",*failures]) != 0:
+                        raise RuntimeError(f"Opening sparse attention failed on rank {rank}")
+            else:
+                for rank in range(4):
+                    marker = f"QFN DN rank={rank:016X} PASS mixer, QKVZ, gates, convolution, recurrence, norm and output projection".encode()
+                    if guest.expect_exact([marker,b"QFN DN FAILED",*failures]) != 0:
+                        raise RuntimeError(f"Opening DeltaNet failed on rank {rank}")
             for rank in range(4):
                 marker = f"QFN MOE rank={rank:016X} PASS attention reduction, MLP mixer, disk experts and final residual".encode()
                 if guest.expect_exact([marker,b"QFN MOE FAILED",*failures]) != 0:

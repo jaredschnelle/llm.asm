@@ -35,7 +35,10 @@ def verify(data, deltanet=False, moe=False, layers=()):
                 if not section.startswith(f"{layer:016X}\r\n".encode()):
                     raise ValueError(f"unexpected layer order at layer {layer}")
                 offset = 0
-                for op, detail in (("DN","mixer, QKVZ, gates, convolution, recurrence, norm and output projection"),
+                attention = (("QSA","live mixer, projections, KV, index, causal attention, output")
+                             if (layer+1)%4==0 else
+                             ("DN","mixer, QKVZ, gates, convolution, recurrence, norm and output projection"))
+                for op, detail in (attention,
                                    ("MOE","attention reduction, MLP mixer, disk experts and final residual")):
                     for rank in range(4):
                         marker = f"QFN {op} rank={rank:016X} PASS {detail}".encode()

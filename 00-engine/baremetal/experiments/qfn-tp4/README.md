@@ -6,7 +6,8 @@ experts, and final residual update on four physical RTX 3090s under QEMU/OVMF.
 Layer 1 uses those live residuals and quantized rows from the stock checkpoint
 to compute its n-gram injection, DeltaNet attention, and routed/shared experts
 through the final residual update. Layer 2 uses the same DeltaNet and MoE
-driver with its own weights, expert placement and history.
+driver with its own weights, expert placement and history. Layer 3 runs
+sparse attention on that live residual and completes its own MoE update.
 It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
 The end-to-end model loop, generated tokens, speculative decoding, and throughput
@@ -125,5 +126,24 @@ all four GPUs on two consecutive boots. For layer 2, ranks 0–3 requested
 card matched stock layer 2 (SHA-256
 `febce5d56f3458ff96aad7beabcd6e5c9ec1bbdcfd36534a532c6204f7ac96b0`).
 The extended Linux trace includes all 12 sparse-attention output partials
-and reproduces their 12 wire sums on each rank. The first sparse-attention
-layer in the full UEFI opening is layer 3 and is pending.
+and reproduces their 12 wire sums on each rank.
+
+All four GPUs subsequently matched through layer 3 on two UEFI boots.
+The attention mixer and both projections consumed the live layer 2 exit.
+The guest checked queries after RoPE, index queries and tail, the pooled
+index key, and the first four FP8 key/value rows and scales on their
+owner. It exchanged query slices and per-rank softmax partials through
+guest RAM and ran the stock FP16 tensor-core arithmetic for the four
+causal rows, followed by the output projection and MoE. The final 40,960
+FP32 words on each rank matched the stock layer 3 digest
+`524ae5371db6a4999853dea5b5af077a4ac9ce3b1f29b50700dfcb5377700b7b`.
+The opening fits one 16-key tile. Longer KV histories and sparse block
+selection across the 2,051/2,052 boundary remain separate checks.
+
+`recipes/opening-layers/opening_sparse_kernels.py` takes a local Chevron
+source checkout, a checkpoint directory and an output directory. It
+generates the single-tile decode kernels, keeps each logical rank's six
+Q heads, and uses the stock 512-position ownership intervals. The CUDA
+control in `verify_sparse_opening.cu` takes the generated kernel directory
+and a four-row stock trace. It matched the combined BF16 outputs of all
+four logical ranks for all 12 sparse layers. UEFI has run layers 0–3.

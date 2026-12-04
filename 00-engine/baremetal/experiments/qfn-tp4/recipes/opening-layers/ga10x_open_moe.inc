@@ -148,8 +148,18 @@ opening_dn_layers:
     show32 fm_layer_label,[rbx]
     call nl
     mov rsi,[rbx+40]
+%ifdef QFN_OPEN_SPARSE
+    test rsi,rsi
+    jz .sparse
+%endif
     add rsi,rbx
     call od_layer
+%ifdef QFN_OPEN_SPARSE
+    jmp .mlp
+.sparse:
+    call qs_layer
+.mlp:
+%endif
     test eax,eax
     jz .done
     mov rdi,rbx
@@ -295,5 +305,5 @@ fm_mixer: incbin "build/fm_mixer.bin"
 fm_router: incbin "build/fm_router.bin"
 fm_maps: incbin "build/fm_maps.bin"
 fm_ref: incbin "build/fm_ref.bin"
-times -(($-fm_ref)!=open_rank_count*FM_RANK_BYTES) db 0
+times -(($-fm_ref)!=fm_rank_count*FM_RANK_BYTES) db 0
 %include "build/fm_desc.inc"
