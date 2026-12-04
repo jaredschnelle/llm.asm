@@ -590,5 +590,13 @@ actual inputs to layers 4 through 7 with their stock captures.
 The initial four-GPU physical run passed attention, combination and projection
 on all four ranks for all 1,094 rows of the first prompt. An absolute marker
 pointer corrupted the printed names of the later layer checks. The recipe
-uses boot-image-relative label offsets for those messages. The complete
-two-prompt double-boot gate and end-to-end throughput are separate milestones.
+uses boot-image-relative label offsets for those messages.
+
+The corrected image passed two UEFI boots in one four-card assignment.
+On each boot, all four cards matched the sparse attention, combined rows,
+output projection and inputs to layers 4, 5, 6 and 7 in all six windows.
+The two 1,094-token prompts each included a 70-token tail. The serial checker
+also validates the optional per-rank attention launch diagnostics when present.
+After shutdown, all five cards returned to Linux at 225 W with persistence
+enabled and the display manager active. This run measures correctness. Full
+48-layer throughput is still pending.

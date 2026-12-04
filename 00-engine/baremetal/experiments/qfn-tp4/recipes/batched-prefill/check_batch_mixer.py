@@ -115,7 +115,19 @@ def verify(data, quant=False, projection=False, deltanet=False, residual=False, 
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if two_chunks or full_prompts:
             results = temporal_markers(full_prompts,ple_gpu,layer1_dn,layer1_ffn,layer1_experts,stream,sparse,prepared,attention,through_layer)
-        if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
+        batch_lines = [line for line in lines if line.startswith(b"QFN BATCH ")]
+        launch_prefix = b"QFN BATCH TC2 launching rank="
+        expected_lines = results
+        if attention and any(line.startswith(launch_prefix) for line in batch_lines):
+            # The diagnostic firmware prints one launch before each rank's attention result.
+            # Require every such line in its exact position and preserve all result checks.
+            expected_lines = []
+            for result in results:
+                if result.startswith(b"QFN BATCH L3ATT prompt="):
+                    rank = result.split(b" rank=", 1)[1].split(b" ", 1)[0]
+                    expected_lines.append(launch_prefix + rank)
+                expected_lines.append(result)
+        if batch_lines != expected_lines:
             raise ValueError("unexpected prompt, rank or batch result")
         markers.extend([*results, command])
         if command == b"m0> shutdown":
