@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "d563e28a3d58667f9b9ea6126a05b01781d74c024f491d403d19a3a9d3de35dc",
+  "efi_sha256": "8481eb21e5a8a1e0070dd02d83812dcda4e891132bb33404e80172c36bacd71c",
   "inputs": {
     "ck_constants.inc": {
       "bytes": 63,
@@ -116,6 +116,22 @@
     "norm.sass": {
       "bytes": 1792,
       "sha256": "0a1a5b2341413f0f4a45d56b0d1d28e7a1eb6255955dd111d0183d594fc74fec"
+    },
+    "od_desc.inc": {
+      "bytes": 996,
+      "sha256": "5abaa82a3dc1a1743b4817903a107bcac7157799c90ffb77b1d78cf69f39dcce"
+    },
+    "od_mixer.bin": {
+      "bytes": 6894080,
+      "sha256": "9c9b0fbff692ac137f890484226d58c986abe35655acf48db9396da7661db661"
+    },
+    "od_oracles.bin": {
+      "bytes": 902912,
+      "sha256": "70d28f6e383211c661dcc23e2ce60d6c61d93442df76d44d79fd8b97af9ae038"
+    },
+    "od_weights.bin": {
+      "bytes": 738720,
+      "sha256": "d422faf5fa0db48b2df1b909a9dcc5aa0c9e9378f5ca2009b97903ad3c5a50dd"
     },
     "out_fixture.bin": {
       "bytes": 8483840,

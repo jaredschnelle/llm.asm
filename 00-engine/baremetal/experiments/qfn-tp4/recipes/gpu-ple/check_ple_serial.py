@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 
-def verify(data):
+def verify(data, deltanet=False):
     header = b"M0 EFI x64 / boot-device filesystem"
     boots = data.split(header)[1:]
     if len(boots) < 2:
@@ -17,6 +17,11 @@ def verify(data):
                       "pending and committed history").encode()
             if boot.count(marker) != 1:
                 raise ValueError(f"missing unique rank {rank} comparison")
+            if deltanet:
+                marker = (f"QFN L1 DN rank={rank:016X} PASS mixer, QKVZ, gates, convolution, "
+                          "recurrence, norm and output projection").encode()
+                if boot.count(marker) != 1 or b"QFN L1 DN FAILED" in boot:
+                    raise ValueError(f"missing clean layer 1 DeltaNet comparison on rank {rank}")
         if b"PAIR FAILED" in boot or b"QFN L1 PLE FAILED" in boot:
             raise ValueError("guest failure in the final two boots")
     if b"m0> reboot" not in boots[0] or b"ACPI S5 shutdown" not in boots[1]:
@@ -28,7 +33,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial",type=Path)
     parser.add_argument("destination",type=Path)
+    parser.add_argument("--deltanet", action="store_true")
     args = parser.parse_args()
-    result = verify(args.serial.read_bytes())
+    result = verify(args.serial.read_bytes(), args.deltanet)
     with args.destination.open("xb") as output:
         output.write(result)

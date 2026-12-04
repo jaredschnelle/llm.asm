@@ -105,6 +105,9 @@ entry:
     call qfn_load_embeddings
     call qfn_load_expert_groups
     call ple_prepare_rows
+    lea rdi,[od_desc]
+    mov esi,4
+    call od_load_matrices
     say hc_loaded
     lea rdi,[gop_guid]
     xor esi,esi

@@ -219,6 +219,9 @@ ga10x_pair_test:
     call ga10x_live_ple
     test eax,eax
     jz .fail
+    call od_layer1
+    test eax,eax
+    jz .fail
 %endif
 %endif
 %ifdef QFN_PLE
@@ -453,3 +456,5 @@ pair_fail: db "PAIR FAILED",13,10,0
 %include "qfn_opening_ple.inc"
 
 %include "drivers/nvidia_ga10x/ga10x_live_ple.inc"
+
+%include "drivers/nvidia_ga10x/ga10x_open_dn.inc"

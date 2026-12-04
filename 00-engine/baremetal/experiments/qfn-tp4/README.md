@@ -4,7 +4,8 @@ This development image runs four opening prompt tokens through the first
 DeltaNet attention sublayer, feed-forward input mixer, router, routed and shared
 experts, and final residual update on four physical RTX 3090s under QEMU/OVMF.
 Layer 1 uses those live residuals and quantized rows from the stock checkpoint
-to compute its learned n-gram injection.
+to compute its learned n-gram injection, attention input mixer and rank-local
+DeltaNet output projection.
 It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
 The end-to-end model loop, generated tokens, speculative decoding, and throughput
@@ -79,3 +80,20 @@ The nine committed history rows remained zero as required for this deferred
 four-token update. A separate stock Chevron run captured all 48 layer outputs
 for the same four tokens. Its first layer matched all 40,960 words of the
 layer 0 reference used in the guest. Later layer outputs are Linux references.
+
+The DeltaNet runner reads each rank's packed input and output projection matrices
+from the model disk by tensor key. The descriptor selects its mixer, local
+parameters, and persistent state buffer. For this opening window it initializes
+the layer's convolution and recurrent histories and uses sequence step one.
+The complete four-card check passed twice after aligning the output projection's
+packed FP16 input to the 128-byte boundary required by Chevron's `gemv_w4h`.
+Each rank matched nine buffers, including the recurrent output and all 10,240
+FP32 words in the partial attention output. Layer 1 reduction and MoE remain pending.
+
+`reference/trace_opening.py` adds intermediate readbacks to a private copy
+of the same stock Chevron sources. For the reference run, build Flash-Next
+with SM86 and grid-constant kernels, set `QFN_OPENING_TRACE` to a new empty
+directory, and use the same eager four-row GEMV settings as the stock run.
+`verify_opening_trace.py` compares all 48 full layer outputs against the
+unmodified CLI and compares the four post-PLE residuals against the separate
+Linux PLE reference. These diagnostic readbacks are excluded from timing.
