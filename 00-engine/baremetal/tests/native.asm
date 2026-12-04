@@ -46,9 +46,23 @@ _start:
     mov [rdi+56],rax
     lea rax,[identity_bar]
     mov [rdi+8],rax
+    mov dword [identity_bar],0xb72000a1
+    mov dword [identity_bar+0x100c80],0x08018001
+    mov dword [identity_bar+0x1183a4],24576
     call ga10x_pair_device_status
     test eax,eax
     jne .failed
+    ; The December 3 failure kept a valid chip ID while framebuffer reads failed.
+    mov dword [identity_bar+0x100c80],0xbadf1201
+    call ga10x_pair_device_status
+    cmp eax,4
+    jne .failed
+    mov dword [identity_bar+0x100c80],0x08018001
+    mov dword [identity_bar+0x1183a4],0xbadf5108
+    call ga10x_pair_device_status
+    cmp eax,4
+    jne .failed
+    mov dword [identity_bar+0x1183a4],24576
     mov dword [identity_bar],-1
     call ga10x_pair_device_status
     cmp eax,3
@@ -78,13 +92,13 @@ _start:
     syscall
 %include "tests/shared.inc"
 %include "drivers/nvidia_ga10x/ga10x_identity.inc"
-message: db 'PASS native NASM executable: real R610 ELF, wire XOR, Radix3, GMMU, GPU identity guard',10
+message: db 'PASS native NASM executable: real R610 ELF, wire XOR, Radix3, GMMU, PCI identity and framebuffer guards',10
 msg_len equ $-message
 section .data
 identity_pci: dd 0x220410de,7
-identity_bar: dd 0xb72000a1
 section .bss
 align 4096
 guest_workspace: resb 32*4096
 sections: resq 6
 identity_record: resb 64
+identity_bar: resb 0x1183a8

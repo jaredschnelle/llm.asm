@@ -199,8 +199,11 @@ m2_grctx_mem:   resb 24*1024*1024
 %ifdef GA10X_PAIR
 reserve_align 4096
 ga10x_state_end:
-ga10x_second: resb ga10x_state_end - ga10x_state_begin
+ga10x_second: resb (GA10X_RANKS-1) * (ga10x_state_end - ga10x_state_begin)
 pair_stage_page: resb 4096
+%ifdef GA10X_FOUR
+edge_results: resq EDGE_SMALL_SAMPLES
+%endif
 %endif
 ; --- UI & M3 Bare-Metal Qwen3-0.6B Q8_0 Inference State ---
 background:     resd 1
@@ -402,3 +405,9 @@ reserve_align 4096
 net_tcp_rx_bufs:    resb 32 * 24576
 reserve_align 4096
 net_tcp_tx_bufs:    resb 32 * 16384
+
+%ifdef QFN_PLE
+reserve_align 16
+ple_visited: resq 2
+ple_output: resb 512*2560*2
+%endif

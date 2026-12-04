@@ -1,0 +1,36 @@
+.version 7.1
+.target sm_86
+.address_size 64
+
+// Invoke with exactly width * 2560 threads, in 256-thread blocks.
+.visible .entry reduce_pair(.param .u64 rank0, .param .u64 rank1, .param .u64 residual)
+{
+    .reg .u32 block_id, lane, index;
+    .reg .u64 offset, p0, p1, r;
+    .reg .f32 a, b, sum, old, result;
+    .reg .b16 wire;
+
+    mov.u32 block_id, %ctaid.x;
+    mov.u32 lane, %tid.x;
+    mad.lo.u32 index, block_id, 256, lane;
+    mul.wide.u32 offset, index, 4;
+    ld.param.u64 p0, [rank0];
+    ld.param.u64 p1, [rank1];
+    ld.param.u64 r, [residual];
+    add.u64 p0, p0, offset;
+    add.u64 p1, p1, offset;
+    add.u64 r, r, offset;
+    ld.global.f32 a, [p0];
+    ld.global.f32 b, [p1];
+    ld.global.f32 old, [r];
+    cvt.rn.bf16.f32 wire, a;
+    cvt.f32.bf16 a, wire;
+    cvt.rn.bf16.f32 wire, b;
+    cvt.f32.bf16 b, wire;
+    add.rn.f32 sum, a, b;
+    cvt.rn.bf16.f32 wire, sum;
+    cvt.f32.bf16 sum, wire;
+    add.rn.f32 result, old, sum;
+    st.global.f32 [r], result;
+    ret;
+}

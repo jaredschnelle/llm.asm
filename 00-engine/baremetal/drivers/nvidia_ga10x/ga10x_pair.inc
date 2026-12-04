@@ -7,6 +7,13 @@
 %define PAIR_VRAM (M2_VA_SMOKE_VRAM + 0x4000)
 %define MSR_GS_BASE 0xc0000101
 
+; edi = discovery rank, already bounded by the PCI count. Return context in rdi.
+ga10x_rank_pointer:
+    imul eax,edi,ga10x_state_end-ga10x_state_begin
+    lea rdi,[ga10x_state_begin]
+    add rdi,rax
+    ret
+
 ; rdi = context base. Preserves rdi and the nonvolatile registers.
 ga10x_select:
     mov [active_ga10x_context],rdi
@@ -36,7 +43,12 @@ ga10x_pair_check_record:
     ret
 
 ga10x_pair_test:
-    cmp dword [ga102_count],2
+%ifdef QFN_PLE
+    call qfn_ple_test
+    test eax,eax
+    jz .skip_ple
+%endif
+    cmp dword [ga102_count],GA10X_RANKS
     jne .wrong_count
     mov ecx,MSR_GS_BASE
     rdmsr
@@ -65,11 +77,8 @@ ga10x_pair_test:
     jne .fail
     cmp qword [r12+8],0
     je .fail
-    lea rdi,[ga10x_state_begin]
-    test r14d,r14d
-    jz .activate
-    lea rdi,[ga10x_second]
-.activate:
+    mov edi,r14d
+    call ga10x_rank_pointer
     call ga10x_select
     mov [GPU_FIELD(gpu_pci_record)],r12
     mov rax,[r12+56]
@@ -85,8 +94,49 @@ ga10x_pair_test:
     add r12,64
     dec r13d
     jnz .scan
-    cmp r14d,2
+    cmp r14d,GA10X_RANKS
     jne .fail
+%ifdef GA10X_FOUR
+    ; The small bring-up payload encodes the ordered pair in every word.
+    xor ebx,ebx
+.edge:
+    mov edi,ebx
+    shr edi,2
+    mov eax,ebx
+    and eax,3
+    cmp edi,eax
+    je .advance_edge
+    call ga10x_rank_pointer
+    mov r12,rdi
+    mov edi,ebx
+    and edi,3
+    call ga10x_rank_pointer
+    mov r13,rdi
+    mov ebp,1
+    mov r14d,ebx
+    shl r14d,20
+    or r14d,0x59000000
+    call ga10x_staged_copy
+    test eax,eax
+    jz .fail
+    show32 four_edge,ebx
+    say four_edge_pass
+.advance_edge:
+    inc ebx
+    cmp ebx,16
+    jb .edge
+    xor r14d,r14d
+.caps:
+    mov edi,r14d
+    call ga10x_rank_pointer
+    call ga10x_select
+    call ga10x_pcie_peer_caps
+    test eax,eax
+    jz .fail
+    inc r14d
+    cmp r14d,GA10X_RANKS
+    jb .caps
+%else
     lea r12,[ga10x_state_begin]
     lea r13,[ga10x_second]
     xor ebp,ebp                       ; CPU copies between two private staging pages
@@ -131,7 +181,37 @@ ga10x_pair_test:
     call ga10x_pcie_peer_caps
     test eax,eax
     jz .fail
+%endif
+%ifdef GA10X_REDUCTION
+    call ga10x_pair_reduce
+    test eax,eax
+    jz .fail
+%endif
+%ifdef GA10X_FOUR
+    call ga10x_measure_edges
+    test eax,eax
+    jz .fail
+%endif
+%ifdef GA10X_QFN_W4
+    call ga10x_qfn_projection
+    test eax,eax
+    jz .fail
+%ifdef QFN_DN_CONV
+    call ga10x_dn_conv
+    test eax,eax
+    jz .fail
+%endif
+%endif
+%ifdef QFN_PLE
+    call qfn_ple_upload
+    test eax,eax
+    jz .fail
+%endif
     jmp .restore
+%ifdef QFN_PLE
+.skip_ple:
+    ret
+%endif
 .fail:
     say pair_fail
 .restore:
@@ -302,8 +382,39 @@ pair_caps_write: db " write=",0
 pair_caps_error: db "PAIR PCIe capability query failed",13,10,0
 pair_rank: db "PAIR rank=",0
 pair_bdf: db " guest BDF=",0
+%ifdef GA10X_FOUR
+four_edge: db "FOUR shared RAM edge=",0
+four_edge_pass: db " PASS 1024/1024 dwords",13,10,0
+%ifdef GA10X_QFN_W4
+%ifdef QFN_DN_CONV
+pair_count: db "QFN DNCONV requires exactly four GA102 devices, found ",0
+%else
+pair_count: db "QFN W4 requires exactly four GA102 devices, found ",0
+%endif
+%else
+pair_count: db "FOUR requires exactly four GA102 devices, found ",0
+%endif
+%else
 pair_count: db "PAIR requires exactly two GA102 devices, found ",0
+%endif
 pair_forward: db "PAIR staged 0->1 PASS 1024/1024 dwords",13,10,0
 pair_reverse: db "PAIR staged 1->0 PASS 1024/1024 dwords",13,10,0
 pair_pass: db "PAIR staged control PASS",13,10,0
 pair_fail: db "PAIR FAILED",13,10,0
+
+%ifdef GA10X_REDUCTION
+%include "drivers/nvidia_ga10x/ga10x_pair_reduce.inc"
+%endif
+%ifdef GA10X_FOUR
+%include "drivers/nvidia_ga10x/ga10x_four_timing.inc"
+%endif
+%ifdef GA10X_QFN_W4
+%include "drivers/nvidia_ga10x/ga10x_qfn_w4.inc"
+%ifdef QFN_DN_CONV
+%include "drivers/nvidia_ga10x/ga10x_dn_conv.inc"
+%endif
+%endif
+%ifdef QFN_PLE
+%include "qfn_ple.inc"
+%include "drivers/nvidia_ga10x/ple_upload.inc"
+%endif

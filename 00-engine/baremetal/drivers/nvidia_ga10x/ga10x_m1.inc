@@ -378,6 +378,13 @@ ga102_run_fwsec_frts:
 
     ; === M1a: Compute WPR2/FRTS layout & execute FWSEC-FRTS on GSP ===
     mov eax,[r14+NV_USABLE_FB_SIZE_IN_MB]
+%ifdef GA10X_PAIR
+    ; Validate the exact sample consumed by layout arithmetic as well as the earlier preflight.
+    mov ecx,[r14+0x100c80]
+    call ga10x_pair_valid_fb_mb
+    test eax,eax
+    jz .err_pair_fb
+%endif
     shl rax,20
     mov [GPU_FIELD(m1_usable_fb)],rax
     show64 k_m1_fb,rax
@@ -1096,6 +1103,11 @@ ga102_run_fwsec_frts:
     movzx eax,al
     jmp .done_ret
 
+%ifdef GA10X_PAIR
+.err_pair_fb:
+    say pair_invalid_fb
+    jmp .done
+%endif
 .err_wpr:   say k_m1_ewpr
             jmp .done
 .err_fuse:  say k_m1_efuse
@@ -1303,3 +1315,7 @@ m1_handle_load_exec_hs:
     pop rbp
     pop rbx
     ret
+
+%ifdef GA10X_PAIR
+pair_invalid_fb: db "M1 ERR: invalid 3090 framebuffer geometry",13,10,0
+%endif

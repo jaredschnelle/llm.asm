@@ -1,5 +1,6 @@
 """Repeat the two-card correctness checks or the no-device control under OVMF."""
 import argparse
+import math
 from pathlib import Path
 import re
 import shutil
@@ -25,27 +26,96 @@ def read_peer_caps(guest, slot):
     return result
 
 
-def check_boot(guest, hardware):
+def read_timing(guest):
+    def line(pattern):
+        if guest.expect([pattern, b"PAIR FAILED", b"m0> "]) != 0:
+            raise RuntimeError("Incomplete four-card timing run")
+        return guest.match.groups()
+
+    cycles, ticks = (int(x, 16) for x in line(
+        rb"FOUR calibration cycles=([0-9A-F]{16}) pm_ticks=([0-9A-F]{16})\r?\n"))
+    if cycles == 0 or ticks < 178978:
+        raise RuntimeError("Invalid ACPI timer calibration")
+    hz = cycles * 3579545 / ticks
+    for src in range(4):
+        for dst in range(4):
+            if src == dst:
+                continue
+            edge = src * 4 + dst
+            for size, count in ((64, 101), (1 << 20, 5)):
+                prefix = f"FOUR timing edge={edge:016X} bytes={size:016X} cycles=".encode()
+                raw, = line(prefix + rb"((?: [0-9A-F]{16})+)\r?\n")
+                samples = sorted(int(x, 16) for x in raw.split())
+                if len(samples) != count or samples[0] == 0:
+                    raise RuntimeError(f"Invalid sample set for {src}->{dst}, {size} bytes")
+                median = samples[count // 2]
+                if size == 64:
+                    percentiles = [samples[math.ceil(p * count) - 1] * 1e6 / hz for p in (.50, .95, .99)]
+                    print(f"  {src}->{dst} 64 B p50/p95/p99 us: " + "/".join(f"{v:.2f}" for v in percentiles))
+                else:
+                    print(f"  {src}->{dst} 1 MiB median: {hz / median:.1f} MiB/s")
+            line(f"FOUR bulk edge={edge:016X} PASS 262144/262144 dwords".encode())
+
+
+def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, dn_conv=False):
     guest.expect_exact(b"M0 EFI x64 / boot-device filesystem")
     guest.expect_exact(b"verified CRC32=000000000DEF2D78")
     guest.expect_exact(b"ExitBootServices OK")
     failures = [b"PAIR FAILED", b"M2 ERR", b"M2 SASS MISMATCH", b"m0> "]
+    if ple:
+        if guest.expect_exact([b"QFN PLE PASS 512 positions, 8192 rows, 128 shards, 1310720/1310720 BF16 words",
+                               b"QFN PLE FAILED", b"QFN PLE requires", *failures]) != 0:
+            raise RuntimeError("Host-RAM PLE output failed before the device test")
     if hardware:
         markers = []
-        for rank, slot in enumerate((5, 6)):
+        for rank, slot in enumerate(range(5, 5 + ranks)):
             markers += [f"PAIR rank={rank:016X} guest BDF={slot << 3:016X}".encode(),
                         b"*** M2 PASS: 256/256"]
-        markers += [b"PAIR staged 0->1 PASS 1024/1024 dwords",
+        if ranks == 4:
+            markers += [f"FOUR shared RAM edge={src * 4 + dst:016X} PASS 1024/1024 dwords".encode()
+                        for src in range(4) for dst in range(4) if src != dst]
+        else:
+            markers += [b"PAIR staged 0->1 PASS 1024/1024 dwords",
                     b"PAIR staged 1->0 PASS 1024/1024 dwords", b"PAIR staged control PASS",
                     b"PAIR shared RAM DMA 0->1 PASS 1024/1024 dwords",
                     b"PAIR shared RAM DMA 1->0 PASS 1024/1024 dwords"]
     else:
-        markers = [b"PAIR requires exactly two GA102 devices, found 0000000000000000"]
+        count_marker = b"FOUR requires exactly four" if ranks == 4 else b"PAIR requires exactly two"
+        if qfn:
+            count_marker = b"QFN W4 requires exactly four"
+        if dn_conv:
+            count_marker = b"QFN DNCONV requires exactly four"
+        markers = [count_marker + b" GA102 devices, found 0000000000000000"]
     for marker in markers:
         if guest.expect_exact([marker, *failures]) != 0:
             raise RuntimeError(f"Guest failed before {marker!r}")
-    caps = tuple(read_peer_caps(guest, slot) for slot in (5, 6)) if hardware else ()
-    guest.expect_exact(b"m0> ")
+    caps = tuple(read_peer_caps(guest, slot) for slot in range(5, 5 + ranks)) if hardware else ()
+    if reduction and hardware:
+        for width in range(1, 5):
+            for rank in range(ranks):
+                marker = (f"REDUCE width={width:016X} rank={rank:016X} "
+                          "PASS 20480/20480 dwords").encode()
+                if guest.expect_exact([marker, b"REDUCE FAILED", *failures]) != 0:
+                    raise RuntimeError(f"Reduction failed before width {width}, rank {rank}")
+    if hardware and ranks == 4:
+        read_timing(guest)
+    if qfn and hardware:
+        for rank in range(4):
+            marker = f"QFN W4 rank={rank:016X} PASS 16384/16384 FP32 words".encode()
+            if guest.expect_exact([marker, b"QFN W4 FAILED", *failures]) != 0:
+                raise RuntimeError(f"Layer 0 input projection failed before rank {rank}")
+    if dn_conv and hardware:
+        for rank in range(4):
+            marker = f"QFN DNCONV rank={rank:016X} PASS 71680/71680 FP32 output and state words".encode()
+            if guest.expect_exact([marker,b"QFN DNCONV FAILED",*failures]) != 0:
+                raise RuntimeError(f"Layer 0 convolution output or history failed before rank {rank}")
+    if ple and hardware:
+        for rank in range(4):
+            marker = f"QFN PLE GPU rank={rank:016X} PASS 1310720/1310720 BF16 words".encode()
+            if guest.expect_exact([marker, b"QFN PLE GPU FAILED", *failures]) != 0:
+                raise RuntimeError(f"PLE GPU input mismatch on rank {rank}")
+    if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
+        raise RuntimeError("Guest failed before reaching the shell")
     return caps
 
 
@@ -54,15 +124,28 @@ def main():
     parser.add_argument("--iso", type=Path, required=True)
     parser.add_argument("--ovmf", type=Path, required=True)
     parser.add_argument("--log", type=Path, required=True)
-    parser.add_argument("--gpus", nargs=2, metavar=("RANK0", "RANK1"))
+    parser.add_argument("--gpus", nargs="+", metavar="BDF")
+    parser.add_argument("--four", action="store_true", help="require the four-rank guest, all edges, reduction and timings")
+    parser.add_argument("--ple-table", type=Path, help="verified full checkpoint in a 64 GiB RAM-backed file")
+    parser.add_argument("--dn-conv", action="store_true", help="check deferred layer 0 convolution and history")
+    parser.add_argument("--qfn", action="store_true", help="require the stock layer 0 projection fixture")
     parser.add_argument("--tcg", action="store_true", help="use software emulation for the no-GPU control")
+    parser.add_argument("--reduction", action="store_true",
+                        help="require all eight width/rank comparisons on each physical boot")
     args = parser.parse_args()
+    if args.dn_conv and (not args.qfn or args.ple_table):
+        parser.error("--dn-conv requires --four --qfn and its dedicated diagnostic image")
+    if args.ple_table and (not args.qfn or args.ple_table.stat().st_size != 64 << 30):
+        parser.error("--ple-table needs a 64 GiB table and --four --qfn")
+    if args.qfn and not args.four:
+        parser.error("--qfn requires --four")
     if args.tcg and args.gpus:
         parser.error("the physical test requires KVM")
     devices = []
+    ranks = 4 if args.four else 2
     if args.gpus:
-        if len(set(args.gpus)) != 2:
-            parser.error("the pair must contain distinct devices")
+        if len(args.gpus) != ranks or len(set(args.gpus)) != ranks:
+            parser.error(f"expected {ranks} distinct GPUs in rank order")
         for slot, bdf in enumerate(args.gpus, start=5):
             if not re.fullmatch(r"[a-f0-9]{4}:[a-f0-9]{2}:[01][a-f0-9]\.[0-7]", bdf):
                 parser.error(f"invalid PCI address {bdf}")
@@ -71,24 +154,31 @@ def main():
                 parser.error(f"{bdf} must be bound to vfio-pci")
             if [(dev / f).read_text().strip() for f in ("vendor", "device")] != ["0x10de", "0x2204"]:
                 parser.error(f"{bdf} must be an RTX 3090")
-            devices += ["-device", f"vfio-pci,host={bdf},bus=pcie.0,addr={slot}"]
+            # OVMF uses emulated VGA. The GA102 probe reads the board's VBIOS
+            # via BAR0 after checking both cards; it needs no PCI expansion ROM.
+            devices += ["-device", f"vfio-pci,host={bdf},bus=pcie.0,addr={slot},rombar=0"]
     with tempfile.TemporaryDirectory() as tmp, args.log.open("xb", buffering=0) as log:
         variables = Path(tmp) / "vars.fd"
         shutil.copyfile(args.ovmf / "OVMF_VARS_4M.fd", variables)
         accel, cpu = ("tcg", "max") if args.tcg else ("kvm", "host")
+        mmio_gib = 256 if args.four else 128
+        if args.ple_table:
+            mmio_gib = 512
+            devices += ["-object", f"memory-backend-file,id=pleram,size=64G,mem-path={args.ple_table},share=on,readonly=on,rom=on,dump=off",
+                        "-device", "ivshmem-plain,memdev=pleram,bus=pcie.0,addr=12"]
         cmd = ["qemu-system-x86_64", "-machine", f"q35,accel={accel}", "-cpu", cpu,
                "-smp", "1", "-m", "4G", "-vga", "std", "-display", "none", "-nic", "none",
                "-serial", "stdio", "-monitor", "none", "-boot", "order=d",
-               "-global", "q35-pcihost.pci-hole64-size=128G",
-               "-fw_cfg", "name=opt/ovmf/X-PciMmio64Mb,string=131072",
+               "-global", f"q35-pcihost.pci-hole64-size={mmio_gib}G",
+               "-fw_cfg", f"name=opt/ovmf/X-PciMmio64Mb,string={mmio_gib * 1024}",
                "-drive", f"if=pflash,format=raw,readonly=on,file={args.ovmf}/OVMF_CODE_4M.fd",
                "-drive", f"if=pflash,format=raw,file={variables}", "-cdrom", str(args.iso), *devices]
         guest = PopenSpawn(cmd, timeout=120)
         guest.logfile_read = log
         try:
-            caps = check_boot(guest, bool(devices))
+            caps = check_boot(guest, bool(args.gpus), args.reduction or args.four, ranks, args.qfn, bool(args.ple_table), args.dn_conv)
             guest.send(b"reboot\r")
-            if check_boot(guest, bool(devices)) != caps:
+            if check_boot(guest, bool(args.gpus), args.reduction or args.four, ranks, args.qfn, bool(args.ple_table), args.dn_conv) != caps:
                 raise RuntimeError("PCIe P2P capability changed across guest reboot")
             guest.send(b"shutdown\r")
             guest.expect_exact(b"ACPI S5 shutdown")
@@ -99,8 +189,19 @@ def main():
             if guest.proc.poll() is None:
                 guest.proc.kill()
                 guest.proc.wait(timeout=10)
-    if devices:
-        print("PASS two boots: both GPUs, private and shared RAM staging in both directions")
+    if args.ple_table:
+        print("PASS full host-RAM PLE on both boots: all 128 shards and 512 token positions")
+    if args.gpus:
+        if args.four:
+            print("PASS two boots: four GPUs, 12 directed shared-RAM edges, four-rank Chevron reduction and timing")
+        else:
+            print("PASS two boots: both GPUs, private and shared RAM staging in both directions")
+        if args.dn_conv:
+            print("PASS layer 0 convolution: outputs, committed history and pending rows on all four ranks, two boots")
+        if args.qfn:
+            print("PASS QFN layer 0 on two boots: 4 embeddings x 4096 outputs x 4 ranks, zero differing FP32 words")
+        if args.reduction:
+            print("PASS Chevron reduction: widths 1-4, both ranks, 20480 dwords per rank/width on both boots")
         for rank, (read, write) in enumerate(caps):
             print(f"R610 rank {rank} {args.gpus[rank]}: read={PCIE_STATUS[read]}, write={PCIE_STATUS[write]}")
     else:

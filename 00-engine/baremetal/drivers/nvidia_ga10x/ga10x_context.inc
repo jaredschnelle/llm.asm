@@ -3,6 +3,11 @@
 ; the active context for scalar accesses. Materialize a linear (DMA-capable)
 ; pointer explicitly when passing buffers to the firmware or copy engine.
 %ifdef GA10X_PAIR
+%ifdef GA10X_FOUR
+%define GA10X_RANKS 4
+%else
+%define GA10X_RANKS 2
+%endif
 %define GPU_FIELD(x) gs:abs (x - ga10x_state_begin)
 %macro gpu_addr 2
     mov %1,[rel active_ga10x_context]

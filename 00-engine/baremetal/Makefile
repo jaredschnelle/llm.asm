@@ -37,6 +37,64 @@ build/BOOTX64_PAIR.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/
 pair-media: build/BOOTX64_PAIR.EFI
 	bash tests/pair_media.sh "$(FIRMWARE)"
 
+.PHONY: pair-reduction-media
+PTXAS ?= ptxas
+CHEVRON_VECTORS ?= build/chevron-reduction-reference.zip
+
+build/pair_reduce.cubin: $(DRV_DIR)/pair_reduce.ptx | build
+	$(PTXAS) -arch=sm_86 --maxrregcount=32 -v $< -o $@
+
+build/pair_reduce.sass: build/pair_reduce.cubin
+	objcopy -I elf64-little -O binary --only-section=.text.reduce_pair $< $@
+	test -s $@
+
+build/pair_vectors.bin: tests/pack_pair_vectors.py $(CHEVRON_VECTORS) | build
+	python3 $< "$(CHEVRON_VECTORS)" $@
+
+build/BOOTX64_REDUCTION.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc build/pair_reduce.sass build/pair_vectors.bin
+	nasm -Wall -Werror $(NASMFLAGS) -DGA10X_PAIR -DGA10X_REDUCTION -DFAST_DEV -f bin $< -o $@
+
+pair-reduction-media: build/BOOTX64_REDUCTION.EFI
+	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-reduction.iso
+
+.PHONY: four-reduction-media
+build/four_vectors.bin: tests/pack_pair_vectors.py $(CHEVRON_VECTORS) | build
+	python3 $< "$(CHEVRON_VECTORS)" $@ 4
+
+build/four_reduce.cubin: $(DRV_DIR)/four_reduce.ptx | build
+	$(PTXAS) -arch=sm_86 --maxrregcount=32 -v $< -o $@
+
+build/four_reduce.sass: build/four_reduce.cubin
+	objcopy -I elf64-little -O binary --only-section=.text.reduce_four $< $@
+	test -s $@
+
+build/BOOTX64_FOUR.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc build/four_reduce.sass build/four_vectors.bin
+	nasm -Wall -Werror $(NASMFLAGS) -DGA10X_PAIR -DGA10X_FOUR -DGA10X_REDUCTION -DFAST_DEV -f bin $< -o $@
+
+four-reduction-media: build/BOOTX64_FOUR.EFI
+	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-four.iso
+
+.PHONY: qfn-w4-media
+build/BOOTX64_QFN_W4.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc build/four_reduce.sass build/four_vectors.bin build/qfn_w4.sass build/qfn_w4_fixture.bin
+	nasm -Wall -Werror $(NASMFLAGS) -DGA10X_PAIR -DGA10X_FOUR -DGA10X_REDUCTION -DGA10X_QFN_W4 -DFAST_DEV -f bin $< -o $@
+
+qfn-w4-media: build/BOOTX64_QFN_W4.EFI
+	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-qfn-w4.iso
+
+.PHONY: qfn-ple-media
+build/BOOTX64_QFN_PLE.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc build/four_reduce.sass build/four_vectors.bin build/qfn_w4.sass build/qfn_w4_fixture.bin build/ple_meta.inc build/ple_tokens.bin build/ple_expected.bin
+	nasm -Wall -Werror $(NASMFLAGS) -DGA10X_PAIR -DGA10X_FOUR -DGA10X_REDUCTION -DGA10X_QFN_W4 -DQFN_PLE -DFAST_DEV -f bin $< -o $@
+
+qfn-ple-media: build/BOOTX64_QFN_PLE.EFI
+	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-qfn-ple.iso
+
+.PHONY: qfn-dn-conv-media
+build/BOOTX64_QFN_DN_CONV.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc build/four_reduce.sass build/four_vectors.bin build/qfn_w4.sass build/qfn_w4_fixture.bin build/dn_conv.sass build/dn_conv_fixture.bin
+	nasm -Wall -Werror $(NASMFLAGS) -DGA10X_PAIR -DGA10X_FOUR -DGA10X_REDUCTION -DGA10X_QFN_W4 -DQFN_DN_CONV -DFAST_DEV -f bin $< -o $@
+
+qfn-dn-conv-media: build/BOOTX64_QFN_DN_CONV.EFI
+	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-dn-conv.iso
+
 qwen35/build/qwen35_bm.bin: qwen35/bm_qwen35_main.asm qwen35/bm_qwen35.ld
 	$(MAKE) -C qwen35 GPU_ISA=$(GPU_ISA)
 

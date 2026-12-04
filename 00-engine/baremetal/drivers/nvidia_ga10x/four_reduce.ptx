@@ -1,0 +1,48 @@
+.version 7.1
+.target sm_86
+.address_size 64
+
+// One thread per active residual element. Convert each rank to wire BF16,
+// accumulate in rank order in FP32, round the sum to BF16, then add residual.
+.visible .entry reduce_four(.param .u64 p0, .param .u64 p1, .param .u64 p2, .param .u64 p3, .param .u64 residual)
+{
+    .reg .u32 block_id, lane, index;
+    .reg .u64 offset, addr;
+    .reg .f32 value, sum;
+    .reg .b16 wire;
+    mov.u32 block_id, %ctaid.x;
+    mov.u32 lane, %tid.x;
+    mad.lo.u32 index, block_id, 256, lane;
+    mul.wide.u32 offset, index, 4;
+    ld.param.u64 addr, [p0];
+    add.u64 addr, addr, offset;
+    ld.global.f32 value, [addr];
+    cvt.rn.bf16.f32 wire, value;
+    cvt.f32.bf16 sum, wire;
+    ld.param.u64 addr, [p1];
+    add.u64 addr, addr, offset;
+    ld.global.f32 value, [addr];
+    cvt.rn.bf16.f32 wire, value;
+    cvt.f32.bf16 value, wire;
+    add.rn.f32 sum, sum, value;
+    ld.param.u64 addr, [p2];
+    add.u64 addr, addr, offset;
+    ld.global.f32 value, [addr];
+    cvt.rn.bf16.f32 wire, value;
+    cvt.f32.bf16 value, wire;
+    add.rn.f32 sum, sum, value;
+    ld.param.u64 addr, [p3];
+    add.u64 addr, addr, offset;
+    ld.global.f32 value, [addr];
+    cvt.rn.bf16.f32 wire, value;
+    cvt.f32.bf16 value, wire;
+    add.rn.f32 sum, sum, value;
+    cvt.rn.bf16.f32 wire, sum;
+    cvt.f32.bf16 sum, wire;
+    ld.param.u64 addr, [residual];
+    add.u64 addr, addr, offset;
+    ld.global.f32 value, [addr];
+    add.rn.f32 value, value, sum;
+    st.global.f32 [addr], value;
+    ret;
+}
