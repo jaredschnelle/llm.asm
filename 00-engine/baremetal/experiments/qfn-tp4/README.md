@@ -542,3 +542,12 @@ The four 225 W cards use guest rank order 84, 81, 83, 82. Each trial times the
 first prefill and three warm prefills with prefix caching disabled, then 511
 decode tokens following the first output. The JSON includes raw durations,
 output hashes, the selected prefill transfers and per-condition medians.
+
+Add `--sparse-internals` to the layer-three launch capture to record each
+rank's rotary-normalized Q/K/V rows and local softmax accumulators. Replay
+them with `reference/verify_sparse_attention.py CAPTURE PACKET CONSTANTS FLASH_CUBIN`.
+This uses four logical ranks in one Linux GPU context. Gathering the six query
+heads computed by each owner reproduced every prepared row, local attention
+partial and combined BF16 row on both 1,094-token prompts. This verifies the
+arithmetic when reusing owner-computed queries. Measure the exchange cost
+separately on the four physical cards.

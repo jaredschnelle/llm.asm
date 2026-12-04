@@ -127,6 +127,8 @@ def verify_ple(text, folder, exit_capture, name):
 
 
 def run(a):
+    if a.sparse_internals and (a.sparse_layer is None or not a.sparse_launches):
+        raise ValueError("sparse internals require a sparse layer and launch tracing")
     archive = json.loads((a.reference/"november-reference.json").read_text())
     library = a.runtime/"build/libqflash.so"
     mixers = {offset:json.loads((path/"opening.json").read_text()) for offset,path in
@@ -165,6 +167,8 @@ def run(a):
             folder.mkdir()
         if a.sparse_layer is not None:
             run_env.update(QFN_SPARSE_CAPTURE=str(folder),QFN_SPARSE_LAYER=str(a.sparse_layer))
+            if a.sparse_internals:
+                run_env["QFN_SPARSE_INTERNALS"] = "1"
         if a.owner_layer is not None:
             run_env.update(QFN_OWNER_CAPTURE=str(folder),QFN_OWNER_LAYER=str(a.owner_layer))
             if a.owner_router:
@@ -215,6 +219,8 @@ def run(a):
                 field,digest = entry[7:]
                 widths={"x.bf16":5120,"qkv.f32":ld*4,"index.f32":640*4,
                         "combined.bf16":(q1-q0)*256*2,"partial.f32":10240}
+                if a.sparse_internals:
+                    widths.update({"prepared.f32":28*256*4, "attention.f32":24*258*4})
                 if (li!=a.sparse_layer or rank not in range(4) or not 0<=q0<q1<=24 or ld<=0
                         or off not in mixers or n!=mixers[off]["cases"][name]["rows"] or field not in widths):
                     raise ValueError(f"unexpected sparse capture: {entry}")
@@ -229,7 +235,7 @@ def run(a):
             for off in mixers:
                 ranks=[captured[off,r] for r in range(4)]
                 if (sorted(h for r in ranks for h in range(*r["heads"]))!=list(range(24)) or
-                        any(len(r["fields"])!=5 or r["fields"]["x.bf16"]!=result[a.sparse_layer][off]["input_bf16"] for r in ranks)
+                        any(len(r["fields"])!=(7 if a.sparse_internals else 5) or r["fields"]["x.bf16"]!=result[a.sparse_layer][off]["input_bf16"] for r in ranks)
                         or len({r["fields"]["partial.f32"] for r in ranks})<2):
                     raise ValueError(f"incomplete sparse output at {off}")
                 output[off]=ranks
@@ -308,6 +314,7 @@ if __name__=="__main__":
     p.add_argument("--ple-exit-capture",type=lambda value:Path(value).resolve(),
                    help="also record the layer-one PLE and compare its entry residual to the layer-zero exit")
     p.add_argument("--ple-launches",action="store_true",help="record and cross-check the stock PLE CUDA launches")
+    p.add_argument("--sparse-internals",action="store_true",help="save prepared Q/K/V and rank-local attention outputs")
     p.add_argument("--attention-inputs",action="store_true",
                    help="save the checked BF16 attention inputs once for each layer and window")
     p.add_argument("--owner-layer",type=int,choices=range(1,47),

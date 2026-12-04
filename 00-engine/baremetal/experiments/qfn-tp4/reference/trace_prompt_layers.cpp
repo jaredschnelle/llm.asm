@@ -199,6 +199,11 @@ void Worker::qsa(Layer& layer, int li, int pos, int m) {
         save("index.f32",proj2_,(IDX_NH+1)*IDX_HD*4);
         save("combined.bf16",ab_,heads*HD*2);
         save("partial.f32",part_,H*4);
+        if (std::getenv("QFN_SPARSE_INTERNALS")) {
+            if (!qx_on_ || !layer.qx.q || p_.ngpu != 4) std::abort();
+            save("prepared.f32",qbuf_,(NQ+4)*HD*4);
+            save("attention.f32",qsa_split_ && qsa_buf_ ? attnB_ : attn_x_,NQ*(HD+2)*4);
+        }
     }
 #ifdef QFN_PLE_LAUNCHES
     if (sparse_call.layer >= 0 && qsa_split_ && qsa_deferred_) {
