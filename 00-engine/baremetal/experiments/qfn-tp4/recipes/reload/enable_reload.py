@@ -26,7 +26,8 @@ edit('''            caps = check_boot(guest, bool(args.gpus), args.reduction or 
                 except RuntimeError as exc:
                     compute_errors = ("Mixer or DeltaNet input projection differs", "Live opening mixer",
                                       "Layer 0 convolution", "Recurrent matrix", "Gated norm",
-                                      "Collective output differs", "Feed-forward mixer failed")
+                                      "Collective output differs", "Feed-forward mixer failed",
+                                      "Expert router failed")
                     if not args.gpus or not str(exc).startswith(compute_errors):
                         raise
                     current=await_image(guest,args.log,Path(tmp)/"monitor.sock",current)

@@ -85,7 +85,7 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
         if qfn:
             count_marker = b"QFN W4 requires exactly four"
         if dn_conv:
-            count_marker = b"QFN FFN MIX requires exactly four"
+            count_marker = b"QFN ROUTE requires exactly four"
         markers = [count_marker + b" GA102 devices, found 0000000000000000"]
     for marker in markers:
         if guest.expect_exact([marker, *failures]) != 0:
@@ -125,6 +125,10 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
             mark = f"QFN FFN MIX rank={rank:016X} PASS residual, gates, BF16, FP16, cleared accumulator".encode()
             if guest.expect_exact([mark, b"QFN FFN MIX FAILED", *failures]) != 0:
                 raise RuntimeError(f"Feed-forward mixer failed on rank {rank}")
+        for rank in range(4):
+            mark=f"QFN ROUTE rank={rank:016X} PASS logits, expert IDs, weights and local group jobs".encode()
+            if guest.expect_exact([mark,b"QFN ROUTE FAILED",*failures]) != 0:
+                raise RuntimeError(f"Expert router failed on rank {rank}")
     if ple and hardware:
         for rank in range(4):
             marker = f"QFN PLE GPU rank={rank:016X} PASS 1310720/1310720 BF16 words".encode()

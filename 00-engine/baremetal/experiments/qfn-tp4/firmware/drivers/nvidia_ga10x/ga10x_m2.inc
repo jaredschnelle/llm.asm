@@ -1050,12 +1050,12 @@ ga102_run_m2:
     mov rdi,M2_VA_SMOKE_VRAM
     mov rsi,[GPU_FIELD(m2_vram_cur)]
     mov rax,rsi
-    add rax,16*1024*1024
+    add rax,384*1024*1024
     jc .err10
     cmp rax,[GPU_FIELD(m2_vram_limit)]
     ja .err10
     mov [GPU_FIELD(m2_vram_cur)],rax
-    mov edx,8                           ; 8 x 2 MiB pages
+    mov edx,192                         ; rank scratch and resident expert groups
     xor ecx,ecx                         ; aperture = 0 (VIDEO_MEMORY!)
     xor r8d,r8d                         ; vol = 0 (GPU L2 cacheable!)
     call m2_map_pages_2m

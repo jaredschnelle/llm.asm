@@ -206,6 +206,9 @@ ga10x_pair_test:
     call ffn_mixer
     test eax,eax
     jz .fail
+    call ga10x_expert_router
+    test eax,eax
+    jz .fail
 %endif
 %endif
 %ifdef QFN_PLE
@@ -393,7 +396,7 @@ four_edge: db "FOUR shared RAM edge=",0
 four_edge_pass: db " PASS 1024/1024 dwords",13,10,0
 %ifdef GA10X_QFN_W4
 %ifdef QFN_DN_CONV
-pair_count: db "QFN FFN MIX requires exactly four GA102 devices, found ",0
+pair_count: db "QFN ROUTE requires exactly four GA102 devices, found ",0
 %else
 pair_count: db "QFN W4 requires exactly four GA102 devices, found ",0
 %endif
@@ -430,3 +433,5 @@ pair_fail: db "PAIR FAILED",13,10,0
 %include "drivers/nvidia_ga10x/ga10x_hc_input.inc"
 
 %include "drivers/nvidia_ga10x/ga10x_idx_select.inc"
+
+%include "drivers/nvidia_ga10x/ga10x_expert_router.inc"

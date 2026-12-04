@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "d8df2f59c0b45920c8e315e5485c288f73cbfd93b90e2336bcd6197fb937d68e",
+  "efi_sha256": "69b893eab29c9c2039c32cb198cb0ef6535947851236514ea29d470709f4f7cc",
   "inputs": {
     "ck_constants.inc": {
       "bytes": 63,
@@ -12,6 +12,10 @@
     "dn_conv_fixture.bin": {
       "bytes": 1228800,
       "sha256": "71bf3449f8a6453245ddbc4173c40cc64a8fb738dfb2a77b9cde11f84b6037d7"
+    },
+    "expert_router.sass": {
+      "bytes": 46336,
+      "sha256": "316114fd7ce68e63086de89611e389b50b06d095fa7919f70cc13441aad3c512"
     },
     "ffn_gold.bin": {
       "bytes": 204864,
@@ -124,6 +128,18 @@
     "reduced.f32": {
       "bytes": 71680,
       "sha256": "37f388b5225734b0b1d226e2e65011db8bc67d4b57572b272530c7931ef9377e"
+    },
+    "router.bin": {
+      "bytes": 1372800,
+      "sha256": "39a0ffd75cc5ece13f08c2566ff5d5a3acdad8b636e2e6aa6f6d772cfffc6250"
+    },
+    "router_checks.bin": {
+      "bytes": 108208,
+      "sha256": "20c6db534dad4803825a2b3939850e6ebb9689fbdcb872e38ec098d644de7954"
+    },
+    "router_offsets.bin": {
+      "bytes": 16,
+      "sha256": "cf131c9936e33dae95ae1785ac62e7256ec51258a1f716d5b7c11724cb7e5a36"
     },
     "selection.bin": {
       "bytes": 164064,
