@@ -50,8 +50,10 @@ def temporal_markers(full_prompts=False,ple_gpu=False,layer1_dn=False,layer1_ffn
                             events.extend(marker("L3ATT",rank,"512 local sparse attention rows") for rank in range(4))
                             events.extend(marker("L3OUT",rank,"512 combined and projected sparse rows") for rank in range(4))
                         if through_layer is not None:
-                            for li in range(4,through_layer+2):
+                            for li in range(4,min(through_layer+2,48)):
                                 events.extend(marker(f"L{li}INPUT",rank,"512 gathered next-layer inputs") for rank in range(4))
+                            if through_layer == 47 and offset == 1024:
+                                events.append(f"QFN BATCH FIRST prompt={prompt:016X} PASS distributed greedy token".encode())
     events.append(b"QFN BATCH PASS all 1094 rows of both prompts on four ranks" if full_prompts else
                   b"QFN BATCH PASS first 1024 rows of both prompts on four ranks")
     return events
@@ -162,7 +164,7 @@ if __name__ == "__main__":
     parser.add_argument("--sparse-projections",action="store_true",help="require both native sparse input projections")
     parser.add_argument("--sparse-prepare",action="store_true",help="require live preparation and exchange of all query heads")
     parser.add_argument("--sparse-attention",action="store_true",help="require all local, combined and projected sparse rows")
-    parser.add_argument("--through-layer",type=int,choices=range(3,47),help="also require the inputs following each completed layer")
+    parser.add_argument("--through-layer",type=int,choices=range(3,48),help="require gathered inputs and, at layer 47, the first generated token of each full prompt")
     args = parser.parse_args()
     checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts, args.ple_inputs, args.ple_gpu, args.layer1_deltanet, args.layer1_ffn, args.layer1_experts,args.stream_layer2,args.sparse_projections,args.sparse_prepare,args.sparse_attention,args.through_layer)
     with args.destination.open("xb") as output:

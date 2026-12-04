@@ -345,7 +345,7 @@ def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention,
     if through_layer is not None:
         with (fixture/"bp_sparse_sectors.inc").open("a") as f:
             f.write(f"%define BP_THROUGH_LAYER {through_layer}\n%define BP_LAYER_INPUTS {sectors}\n")
-        layers = range(4,through_layer+2)
+        layers = range(4,min(through_layer+2,48))
         names = ["bsa_next_names: dd "+",".join(f"bsa_l{li}-bsa_next_names" for li in layers)]
         names.extend(f'bsa_l{li}: db "QFN BATCH L{li}INPUT prompt=",0' for li in layers)
         (fixture/"bp_layer_names.inc").write_text("\n".join(names)+"\n")

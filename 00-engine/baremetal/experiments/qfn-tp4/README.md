@@ -619,3 +619,14 @@ Linux recovered all five GPU UUIDs at their expected addresses, each at
 225 W with persistence enabled, and the display manager was active.
 The checked serial transcript for run `pair-vfio-waEj5d` has SHA-256
 `318147a22f26da1f373b82f3ecec4076f1767f1b14abec7f3fb20d4bf0190493`.
+
+With `--through-layer 47`, the four GPUs finish all 48 layers and apply the
+stock vocabulary head to the last live prompt row. For each of two 1,094-token
+prompts the offline checker found a first-token pass on both guest boots.
+The four ranks reported token ID 71093 for the first prompt and 2 for the
+second on both boots. The default evidence is a correctness trace with
+intermediate comparisons enabled. The 512-token decode comparison and
+throughput measurements remain pending. Run `pair-vfio-B6O0qw` ended with
+a clean guest shutdown and Linux restored all five GPUs. The checked serial
+transcript has SHA-256
+`b4816cc3f8db75b968d1c9a4b89c6c42276697d506831822b30be49b513a534c`.

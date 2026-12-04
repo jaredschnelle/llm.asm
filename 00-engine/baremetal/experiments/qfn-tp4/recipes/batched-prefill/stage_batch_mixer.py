@@ -62,8 +62,8 @@ through_layer = None
 if sys.argv[-2:-1] == ["--through-layer"]:
     through_layer = int(sys.argv.pop())
     sys.argv.pop()
-    if not 3 <= through_layer <= 46:
-        raise SystemExit("the gathered-input comparison ends at the input to layer 47")
+    if not 3 <= through_layer <= 47:
+        raise SystemExit("the trunk contains layers 0 through 47")
 sparse_attention = sys.argv[-1:] == ["--sparse-attention"]
 if sparse_attention:
     sys.argv.pop()
@@ -162,6 +162,15 @@ if experts is not None:
 overlay(src/"build",fw/"build",{"dc_constants.inc"} if full else set())
 files=here/"fixture"
 files.mkdir()
+if through_layer == 47:
+    archive = json.loads((prompts/"november-reference.json").read_text())
+    first_tokens = []
+    for case in ("rank-0", "rank-1"):
+        path = prompts/(case+"-output.i32")
+        if path.stat().st_size != 512*4 or digest(path) != archive["cases"][case]["output_sha256"]:
+            raise ValueError(f"unexpected stock output token stream for {case}")
+        first_tokens.append(struct.unpack_from("<i",path.read_bytes())[0])
+    (files/"bp_first_tokens.inc").write_text("dd "+",".join(map(str,first_tokens))+"\n")
 extract(cubin,files,{"down":"k_hcd_pf2","fx":"k_fx_to_f","mid":"k_hc_mid_pf","up":"k_hcu_pf2"},"bp_kernels.inc")
 if quant:
     quant_path, gemm = (Path(x).resolve(strict=True) for x in sys.argv[5:7])

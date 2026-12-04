@@ -299,6 +299,46 @@ bsa_follow_layers:
     call br_collect
     test eax,eax
     jz .failed
+%if BP_THROUGH_LAYER == 47
+    cmp dword [bl_layer],47
+    jne .load_next
+    cmp byte [bp_short],0
+    je .complete
+    ; The 70-row tail ends at prompt position 1093. The existing one-row
+    ; head consumes the live HC residual from its final row on each card.
+    xor ebp,ebp
+.head_row:
+    mov edi,ebp
+    call red_select
+    mov rdi,HC_R
+    mov rsi,BP_R+69*HC_ROW
+    mov edx,HC_ROW
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    inc ebp
+    cmp ebp,4
+    jb .head_row
+    mov eax,[seq_position]
+    push rax
+    mov eax,[bp_position]
+    add eax,69
+    mov [seq_position],eax
+    call ct_head
+    pop rcx
+    mov [seq_position],ecx
+    test eax,eax
+    jz .failed
+    mov ecx,[bp_prompt_no]
+    lea rdx,[bsa_first_ids]
+    mov eax,[seq_token]
+    cmp eax,[rdx+rcx*4]
+    jne .failed
+    show32 bsa_first_prompt,[bp_prompt_no]
+    say bsa_first_pass
+    jmp .complete
+.load_next:
+%endif
     inc dword [bl_layer]
     mov edi,[bl_layer]
     call tr_load
@@ -315,7 +355,11 @@ bsa_follow_layers:
     call bf_recast
     test eax,eax
     jz .failed
+%if BP_THROUGH_LAYER == 47
+    imul eax,r13d,44                 ; the last captured attention input is layer 47
+%else
     imul eax,r13d,BP_THROUGH_LAYER-2
+%endif
     add eax,[bl_layer]
     sub eax,4
     imul esi,eax,5120
@@ -382,6 +426,12 @@ bsa_follow_layers:
     ret
 
 %include "build/bp_layer_names.inc"
+%if BP_THROUGH_LAYER == 47
+bsa_first_ids:
+%include "build/bp_first_tokens.inc"
+bsa_first_prompt: db "QFN BATCH FIRST prompt=",0
+bsa_first_pass: db " PASS distributed greedy token",13,10,0
+%endif
 bsa_failed: db "QFN BATCH repeated layer failed layer=",0
 bp_result_text bsa_next_pass," gathered next-layer inputs"
 %endif
