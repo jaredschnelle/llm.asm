@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "2d91f871f81698ae1dcc084fc9971a20032240f7e6925e01fa83607778a17d5e",
+  "efi_sha256": "8cb00077d942625f0538ce5f53b0f1926c848e1afaf21ebe0e06caefe5858ae7",
   "inputs": {
     "ck_constants.inc": {
       "bytes": 63,
@@ -12,6 +12,18 @@
     "dn_conv_fixture.bin": {
       "bytes": 1228800,
       "sha256": "71bf3449f8a6453245ddbc4173c40cc64a8fb738dfb2a77b9cde11f84b6037d7"
+    },
+    "exit_residual.f32": {
+      "bytes": 163840,
+      "sha256": "3d1a4bd334b0813acca838d4b944e5c86907046803cc0bed870a83d4c83df505"
+    },
+    "exit_sum.f32": {
+      "bytes": 40960,
+      "sha256": "5cfcc1895d8e7388edb9ce048fe57a43854fbb54bc96dc776b0b45808f241e17"
+    },
+    "exit_write.sass": {
+      "bytes": 896,
+      "sha256": "ba548b3eb4337310c66ef5c8af186105c0613e573d9607cd358fba2d80160a01"
     },
     "expert_router.sass": {
       "bytes": 46336,

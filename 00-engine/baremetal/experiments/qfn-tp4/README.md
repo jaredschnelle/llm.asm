@@ -1,8 +1,9 @@
 # Four-GPU Qwen Flash Next UEFI checkpoint
 
 This development image runs four opening prompt tokens through the first
-DeltaNet attention sublayer, feed-forward input mixer, router, and routed and shared experts on four physical
-RTX 3090s under QEMU/OVMF. It checks the live device values against a separate
+DeltaNet attention sublayer, feed-forward input mixer, router, routed and shared
+experts, and final residual update on four physical RTX 3090s under QEMU/OVMF.
+It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
 The end-to-end model loop, generated tokens, speculative decoding, and throughput
 measurements are pending.
@@ -59,3 +60,9 @@ shared-expert gates, and the descriptors and row weights for 200 routed/shared
 group jobs across the four ranks on each boot. The stock gate/up and down kernels
 executed 49, 54, 48, and 49 group jobs on the four ranks, respectively. All
 10,240 FP32 partial output words per rank matched Chevron bit for bit on both boots.
+
+The guest exchanges those partials using the GPUs’ copy engines and shared
+guest RAM. Each card runs the BF16 wire reduction and stock 512-thread
+`k_hc_write` kernel. The verifier checks 10,240 summed FP32 values, 40,960
+residual values and 10,240 cleared accumulator words on each GPU. The Linux
+reference also checks the stock residual flush against an independent FP32 FMA.

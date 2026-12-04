@@ -1,4 +1,4 @@
-"""Check the live QFN layer 0 expert outputs on four GPUs or boot the no-device control."""
+"""Check QFN layer 0 through its exit residual on four GPUs or boot the no-device control."""
 import argparse
 import math
 from pathlib import Path
@@ -85,7 +85,7 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
         if qfn:
             count_marker = b"QFN W4 requires exactly four"
         if dn_conv:
-            count_marker = b"QFN EXPERT requires exactly four"
+            count_marker = b"QFN LAYER 0 requires exactly four"
         markers = [count_marker + b" GA102 devices, found 0000000000000000"]
     for marker in markers:
         if guest.expect_exact([marker, *failures]) != 0:
@@ -133,6 +133,10 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
             mark=f"QFN EXPERT rank={rank:016X} jobs={jobs:016X} PASS live routed/shared expert partial".encode()
             if guest.expect_exact([mark,b"QFN EXPERT FAILED",*failures]) != 0:
                 raise RuntimeError(f"Expert arithmetic failed on rank {rank}")
+        for rank in range(4):
+            mark = f"QFN LAYER 0 rank={rank:016X} PASS expert sum, exit residual, cleared accumulator".encode()
+            if guest.expect_exact([mark,b"QFN LAYER 0 FAILED",*failures]) != 0:
+                raise RuntimeError(f"Layer exit failed on rank {rank}")
     if ple and hardware:
         for rank in range(4):
             marker = f"QFN PLE GPU rank={rank:016X} PASS 1310720/1310720 BF16 words".encode()
