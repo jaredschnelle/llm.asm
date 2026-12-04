@@ -52,7 +52,14 @@ def replay(args):
                "outpack":rows*vcols, "outrecords":rows*(vcols//128)*8*4}
         guard=b"\xe7"*16
         for key,n in sizes.items():
-            d.put(key, bytes(n) + guard)
+            initial = bytes(n)
+            field = f"entry-{key}.f32"
+            if key in ("history","state") and field in rankdata["fields"]:
+                path = args.reference/case/f"r{rank}-{field}"
+                if path.stat().st_size != n or sha(path) != rankdata["fields"][field]:
+                    raise ValueError(f"unverified chunk entry state: {path}")
+                initial = path.read_bytes()
+            d.put(key, initial + guard)
         def check(key, field):
             gold=args.reference/case/f"r{rank}-{field}"
             if sha(gold)!=rankdata["fields"][field] or gold.stat().st_size!=sizes[key]:

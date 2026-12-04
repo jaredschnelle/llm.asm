@@ -21,6 +21,13 @@ def build(runtime, out):
     capture=r'''            static thread_local bool captured_first = false;
             const char* dir = getenv("QFN_CAPTURE_BATCH");
             if (dir && !captured_first && &w == &L_[0].hca && inject) {
+                const char* requested = getenv("QFN_BATCH_POSITION");
+                if (requested) {
+                    int position = -1;
+                    CUDA_CHECK(cudaMemcpyAsync(&position, posd_, sizeof(position), cudaMemcpyDeviceToHost, st_));
+                    CUDA_CHECK(cudaStreamSynchronize(st_));
+                    if (position != std::atoi(requested)) return;
+                }
                 captured_first = true;
                 auto save = [&](const char* name, const void* devptr, size_t bytes) {
                     std::vector<unsigned char> data(bytes);
@@ -81,6 +88,9 @@ def run(a):
     if settings.get("FLASH_HCU_Y","1")!="1" or settings.get("FLASH_HCPF","2")!="2":
         raise ValueError("unexpected stock prefill kernel configuration")
     env.update(FLASH_GRAPH="0",FLASH_COMM="ce",FLASH_MTP_K="0",LD_LIBRARY_PATH=str(runtime/"build"))
+    env.pop("QFN_BATCH_POSITION",None)
+    if a.position:
+        env["QFN_BATCH_POSITION"] = str(a.position)
     cli=a.cli.resolve()
     pinned=runtime/"build/libqflash.so"
     if f"libqflash.so => {pinned} " not in subprocess.check_output(["ldd",cli],env=env,text=True):
@@ -105,6 +115,8 @@ def run(a):
         if [m[0] for m in shapes]!=[0,1,2,3] or len({m[1:] for m in shapes})!=1:
             raise ValueError(f"unexpected captured ranks: {shapes}")
         _,rows,fixed,up_y=shapes[0]
+        if rows != (70 if a.position == 1024 else 512):
+            raise ValueError(f"unexpected mixer geometry at prompt position {a.position}")
         sizes={"residual.f32":40960,"down.f32":4*336*4,"squares.f32":16,"hidden.f16":640,
                "rinv.f32":16,"inject.f32":16,"x.bf16":5120,"xh.f16":5120}
         fields={}
@@ -116,6 +128,7 @@ def run(a):
         results[name]=dict(rows=rows,fixed=bool(fixed),up_y=up_y,output_tokens=len(ids),fields=fields)
         print(name,rows,"rows, all eight buffers match on four ranks, all 512 IDs match November",flush=True)
     (out/"opening.json").write_text(json.dumps(dict(library_sha256=sha(pinned),profiler_sha256=sha(lib),
+           **({"position":a.position} if a.position else {}),
            cli_sha256=sha(cli),cases=results),indent=2)+"\n")
 
 
@@ -123,4 +136,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("runtime","launch","reference","model","cli","destination"):
         p.add_argument(name,type=Path)
+    p.add_argument("--position", type=int, choices=(0,512,1024), default=0, help="capture the mixer at this absolute prompt position")
     run(p.parse_args())
