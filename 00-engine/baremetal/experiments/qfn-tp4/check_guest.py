@@ -62,6 +62,8 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
     guest.expect_exact(b"verified CRC32=000000000DEF2D78")
     guest.expect_exact(b"QFN HC resident vocabulary ready")
     guest.expect_exact(b"ExitBootServices OK")
+    if dn_conv and guest.expect_exact([b"QFN EXPERT DISK PASS after ExitBootServices: 49 layers, 4 group CRCs",b"QFN EXPERT DISK FAILED",b"m0> "]) != 0:
+        raise RuntimeError("Native expert disk validation failed")
     failures = [b"PAIR FAILED", b"M2 ERR", b"M2 SASS MISMATCH", b"m0> "]
     if ple or dn_conv:
         if guest.expect_exact([b"QFN LIVE PLE PASS 4 tokens, 64 lookups, 10240 BF16 words",
@@ -145,6 +147,10 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
             marker = f"QFN L1 DN rank={rank:016X} PASS mixer, QKVZ, gates, convolution, recurrence, norm and output projection".encode()
             if guest.expect_exact([marker,b"QFN L1 DN FAILED",*failures]) != 0:
                 raise RuntimeError(f"Opening DeltaNet failed on rank {rank}")
+        for rank in range(4):
+            marker = f"QFN LAYER 1 rank={rank:016X} PASS attention reduction, MLP mixer, disk experts and final residual".encode()
+            if guest.expect_exact([marker,b"QFN LAYER 1 FAILED",*failures]) != 0:
+                raise RuntimeError(f"Opening MoE failed on rank {rank}")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps
@@ -153,6 +159,7 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--iso", type=Path, required=True)
+    parser.add_argument("--expert-disk", type=Path, required=True)
     parser.add_argument("--model-disk", type=Path, required=True)
     parser.add_argument("--ovmf", type=Path, required=True)
     parser.add_argument("--log", type=Path, required=True)
@@ -212,7 +219,9 @@ def main():
                "-drive", f"if=pflash,format=raw,readonly=on,file={args.ovmf}/OVMF_CODE_4M.fd",
                "-drive", f"if=pflash,format=raw,file={variables}", "-cdrom", str(args.iso), "-drive",
                f"if=none,id=model,format=vmdk,readonly=on,file={args.model_disk.resolve()}",
-               "-device","virtio-blk-pci,drive=model,bus=pcie.0,addr=13", *devices]
+               "-device","virtio-blk-pci,drive=model,bus=pcie.0,addr=13",
+               "-drive", f"if=none,id=experts,format=vmdk,readonly=on,file={args.expert_disk.resolve()}",
+               "-device", "virtio-blk-pci,drive=experts,disable-legacy=on,bus=pcie.0,addr=14", *devices]
         guest = PopenSpawn(cmd, timeout=120)
         guest.logfile_read = log
         try:

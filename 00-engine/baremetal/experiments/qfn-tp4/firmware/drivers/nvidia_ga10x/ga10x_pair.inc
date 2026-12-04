@@ -43,6 +43,9 @@ ga10x_pair_check_record:
     ret
 
 ga10x_pair_test:
+    call vb_init
+    test eax,eax
+    jz .fail
     call qfn_ple_test
 %ifdef QFN_PLE
     call qfn_ple_test
@@ -220,6 +223,9 @@ ga10x_pair_test:
     test eax,eax
     jz .fail
     call od_layer1
+    test eax,eax
+    jz .fail
+    call fm_layer1
     test eax,eax
     jz .fail
 %endif
@@ -458,3 +464,6 @@ pair_fail: db "PAIR FAILED",13,10,0
 %include "drivers/nvidia_ga10x/ga10x_live_ple.inc"
 
 %include "drivers/nvidia_ga10x/ga10x_open_dn.inc"
+
+%include "qfn_virtio_experts.inc"
+%include "drivers/nvidia_ga10x/ga10x_open_moe.inc"

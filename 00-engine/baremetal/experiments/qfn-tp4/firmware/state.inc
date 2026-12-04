@@ -442,3 +442,22 @@ ple_output: resb 4*2560*2
 reserve_align 16
 ple_cache_ids: resd 4*16
 ple_cache_rows: resb 4*16*162
+
+reserve_align 8
+vb_record: resq 1
+vb_ecam: resq 1
+vb_common: resq 1
+vb_notify_addr: resq 1
+vb_device: resq 1
+vb_multiplier: resd 1
+vb_notify_len: resd 1
+reserve_align 4096
+vb_qdesc: resb 8*16
+vb_avail: resb 4+8*2+2
+reserve_align 4
+vb_used: resb 4+8*8+2
+reserve_align 16
+vb_request: resb 16
+vb_status: resb 1
+reserve_align 4096
+vb_buffer: resb 506880

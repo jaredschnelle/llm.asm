@@ -4,8 +4,8 @@ This development image runs four opening prompt tokens through the first
 DeltaNet attention sublayer, feed-forward input mixer, router, routed and shared
 experts, and final residual update on four physical RTX 3090s under QEMU/OVMF.
 Layer 1 uses those live residuals and quantized rows from the stock checkpoint
-to compute its learned n-gram injection, attention input mixer and rank-local
-DeltaNet output projection.
+to compute its n-gram injection, DeltaNet attention, and routed/shared experts
+through the final residual update.
 It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
 The end-to-end model loop, generated tokens, speculative decoding, and throughput
@@ -30,19 +30,30 @@ script sizes the FAT image for the actual EFI and GSP files and uses mtools and 
 
 ## Run the serial checks
 
-Use `check_guest.py` with the same read-only checkpoint VMDK and its extent files,
-the OVMF directory, and a fresh serial-log path. The hardware path expects the
+Use `check_guest.py` with the read-only model and expert VMDKs and their extent
+files, the OVMF directory, and a fresh serial-log path. To expose the verified
+layer packs, run `python3 recipes/open-moe/expert_disk.py /path/to/packed /new/media`
+on the machine that holds their `L00` through `L47` and `mtp` directories.
+The hardware path expects the
 four chosen GPUs already bound to VFIO. The host supplies its own driver handoff
 and restoration. Firmware computes the 64 row addresses for the opening tokens,
 reads the quantized rows from the checkpoint disk, and retains them in guest RAM.
 After ExitBootServices it rechecks each row ID and converts its 160 values to BF16.
 The test boots the guest twice and requests ACPI shutdown.
 
+The expert disk contains 63,707,212,800 bytes of immutable packed weights.
+Its header describes 2,565 groups per layer and 506,880 bytes per group. The
+guest owns the buffers and descriptors for a polling virtio split queue. It
+checks four group CRCs after ExitBootServices, then reads the groups selected
+by the GPU router. The QEMU disk is read-only and the guest issues block reads.
+The modern PCI transport and block request format follow the
+[OASIS Virtio 1.2 specification](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html).
+
 ```sh
 python3 check_guest.py --tcg --four --qfn --dn-conv --iso guest.iso \
-  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --log control.serial
+  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --expert-disk /new/media/experts.vmdk --log control.serial
 python3 check_guest.py --four --qfn --dn-conv --reverse-declarations --iso guest.iso \
-  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --log physical.serial \
+  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --expert-disk /new/media/experts.vmdk --log physical.serial \
   --gpus 0000:84:00.0 0000:81:00.0 0000:83:00.0 0000:82:00.0
 ```
 
@@ -88,7 +99,7 @@ the layer's convolution and recurrent histories and uses sequence step one.
 The complete four-card check passed twice after aligning the output projection's
 packed FP16 input to the 128-byte boundary required by Chevron's `gemv_w4h`.
 Each rank matched nine buffers, including the recurrent output and all 10,240
-FP32 words in the partial attention output. Layer 1 reduction and MoE remain pending.
+FP32 words in the partial attention output.
 
 `reference/trace_opening.py` adds intermediate readbacks to a private copy
 of the same stock Chevron sources. For the reference run, build Flash-Next
@@ -97,3 +108,13 @@ directory, and use the same eager four-row GEMV settings as the stock run.
 `verify_opening_trace.py` compares all 48 full layer outputs against the
 unmodified CLI and compares the four post-PLE residuals against the separate
 Linux PLE reference. These diagnostic readbacks are excluded from timing.
+
+On two UEFI boots all four GPUs matched the stock layer 1 attention reduction,
+MLP input mixer, router choices, expert partials, expert reduction, and final
+residual. Ranks 0–3 issued 35, 36, 35, and 34 expert group reads respectively.
+Each rank matched all 40,960 FP32 exit words against the stock model's layer 1
+output (SHA-256 `0ad749ea6417960503cfe1136d487fc8026b8277d6a7d6d70f766214c53758bd`).
+The host-side `reference/verify_trunk_reductions.cpp` also reproduced 36
+DeltaNet and 48 expert wire sums from Linux rank partials and all 1,966,080
+Linux layer-exit words from the opening trace using FP32 FMA. The UEFI
+model path currently covers the first two trunk layers.

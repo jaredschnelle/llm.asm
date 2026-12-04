@@ -51,4 +51,26 @@ insert('    KCHK("dn_out gemv");', r'''    opening_trace(p_.rank, li, m, "dn-pro
     opening_trace(p_.rank, li, m, "dn-normalized", ah_, size_t(m)*vl*DV*2, st_);
     opening_trace(p_.rank, li, m, "dn-part", part_, size_t(m)*H*4, st_);
 ''')
+insert("        hc_read(L.hcm, m, true);\n        moe(L, m);",r'''        opening_trace(p_.rank, li, m, "attn-sum", y_, size_t(m)*H*4, st_);
+''')
+insert("        moe(L, m);\n        next_hc_ = li + 1",r'''        opening_trace(p_.rank, li, m, "mlp-r", R_, size_t(m)*RW*4, st_);
+        opening_trace(p_.rank, li, m, "mlp-x", x_, size_t(m)*H*2, st_);
+        opening_trace(p_.rank, li, m, "mlp-xh", xh_, size_t(m)*H*2, st_);
+        opening_trace(p_.rank, li, m, "mlp-inj", inj_, size_t(m)*HC*4, st_);
+''')
+insert("        next_hc_ = li + 1 < p_.l1 ? &L_[li + 1].hca : p_.last() ? &mixer_ : nullptr;\n        hc_write(m);",r'''        opening_trace(p_.rank, li, m, "expert-part", part_, size_t(m)*H*4, st_);
+        opening_trace(p_.rank, li, m, "expert-ids", gsel_, size_t(m)*TOPK*4, st_);
+        opening_trace(p_.rank, li, m, "expert-weights", gw_, size_t(m)*TOPK*4, st_);
+        opening_trace(p_.rank, li, m, "expert-shared", gsh_, size_t(m)*4, st_);
+        if (li == 1) {
+            opening_trace(p_.rank, li, m, "group-map", L.gmap, size_t(NE+1)*NGRP*4, st_);
+            opening_trace(p_.rank, li, m, "job-count", njobs_, 4, st_);
+        }
+        if (p_.rank == 0) {
+            opening_trace(0, li, m, "router-q", L.router8.q, size_t(528)*H, st_);
+            opening_trace(0, li, m, "router-s", L.router8.s, size_t(528)*H/64, st_);
+        }
+''')
+insert("        steer_mark(li, nullptr);  // the layer output:",r'''        opening_trace(p_.rank, li, m, "expert-sum", y_, size_t(m)*H*4, st_);
+''')
 source.write_text(code)
