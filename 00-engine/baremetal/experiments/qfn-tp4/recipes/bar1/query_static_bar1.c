@@ -17,6 +17,7 @@
 #include <class/cl0080.h>
 #include <class/cl2080.h>
 #include <ctrl/ctrl0000/ctrl0000gpu.h>
+#include <ctrl/ctrl0000/ctrl0000system.h>
 #include <ctrl/ctrl2080/ctrl2080fb.h>
 
 static void check(int rc, NvU32 status, const char *name)
@@ -169,32 +170,98 @@ static void check_backing(int fd, NvHandle client, NvHandle device, NvU64 reques
            (uint64_t)requested, (uint64_t)params.size);
 }
 
+static void card_bdf(const nv_ioctl_card_info_t *card, char bdf[32])
+{
+    nv_pci_info_t pci = card->pci_info;
+    snprintf(bdf, 32, "%04x:%02x:%02x.%u", pci.domain, pci.bus, pci.slot, pci.function);
+}
+
+static int open_card(int ctl, const nv_ioctl_card_info_t *card, char node[32])
+{
+    snprintf(node, 32, "/dev/nvidia%u", card->minor_number);
+    int gpu = open(node, O_RDWR | O_CLOEXEC);
+    check(gpu, 0, "open GPU");
+    nv_ioctl_register_fd_t reg = {.ctl_fd = ctl};
+    check(ioctl(gpu, _IOWR(NV_IOCTL_MAGIC, NV_ESC_REGISTER_FD, reg), &reg), 0, "register fd");
+    return gpu;
+}
+
+/* Public pair query. RM determines the actual topology from the two GPU IDs. */
+static int report_pair(int ctl, const nv_ioctl_card_info_t *cards, size_t count,
+                       const char *first, const char *second)
+{
+    const char *names[] = {first, second};
+    int fds[2];
+    NvHandle client = allocate(ctl, 0, 0, NV01_ROOT, NULL, 0);
+    NV0000_CTRL_SYSTEM_GET_P2P_CAPS_V2_PARAMS caps = {.gpuCount = 2};
+    if (strcmp(first, second) == 0) {
+        fprintf(stderr, "peer report requires two distinct devices\n");
+        return 2;
+    }
+    for (unsigned target = 0; target < 2; target++) {
+        size_t i;
+        for (i = 0; i < count; i++) {
+            char bdf[32], node[32];
+            if (!cards[i].valid)
+                continue;
+            card_bdf(&cards[i], bdf);
+            if (strcmp(names[target], bdf))
+                continue;
+            fds[target] = open_card(ctl, &cards[i], node);
+            caps.gpuIds[target] = cards[i].gpu_id;
+            NV0000_CTRL_GPU_GET_ID_INFO_V2_PARAMS id = {.gpuId = cards[i].gpu_id};
+            control(ctl, client, client, NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2, &id, sizeof id, "GPU ID info");
+            NV0080_ALLOC_PARAMETERS dev = {.deviceId = id.deviceInstance};
+            allocate(ctl, client, client, NV01_DEVICE_0, &dev, sizeof dev);
+            break;
+        }
+        if (i == count) {
+            fprintf(stderr, "%s absent from NVIDIA card inventory\n", names[target]);
+            return 1;
+        }
+    }
+    memset(caps.p2pCapsStatus, 0xff, sizeof caps.p2pCapsStatus);
+    control(ctl, client, client, NV0000_CTRL_CMD_SYSTEM_GET_P2P_CAPS_V2,
+            &caps, sizeof caps, "pair capability report");
+    printf("RM pair %s %s flags=%#x read=%u write=%u pci=%u pci_bar1=%u nvlink=%u\n",
+           first, second, caps.p2pCaps, caps.p2pCapsStatus[NV0000_CTRL_P2P_CAPS_INDEX_READ],
+           caps.p2pCapsStatus[NV0000_CTRL_P2P_CAPS_INDEX_WRITE],
+           caps.p2pCapsStatus[NV0000_CTRL_P2P_CAPS_INDEX_PCI],
+           caps.p2pCapsStatus[NV0000_CTRL_P2P_CAPS_INDEX_PCI_BAR1],
+           caps.p2pCapsStatus[NV0000_CTRL_P2P_CAPS_INDEX_NVLINK]);
+    close(fds[1]);
+    close(fds[0]);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     int backing = argc == 3 && strcmp(argv[2], "--backing-control") == 0;
     int views = argc == 3 && strcmp(argv[2], "--cpu-views") == 0;
     int placement = argc == 3 && strcmp(argv[2], "--view-placement") == 0;
-    if (argc != 2 && !backing && !views && !placement) {
+    int pair = argc == 4 && strcmp(argv[1], "--peer-report") == 0;
+    if (argc != 2 && !backing && !views && !placement && !pair) {
         fprintf(stderr, "usage: %s 0000:bb:dd.f [--backing-control|--cpu-views|--view-placement]\n", argv[0]);
+        fprintf(stderr, "       %s --peer-report first-bdf second-bdf\n", argv[0]);
         return 2;
     }
     int ctl = open("/dev/nvidiactl", O_RDWR | O_CLOEXEC);
     check(ctl, 0, "open nvidiactl");
     nv_ioctl_card_info_t cards[NV0000_CTRL_GPU_MAX_ATTACHED_GPUS] = {0};
     check(ioctl(ctl, _IOWR(NV_IOCTL_MAGIC, NV_ESC_CARD_INFO, cards), cards), 0, "card inventory");
+    if (pair) {
+        int result = report_pair(ctl, cards, sizeof cards / sizeof cards[0], argv[2], argv[3]);
+        close(ctl);
+        return result;
+    }
     for (unsigned i = 0; i < sizeof(cards)/sizeof(cards[0]); i++) {
         if (!cards[i].valid)
             continue;
-        nv_pci_info_t pci = cards[i].pci_info;
         char bdf[32], node[32];
-        snprintf(bdf, sizeof bdf, "%04x:%02x:%02x.%u", pci.domain, pci.bus, pci.slot, pci.function);
+        card_bdf(&cards[i], bdf);
         if (strcmp(bdf, argv[1]))
             continue;
-        snprintf(node, sizeof node, "/dev/nvidia%u", cards[i].minor_number);
-        int gpu = open(node, O_RDWR | O_CLOEXEC);
-        check(gpu, 0, "open GPU");
-        nv_ioctl_register_fd_t reg = {.ctl_fd=ctl};
-        check(ioctl(gpu, _IOWR(NV_IOCTL_MAGIC, NV_ESC_REGISTER_FD, reg), &reg), 0, "register fd");
+        int gpu = open_card(ctl, &cards[i], node);
         NvHandle client = allocate(ctl, 0, 0, NV01_ROOT, NULL, 0);
         NV0000_CTRL_GPU_GET_ID_INFO_V2_PARAMS id = {.gpuId=cards[i].gpu_id};
         control(ctl, client, client, NV0000_CTRL_CMD_GPU_GET_ID_INFO_V2, &id, sizeof id, "GPU ID info");

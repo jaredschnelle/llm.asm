@@ -290,3 +290,32 @@ outside it. PCI passthrough supported the dynamic owner-side mapping.
 No cross-GPU payload was sent in this comparison. All five host GPUs
 and the display manager returned. The Linux serial SHA-256 is
 `c2a755ac30754d3b8ac8765a46ce21e4e23b34da62043d42126092f2431a6215`.
+
+For the driver comparison, the optional fourth argument of
+`stage_linux_owner.sh` selects the guest-only NVIDIA module. The default
+is the installed module. Place its reference image in `BUILD_DIR/installed`
+and use `stage_linux_comparison.py --compare-installed --linux-first`.
+The same two GPUs and PCI slots, kernel, GSP firmware and test executable
+serve both guests. The runner checks the loaded module identity for each,
+verifies both local CPU views and queries the public
+SYSTEM_GET_P2P_CAPS_V2 operation for the pair. It submits no peer work.
+
+In pair-vfio-NS83si, upstream NVIDIA 610.43.02 tag commit
+57130a2702d565be81200ea2e114abcb0455e8bb (module srcversion
+CF35BFAB788A843184011E5) returned flags=0, read=5, write=5,
+pci=5, pci_bar1=5, nvlink=5. Status 5 is NOT_SUPPORTED. DHD's installed
+610.43.02 module (8EF52F5D75B91CF7381E7E6) returned flags=0x2043,
+read=0, write=0, pci=0, pci_bar1=0, nvlink=5. Status 0 is OK.
+Both guests successfully mapped the locally owned buffers, compared two
+8 KiB generations per card and released them. The stock static window
+began at 0x20000000 on each GPU; the installed module reported zero.
+Both had a separate dynamic view. The upstream module ran first after
+a host reboot, followed by the installed module on the same slots.
+Serial SHA-256: upstream
+`5ddde374891b27465c2d722a92fb928819c576a90830117ffb26e685913b9e15`,
+installed `74209d94abc34513935ec70cd4c6f6e7625d02b4d57ca158e7e08ec9fc193742`.
+
+In the earlier post-UEFI attempt pair-vfio-duZA5I, Linux enumeration and
+upstream module load succeeded, then opening the first card failed with
+EIO, before a pair report existed. 8c4c required a host recovery reboot.
+The cause of that initial failure was not isolated.

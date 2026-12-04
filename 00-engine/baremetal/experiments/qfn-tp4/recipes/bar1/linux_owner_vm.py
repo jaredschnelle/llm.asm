@@ -11,7 +11,7 @@ import tempfile
 TARGETS = (("0000:82:00.0", 8), ("0000:81:00.0", 6))
 
 
-def run(stage, ovmf, log, hardware=False, expect_missing=False):
+def run(stage, ovmf, log, hardware=False, expect_missing=False, require_peer_report=False):
     if hardware and expect_missing:
         raise ValueError("the negative PCI inventory control uses no hardware")
     if os.getuid() == 0:
@@ -53,6 +53,12 @@ def run(stage, ovmf, log, hardware=False, expect_missing=False):
             b"QFN LINUX OWNER " + end + b"\n" not in serial:
         raise RuntimeError(f"guest did not complete; see {log}")
     if hardware:
+        module_id = stage / "linux-owner.module-id"
+        if module_id.is_file():
+            expected_id = module_id.read_bytes().strip()
+            if not re.fullmatch(rb"[A-Fa-f0-9]+", expected_id) or re.findall(
+                    rb"^QFN LINUX OWNER module srcversion=(\S+)$", serial, re.M) != [expected_id]:
+                raise RuntimeError("unexpected guest driver source version")
         result = re.compile(rb"^(0000:00:[0-9a-f]{2}\.0) enabled=[01] write_combined=[01] [^\n]+\n"
                             rb"writer aperture_offset=\S+ bytes=8192 inside_static_window=(?:yes|no)\n"
                             rb"reader aperture_offset=\S+ bytes=8192 inside_static_window=(?:yes|no)\n"
@@ -60,6 +66,10 @@ def run(stage, ovmf, log, hardware=False, expect_missing=False):
                             rb"requested=8192 granted=8192 released=yes$", re.M)
         if sorted(result.findall(serial)) != [b"0000:00:06.0", b"0000:00:08.0"]:
             raise RuntimeError("missing verified mapping and release for one or both target slots")
+        pair = re.findall(rb"^RM pair 0000:00:06\.0 0000:00:08\.0 flags=\S+ "
+                          rb"read=(\d+) write=(\d+) pci=(\d+) pci_bar1=(\d+) nvlink=(\d+)$", serial, re.M)
+        if (pair or require_peer_report) and (len(pair) != 1 or any(int(value) == 255 for value in pair[0])):
+            raise RuntimeError("missing or incomplete pair capability report")
 
 
 if __name__ == "__main__":
@@ -70,5 +80,6 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--hardware", action="store_true")
     mode.add_argument("--expect-missing", action="store_true")
+    parser.add_argument("--require-peer-report", action="store_true")
     args = parser.parse_args()
-    run(args.stage.resolve(), args.ovmf, args.log, args.hardware, args.expect_missing)
+    run(args.stage.resolve(), args.ovmf, args.log, args.hardware, args.expect_missing, args.require_peer_report)
