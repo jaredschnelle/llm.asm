@@ -8,9 +8,7 @@
 ; pending and outstanding flags to clear, as in kbusBar1InstBlkBind_TU102.
 peer_bind:
     mov rdx,[GPU_FIELD(gpu_bar0)]
-    mov ecx,[rdx+0x1704]
-    cmp ecx,[rdx+PEER_BIND_VREG]
-    jne .failed
+    mov [peer_bind_want],eax
     mov [rdx+PEER_BIND_VREG],eax
     mfence
     mov ecx,1000000
@@ -21,12 +19,18 @@ peer_bind:
     pause
     loop .wait
 .failed:
+    mov ecx,[rdx+PEER_BIND_VREG]
+    mov [peer_bind_got],ecx
+    mov ecx,[rdx+PEER_STATUS_VREG]
+    mov [peer_bind_status],ecx
+    show32 peer_want,[peer_bind_want]
+    show32 peer_got,[peer_bind_got]
+    show32 peer_status,[peer_bind_status]
+    call nl
     xor eax,eax
     ret
 .readback:
     cmp eax,[rdx+PEER_BIND_VREG]
-    jne .failed
-    cmp eax,[rdx+0x1704]
     jne .failed
     mov eax,1
     ret
@@ -96,3 +100,10 @@ peer_export:
 peer_bound: db " private test window bound",13,10,0
 peer_restored: db "QFN PEER original BAR1 binding restored",13,10,0
 peer_restore_fail: db "QFN PEER BAR1 restore FAILED",13,10,0
+peer_want: db "QFN PEER bind wanted=",0
+peer_got: db " readback=",0
+peer_status: db " status=",0
+align 4, db 0
+peer_bind_want: dd 0
+peer_bind_got: dd 0
+peer_bind_status: dd 0

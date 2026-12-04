@@ -14,6 +14,20 @@ peer_make_map:
     mov r12d,edi
     mov edi,esi
     call red_select
+    mov dword [peer_progress],1
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_src]
+    mov edx,PEER_BYTES
+    call red_upload
+    test eax,eax
+    jz .unavailable
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_src]
+    mov edx,PEER_BYTES
+    call dn_check_words
+    test eax,eax
+    jz .unavailable
+    mov dword [peer_progress],2
     mov rdx,[GPU_FIELD(gpu_bar0)]
     mov ebx,[rdx+0x1704]             ; NV_PBUS_BAR1_BLOCK
     show32 peer_block,ebx
@@ -55,25 +69,15 @@ peer_make_map:
     jz .unavailable
     add r13,rax                      ; guest bus address of assigned scratch pages
     jc .unavailable
-    mov rdi,PEER_LOCAL
-    lea rsi,[peer_src]
-    mov edx,PEER_BYTES
-    call red_upload
-    test eax,eax
-    jz .unavailable
-    mov rdi,PEER_LOCAL
-    lea rsi,[peer_src]
-    mov edx,PEER_BYTES
-    call dn_check_words
-    test eax,eax
-    jz .unavailable
+    mov dword [peer_progress],3
     mfence
     mov rdi,r13
     lea rsi,[peer_src]
     mov ecx,PEER_BYTES/4
     repe cmpsd
-    jne .unavailable
+    jne .wrong_alias
     say peer_alias_ok
+    mov dword [peer_progress],4
     mov edi,r12d
     call red_select
     mov rdi,PEER_REMOTE
@@ -87,7 +91,12 @@ peer_make_map:
     call m2_tlb_invalidate
     mov eax,1
     jmp .done
+.wrong_alias:
+    mov eax,[rdi-4]
+    mov [peer_alias_value],eax
+    show32 peer_alias_result,[peer_alias_value]
 .unavailable:
+    show32 peer_stage,[peer_progress]
     xor eax,eax
 .done:
     pop r13
@@ -240,6 +249,11 @@ peer_op: db "QFN PEER operation=",0
 peer_pass: db " PASS 1024 words and both guards",13,10,0
 peer_fail: db " FAILED transfer or owner readback",13,10,0
 peer_end: db "QFN PEER diagnostic complete",13,10,0
+peer_alias_result: db "QFN PEER owner BAR1 read=",0
+peer_stage: db " stage=",0
+align 4, db 0
+peer_progress: dd 0
+peer_alias_value: dd 0
 align 16, db 0
 peer_sass: incbin "build/peer_copy.sass"
 peer_sass_end:

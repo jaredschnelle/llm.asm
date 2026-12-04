@@ -25,6 +25,13 @@ starts with a poison pattern and distinct guards. The firmware restores the
 previous BAR1 binding after each direction. A diagnostic-complete marker
 means the probe returned. Count only explicit per-operation payload passes.
 
+On two physical boots the target-local copy and comparison passed, and the
+two-page instance bind completed. The CPU's first BAR1 comparison then
+returned 0xbad0fb00. Neither boot issued a peer SM operation. During guest
+cleanup the saved binding read back as 0x805f2990, with BAR1 outstanding
+still set (status 0x2). Linux subsequently restored all five cards and the
+desktop. The open issue is target aperture translation and completion.
+
 The experiment's staged transport uses separate copy-engine transfers via
 guest RAM. The historical November auto transport used direct peer SM pulls
 for prefill, with release/acquire signaling. For throughput comparisons
