@@ -259,6 +259,11 @@ bl_window:
     inc ebp
     cmp ebp,4
     jb .sparse_input
+%ifdef QFN_BATCH_SPARSE_PREP
+    call bqh_exchange
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %ifdef QFN_BATCH_LAYER1_DN

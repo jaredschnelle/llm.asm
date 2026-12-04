@@ -283,7 +283,7 @@ def append_stream_window(media,entries,sectors,fixture,windows,capture,previous,
     return sectors
 
 
-def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention):
+def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention,prepare):
     fields=json.loads((capture/"sparse-fields.json").read_text())
     schedules=json.loads((capture/"sparse-launches.json").read_text())
     inputs=json.loads((attention/"layers.json").read_text())
@@ -309,11 +309,24 @@ def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention)
                     raise ValueError(path)
                 window_extent(media,entries,f"sparse-{case}-{off}-r{rank}-{field}",path,0,rows*width,512*width)
                 sectors+=width
-    (fixture/"bp_sparse_sectors.inc").write_text(f"%define BP_SPARSE_FIRST {base}\n")
+    header = f"%define BP_SPARSE_FIRST {base}\n"
+    if prepare:
+        header += f"%define BP_SPARSE_PREPARED {sectors}\n"
+        width = 28*256*4
+        for case,off in windows:
+            rows = min(512,1094-off)
+            ranks = fields["cases"][case][str(off)]
+            digests = {r["fields"]["prepared.f32"] for r in ranks}
+            path = capture/case/f"r0-{off}-prepared.f32"
+            if len(ranks)!=4 or digests!={hashlib.sha256(path.read_bytes()).hexdigest()} or path.stat().st_size!=rows*width:
+                raise ValueError("the checked ranks require one common prepared Q/K/V reference")
+            window_extent(media,entries,f"prepared-{case}-{off}",path,0,rows*width,512*width)
+            sectors += width
+    (fixture/"bp_sparse_sectors.inc").write_text(header)
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None, stream_layer=None, sparse_entry=None):
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None, stream_layer=None, sparse_entry=None, sparse_prepare=False):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -401,7 +414,7 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
         if stream_layer:
             sectors = append_stream_window(media,entries,sectors,fixture,windows,stream_layer,next_deltanet,ple_windows[1])
         if sparse_entry:
-            sectors = append_sparse_entry(media,entries,sectors,fixture,windows,sparse_entry,ple_windows[1])
+            sectors = append_sparse_entry(media,entries,sectors,fixture,windows,sparse_entry,ple_windows[1],sparse_prepare)
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

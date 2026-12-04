@@ -70,6 +70,11 @@ bp_sparse_entry:
     test eax,eax
     jz .failed
     bp_check_guard BD_PART,512*640*4,70*640*4
+%ifdef QFN_BATCH_SPARSE_PREP
+    call bqh_prepare
+    test eax,eax
+    jz .failed
+%endif
     mov eax,1
     jmp .done
 .failed:
@@ -83,3 +88,6 @@ bp_sparse_entry:
 bps_prompt: db "QFN BATCH L3PROJ prompt=",0
 bp_result_text bps_pass," live sparse QKV and index rows"
 bp_text sindex
+%ifdef QFN_BATCH_SPARSE_PREP
+%include "drivers/nvidia_ga10x/ga10x_batch_qheads.inc"
+%endif

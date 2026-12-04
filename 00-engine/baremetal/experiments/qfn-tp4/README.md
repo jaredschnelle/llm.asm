@@ -558,3 +558,14 @@ sparse projections, append `--sparse-projections CAPTURE` to the
 using the stock W8 QKV and W16 index kernels. Both 1,094-token fixtures
 passed every output comparison on all four cards on two UEFI boots.
 Validate the serial with `check_batch_mixer.py --sparse-projections`.
+
+For a physical row-by-row check of the owner query exchange, use the
+seven-field sparse capture with `--sparse-projections CAPTURE --sparse-prepare`.
+Each card produces six of the 24 query heads, packs and sends its slice via
+the shared guest RAM transport, and retains its own K/V rows. The assembled
+rows matched stock on every rank, two full prompts and two physical boots.
+Check the serial with `check_batch_mixer.py --sparse-prepare`. For a Linux
+preflight use `verify_sparse_attention.py --guest-prep BOUNDARY_CUBIN
+--head-copy SPARSE_HEADS_CUBIN --staged` with the usual positional inputs.
+It checks the guest preparation and packing kernels, valid FP8 cache rows,
+compact sender mailboxes, and all local and combined attention results.
