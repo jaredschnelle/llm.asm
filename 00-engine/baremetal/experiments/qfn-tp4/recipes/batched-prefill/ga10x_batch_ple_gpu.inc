@@ -263,6 +263,11 @@ bl_window:
     call bqh_exchange
     test eax,eax
     jz .failed
+%ifdef QFN_BATCH_TRUNK
+    call bsa_follow_layers
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

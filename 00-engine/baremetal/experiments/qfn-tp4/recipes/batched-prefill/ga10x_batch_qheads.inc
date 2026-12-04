@@ -4,12 +4,29 @@
 %define BQH_Q BR_WORK
 %define BQH_SLOTS BL_NORM
 %define BQH_KV (BJ_GROUPS-0x100000)
+%ifdef QFN_BATCH_TRUNK
+%define BQH_CACHE_BASE (BJ_GROUPS-12*0x100000)
+%else
+%define BQH_CACHE_BASE BQH_KV
+%endif
+%macro bqh_cache_ptr 2
+%ifdef QFN_BATCH_TRUNK
+    mov eax,[bl_layer]
+    shr eax,2
+    shl eax,20
+    mov rcx,BQH_CACHE_BASE+%2
+    add rax,rcx
+    mov [rdi+%1],rax
+%else
+    rec_ptr %1,BQH_KV+%2
+%endif
+%endmacro
 %define BQH_ROW (28*256*4)
 %define BQH_OWNER (6*256*4)
 %if BQH_Q+512*BQH_ROW+16 > BR_SUM || BQH_SLOTS+4*512*BQH_OWNER > BL_HISTORY
 %error "Sparse query scratch exceeds available collective or mixer workspace"
 %endif
-%if BL_COMMIT+256 > BQH_KV || BQH_KV+516*1040 > BJ_GROUPS
+%if BL_COMMIT+256 > BQH_CACHE_BASE || BQH_KV+516*1040 > BJ_GROUPS
 %error "Sparse KV cache overlaps live PLE or expert storage"
 %endif
 
@@ -21,7 +38,7 @@ bqh_prepare:
     rec_ptr 0x160,BG_OUTPUT
     rec_ptr 0x168,BT_W
     rec_ptr 0x170,BQH_Q
-    rec_ptr 0x178,BQH_KV
+    bqh_cache_ptr 0x178,0
     mov [rdi+0x180],ebp
     mov eax,[bp_position]
     mov [rdi+0x184],eax
@@ -67,6 +84,7 @@ bqh_exchange:
     rec_ptr 0x160,BQH_SLOTS
     rec_ptr 0x168,BQH_Q
     qs_submit
+    bps_later .guard
     imul esi,r15d,BQH_ROW
     add esi,BP_SPARSE_PREPARED
     mov rdi,BQH_Q
@@ -74,10 +92,11 @@ bqh_exchange:
     call bd_disk_compare
     test eax,eax
     jz .failed
-    bp_check_guard BQH_Q,512*BQH_ROW,70*BQH_ROW
     bp_show_window bqh_prompt,r15d
     show32 bp_rank,ebp
     bp_say_result bqh_pass
+.guard:
+    bp_check_guard BQH_Q,512*BQH_ROW,70*BQH_ROW
     inc ebp
     cmp ebp,4
     jb .apply
@@ -85,11 +104,6 @@ bqh_exchange:
     call bsa_run
     test eax,eax
     jz .failed
-%ifdef BP_THROUGH_LAYER
-    call bsa_follow_layers
-    test eax,eax
-    jz .failed
-%endif
 %endif
     mov eax,1
     jmp .done

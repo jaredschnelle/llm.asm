@@ -600,3 +600,12 @@ also validates the optional per-rank attention launch diagnostics when present.
 After shutdown, all five cards returned to Linux at 225 W with persistence
 enabled and the display manager active. This run measures correctness. Full
 48-layer throughput is still pending.
+
+The repeated-layer recipe also passed through layer 10 on four physical GPUs.
+Both 1,094-token inputs matched Chevron at every layer boundary through the
+input to layer 11 on two guest boots. Each sparse layer uses its own KV state,
+and each DeltaNet layer retains independent history across prompt windows.
+Pass `--through-layer 10` to the firmware builder and the serial checker to
+repeat that check. Higher boundaries through the input to layer 47 use the
+same per-window comparisons. Full-model token generation and throughput are
+separate validation steps.

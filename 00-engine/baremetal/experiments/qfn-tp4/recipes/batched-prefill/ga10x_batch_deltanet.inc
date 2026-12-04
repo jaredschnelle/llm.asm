@@ -165,6 +165,11 @@ bd_disk_compare:
 %macro bd_carry_address 0
 %ifdef QFN_BATCH_LAYER1_DN
     mov eax,[bl_layer]
+%ifdef QFN_BATCH_TRUNK
+    mov ecx,eax
+    shr ecx,2
+    sub eax,ecx                      ; skip the sparse layers in the 36 state slots
+%endif
     shl eax,21                       ; one independent state slot per DeltaNet
     mov r15,TR_DN_STATE
     add r15,rax

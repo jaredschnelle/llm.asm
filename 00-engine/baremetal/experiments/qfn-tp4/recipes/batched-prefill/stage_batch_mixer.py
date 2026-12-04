@@ -62,8 +62,8 @@ through_layer = None
 if sys.argv[-2:-1] == ["--through-layer"]:
     through_layer = int(sys.argv.pop())
     sys.argv.pop()
-    if not 3 <= through_layer <= 6:
-        raise SystemExit("the first repeated DeltaNet group ends at layer 6")
+    if not 3 <= through_layer <= 46:
+        raise SystemExit("the gathered-input comparison ends at the input to layer 47")
 sparse_attention = sys.argv[-1:] == ["--sparse-attention"]
 if sparse_attention:
     sys.argv.pop()
@@ -487,6 +487,8 @@ if sparse_prepare:
     defines += ("QFN_BATCH_SPARSE_PREP",)
 if sparse_attention:
     defines += ("QFN_BATCH_SPARSE_ATTN",)
+if through_layer is not None:
+    defines += ("QFN_BATCH_TRUNK",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

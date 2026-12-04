@@ -75,6 +75,7 @@
 %endmacro
 
 %macro bsa_check 3
+    bps_later %%guard
     lea eax,[r15*4+rbp]
     imul esi,eax,BSA_ROW+BSA_COMBINED+BSA_OUTPUT
     add esi,BP_SPARSE_ATTN_FIRST+%3
@@ -83,6 +84,7 @@
     call bd_disk_compare
     test eax,eax
     jz .failed
+%%guard:
     bp_check_guard %1,512*(%2),70*(%2)
 %endmacro
 
@@ -121,17 +123,15 @@ bsa_run:
     bp_tail_grid 12,3,1
     bd_max_shared
     rec_ptr 0x160,BQH_Q
-    rec_ptr 0x168,BQH_KV
-    rec_ptr 0x170,BQH_KV+516*512
-    rec_ptr 0x178,BQH_KV+2*516*512
-    rec_ptr 0x180,BQH_KV+2*516*512+516*8
+    bqh_cache_ptr 0x168,0
+    bqh_cache_ptr 0x170,516*512
+    bqh_cache_ptr 0x178,2*516*512
+    bqh_cache_ptr 0x180,2*516*512+516*8
     rec_ptr 0x188,BSA_POS
     rec_ptr 0x190,BSA_PART            ; AttnDst.o[0]; other split outputs unused
     bsa_plan 0x1d0
     bsa_xchg 0x238,0
     bp_select dword [rdi+0x290],512,70
-    show32 bsa_launch_rank,ebp
-    call nl
     qs_submit
     mov dword [hc_step_no],0x425732
     mov rdi,BSA_CTRL+16
@@ -142,9 +142,11 @@ bsa_run:
     jz .failed
     mov dword [hc_step_no],0x425733
     bsa_check BSA_PART,BSA_ROW,0
+    bps_later .send
     bp_show_window bsa_att_prompt,r15d
     show32 bp_rank,ebp
     bp_say_result bsa_att_pass
+.send:
     qs_upload BSA_CTRL,[bsa_initial],40
     hc_launch bp_xsend,bp_xsend_end,BP_XSEND_REGS,BP_XSEND_SHARED+1024,3,16,256,0x425723
     bsa_stack 128
@@ -248,9 +250,11 @@ bsa_run:
     bsa_check BD_PART,BSA_OUTPUT,BSA_ROW+BSA_COMBINED
     bp_check_guard BT_PACK,512*1536,70*1536
     bp_check_guard BT_QS,512*96,70*96
+    bps_later .next_rank
     bp_show_window bsa_out_prompt,r15d
     show32 bp_rank,ebp
     bp_say_result bsa_out_pass
+.next_rank:
     inc ebp
     cmp ebp,4
     jb .combine
@@ -267,7 +271,6 @@ bsa_run:
     ret
 
 bsa_seq_complete: dd 2
-bsa_launch_rank: db "QFN BATCH TC2 launching rank=",0
 bsa_initial: dd 0,0,0,0,1,0,0,0,0,0
 bsa_zero_watchdog: times 24 db 0
 bsa_ready:   dd 2,2,2,2,1,0,0,0,0,0
@@ -289,7 +292,8 @@ bsa_follow_layers:
     push rbp
     push r12
     push r13
-    mov r13d,r15d
+    push r15
+    mov r15d,r13d
     mov dword [bl_layer],3
 .layer:
     call br_collect
@@ -330,6 +334,15 @@ bsa_follow_layers:
     bp_say_result bsa_next_pass
     cmp dword [bl_layer],BP_THROUGH_LAYER
     ja .next
+    mov eax,[bl_layer]
+    and eax,3
+    cmp eax,3
+    jne .deltanet
+    call bp_sparse_entry
+    test eax,eax
+    jz .failed
+    jmp .next
+.deltanet:
     bq_quantize_input
     mov r12d,ebp
     call bg_project
@@ -343,7 +356,16 @@ bsa_follow_layers:
     cmp ebp,4
     jb .rank
     cmp dword [bl_layer],BP_THROUGH_LAYER
-    jbe .layer
+    ja .complete
+    mov eax,[bl_layer]
+    and eax,3
+    cmp eax,3
+    jne .layer
+    call bqh_exchange
+    test eax,eax
+    jz .failed
+    jmp .layer
+.complete:
     mov eax,1
     jmp .done
 .failed:
@@ -352,17 +374,14 @@ bsa_follow_layers:
     call nl
     xor eax,eax
 .done:
+    pop r15
     pop r13
     pop r12
     pop rbp
     pop rbx
     ret
 
-bsa_next_names: dd bsa_l4-bsa_next_names,bsa_l5-bsa_next_names,bsa_l6-bsa_next_names,bsa_l7-bsa_next_names
-bsa_l4: db "QFN BATCH L4INPUT prompt=",0
-bsa_l5: db "QFN BATCH L5INPUT prompt=",0
-bsa_l6: db "QFN BATCH L6INPUT prompt=",0
-bsa_l7: db "QFN BATCH L7INPUT prompt=",0
+%include "build/bp_layer_names.inc"
 bsa_failed: db "QFN BATCH repeated layer failed layer=",0
 bp_result_text bsa_next_pass," gathered next-layer inputs"
 %endif

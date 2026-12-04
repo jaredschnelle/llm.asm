@@ -162,7 +162,7 @@ if __name__ == "__main__":
     parser.add_argument("--sparse-projections",action="store_true",help="require both native sparse input projections")
     parser.add_argument("--sparse-prepare",action="store_true",help="require live preparation and exchange of all query heads")
     parser.add_argument("--sparse-attention",action="store_true",help="require all local, combined and projected sparse rows")
-    parser.add_argument("--through-layer",type=int,choices=range(3,7),help="also require the inputs following each completed layer")
+    parser.add_argument("--through-layer",type=int,choices=range(3,47),help="also require the inputs following each completed layer")
     args = parser.parse_args()
     checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts, args.ple_inputs, args.ple_gpu, args.layer1_deltanet, args.layer1_ffn, args.layer1_experts,args.stream_layer2,args.sparse_projections,args.sparse_prepare,args.sparse_attention,args.through_layer)
     with args.destination.open("xb") as output:

@@ -1,6 +1,13 @@
 ; Layer-three QKV and indexer projections consume the gathered live BF16 rows.
 %include "build/bp_sparse_kernels.inc"
 %include "build/bp_sparse_sectors.inc"
+; Later sparse layers are checked against their own downstream activations.
+%macro bps_later 1
+%ifdef QFN_BATCH_TRUNK
+    cmp dword [bl_layer],3
+    ja %1
+%endif
+%endmacro
 bp_sparse_entry:
     push rbx
     push r12
@@ -40,12 +47,14 @@ bp_sparse_entry:
     mov dword [rdi+0x190],4096
     bp_select dword [rdi+0x194],512,70
     qs_submit
+    bps_later .qkv_guard
     mov rdi,BG_OUTPUT
     mov esi,r14d
     bp_select edx,512*4096*4,70*4096*4
     call bd_disk_compare
     test eax,eax
     jz .failed
+.qkv_guard:
     bp_check_guard BG_OUTPUT,512*4096*4,70*4096*4
     bp_check_guard BT_PACK,512*2560,70*2560
     bp_check_guard BT_QS,512*160,70*160
@@ -63,12 +72,14 @@ bp_sparse_entry:
     mov dword [rdi+0x190],640
     bp_select dword [rdi+0x194],512,70
     qs_submit
+    bps_later .index_guard
     mov rdi,BD_PART
     lea esi,[r14+4096*4]
     bp_select edx,512*640*4,70*640*4
     call bd_disk_compare
     test eax,eax
     jz .failed
+.index_guard:
     bp_check_guard BD_PART,512*640*4,70*640*4
 %ifdef QFN_BATCH_SPARSE_PREP
     call bqh_prepare
