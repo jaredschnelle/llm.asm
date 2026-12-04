@@ -128,7 +128,9 @@ if args.reported_peer:
 runner = once(runner, line, '        guest.expect_exact(b"QFN PEER diagnostic complete")\n' + line)
 (here / "pair_3090.py").write_text(runner)
 iso = here / "ga10x-peer-map.iso"
-(here / "pair-window.sh").write_text(once((parent / "pair-window.sh").read_text(), "ga10x-layer-exit.iso", iso.name))
+window = here / "pair-window.sh"
+window.write_text(once((parent / "pair-window.sh").read_text(), "ga10x-layer-exit.iso", iso.name))
+window.chmod(0o755)
 efi = build/"BOOTX64_PEER_MAP.EFI"
 env = dict(os.environ, PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],
            LD_LIBRARY_PATH=str(root/"sysroot/usr/lib/x86_64-linux-gnu"))

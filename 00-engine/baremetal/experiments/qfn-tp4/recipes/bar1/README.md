@@ -140,3 +140,10 @@ ineligible. The transfer image passed both device-absent boots. Native
 controls covered bounds, corruption, and the unavailable path. The
 checker rejected the earlier physical failure and synthetic missing-edge
 and missing-operation transcripts. Physical peer transfer remains open.
+
+On DHD, both physical boots of `pair-vfio-WzadOW` passed the owner-page
+check on rank 3 (d09c) and rank 1 (8c4c). The owner copy engine verified
+the entire 4,224-byte allocation. Each prepared BAR1 translation resolved
+to the same framebuffer page as the live compute translation. The adjacent
+pages were unmapped. All five host GPUs returned at 225 W. Raw serial
+SHA-256 is `8270c2a2e56f0e7cf8477af253d275625dfbd2844df8364df58bf451cb65a418`.
