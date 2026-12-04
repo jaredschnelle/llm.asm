@@ -77,6 +77,11 @@ bt_route:
     show32 bt_prompt,r15d
     show32 bp_rank,r13d
     say bt_pass
+%ifdef QFN_BATCH_EXPERTS
+    call bj_expert
+    test eax,eax
+    jz .failed
+%endif
     mov eax,1
     jmp .done
 .failed:
@@ -92,3 +97,6 @@ bt_top_literal: incbin "build/bp_top_cb2.bin"
 bp_text r8
 bp_text router
 bp_text top
+%ifdef QFN_BATCH_EXPERTS
+%include "drivers/nvidia_ga10x/ga10x_batch_experts.inc"
+%endif

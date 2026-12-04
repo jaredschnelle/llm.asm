@@ -108,13 +108,16 @@ bd_disk_compare:
     or dword [rbx+20*4],26<<17
 %endmacro
 %macro bd_literal 2
-    gpu_addr rsi,m2_qmd_buf+0x1400
-    mov rax,[%1]
-    mov [rsi],rax
-%if %2 == 16
-    mov rax,[%1+8]
-    mov [rsi+8],rax
+%if %2 != 8 && %2 != 16 && %2 != 48
+%error "Unexpected cubin constant bank size"
 %endif
+    gpu_addr rsi,m2_qmd_buf+0x1400
+%assign %%off 0
+%rep %2 / 8
+    mov rax,[%1+%%off]
+    mov [rsi+%%off],rax
+%assign %%off %%off+8
+%endrep
     sfence
     mov rax,M2_VA_QMD+0x1400
     mov [rbx+36*4],eax

@@ -6,7 +6,8 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False):
+def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False):
+    router = router or experts
     ffn = ffn or router
     residual = residual or ffn
     deltanet = deltanet or residual
@@ -43,6 +44,10 @@ def verify(data, quant=False, projection=False, deltanet=False, residual=False, 
                         ordered.append(f"QFN BATCH FFN prompt={prompt:016X} rank={rank:016X} PASS 512 live feed-forward mixer rows".encode())
                     if router:
                         ordered.append(f"QFN BATCH ROUTER prompt={prompt:016X} rank={rank:016X} PASS 512 live top-10 expert selections and gates".encode())
+                    if experts:
+                        ordered.append(f"QFN BATCH EXPERT prompt={prompt:016X} rank={rank:016X} PASS 512 live routed expert partials".encode())
+                if experts:
+                    ordered.extend(f"QFN BATCH EXIT prompt={prompt:016X} rank={rank:016X} PASS 512 live layer 0 output rows".encode() for rank in range(4))
             results = ordered
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
@@ -68,7 +73,8 @@ if __name__ == "__main__":
     parser.add_argument("--residual", action="store_true", help="also require the four-rank attention residual on every rank")
     parser.add_argument("--ffn", action="store_true", help="also require the feed-forward mixer on the live four-rank residual")
     parser.add_argument("--router", action="store_true", help="also require all layer-zero routing logits, choices and gates")
+    parser.add_argument("--experts", action="store_true", help="also require the local expert partials and complete layer-zero output")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts)
     with args.destination.open("xb") as output:
         output.write(checked)

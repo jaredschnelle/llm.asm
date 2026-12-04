@@ -376,3 +376,14 @@ stock row quantizer, W8 router matrix and top-k kernel. The serial checker
 accepts `--router`. The first 512 rows of each November prompt matched
 all 270,336 logits, 5,120 expert IDs and weights, and 512 shared gates
 on every physical GPU across two guest boots.
+
+Append `--experts REPORT` in place of `--router` to include the batched
+experts. Generate REPORT with `reference/verify_batch_experts.py --report`.
+The builder checks the layer-zero weights, stock GPU code and reference
+capture against that report. Each GPU constructs its jobs from the live
+router results. The guest checks the count, runs the stock gate/up and down
+projections and compares every rank-local output. The four-rank reduction
+then consumes those outputs through shared guest RAM. All four GPUs matched
+the 5,242,880 FP32 words at the layer-zero exit for the first 512 rows of
+each November prompt on two physical boots. Use
+`check_batch_mixer.py --experts SERIAL DESTINATION` to check the transcript.

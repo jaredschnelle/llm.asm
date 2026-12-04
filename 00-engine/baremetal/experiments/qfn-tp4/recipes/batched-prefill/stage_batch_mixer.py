@@ -37,25 +37,30 @@ def extract(cubin, output, names, header):
         [name]=[k[6:] for k in sections if k.startswith(".text.") and part in k]
         key=".text."+name
         e=sections[key]
-        if e[5]>49152 or ".rel"+key in sections or ".rela"+key in sections:
+        code_limit = 131072 if label == "gu" else 49152
+        if e[5]>code_limit or ".rel"+key in sections or ".rela"+key in sections:
             raise ValueError(f"unsupported code or relocation: {name}")
         (output/f"bp_{label}.sass").write_bytes(data[e[4]:e[4]+e[5]])
         sh=sections.get(".nv.shared."+name)
         lines+=[f"%define BP_{label.upper()}_REGS {e[7]>>24}",f"%define BP_{label.upper()}_SHARED {sh[5] if sh else 0}"]
         k=sections.get(".nv.constant2."+name)
         if k:
-            if (label,k[5]) not in (("fx",8),("prep",8),("scan",16),("top",8)):
+            if (label,k[5]) not in (("fx",8),("prep",8),("scan",16),("top",8),("jobs",8),("gu",48)):
                 raise ValueError(f"unexpected constant bank: {name}")
             (output/f"bp_{label}_cb2.bin").write_bytes(data[k[4]:k[4]+k[5]])
     (output/header).write_text("\n".join(lines)+"\n")
 
 
+experts = None
+if sys.argv[-2:-1] == ["--experts"]:
+    experts = json.loads(Path(sys.argv.pop()).read_text())
+    sys.argv[-1] = "--router"
 router = sys.argv[-1] == "--router"
 ffn = router or sys.argv[-1] == "--ffn"
 if ffn:
     sys.argv.pop()
 if len(sys.argv) not in (5,7,8,10,11) or (ffn and len(sys.argv) != 11):
-    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN [GDN_CAPTURE [CHUNK_CUBIN DECODE_VMDK [LAYER_EXIT_CAPTURE [--ffn|--router]]]]]")
+    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN [GDN_CAPTURE [CHUNK_CUBIN DECODE_VMDK [LAYER_EXIT_CAPTURE [--ffn|--router|--experts REPORT]]]]]")
 parent, capture, prompts, cubin=(Path(x).resolve(strict=True) for x in sys.argv[1:5])
 quant = len(sys.argv) >= 7
 projection = len(sys.argv) >= 8
@@ -68,7 +73,15 @@ src,fw=parent/"firmware",here/"firmware"
 driver=Path("drivers/nvidia_ga10x")
 overlay(src,fw,{"drivers","build"})
 overlay(src/"drivers",fw/"drivers",{"nvidia_ga10x"})
-overlay(src/driver,fw/driver,{"ga10x_pair.inc","ga10x_stream_trunk.inc"})
+changed = {"ga10x_pair.inc","ga10x_stream_trunk.inc"}
+if experts is not None:
+    changed.add("ga10x_m2.inc")
+overlay(src/driver,fw/driver,changed)
+if experts is not None:
+    m2 = (src/driver/"ga10x_m2.inc").read_text()
+    m2 = replace(m2, "add rax,640*1024*1024", "add rax,960*1024*1024")
+    m2 = replace(m2, "mov edx,320                         ; rank scratch", "mov edx,480                         ; rank scratch")
+    (fw/driver/"ga10x_m2.inc").write_text(m2)
 overlay(src/"build",fw/"build",{"dc_constants.inc"} if full else set())
 files=here/"fixture"
 files.mkdir()
@@ -146,7 +159,19 @@ if full:
     extract(gemm,files,{"outgemm":ops[13]["symbol"]},"bd_out.inc")
     if router:
         extract(cubin,files,{"r8":"k_x_to_r8","router":"k_rows_qE","top":"k_topk_rows"},"bt_kernels.inc")
-    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router)
+    if experts is not None:
+        if experts["cubin_sha256"] != digest(cubin) or experts["capture_sha256"] != digest(residual/"layer-exit.json"):
+            raise ValueError("expert replay and selected reference differ")
+        with (disk.parent/"L00.bin").open("rb") as weights:
+            if hashlib.file_digest(weights, "sha256").hexdigest() != experts["group_sha256"]:
+                raise ValueError("expert replay used different layer-zero weights")
+        counts = [n for case in ("rank-0","rank-1") for n in experts["counts"][case]]
+        if any(len(experts["counts"][case]) != 4 for case in ("rank-0","rank-1")) or not all(0 < n <= 3072 for n in counts):
+            raise ValueError("unexpected replay job counts")
+        (files/"bj_counts.bin").write_bytes(struct.pack("<8I", *counts))
+        extract(cubin,files,{"jobs":"k_jobs_pfE","xq":"k_xh_to_qILi64E","gu":"k_moe_gu_qILi64ELi1E",
+                             "edown":"k_moe_dn_pfILi2E"},"bj_kernels.inc")
+    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None)
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -165,6 +190,8 @@ if ffn:
     (fw/driver/"ga10x_batch_ffn.inc").symlink_to(here/"ga10x_batch_ffn.inc")
 if router:
     (fw/driver/"ga10x_batch_router.inc").symlink_to(here/"ga10x_batch_router.inc")
+if experts is not None:
+    (fw/driver/"ga10x_batch_experts.inc").symlink_to(here/"ga10x_batch_experts.inc")
 runner=(parent/"pair_3090.py").read_text()
 start=runner.index("    if qfn and hardware:")
 end=runner.index('    if guest.expect_exact([b"m0> ", b"PAIR FAILED"',start)
@@ -199,6 +226,12 @@ if quant:
     if router:
         marker = '                ordered.append(f"QFN BATCH FFN prompt={prompt:016X} rank={rank:016X} PASS 512 live feed-forward mixer rows".encode())'
         runner = replace(runner, marker, marker+'\n                ordered.append(f"QFN BATCH ROUTER prompt={prompt:016X} rank={rank:016X} PASS 512 live top-10 expert selections and gates".encode())')
+    if experts is not None:
+        start = runner.index('                ordered.append(f"QFN BATCH ROUTER')
+        end = runner.index('\n',start)
+        runner = runner[:end] + '''
+                ordered.append(f"QFN BATCH EXPERT prompt={prompt:016X} rank={rank:016X} PASS 512 live routed expert partials".encode())
+            ordered.extend(f"QFN BATCH EXIT prompt={prompt:016X} rank={rank:016X} PASS 512 live layer 0 output rows".encode() for rank in range(4))''' + runner[end:]
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
 if full:
@@ -220,6 +253,8 @@ if ffn:
     defines += ("QFN_BATCH_FFN",)
 if router:
     defines += ("QFN_BATCH_ROUTER",)
+if experts is not None:
+    defines += ("QFN_BATCH_EXPERTS",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
