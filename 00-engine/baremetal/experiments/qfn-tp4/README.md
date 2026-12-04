@@ -285,3 +285,11 @@ physical boots matched the two independent Linux runs on every rank:
 prediction as its next input. It advances the absolute position, commits
 one row per step, and reuses each layer's KV and recurrent state. Only the
 host serial checker receives the expected sequence for the six later rows.
+
+On the two archived 1,094-token prompts a Linux schedule control isolated
+which prefill the guest needs. With the pinned November library, launch
+settings, rank order and drafting disabled, original batched prefill
+reproduced all 512 IDs for each prompt. Processing the first four prompt
+tokens together and the remainder individually first diverged at output
+21 for rank-0 and output 91 for rank-1 (one-based). Both runs used identical
+greedy decode after prefill. See `reference/prompt_schedule_reference.py`.
