@@ -160,6 +160,16 @@ bd_disk_compare:
     test eax,eax
     jz .failed
 %endmacro
+%macro bd_carry_address 0
+%ifdef QFN_BATCH_LAYER1_DN
+    mov eax,[bl_layer]
+    shl eax,21                       ; one independent state slot per DeltaNet
+    mov r15,TR_DN_STATE
+    add r15,rax
+%else
+    mov r15,BD_CARRY
+%endif
+%endmacro
 %endif
 
 bd_forward:
@@ -173,16 +183,11 @@ bd_forward:
     lea eax,[r13*4+rbp]
     imul r14d,eax,BD_RANK_SECTORS
     add r14d,BD_FIRST_SECTOR
-%ifdef QFN_BATCH_TWO_CHUNKS
-%ifdef QFN_BATCH_FULL_PROMPTS
-    cmp dword [bp_position],0
-%else
-    test r13d,1
-%endif
-    jz .reset_scratch
-    bd_copy BD_CARRY,BD_HIST,BD_LEN_HIST
-    bd_copy BD_CARRY+BD_LEN_HIST,BD_STATE,BD_LEN_STATE
-.reset_scratch:
+%ifdef QFN_BATCH_LAYER1_DN
+    cmp dword [bl_layer],0
+    je .have_sectors
+    add r14d,BL_DN_FIRST-BD_FIRST_SECTOR
+.have_sectors:
 %endif
     ; Each new prompt starts with zero state and no pending rows.
     mov r15,BD_BASE
@@ -199,8 +204,10 @@ bd_forward:
     test r13d,1
 %endif
     jz .have_state
-    bd_copy BD_HIST,BD_CARRY,BD_LEN_HIST
-    bd_copy BD_STATE,BD_CARRY+BD_LEN_HIST,BD_LEN_STATE
+    bd_carry_address
+    bd_copy BD_HIST,r15,BD_LEN_HIST
+    add r15,BD_LEN_HIST
+    bd_copy BD_STATE,r15,BD_LEN_STATE
 .have_state:
 %endif
     bd_guard BD_GATE,BD_LEN_GATE,(BD_LEN_GATE/512)*70
@@ -381,6 +388,12 @@ bd_forward:
     qs_submit
     mov dword [hc_step_no],0x42440c
     bd_check BD_PART,BD_SEC_PART,BD_LEN_PART,(BD_LEN_PART/512)*70
+%ifdef QFN_BATCH_TWO_CHUNKS
+    bd_carry_address
+    bd_copy r15,BD_HIST,BD_LEN_HIST
+    add r15,BD_LEN_HIST
+    bd_copy r15,BD_STATE,BD_LEN_STATE
+%endif
     mov eax,1
     jmp .done
 .failed:

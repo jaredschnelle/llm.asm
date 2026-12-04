@@ -463,3 +463,14 @@ projections, the gates, the convolution output and history, and the BF16
 output of layer one's attention mixer are checked. DHD matched all 1,094
 rows for each November prompt on four GPUs across two guest boots.
 Validate with `check_batch_mixer.py --ple-gpu SERIAL DESTINATION`.
+
+For the full-prompt layer-one DeltaNet check, generate a stock reference with
+`trace_batch_deltanet.py --all-chunks --launches --layer 1` using the all-layer
+attention report as the opening. Prepare and replay each of the three windows
+using the layer-one checkpoint packet. Supply the qualified capture directory
+to `stage_batch_mixer.py --layer1-deltanet` alongside `--ple-gpu`,
+`--ple-inputs` and `--full-prompts`. Layer zero and layer one carry independent
+convolution histories and recurrent matrices between windows. On four 3090s
+both November prompts matched stock through the layer-one rank-local outputs
+on two boots. Use `check_batch_mixer.py --layer1-deltanet SERIAL DESTINATION`
+to validate all 48 layer-one DeltaNet markers and the underlying comparisons.

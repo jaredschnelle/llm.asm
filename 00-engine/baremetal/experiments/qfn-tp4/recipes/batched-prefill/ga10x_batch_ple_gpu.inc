@@ -58,6 +58,9 @@ bl_window:
     imul eax,r13d,8*4
     lea r14,[bl_windows]
     add r14,rax
+%ifdef QFN_BATCH_LAYER1_DN
+    mov dword [bl_layer],1
+%endif
     xor ebp,ebp
 .rank:
     mov edi,ebp
@@ -136,9 +139,24 @@ bl_window:
     bp_show_window bl_prompt,r13d
     show32 bp_rank,ebp
     bp_say_result bl_pass
+%ifdef QFN_BATCH_LAYER1_DN
+    mov r12d,ebp
+    call bg_project
+    test eax,eax
+    jz .failed
+    call bd_forward
+    test eax,eax
+    jz .failed
+    bp_show_window bl_dn_prompt,r13d
+    show32 bp_rank,ebp
+    bp_say_result bl_dn_pass
+%endif
     inc ebp
     cmp ebp,4
     jb .rank
+%ifdef QFN_BATCH_LAYER1_DN
+    mov dword [bl_layer],0
+%endif
     xor edi,edi
     call tr_load                      ; restore the packet for the next window
     jmp .done
@@ -157,6 +175,10 @@ bl_window:
 bl_prompt: db "QFN BATCH L1 prompt=",0
 bl_failed: db "QFN BATCH L1 FAILED rank=",0
 bp_result_text bl_pass," live PLE and layer 1 mixer rows"
+%ifdef QFN_BATCH_LAYER1_DN
+bl_dn_prompt: db "QFN BATCH L1DN prompt=",0
+bp_result_text bl_dn_pass," live layer 1 DeltaNet rows"
+%endif
 align 4, db 0
 bl_windows:
 %include "build/bl_windows.inc"

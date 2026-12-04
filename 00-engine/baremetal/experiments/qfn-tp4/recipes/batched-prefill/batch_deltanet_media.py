@@ -141,7 +141,43 @@ def append_ple_windows(media, entries, sectors, fixture, windows, capture, atten
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None):
+def append_next_deltanet(media,entries,sectors,fixture,windows,capture,chunks,attention):
+    source = json.loads((capture/"deltanet.json").read_text())
+    inputs = json.loads((attention/"layers.json").read_text())
+    if (source.get("layer")!=1 or inputs["library_sha256"]!=source["library_sha256"] or
+            source["mixer_sha256"]!=hashlib.sha256((attention/"layers.json").read_bytes()).hexdigest()):
+        raise ValueError("unexpected second-layer DeltaNet capture")
+    header = []
+    for label,fields in (("PROJECTION",(("projection","projection.f32",512*4096*4),)),("DN",FIELDS)):
+        header.append(f"%define BL_{label}_FIRST {sectors}")
+        for case,off in windows:
+            rows = min(512,1094-off)
+            report = chunks[off][1]
+            ops = source["later_launches"][str(off)] if off else source["launches"]
+            if report["launches"]!=ops or report["library_sha256"]!=source["library_sha256"]:
+                raise ValueError(f"layer-one launch geometry differs at {off}")
+            folder = capture/case/(str(off) if off else "")
+            records = source["cases"][case][str(off)]
+            if [r["rank"] for r in records] != list(range(4)):
+                raise ValueError("incomplete second-layer ranks")
+            for r in records:
+                rank = r["rank"]
+                layout = report["cases"][case][rank]
+                if (r["rows"]!=rows or r["fields"]["x.bf16"]!=inputs["cases"][case][1][str(off)]["input_bf16"] or
+                        any(r[k]!=layout[k] for k in ("key_heads","value_heads"))):
+                    raise ValueError("incompatible second-layer inputs")
+                for short,field,capacity in fields:
+                    path = folder/f"r{rank}-{field}"
+                    size = capacity if short in ("hist","state") else capacity//512*rows
+                    if path.stat().st_size!=size or hashlib.sha256(path.read_bytes()).hexdigest()!=r["fields"][field]:
+                        raise ValueError(path)
+                    window_extent(media,entries,f"layer1-{case}-{off}-r{rank}-{short}.bin",path,0,size,capacity)
+                    sectors += capacity//512
+    (fixture/"bl_deltanet.inc").write_text("\n".join(header)+"\n")
+    return sectors
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -220,6 +256,8 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
             (fixture/"bj_fields.inc").write_text("\n".join(header)+"\n")
         if ple_windows:
             sectors = append_ple_windows(media,entries,sectors,fixture,windows,*ple_windows,trace["library_sha256"])
+        if next_deltanet:
+            sectors = append_next_deltanet(media,entries,sectors,fixture,windows,next_deltanet,chunks,ple_windows[1])
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

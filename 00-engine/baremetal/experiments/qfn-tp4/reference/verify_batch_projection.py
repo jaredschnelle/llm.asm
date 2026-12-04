@@ -3,6 +3,8 @@ import argparse
 import ctypes as C
 import json
 from pathlib import Path
+import re
+import struct
 
 from prompt_schedule_reference import idle, sha
 from verify_boundary import Device, U, call
@@ -37,9 +39,19 @@ def run(a, after_projection=None):
     qbytes, sbytes = n*k//2, n*k//64
     stride = qbytes + sbytes + n*4*4
     source = a.weights.read_bytes()
-    offset = k*4*2
-    if len(source) != offset + 4*stride:
-        raise ValueError("unexpected rank-local weight fixture")
+    if source[:8] == b"QFNTRNK1":
+        layer = trace.get("layer",0)
+        if struct.unpack_from("<8sIIII",source) != (b"QFNTRNK1",1,layer,0,len(source)) or not a.constants:
+            raise ValueError("unexpected DeltaNet packet or missing packet constants")
+        [base] = re.findall(r"^%define TR_DN_WEIGHTS (\d+)$",a.constants.read_text(),re.M)
+        offset = int(base)
+        stride = qbytes + sbytes + (2560*1536//2) + (2560*1536//64)
+        if offset+4*stride > len(source):
+            raise ValueError("rank weight sections exceed the layer packet")
+    else:
+        offset = k*4*2
+        if trace.get("layer",0)!=0 or len(source) != offset + 4*stride:
+            raise ValueError("unexpected rank-local weight fixture")
     # 32 row tiles by 8 token tiles, scheduled across 82 workers.
     # The last 10 tiles each have four K partitions in the pinned plan.
     guard = b"\xda"*16
@@ -82,4 +94,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("reference","quant","weights","cubin"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("--constants",type=Path,help="packet offsets when WEIGHTS is a trunk layer packet")
     run(parser.parse_args())

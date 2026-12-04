@@ -1,6 +1,7 @@
 """Replay the first stock batched DeltaNet on an isolated Linux GPU using the guest's weights."""
 import argparse
 import ctypes as C
+import json
 from pathlib import Path
 import re
 import struct
@@ -17,8 +18,9 @@ class DeltaShape(C.Structure):
 
 def replay(args):
     packet = args.packet.read_bytes()
-    if struct.unpack_from("<8sIIII", packet) != (b"QFNTRNK1",1,0,0,len(packet)):
-        raise ValueError("incorrect layer zero packet")
+    layer = json.loads((args.reference/"deltanet.json").read_text()).get("layer",0)
+    if struct.unpack_from("<8sIIII", packet) != (b"QFNTRNK1",1,layer,0,len(packet)):
+        raise ValueError(f"incorrect packet for DeltaNet layer {layer}")
     constants = {k: int(v) for k,v in re.findall(r"^%define (TR_DN_\w+) (\d+)$",
                                                   args.constants.read_text(), re.M)}
     library_sha=sha(args.library)

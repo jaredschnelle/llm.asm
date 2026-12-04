@@ -396,6 +396,10 @@ bq_poison: times BQ_COUNTER+20-BQ_PACK db 0xa5
 %define BG_BYTES (BP_ROWS*QFN_N*4)
 %define BG_SCRATCH (BG_OUTPUT+BG_BYTES+256)
 %define BG_TEMP (10*4*128*64*4)
+%ifdef QFN_BATCH_LAYER1_DN
+%include "build/bl_deltanet.inc"
+bl_layer: dd 0
+%endif
 %if BG_SCRATCH+BG_TEMP+16 > BG_LIMIT
 %error "Projection exceeds reusable mixer residual allocation"
 %endif
@@ -407,8 +411,14 @@ bg_project:
     imul eax,BG_BYTES
     lea r15,[bg_refs]
     add r15,rax
+%ifdef QFN_BATCH_LAYER1_DN
+    ; Input and output W4 weights are consecutive in each rank's layer packet.
+    imul esi,r12d,5406720+2027520
+    lea rax,[tr_slab+TR_DN_WEIGHTS]
+%else
     imul esi,r12d,QFN_RANK_BYTES
     lea rax,[qfn_fixture+QFN_X_BYTES]
+%endif
     add rsi,rax
     mov rdi,HC_W4
     mov edx,QFN_Q_BYTES+QFN_S_BYTES
@@ -474,7 +484,25 @@ bg_project:
     qs_submit
 .matrix_done:
     bp_select edx,BG_BYTES,70*QFN_N*4
+%ifdef QFN_BATCH_LAYER1_DN
+    cmp dword [bl_layer],0
+    je .opening_compare
+    ; r12 contains a launch tag here. Recover the prompt/rank slot from
+    ; the selected fixed-stride reference pointer saved before dispatch.
+    lea rsi,[bg_refs]
+    mov rax,r15
+    sub rax,rsi
+    shr rax,9
+    lea esi,[rax+BL_PROJECTION_FIRST]
+    mov rdi,BG_OUTPUT
+    call bd_disk_compare
+    test eax,eax
+    jz .failed
+    jmp .checked
+.opening_compare:
+%endif
     hc_check BG_OUTPUT,[r15],edx
+.checked:
     bp_check_guard BG_OUTPUT,BG_BYTES,70*QFN_N*4
     hc_check BG_SCRATCH+BG_TEMP,[bq_poison],16
     hc_check BQ_COUNTER+4,[bq_poison],16

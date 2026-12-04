@@ -41,8 +41,10 @@ void Worker::gdn(Layer& layer, int li, int pos, int rows) {
     if (!stock) std::abort();
     static thread_local int next_position = 0;
     const char* directory = std::getenv("QFN_CAPTURE_GDN");
+    const char* selected = std::getenv("QFN_GDN_LAYER");
+    const int selected_layer = selected ? std::atoi(selected) : 0;
     const bool all_chunks = std::getenv("QFN_GDN_ALL_CHUNKS") != nullptr;
-    if (!directory || !pf_ || li != 0 || next_position >= 1094 ||
+    if (!directory || !pf_ || li != selected_layer || next_position >= 1094 ||
         (!all_chunks && (next_position || pos != 0 || rows != 512))) {
         stock(this, layer, li, pos, rows);
         return;

@@ -1,4 +1,4 @@
-"""Record the stock layer-zero prefill DeltaNet intermediates for both November prompts."""
+"""Record stock prefill DeltaNet intermediates for both November prompts."""
 import argparse
 import json
 import os
@@ -10,7 +10,7 @@ import subprocess
 from prompt_schedule_reference import idle, sha
 
 
-def qualify(case, reference, name, mixer, all_chunks=False):
+def qualify(case, reference, name, mixer, all_chunks=False, layer=None):
     log = (case / "run.log").read_text()
     [result] = re.findall(r"^generated: ([0-9 ]+)$", log, re.M)
     ids = list(map(int, result.split()))
@@ -29,7 +29,9 @@ def qualify(case, reference, name, mixer, all_chunks=False):
         ranks = chunks[pos]
         if len({r["fields"]["x.bf16"] for r in ranks}) != 1:
             raise ValueError(f"ranks disagree on input at {pos}")
-        if pos == 0 and ranks[0]["fields"]["x.bf16"] != mixer["cases"][name]["fields"]["x.bf16"]:
+        if layer is not None and ranks[0]["fields"]["x.bf16"] != mixer["cases"][name][layer][str(pos)]["input_bf16"]:
+            raise ValueError(f"wrong input to layer {layer} at {pos}")
+        if layer is None and pos == 0 and ranks[0]["fields"]["x.bf16"] != mixer["cases"][name]["fields"]["x.bf16"]:
             raise ValueError("DeltaNet input differs from the verified UEFI mixer")
         if pos:
             for previous,current in zip(chunks[pos-512],ranks,strict=True):
@@ -102,7 +104,8 @@ def run(args):
         case.mkdir()
         command = [cli, "--model", model, "--dev", "0,1,2,3", "--ctx", "262144", "--ids",
                    "@" + str(reference / (name + ".ids")), "--k", "0", "--gen", "512"]
-        capture_env = dict(env, LD_PRELOAD=str(profiler), QFN_CAPTURE_GDN=str(case))
+        capture_env = dict(env, LD_PRELOAD=str(profiler), QFN_CAPTURE_GDN=str(case),
+                           QFN_GDN_LAYER=str(args.layer or 0))
         capture_env.pop("QFN_GDN_ALL_CHUNKS", None)
         capture_env.pop("QFN_PROFILE_GDN", None)
         if args.all_chunks:
@@ -111,7 +114,7 @@ def run(args):
             capture_env["QFN_PROFILE_GDN"] = "1"
         with (case / "run.log").open("x") as log:
             subprocess.run(command, cwd=case, stdout=log, stderr=subprocess.STDOUT, check=True, env=capture_env)
-        results[name] = qualify(case, reference, name, mixer, args.all_chunks)
+        results[name] = qualify(case, reference, name, mixer, args.all_chunks, args.layer)
         if args.launches and name == "rank-0":
             for line in (case / "run.log").read_text().splitlines():
                 if line.startswith(("GDN LAUNCH ", "GDN CHUNK ")):
@@ -132,6 +135,7 @@ def run(args):
         print(f"{name}: four ranks, {1094 if args.all_chunks else 512} prompt rows and 512 matching output IDs", flush=True)
     (out / "deltanet.json").write_text(json.dumps(dict(library_sha256=sha(pinned), mixer_sha256=sha(opening),
                                                profiler_sha256=sha(profiler), cases=results, launches=launches,
+                                               **({"layer":args.layer} if args.layer is not None else {}),
                                                **({"later_launches":chunk_launches} if args.all_chunks else {})), indent=2) + "\n")
 
 
@@ -141,4 +145,6 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument("--launches", action="store_true", help="capture rank zero's first batch launch dimensions with CUPTI")
     parser.add_argument("--all-chunks", action="store_true", help="capture every prompt chunk and verify the carried convolution and recurrent state")
+    parser.add_argument("--layer",type=int,choices=[i for i in range(48) if i%4!=3],
+                        help="check this DeltaNet layer using the all-layer attention report as OPENING")
     run(parser.parse_args())
