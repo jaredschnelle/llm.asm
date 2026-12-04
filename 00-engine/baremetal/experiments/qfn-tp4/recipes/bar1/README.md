@@ -269,3 +269,24 @@ Both read-only views were at 0x5e9a20000, beyond its upper bound of
 0x5e9a00000. Two complete payload generations matched through both views
 on both cards. This provides a working Linux dynamic mapping reference
 for the UEFI owner-side implementation.
+
+The diskless Linux guest control boots DHD's R610 module and matching
+Ubuntu kernel under Q35/OVMF. Build with
+`bash stage_linux_owner.sh BUILD_DIR MATCHING_KERNEL_IMAGE.deb PINNED_DRIVER_SOURCE`,
+then `python3 stage_linux_comparison.py UEFI_PLACEMENT_STAGE BUILD_DIR`.
+Run `linux_owner_vm.py` with `--stage`, `--ovmf` and a fresh `--log` for
+the no-device control. Add `--expect-missing` for the negative control.
+The existing unprivileged VFIO guest runner runs the additional comparison
+after the two native UEFI allocation boots in the b7-first fixture.
+Its guest receives only the two target cards, in their same slots
+06.0 and 08.0, with the same 256 GiB PCI hole and MMIO setting. It has
+no network, model disk or host filesystem mount.
+
+In pair-vfio-4dlhz0 both native UEFI placement checks repeated. The
+Linux guest then loaded R610 and both GPUs passed two 8 KiB pattern
+generations with full unmap and release. Each writer was at BAR1 offset
+0x6100000, inside the static window; each reader was at 0x5e9a20000,
+outside it. PCI passthrough supported the dynamic owner-side mapping.
+No cross-GPU payload was sent in this comparison. All five host GPUs
+and the display manager returned. The Linux serial SHA-256 is
+`c2a755ac30754d3b8ac8765a46ce21e4e23b34da62043d42126092f2431a6215`.
