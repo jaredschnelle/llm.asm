@@ -109,8 +109,20 @@ peer_make_map:
     test eax,eax
     jz .unavailable
     call m2_tlb_invalidate
+%ifdef PEER_REPORTED_TRANSFER
+    ; The common helper also returns after a poll timeout. Only submit a
+    ; peer kernel after the issuing GPU has cleared its invalidate trigger.
+    mov rdx,[GPU_FIELD(gpu_bar0)]
+    test dword [rdx+0xb830b0],0x80000000
+    jnz .invalidate_pending
+%endif
     mov eax,1
     jmp .done
+%ifdef PEER_REPORTED_TRANSFER
+.invalidate_pending:
+    say peer_invalidate_wait
+    jmp .unavailable
+%endif
 .wrong_alias:
     mov eax,[rdi-4]
     mov [peer_alias_value],eax
@@ -459,6 +471,7 @@ peer_src: incbin "build/peer_src.bin"
 peer_dest: incbin "build/peer_dest.bin"
 peer_final: incbin "build/peer_final.bin"
 %ifdef PEER_REPORTED_TRANSFER
+peer_invalidate_wait: db "QFN PEER issuer TLB invalidate still pending",13,10,0
 peer_sources: incbin "build/peer_sources.bin"
 peer_results: incbin "build/peer_results.bin"
 %endif
