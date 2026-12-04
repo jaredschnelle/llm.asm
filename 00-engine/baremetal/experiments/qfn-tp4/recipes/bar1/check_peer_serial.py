@@ -121,6 +121,48 @@ def check_alias(body):
     return results
 
 
+def check_placement(body):
+    end = b"QFN PEER backing controls finished on both targets"
+    if body.count(end) != 1 or b"QFN PEER backing control FAILED" in body:
+        raise ValueError("incomplete framebuffer placement controls")
+    ranks = re.split(rb"QFN PEER backing target=([0-9A-F]{16})", body.split(end)[0])
+    if [int(rank, 16) for rank in ranks[1::2]] != [1, 3]:
+        raise ValueError("expected both targets in discovery order")
+    results = []
+    for rank, section in zip(ranks[1::2], ranks[2::2]):
+        checks = re.split(rb"QFN PEER backing bounded=([0-9A-F]{16}) requested=([0-9A-F]{16})", section)
+        base = re.findall(rb"QFN PEER backing scratch base=([0-9A-F]{16})", checks[0])
+        if len(base) != 1 or int(base[0], 16) % 65536:
+            raise ValueError("missing aligned scratch range")
+        lower = int(base[0], 16)
+        cases = [(int(b,16), int(s,16)) for b,s in zip(checks[1::3], checks[2::3])]
+        if cases != [(0,8192), (0,65536), (1,8192), (1,65536)]:
+            raise ValueError("expected two sizes with each placement policy")
+        for (bounded, requested), record in zip(cases, checks[3::3]):
+            # The last check precedes later, unrelated GPU initialisation RPCs.
+            lines = [line for line in record.splitlines() if line.startswith(b"QFN PEER backing ")]
+            if lines == [b"QFN PEER backing unavailable"]:
+                statuses = re.findall(rb"fn=(?:0000000000000040 rmSt|0000000000000067 res)=([0-9A-F]{16})",
+                                      record.partition(lines[0])[0])
+                if len(statuses) != 1 or int(statuses[0],16) in (0, 0xDEADBEEF):
+                    raise ValueError("no explicit allocation refusal")
+                outcome = f"declined with firmware status {int(statuses[0],16):#x}"
+            else:
+                match = re.fullmatch(rb"QFN PEER backing offset=([0-9A-F]{16}) size=([0-9A-F]{16})",
+                                     lines[0]) if lines else None
+                if not match or lines[1:] != [b"QFN PEER backing released"]:
+                    raise ValueError("partial allocation or missing release")
+                offset, size = (int(field,16) for field in match.groups())
+                if offset % 4096 or size % 4096 or size < requested or offset + size >= 1 << 64:
+                    raise ValueError("invalid backing span")
+                if bounded and not (lower <= offset and offset + size <= lower + 0x200000):
+                    raise ValueError("allocation escaped requested range")
+                outcome = f"granted and released {size} bytes at {offset:#x}"
+            scope = "2 MiB range" if bounded else "unrestricted"
+            results.append(f"rank {int(rank,16)} {scope}, {requested} bytes: {outcome}")
+    return results
+
+
 def check_boot(data, mode):
     if data.count(END) != 1:
         raise ValueError("missing or duplicate diagnostic terminator")
@@ -135,6 +177,8 @@ def check_boot(data, mode):
         return check_reservation(body)
     if mode == "alias":
         return check_alias(body)
+    if mode == "placement":
+        return check_placement(body)
     if mode in ("owner", "tables"):
         pattern = FB_TABLES if mode == "tables" else OWNER
         if pattern.findall(body) != [b"3", b"1"] or OP.search(body):
@@ -186,7 +230,7 @@ def check(data, mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("owner", "tables", "heap", "reserve", "alias", "window", "transfer"))
+    parser.add_argument("mode", choices=("owner", "tables", "heap", "reserve", "alias", "placement", "window", "transfer"))
     parser.add_argument("serial", type=Path)
     args = parser.parse_args()
     for boot, results in enumerate(check(args.serial.read_bytes(), args.mode), 1):

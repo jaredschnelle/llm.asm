@@ -399,7 +399,11 @@ peer_direction:
     ret
 
 ga10x_peer_test:
-%ifdef PEER_BAR_HEAP
+%ifdef PEER_BACKING_PLACEMENT
+    cmp dword [peer_placement_finished],0x0a
+    jne .end
+    say peer_placement_both
+%elifdef PEER_BAR_HEAP
     say peer_heap_three
     mov edi,3
 %ifdef PEER_BAR_ALIAS
@@ -536,6 +540,13 @@ peer_bar_heap:
     xor eax,eax
     ret
 
+%endif
+%ifdef PEER_BAR_HEAP
+%define PEER_FREE_REQUIRED
+%elifdef PEER_BACKING_PLACEMENT
+%define PEER_FREE_REQUIRED
+%endif
+%ifdef PEER_FREE_REQUIRED
 ; Free a previously acquired device child, accepting only its own NVOS00 reply.
 peer_free_object:
     push r12
@@ -565,6 +576,9 @@ peer_free_object:
 .done:
     pop r12
     ret
+%endif
+
+%ifdef PEER_BAR_HEAP
 
 %ifdef PEER_BAR_RESERVE
 ; Reserve VA only. The allocator selects the offset. No page is mapped or accessed.
@@ -675,6 +689,9 @@ peer_heap_size: db " largest size=",0
 %endif
 %ifdef PEER_BAR_ALIAS
 %include "drivers/nvidia_ga10x/ga10x_peer_alias.inc"
+%endif
+%ifdef PEER_BACKING_PLACEMENT
+%include "drivers/nvidia_ga10x/ga10x_peer_placement.inc"
 %endif
 %ifdef PEER_REPORTED_WINDOW
 peer_report_three: db "QFN PEER static window target 3",13,10,0

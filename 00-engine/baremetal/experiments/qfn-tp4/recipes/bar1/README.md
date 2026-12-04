@@ -224,3 +224,17 @@ weights into the selected GPU. The nine-card Pascal fork demonstrates
 Its [GPU-signaled inter-card hop](https://github.com/Cinderella-Man/llm.asm/blob/e0759da53cbbc85b61487bd92fd958e7f7f996c1/p106/docs/hops.md#L11-L31)
 uses shared system memory. DHD's cold-start UEFI test must establish its
 own backing object and owner alias before separately qualifying peer access.
+
+The `--backing-placement` control ran immediately after RM client/device
+creation, before the guest compute allocator used framebuffer memory.
+`pair-vfio-0JqDPO` covered both sizes and placement policies on ranks
+1 and 3 on two UEFI boots. All eight unrestricted NV01_MEMORY_LOCAL_USER
+requests succeeded and were released. RM returned 8192 and 65536 bytes
+respectively at card-local offset 0x5efac0000. The eight requests
+constrained to the 2 MiB range beginning at 0x06200000 all returned
+NV_ERR_NO_MEMORY (0x51). Each object was released before the next request.
+The offset is an observation from this run, never an address to reuse.
+The control did not map or touch any returned memory.
+Use `check_peer_serial.py placement` to verify the 16 outcomes and two
+guest exits. Serial SHA-256 is
+`9d38955070800db39d6a39bd0f00614226d7fc9b5321b962cce760f39fa5c65c`.
