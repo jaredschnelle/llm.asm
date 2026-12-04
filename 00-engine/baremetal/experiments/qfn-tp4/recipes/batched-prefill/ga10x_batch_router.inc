@@ -1,6 +1,9 @@
 ; The layer-zero router is replicated. Each rank consumes its own live BF16 mixer output.
 %include "build/bt_fields.inc"
 %include "build/bt_kernels.inc"
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+%include "build/lt_fields.inc"
+%endif
 %define BT_BASE (BR_SUM+BD_LEN_PART+256)
 %define BT_W BT_BASE
 %define BT_WEIGHT_BYTES (528*2560)
@@ -65,6 +68,12 @@ bt_route:
     mov rdi,%1
     imul esi,r15d,BT_PROMPT_SECTORS
     add esi,BT_FIRST_SECTOR+%2
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    cmp dword [bl_layer],1
+    jne %%checked_base
+    add esi,LT_FIRST_SECTOR-BT_FIRST_SECTOR
+%%checked_base:
+%endif
     bp_select edx,BP_ROWS*(%3),70*(%3)
     call bd_disk_compare
     test eax,eax
@@ -77,7 +86,15 @@ bt_route:
     bt_check BT_SHARED,BT_SHARED_SECTOR,4
     bp_check_guard BT_PACK,BP_ROWS*2560,70*2560
     bp_check_guard BT_QS,BP_ROWS*20*8,70*20*8
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    cmp dword [bl_layer],1
+    jne .first_layer
+    bp_show_window bt_l1_prompt,r15d
+    jmp .show_rank
+.first_layer:
+%endif
     bp_show_window bt_prompt,r15d
+.show_rank:
     show32 bp_rank,r13d
     bp_say_result bt_pass
 %ifdef QFN_BATCH_EXPERTS
@@ -94,6 +111,9 @@ bt_route:
     pop rbx
     ret
 bt_prompt: db "QFN BATCH ROUTER prompt=",0
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+bt_l1_prompt: db "QFN BATCH L1ROUTER prompt=",0
+%endif
 bp_result_text bt_pass," live top-10 expert selections and gates"
 align 16, db 0
 bt_top_literal: incbin "build/bp_top_cb2.bin"

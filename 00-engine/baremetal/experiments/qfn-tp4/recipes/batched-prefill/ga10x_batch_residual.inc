@@ -3,6 +3,9 @@
 %ifdef QFN_BATCH_LAYER1_FFN
 %include "build/bl_owner.inc"
 %endif
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+%include "build/lj_fields.inc"
+%endif
 %define BR_WORK BG_LIMIT
 %define BR_SUM (BR_WORK+4*BD_LEN_PART)
 %ifdef QFN_BATCH_EXPERTS
@@ -79,6 +82,11 @@ br_collect:
     test ebp,ebp
     jz .attention_reference
     add esi,BJ_EXIT_SECTOR
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    cmp dword [bl_layer],1
+    jne .compare
+    add esi,LE_FIRST_SECTOR-BJ_EXIT_SECTOR
+%endif
     jmp .compare
 .attention_reference:
 %endif
@@ -100,6 +108,15 @@ br_collect:
 %ifdef QFN_BATCH_EXPERTS
     test ebp,ebp
     jz .attention_pass
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    cmp dword [bl_layer],1
+    jne .show_first_exit
+    bp_show_window bj_l1_exit,r15d
+    show32 bp_rank,r13d
+    bp_say_result bj_l1_exit_pass
+    jmp .next_rank
+.show_first_exit:
+%endif
     bp_show_window bj_exit_prompt,r15d
     show32 bp_rank,r13d
     bp_say_result bj_exit_pass
@@ -128,8 +145,10 @@ br_collect:
     jb .apply
 %ifdef QFN_BATCH_EXPERTS
 %ifdef QFN_BATCH_LAYER1_FFN
+%ifndef QFN_BATCH_LAYER1_EXPERTS
     cmp dword [bl_layer],1
     je .complete                      ; the owner-mixer check ends before routing
+%endif
 %endif
     test ebp,ebp
     jnz .complete

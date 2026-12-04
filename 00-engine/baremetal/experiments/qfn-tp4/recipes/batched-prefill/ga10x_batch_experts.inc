@@ -43,7 +43,11 @@ bj_load:
     jae .failed
     cmp [rbp+4+rdi*4],ebx
     jne .failed
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    mov esi,[bl_layer]
+%else
     xor esi,esi
+%endif
     call vb_group
     test rax,rax
     jz .failed
@@ -74,12 +78,24 @@ bj_expert:
     push rbx
     push r12
     push r14
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    lea rax,[bj_resident]
+    mov ecx,[bl_layer]
+    cmp [rax+r13*4],ecx
+    je .resident
+%else
     test r15d,r15d
     jnz .resident
+%endif
     mov dword [hc_step_no],0x424a00
     call bj_load
     test eax,eax
     jz .failed
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    lea rax,[bj_resident]
+    mov ecx,[bl_layer]
+    mov [rax+r13*4],ecx
+%endif
 .resident:
     bd_guard BJ_JOBS,3072*48
     bd_guard BJ_TL,BJ_LIST_BYTES,70*11*4
@@ -112,6 +128,12 @@ bj_expert:
     mov r14d,[rsi]
     lea eax,[r15*4+r13]
     lea rsi,[bj_counts]
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    cmp dword [bl_layer],1
+    jne .have_counts
+    lea rsi,[lj_counts]
+.have_counts:
+%endif
     cmp r14d,[rsi+rax*4]
     jne .failed
     hc_launch bp_xq,bp_xq_end,BP_XQ_REGS,BP_XQ_SHARED,BP_ROWS,1,160,0x424a02
@@ -173,6 +195,12 @@ bj_expert:
     lea eax,[r15*4+r13]
     imul esi,eax,BJ_PART_SECTORS
     add esi,BJ_FIRST_SECTOR
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    cmp dword [bl_layer],1
+    jne .have_partial
+    add esi,LJ_FIRST_SECTOR-BJ_FIRST_SECTOR
+.have_partial:
+%endif
     mov rdi,BJ_PART
     bp_select edx,BD_LEN_PART,70*2560*4
     call bd_disk_compare
@@ -185,7 +213,15 @@ bj_expert:
     bp_check_guard BJ_ACT,BJ_ACT_BYTES,70*11*5*128*2
     bp_check_guard BJ_ACC,2*BD_LEN_PART,2*70*2560*4
     bp_check_guard BJ_PART,BD_LEN_PART,70*2560*4
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    cmp dword [bl_layer],1
+    jne .show_first
+    bp_show_window bj_l1_prompt,r15d
+    jmp .show_rank
+.show_first:
+%endif
     bp_show_window bj_prompt,r15d
+.show_rank:
     show32 bp_rank,r13d
     bp_say_result bj_pass
     mov eax,1
@@ -208,6 +244,13 @@ bp_result_text bj_exit_pass," live layer 0 output rows"
 align 16, db 0
 bj_ndev: times 4 dd 0
 bj_counts: incbin "build/bj_counts.bin"
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+bj_resident: times 4 dd -1
+lj_counts: incbin "build/lj_counts.bin"
+bj_l1_prompt: db "QFN BATCH L1EXPERT prompt=",0
+bj_l1_exit: db "QFN BATCH L1EXIT prompt=",0
+bp_result_text bj_l1_exit_pass," live layer 1 output rows"
+%endif
 bj_jobs_literal: incbin "build/bp_jobs_cb2.bin"
 bj_gu_literal: incbin "build/bp_gu_cb2.bin"
 bp_text jobs

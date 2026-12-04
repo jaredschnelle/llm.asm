@@ -1,5 +1,27 @@
 ; The feed-forward hyperconnection uses the active layer's checkpoint weights.
 %include "build/bf_fields.inc"
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+%include "build/bl_recast.inc"
+; Chevron gathers the scaled FP16 rows and converts them before the next consumer.
+bf_recast:
+    push rbx
+    push r12
+    hc_launch bp_recast,bp_recast_end,BP_RECAST_REGS,BP_RECAST_SHARED,64,1,256,0x424602
+    rec_ptr 0x160,BP_XH
+    rec_ptr 0x168,BP_X
+    bp_select eax,512*2560/2,70*2560/2
+    mov [rdi+0x170],rax
+    qs_submit
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r12
+    pop rbx
+    ret
+bp_text recast
+%endif
 bf_mixer:
     push rbx
     push r12
@@ -34,13 +56,28 @@ bf_mixer:
     bp_show_window bf_l1_prompt,r15d
     show32 bp_rank,r13d
     bp_say_result bf_pass
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    call bf_recast
+    test eax,eax
+    jz .failed
+    imul esi,r15d,5120
+    add esi,LX_FIRST_SECTOR
+    mov rdi,BP_X
+    bp_select edx,512*5120,70*5120
+    call bd_disk_compare
+    test eax,eax
+    jz .failed
+    jmp .route
+%else
     jmp .success
+%endif
 .first_layer:
 %endif
     bp_show_window bf_prompt,r15d
     show32 bp_rank,r13d
     bp_say_result bf_pass
 %ifdef QFN_BATCH_ROUTER
+.route:
     call bt_route
     test eax,eax
     jz .failed

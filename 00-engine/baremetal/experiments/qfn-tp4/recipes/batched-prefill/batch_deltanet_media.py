@@ -31,7 +31,7 @@ def window_extent(media, entries, name, source, offset, length, capacity):
     entries.append(f'RW {capacity//512} FLAT "{name}" {first}')
 
 
-def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries, rank=None, schedule="moe", row_offset=0):
+def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries, rank=None, schedule="moe", row_offset=0, name_prefix=""):
     records = exit_trace["cases"][case]
     if [r["rank"] for r in records] != list(range(4)) or (rank is None and len({r["fields"][field] for r in records}) != 1):
         raise ValueError(f"inconsistent rank capture for {field}")
@@ -55,18 +55,19 @@ def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, en
         raise ValueError(f"{field} digest mismatch")
     label = case if not row_offset else f"{case}-at{row_offset}"
     name = f"{label}-{field}.bin" if rank is None else f"{label}-r{index}-{field}.bin"
-    window_extent(media, entries, name, selected[0], selected[1], rows*row_bytes, 512*row_bytes)
+    window_extent(media, entries, name_prefix+name, selected[0], selected[1], rows*row_bytes, 512*row_bytes)
     return row_bytes
 
 
-def append_fields(residual, trace, fields, media, entries, sectors, header_file, prefix, windows):
+def append_fields(residual, trace, fields, media, entries, sectors, header_file, prefix, windows, name_prefix=""):
     header = [f"%define {prefix}_FIRST_SECTOR {sectors}"]
     for case, row_offset in windows:
         start = sectors
         for label, field, row_bytes in fields:
             if case == "rank-0" and row_offset == 0:
                 header.append(f"%define {prefix}_{label}_SECTOR {sectors-start}")
-            sectors += append_prefill_field(residual, trace, case, field, row_bytes, media, entries, row_offset=row_offset)
+            sectors += append_prefill_field(residual, trace, case, field, row_bytes, media, entries,
+                                           row_offset=row_offset,name_prefix=name_prefix)
     header.append(f"%define {prefix}_PROMPT_SECTORS {sectors-start}")
     header_file.write_text("\n".join(header)+"\n")
     return sectors
@@ -218,7 +219,37 @@ def append_owner_mixer(media,entries,sectors,fixture,windows,capture,library):
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None):
+def append_owner_experts(media,entries,sectors,fixture,windows,capture,owners,attention):
+    trace = json.loads((capture/"layer-exit.json").read_text())
+    layers = json.loads((attention/"layers.json").read_text())
+    if (trace["layer"]!=1 or trace["library_sha256"]!=layers["library_sha256"] or
+            trace["owner_sha256"]!=hashlib.sha256((owners/"owners.json").read_bytes()).hexdigest()):
+        raise ValueError("owner and expert captures differ")
+    fields = (("LOGITS","router-logits.f32",528*4),("IDS","expert-ids.i32",40),
+              ("WEIGHTS","expert-weights.f32",40),("SHARED","shared-weight.f32",4))
+    sectors = append_fields(capture,trace,fields,media,entries,sectors,fixture/"lt_fields.inc","LT",windows,"layer1-")
+    header = []
+    for name,field,width,ranked in (("LX","ff-input.bf16",5120,False),("LJ","expert-partial.f32",10240,True),
+                                    ("LE","layer-exit.f32",40960,False)):
+        header.append(f"%define {name}_FIRST_SECTOR {sectors}")
+        for case,off in windows:
+            for rank in (range(4) if ranked else [None]):
+                schedule = "ple" if name=="LE" else "moe"
+                sectors += append_prefill_field(capture,trace,case,field,width,media,entries,rank,schedule,off,"layer1-")
+    header.append(f"%define LN_FIRST_SECTOR {sectors}")
+    for case,off in windows:
+        source=attention/case/f"L2-{off}.bf16"
+        rows=min(512,1094-off)
+        if (source.stat().st_size!=rows*5120 or
+                hashlib.sha256(source.read_bytes()).hexdigest()!=layers["cases"][case][2][str(off)]["input_bf16"]):
+            raise ValueError(source)
+        window_extent(media,entries,f"layer2-{case}-{off}.bin",source,0,rows*5120,512*5120)
+        sectors+=5120
+    (fixture/"lj_fields.inc").write_text("\n".join(header)+"\n")
+    return sectors
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -301,6 +332,8 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
             sectors = append_next_deltanet(media,entries,sectors,fixture,windows,next_deltanet,chunks,ple_windows[1])
         if owner_mixer:
             sectors = append_owner_mixer(media,entries,sectors,fixture,windows,owner_mixer,trace["library_sha256"])
+        if owner_experts:
+            sectors = append_owner_experts(media,entries,sectors,fixture,windows,owner_experts,owner_mixer,ple_windows[1])
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

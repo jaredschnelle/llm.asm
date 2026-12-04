@@ -501,3 +501,12 @@ packet and packed groups. Run `prepare_owner_experts.py CAPTURE NORMALIZED`
 and save each expert verifier report to `NORMALIZED/counts-OFFSET.json`.
 Both prompts matched all router logits, top-10 selections and weights,
 shared gates, job lists and four rank-local partials at all three offsets.
+
+Append `--layer1-experts NORMALIZED` after `--layer1-ffn OWNER_CAPTURE`
+to verify the full layer-one expert path. The firmware converts the live
+permuted FP16 rows to the BF16 values seen by the router, loads the active
+layer's expert groups, checks the local partials and reduces them. It also
+runs the layer-two attention mixer on the resulting live four-stream residual.
+Both 1,094-token prompts matched the archived layer-two attention input
+on all four cards across two UEFI boots. Check the saved transcript with
+`check_batch_mixer.py --layer1-experts SERIAL DESTINATION`.

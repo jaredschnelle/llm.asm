@@ -159,6 +159,36 @@ bl_window:
     test eax,eax
     jz .failed
 %endif
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+    mov edi,2
+    call tr_load
+    test eax,eax
+    jz .failed
+    xor ebp,ebp
+.next_mixer:
+    mov edi,ebp
+    call red_select
+    qs_upload HC_W,[tr_slab+TR_ATTN_MIX],6894080
+    call bp_dispatch
+    test eax,eax
+    jz .failed
+    call bf_recast
+    test eax,eax
+    jz .failed
+    imul esi,r13d,5120
+    add esi,LN_FIRST_SECTOR
+    mov rdi,BP_X
+    bp_select edx,512*5120,70*5120
+    call bd_disk_compare
+    test eax,eax
+    jz .failed
+    bp_show_window bl_next_prompt,r13d
+    show32 bp_rank,ebp
+    bp_say_result bl_next_pass
+    inc ebp
+    cmp ebp,4
+    jb .next_mixer
+%endif
 %ifdef QFN_BATCH_LAYER1_DN
     mov dword [bl_layer],0
 %endif
@@ -178,6 +208,10 @@ bl_window:
     ret
 
 bl_prompt: db "QFN BATCH L1 prompt=",0
+%ifdef QFN_BATCH_LAYER1_EXPERTS
+bl_next_prompt: db "QFN BATCH L2INPUT prompt=",0
+bp_result_text bl_next_pass," live layer 2 attention inputs"
+%endif
 bl_failed: db "QFN BATCH L1 FAILED rank=",0
 bp_result_text bl_pass," live PLE and layer 1 mixer rows"
 %ifdef QFN_BATCH_LAYER1_DN

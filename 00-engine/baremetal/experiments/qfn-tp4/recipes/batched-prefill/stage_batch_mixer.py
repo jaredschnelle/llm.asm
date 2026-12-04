@@ -58,6 +58,10 @@ def write_slot(out, data, capacity):
     out.write(bytes(capacity-len(data)))
 
 
+owner_experts = None
+if sys.argv[-2:-1] == ["--layer1-experts"]:
+    owner_experts = Path(sys.argv.pop()).resolve(strict=True)
+    sys.argv.pop()
 owner_mixer = None
 if sys.argv[-2:-1] == ["--layer1-ffn"]:
     owner_mixer = Path(sys.argv.pop()).resolve(strict=True)
@@ -84,6 +88,8 @@ if next_deltanet and not ple_schedule:
     raise SystemExit("--layer1-deltanet CAPTURE follows --ple-gpu SCHEDULE ATTENTION_DIRECTORY")
 if owner_mixer and not next_deltanet:
     raise SystemExit("--layer1-ffn OWNER_CAPTURE follows --layer1-deltanet CAPTURE")
+if owner_experts and not owner_mixer:
+    raise SystemExit("--layer1-experts QUALIFIED_REPLAY follows --layer1-ffn OWNER_CAPTURE")
 if full_prompts or sys.argv[-2:-1] == ["--two-chunks"]:
     continuation = Path(sys.argv.pop()).resolve(strict=True)
     sys.argv.pop()
@@ -272,6 +278,21 @@ if full:
                 raise ValueError("unexpected replay job counts")
             counts.extend(jobs)
         (files/"bj_counts.bin").write_bytes(struct.pack(f"<{len(counts)}I", *counts))
+        if owner_experts:
+            extract(cubin,files,{"recast":"k_xh_to_xE"},"bl_recast.inc")
+            owner_digest=digest(owner_mixer/"owners.json")
+            with (disk.parent/"L01.bin").open("rb") as weights:
+                group_digest=hashlib.file_digest(weights,"sha256").hexdigest()
+            next_counts=[]
+            for case,off in windows:
+                replay=json.loads((owner_experts/f"counts-{off}.json").read_text())
+                jobs=replay["counts"][case]
+                if (replay["row_offset"]!=off or replay["capture_sha256"]!=owner_digest or
+                        replay["group_sha256"]!=group_digest or replay["cubin_sha256"]!=experts["cubin_sha256"] or
+                        len(jobs)!=4 or not all(0<n<=3072 for n in jobs)):
+                    raise ValueError(f"incompatible layer-one expert schedule at {off}")
+                next_counts.extend(jobs)
+            (files/"lj_counts.bin").write_bytes(struct.pack(f"<{len(next_counts)}I",*next_counts))
         extract(cubin,files,{"jobs":"k_jobs_pfE","xq":"k_xh_to_qILi64E","gu":"k_moe_gu_qILi64ELi1E",
                              "edown":"k_moe_dn_pfILi2E"},"bj_kernels.inc")
     if ple_schedule:
@@ -293,7 +314,7 @@ if full:
         for name in ("gate","conv"):
             if digest(files/f"bp_pl_{name}.sass")!=digest(src/f"build/ple_{name}.sass"):
                 raise ValueError(f"pinned layer-one {name} kernel differs")
-    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn,(ple_inputs,attention) if ple_schedule else None,next_deltanet,owner_mixer)
+    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn,(ple_inputs,attention) if ple_schedule else None,next_deltanet,owner_mixer,owner_experts)
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -372,7 +393,7 @@ if quant:
         from check_batch_mixer import temporal_markers
         start=runner.index("        markers = [",runner.index("    if qfn and hardware:"))
         end=runner.index("        for marker in markers:",start)
-        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts,bool(ple_schedule),bool(next_deltanet),bool(owner_mixer))) + "        ]\n"
+        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts,bool(ple_schedule),bool(next_deltanet),bool(owner_mixer),bool(owner_experts))) + "        ]\n"
         runner=runner[:start]+formatted+runner[end:]
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
@@ -409,6 +430,8 @@ if next_deltanet:
     defines += ("QFN_BATCH_LAYER1_DN",)
 if owner_mixer:
     defines += ("QFN_BATCH_LAYER1_FFN",)
+if owner_experts:
+    defines += ("QFN_BATCH_LAYER1_EXPERTS",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

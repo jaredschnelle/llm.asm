@@ -6,7 +6,7 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def temporal_markers(full_prompts=False,ple_gpu=False,layer1_dn=False,layer1_ffn=False):
+def temporal_markers(full_prompts=False,ple_gpu=False,layer1_dn=False,layer1_ffn=False,layer1_experts=False):
     events = []
     for prompt in range(2):
         for offset in ((0,512,1024) if full_prompts else (0,512)):
@@ -32,12 +32,19 @@ def temporal_markers(full_prompts=False,ple_gpu=False,layer1_dn=False,layer1_ffn
                 for rank in range(4):
                     events.append(marker("L1REDUCE",rank,"512 live four-rank residual rows"))
                     events.append(marker("L1FFN",rank,"512 live feed-forward mixer rows"))
+                    if layer1_experts:
+                        events.append(marker("L1ROUTER",rank,"512 live top-10 expert selections and gates"))
+                        events.append(marker("L1EXPERT",rank,"512 live routed expert partials"))
+                if layer1_experts:
+                    events.extend(marker("L1EXIT",rank,"512 live layer 1 output rows") for rank in range(4))
+                    events.extend(marker("L2INPUT",rank,"512 live layer 2 attention inputs") for rank in range(4))
     events.append(b"QFN BATCH PASS all 1094 rows of both prompts on four ranks" if full_prompts else
                   b"QFN BATCH PASS first 1024 rows of both prompts on four ranks")
     return events
 
 
-def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False, two_chunks=False, full_prompts=False, ple_inputs=False, ple_gpu=False, layer1_dn=False, layer1_ffn=False):
+def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False, two_chunks=False, full_prompts=False, ple_inputs=False, ple_gpu=False, layer1_dn=False, layer1_ffn=False, layer1_experts=False):
+    layer1_ffn = layer1_ffn or layer1_experts
     layer1_dn = layer1_dn or layer1_ffn
     ple_gpu = ple_gpu or layer1_dn
     ple_inputs = ple_inputs or ple_gpu
@@ -88,7 +95,7 @@ def verify(data, quant=False, projection=False, deltanet=False, residual=False, 
             results = ordered
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if two_chunks or full_prompts:
-            results = temporal_markers(full_prompts,ple_gpu,layer1_dn,layer1_ffn)
+            results = temporal_markers(full_prompts,ple_gpu,layer1_dn,layer1_ffn,layer1_experts)
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
             raise ValueError("unexpected prompt, rank or batch result")
         markers.extend([*results, command])
@@ -119,7 +126,8 @@ if __name__ == "__main__":
     parser.add_argument("--ple-gpu", action="store_true", help="also require all live layer-one injections and attention mixer inputs")
     parser.add_argument("--layer1-deltanet", action="store_true", help="also require the full layer-one DeltaNet on every rank")
     parser.add_argument("--layer1-ffn", action="store_true", help="require the live layer-one reduction and feed-forward mixer")
+    parser.add_argument("--layer1-experts", action="store_true", help="require the full layer-one exit and gathered layer-two input")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts, args.ple_inputs, args.ple_gpu, args.layer1_deltanet, args.layer1_ffn)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts, args.ple_inputs, args.ple_gpu, args.layer1_deltanet, args.layer1_ffn, args.layer1_experts)
     with args.destination.open("xb") as output:
         output.write(checked)
