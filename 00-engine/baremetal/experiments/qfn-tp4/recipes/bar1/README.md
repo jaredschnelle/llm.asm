@@ -173,3 +173,13 @@ placement is framebuffer memory. [Dynamic aperture allocation](https://github.co
 and [BAR1 table placement](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/nvidia/src/kernel/gpu/mmu/kern_gmmu.c#L125-L132).
 
 Serial SHA-256 is `463b1298afecd0c0a2ad2d00ef977ff6fa145c78e071beceff987c4df4e54161`.
+
+The `--bar1-heap` probe acquired a reference to the existing BAR1 VAS
+through each guest client's normal RM allocation interface on both boots of
+`pair-vfio-hchITr`. It used class FERMI_VASPACE_A with the GPU_HOST index.
+All four heap-statistics calls returned NV_ERR_NOT_SUPPORTED (0x56).
+All four references were released successfully. This establishes a live
+resource-manager handle, without reserving VA or mapping memory. The next
+operation is an allocator-selected two-page virtual reservation on that
+handle. Use `check_peer_serial.py heap` to inspect the two-boot results.
+Serial SHA-256 is `4922bf6390a4a8c263bc66530c3fba05e94a95ebc2f7ba535ad25e6a799c500d`.

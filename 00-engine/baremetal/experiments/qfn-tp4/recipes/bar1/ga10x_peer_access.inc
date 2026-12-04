@@ -390,7 +390,19 @@ peer_direction:
     ret
 
 ga10x_peer_test:
-%ifdef PEER_REPORT_ONLY
+%ifdef PEER_BAR_HEAP
+    say peer_heap_three
+    mov edi,3
+    call red_select
+    call peer_bar_heap
+    test eax,eax
+    jz .end
+    say peer_heap_one
+    mov edi,1
+    call red_select
+    call peer_bar_heap
+    jmp .end
+%elifdef PEER_REPORT_ONLY
     say peer_report_three
     mov edi,1
     mov esi,3
@@ -443,6 +455,78 @@ peer_op: db "QFN PEER operation=",0
 peer_pass: db " PASS 1024 words and both guards",13,10,0
 peer_fail: db " FAILED transfer or owner readback",13,10,0
 peer_end: db "QFN PEER diagnostic complete",13,10,0
+%ifdef PEER_BAR_HEAP
+; Acquire a reference through the existing RM client. GPU_HOST selects
+; the device's BAR1 VAS. No allocator flags or new address space are used.
+peer_bar_heap:
+    gpu_addr rdi,m2_params
+    mov ecx,56
+    call m2_zero
+    mov dword [GPU_FIELD(m2_params)],1
+    mov edi,M2_H_CLIENT
+    mov esi,M2_H_DEVICE
+    mov edx,0xc1000011
+    mov ecx,M2_FERMI_VASPACE_A
+    gpu_addr r8,m2_params
+    mov r9d,56
+    call m2_rm_alloc
+    test eax,eax
+    jz .unavailable
+    gpu_addr rdi,m2_params
+    mov ecx,56
+    call m2_zero
+    mov dword [GPU_FIELD(m2_params)],M2_H_SUBDEV
+    mov edi,M2_H_CLIENT
+    mov esi,0xc1000011
+    mov edx,0x90f10108               ; GET_VAS_HEAP_INFO, unicast
+    gpu_addr rcx,m2_params
+    mov r8d,56
+    call m2_rm_control
+    test eax,eax
+    jz .no_info
+    show64 peer_heap_total,[GPU_FIELD(m2_params+16)]
+    show64 peer_heap_free,[GPU_FIELD(m2_params+8)]
+    show64 peer_heap_offset,[GPU_FIELD(m2_params+24)]
+    show64 peer_heap_size,[GPU_FIELD(m2_params+32)]
+    call nl
+    jmp .release
+.no_info:
+    say peer_heap_no_info
+.release:
+    gpu_addr rdi,m2_rpc_body
+    mov dword [rdi+0],M2_H_CLIENT
+    mov dword [rdi+4],M2_H_DEVICE
+    mov dword [rdi+8],0xc1000011
+    mov dword [rdi+12],0
+    mov esi,16
+    mov edx,10                       ; FREE only the acquired VAS reference
+    call m2_rpc_call
+    test eax,eax
+    jz .cleanup_failed
+    cmp dword [GPU_FIELD(gsp_rx_wire+48+12)],0
+    jne .cleanup_failed
+    say peer_heap_released
+    jmp .ok
+.unavailable:
+    say peer_heap_no_ref
+.ok:
+    mov eax,1
+    ret
+.cleanup_failed:
+    say peer_heap_cleanup_fail
+    xor eax,eax
+    ret
+peer_heap_three: db "QFN PEER BAR1 heap target 3",13,10,0
+peer_heap_one: db "QFN PEER BAR1 heap target 1",13,10,0
+peer_heap_no_ref: db "QFN PEER BAR1 VAS reference unavailable",13,10,0
+peer_heap_no_info: db "QFN PEER BAR1 heap query unavailable",13,10,0
+peer_heap_released: db "QFN PEER BAR1 VAS reference released",13,10,0
+peer_heap_cleanup_fail: db "QFN PEER BAR1 reference cleanup FAILED",13,10,0
+peer_heap_total: db "QFN PEER BAR1 heap total=",0
+peer_heap_free: db " free=",0
+peer_heap_offset: db " largest offset=",0
+peer_heap_size: db " largest size=",0
+%endif
 %ifdef PEER_REPORTED_WINDOW
 peer_report_three: db "QFN PEER static window target 3",13,10,0
 peer_report_one: db "QFN PEER static window target 1",13,10,0

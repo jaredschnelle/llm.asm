@@ -17,6 +17,31 @@ FB_TABLES = re.compile(rb"QFN PEER owner rank ([13]) PASS owner canary and frame
 TARGET = re.compile(rb"QFN PEER static window target ([13])")
 EDGE = re.compile(rb"QFN PEER issuing rank=([0-9A-F]{16}) target=([0-9A-F]{16})")
 OP = re.compile(rb"QFN PEER operation=([0-9A-F]{16}) PASS 1024 words and both guards")
+HEAP_TARGET = re.compile(rb"QFN PEER BAR1 heap target ([13])")
+HEAP_STATS = re.compile(rb"QFN PEER BAR1 heap total=([0-9A-F]{16}) free=([0-9A-F]{16})"
+                        rb" largest offset=([0-9A-F]{16}) largest size=([0-9A-F]{16})")
+
+
+def check_heap(body):
+    events = HEAP_TARGET.split(body)
+    if events[1::2] != [b"3", b"1"]:
+        raise ValueError("missing or reordered BAR1 heap queries")
+    results = []
+    for rank, section in zip(events[1::2], events[2::2]):
+        release = section.count(b"QFN PEER BAR1 VAS reference released")
+        denied = section.count(b"QFN PEER BAR1 VAS reference unavailable")
+        unsupported = section.count(b"QFN PEER BAR1 heap query unavailable")
+        stats = HEAP_STATS.findall(section)
+        if denied + unsupported + len(stats) != 1 or release != 1 - denied or b"cleanup FAILED" in section:
+            raise ValueError("ambiguous BAR1 heap result or incomplete VAS release")
+        outcome = "reference unavailable" if denied else "reference acquired and released, heap query unavailable"
+        if stats:
+            total, free, offset, size = (int(word,16) for word in stats[0])
+            if size > free or free > total or offset + size > 1 << 64:
+                raise ValueError("inconsistent allocator statistics")
+            outcome = f"total {total:#x}, free {free:#x}, largest block at {offset:#x} of size {size:#x}"
+        results.append(f"rank {rank.decode()} {outcome}")
+    return results
 
 
 def check_boot(data, mode):
@@ -27,6 +52,8 @@ def check_boot(data, mode):
                                          b"FAILED transfer", b"BAR1 restore FAILED", b"private test window bound",
                                          b"owner mapping unavailable")):
         raise ValueError("failed test or unexpected change to the BAR binding")
+    if mode == "heap":
+        return check_heap(body)
     if mode in ("owner", "tables"):
         pattern = FB_TABLES if mode == "tables" else OWNER
         if pattern.findall(body) != [b"3", b"1"] or OP.search(body):
@@ -78,7 +105,7 @@ def check(data, mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("owner", "tables", "window", "transfer"))
+    parser.add_argument("mode", choices=("owner", "tables", "heap", "window", "transfer"))
     parser.add_argument("serial", type=Path)
     args = parser.parse_args()
     for boot, results in enumerate(check(args.serial.read_bytes(), args.mode), 1):
