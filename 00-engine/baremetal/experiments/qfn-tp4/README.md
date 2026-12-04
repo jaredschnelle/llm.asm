@@ -340,3 +340,19 @@ Linux given the DeltaNet capture, checked quantizer directory, guest W4
 fixture and pinned GEMM cubin. To build the projection guest, append
 the DeltaNet capture directory to the quantizer build arguments, then
 use `check_batch_mixer.py --projection` on the resulting physical serial.
+
+To run the rest of the first 512-row DeltaNet batch, append the pinned
+`dn_chunk.sm_86.cubin` and the decode image's `media/decode.vmdk` to the
+projection build arguments. Use the generated `media/deltanet.vmdk` as
+the read-only expert disk with this image. Its extra extents hold nine
+stock comparison tensors per prompt and rank. The kernels consume the
+live projection, checkpoint parameters and state. The guest reads each
+comparison tensor after the corresponding calculation.
+
+The batch includes W16 gates, causal convolution and its history,
+normalized Q/K and decay, chunked recurrent state and output,
+BF16 gated normalization and the W4A8 rank-local output projection.
+The latter uses the compute channel's per-thread local memory for a
+32-byte spill frame. Use `check_batch_mixer.py --deltanet SERIAL DESTINATION`
+to verify both prompts on all four ranks across a reboot. The subsequent
+tensor-parallel sum and residual update have their own checks.

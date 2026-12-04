@@ -1,0 +1,337 @@
+; First 512-row stock prefill, after the mixer and stream-K input projection.
+%include "build/bd_fields.inc"
+%include "build/bd_flash.inc"
+%include "build/bd_chunk.inc"
+%include "build/bd_out.inc"
+
+%define BD_BASE (M2_VA_SMOKE_VRAM+0x8000000)
+%assign bd_used 0
+%macro bd_alloc 2
+    %xdefine %1 (BD_BASE+bd_used)
+    %assign bd_used (bd_used+(%2)+16+255) & ~255
+%endmacro
+bd_alloc BD_PAD,512*32*4
+bd_alloc BD_GATE,BD_LEN_GATE
+bd_alloc BD_HIST,BD_LEN_HIST
+bd_alloc BD_PEND,32*2560*4
+bd_alloc BD_CV,BD_LEN_CONV
+bd_alloc BD_STATE,BD_LEN_STATE
+bd_alloc BD_RECPEND,2*17*12*258*4
+bd_alloc BD_QK,BD_LEN_QK
+bd_alloc BD_GB,BD_LEN_GB
+bd_alloc BD_REC,BD_LEN_REC
+bd_alloc BD_AB,BD_LEN_AB
+bd_alloc BD_PART,BD_LEN_PART
+bd_alloc BD_SK,12*8*(4*64*128+64*64)*2
+bd_alloc BD_GCS,12*8*4
+bd_alloc BD_OUTPACK,512*1536
+bd_alloc BD_OUTREC,512*(1536/128)*8*4
+bd_alloc BD_ZERO,4
+%assign BD_MIB (bd_used+1048575)/1048576
+%if BD_BASE+BD_MIB*1048576 > M2_VA_SMOKE_VRAM+0xc000000
+%error "Batched DeltaNet scratch exceeds its allocation"
+%endif
+
+; Compare GPU bytes with successive records of the read-only reference disk.
+; rdi is the GPU address, esi the first sector and edx the number of bytes.
+bd_disk_compare:
+    push rbp
+    push r12
+    push r13
+    push r14
+    mov r12,rdi
+    mov r13d,esi
+    mov r14d,edx
+.chunk:
+    mov ebp,262144
+    cmp r14d,ebp
+    cmovb ebp,r14d
+    mov eax,r13d
+    mov edx,ebp
+    call vb_read
+    test rax,rax
+    jz .failed
+    mov rsi,rax
+    mov rdi,r12
+    mov edx,ebp
+    call dn_check_words
+    test eax,eax
+    jz .failed
+    add r12,rbp
+    sub r14d,ebp
+    shr ebp,9
+    add r13d,ebp
+    test r14d,r14d
+    jnz .chunk
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    ret
+
+%macro bd_check 3
+    mov rdi,%1
+    lea esi,[r14+%2]
+    mov edx,%3
+    call bd_disk_compare
+    test eax,eax
+    jz .failed
+    hc_check %1+%3,[bq_poison],16
+%endmacro
+%macro bd_guard 2
+    qs_upload %1+%2,[bq_poison],16
+%endmacro
+%macro bd_rank_heads 0
+    imul eax,ebp,4
+    mov [rdi+0x174],eax
+    imul eax,ebp,12
+    mov [rdi+0x178],eax
+%endmacro
+%macro bd_shape_arg 1
+    push rdi
+    add rdi,%1
+    lea rsi,[bd_shape]
+    mov ecx,280/8
+    rep movsq
+    pop rdi
+%endmacro
+%macro bd_chunk_resources 2
+    ; GA102's 100 KiB shared-memory carveout and the stock kernel literals.
+    and dword [rbx+17*4],~(0x3f<<18)
+    or dword [rbx+17*4],26<<18
+    and dword [rbx+20*4],~(0x3f<<17)
+    or dword [rbx+20*4],26<<17
+    gpu_addr rsi,m2_qmd_buf+0x1400
+    mov rax,[%1]
+    mov [rsi],rax
+%if %2 == 16
+    mov rax,[%1+8]
+    mov [rsi+8],rax
+%endif
+    sfence
+    mov rax,M2_VA_QMD+0x1400
+    mov [rbx+36*4],eax
+    shr rax,32
+    or eax,0x10<<19
+    mov [rbx+37*4],eax
+    or dword [rbx+20*4],1<<2
+%endmacro
+
+bd_forward:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    mov ebp,r12d
+    lea eax,[r13*4+rbp]
+    imul r14d,eax,BD_RANK_SECTORS
+    add r14d,BD_FIRST_SECTOR
+    ; The first batch starts with zero committed state and no pending rows.
+    mov r15,BD_BASE
+    mov ebx,BD_MIB
+.zero:
+    qs_upload r15,[bp_zeros],1048576
+    add r15,1048576
+    dec ebx
+    jnz .zero
+    bd_guard BD_GATE,BD_LEN_GATE
+    bd_guard BD_CV,BD_LEN_CONV
+    bd_guard BD_HIST,BD_LEN_HIST
+    bd_guard BD_QK,BD_LEN_QK
+    bd_guard BD_GB,BD_LEN_GB
+    bd_guard BD_STATE,BD_LEN_STATE
+    bd_guard BD_REC,BD_LEN_REC
+    bd_guard BD_AB,BD_LEN_AB
+    bd_guard BD_PART,BD_LEN_PART
+    imul esi,ebp,184680
+    lea rax,[tr_slab+TR_DN_PARAMS]
+    add rsi,rax
+    mov rdi,OD_ABW
+    mov edx,184680
+    call red_upload
+    test eax,eax
+    jz .failed
+    hc_launch bp_gate,bp_gate_end,BP_GATE_REGS,BP_GATE_SHARED+1024,2,64,256,0x424401
+    rec_ptr 0x160,OD_ABW
+    ; No per-row scale pointer for the stock W16 gate matrix.
+    mov dword [rdi+0x170],2560
+    rec_ptr 0x178,BP_X
+    mov dword [rdi+0x180],2560
+    rec_ptr 0x188,BD_PAD
+    mov dword [rdi+0x190],32
+    mov dword [rdi+0x194],512
+    qs_submit
+    hc_launch bp_compact,bp_compact_end,BP_COMPACT_REGS,1024,48,1,256,0x424402
+    rec_ptr 0x160,BD_PAD
+    rec_ptr 0x168,BD_GATE
+    mov dword [rdi+0x170],512
+    mov dword [rdi+0x174],24
+    mov dword [rdi+0x178],32
+    qs_submit
+    bd_check BD_GATE,BD_SEC_GATE,BD_LEN_GATE
+    hc_launch bp_conv,bp_conv_end,BP_CONV_REGS,1024,10,32,256,0x424403
+    rec_ptr 0x160,BG_OUTPUT
+    mov dword [rdi+0x168],4096
+    mov dword [rdi+0x16c],2560
+    rec_ptr 0x170,OD_CW
+    rec_ptr 0x178,BD_HIST
+    rec_ptr 0x180,BD_PEND
+    rec_ptr 0x188,OD_ACCEPT
+    rec_ptr 0x190,BD_CV
+    mov dword [rdi+0x198],512
+    qs_submit
+    bd_check BD_CV,BD_SEC_CONV,BD_LEN_CONV
+    hc_launch bp_hist,bp_hist_end,BP_HIST_REGS,1024,10,1,256,0x424404
+    rec_ptr 0x160,BG_OUTPUT
+    mov dword [rdi+0x168],4096
+    mov dword [rdi+0x16c],2560
+    rec_ptr 0x170,BD_HIST
+    rec_ptr 0x178,BD_PEND
+    rec_ptr 0x180,OD_ACCEPT
+    mov dword [rdi+0x188],512
+    qs_submit
+    bd_check BD_HIST,BD_SEC_HIST,BD_LEN_HIST
+    hc_launch bp_commit,bp_commit_end,BP_COMMIT_REGS,BP_COMMIT_SHARED+1024,12,16,128,0x424405
+    rec_ptr 0x160,BD_CV
+    mov dword [rdi+0x168],2560
+    mov dword [rdi+0x16c],4
+    mov dword [rdi+0x170],12
+    bd_rank_heads
+    rec_ptr 0x180,BD_GATE
+    rec_ptr 0x188,OD_A
+    rec_ptr 0x190,OD_DT
+    rec_ptr 0x198,BD_STATE
+    rec_ptr 0x1a0,BD_RECPEND
+    rec_ptr 0x1a8,OD_ACCEPT
+    rec_ptr 0x1b0,OD_STEP
+    rec_ptr 0x1b8,BD_REC
+    mov byte [rdi+0x1c4],1
+    qs_submit
+    hc_launch bp_qk,bp_qk_end,BP_QK_REGS,BP_QK_SHARED+1024,512,5,128,0x424406
+    rec_ptr 0x160,BD_CV
+    mov dword [rdi+0x168],2560
+    mov dword [rdi+0x16c],4
+    mov dword [rdi+0x170],12
+    bd_rank_heads
+    rec_ptr 0x180,BD_GATE
+    rec_ptr 0x188,OD_A
+    rec_ptr 0x190,OD_DT
+    rec_ptr 0x198,BD_QK
+    rec_ptr 0x1a0,BD_GB
+    qs_submit
+    bd_check BD_QK,BD_SEC_QK,BD_LEN_QK
+    bd_check BD_GB,BD_SEC_GB,BD_LEN_GB
+    hc_launch bp_prep,bp_prep_end,BP_PREP_REGS,1024+91136,12,8,256,0x424407
+    bd_chunk_resources bd_prep_c2,8
+    rec_ptr 0x160,BD_CV
+    mov dword [rdi+0x168],2560
+    bd_shape_arg 0x16c
+    rec_ptr 0x288,BD_QK
+    rec_ptr 0x290,BD_GB
+    mov dword [rdi+0x298],512
+    rec_ptr 0x2a0,BD_SK
+    rec_ptr 0x2a8,BD_GCS
+    ; The by-value DnConvIn at 0x2b0 is zero for the separate convolution.
+    qs_submit
+    hc_launch bp_scan,bp_scan_end,BP_SCAN_REGS,1024+73728,12,4,128,0x424408
+    bd_chunk_resources bd_scan_c2,16
+    bd_shape_arg 0x160
+    rec_ptr 0x278,BD_SK
+    rec_ptr 0x280,BD_GCS
+    mov dword [rdi+0x288],8
+    mov dword [rdi+0x28c],512
+    rec_ptr 0x290,BD_STATE
+    rec_ptr 0x2a0,BD_ZERO
+    rec_ptr 0x2b0,BD_REC
+    qs_submit
+    bd_check BD_STATE,BD_SEC_STATE,BD_LEN_STATE
+    bd_check BD_REC,BD_SEC_REC,BD_LEN_REC
+    hc_launch bp_norm,bp_norm_end,BP_NORM_REGS,BP_NORM_SHARED+1024,12,512,128,0x424409
+    rec_ptr 0x160,BD_REC
+    rec_ptr 0x168,BG_OUTPUT+2560*4
+    mov dword [rdi+0x170],4096
+    rec_ptr 0x178,OD_NORM
+    mov dword [rdi+0x180],12
+    mov dword [rdi+0x190],1536
+    rec_ptr 0x198,BD_AB
+    qs_submit
+    bd_check BD_AB,BD_SEC_AB,BD_LEN_AB
+    hc_launch bp_quant,bp_quant_end,BP_QUANT_REGS,1024,512,1,256,0x42440a
+    rec_ptr 0x160,BD_AB
+    mov dword [rdi+0x168],1536
+    mov dword [rdi+0x16c],1536
+    rec_ptr 0x170,BD_OUTPACK
+    rec_ptr 0x178,BD_OUTREC
+    rec_ptr 0x180,BQ_COUNTER
+    mov dword [rdi+0x188],1
+    qs_submit
+    imul esi,ebp,5406720+2027520
+    lea rax,[tr_slab+TR_DN_WEIGHTS+5406720]
+    add rsi,rax
+    mov rdi,HC_W4
+    mov edx,2027520
+    call red_upload
+    test eax,eax
+    jz .failed
+    hc_launch bp_outgemm,bp_outgemm_end,BP_OUTGEMM_REGS,((1024+BP_OUTGEMM_SHARED+36048+127) & ~127),160,1,256,0x42440b
+    bp_large_shared
+    mov dword [rbx+23*4],3<<27
+    ; The 128-register output kernel spills into a 32-byte per-thread frame.
+    ; Use the channel's existing local-memory backing and stack top.
+    mov dword [rbx+50*4],64
+    mov qword [rdi+0x28],0x1000000
+    rec_ptr 0x160,HC_W4
+    rec_ptr 0x168,HC_W4+1966080
+    mov dword [rdi+0x170],2560
+    mov dword [rdi+0x174],1536
+    rec_ptr 0x178,BD_OUTPACK
+    rec_ptr 0x180,BD_OUTREC
+    mov dword [rdi+0x188],512
+    rec_ptr 0x190,BD_PART
+    mov dword [rdi+0x198],2560
+    rec_ptr 0x1a0,BQ_COUNTER
+    rec_ptr 0x1a8,BG_SCRATCH
+    mov dword [rdi+0x1b0],160
+    mov dword [rdi+0x1b4],1
+    mov dword [rdi+0x1b8],8
+    qs_submit
+    mov dword [hc_step_no],0x42440c
+    bd_check BD_PART,BD_SEC_PART,BD_LEN_PART
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+align 16, db 0
+bd_shape:
+    dd 4,12
+    dd 0,0,0,1,1,1,2,2,2,3,3,3
+    times 52 dd 0
+    dd 12,1,512,0
+bd_prep_c2: incbin "build/bp_prep_cb2.bin"
+bd_scan_c2: incbin "build/bp_scan_cb2.bin"
+bp_text gate
+bp_text compact
+bp_text conv
+bp_text hist
+bp_text commit
+bp_text qk
+bp_text prep
+bp_text scan
+bp_text norm
+bp_text outgemm

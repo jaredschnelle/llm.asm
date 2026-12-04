@@ -6,7 +6,7 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def verify(data, quant=False, projection=False):
+def verify(data, quant=False, projection=False, deltanet=False):
     boots = data.split(BOOT)[1:]
     if len(boots) < 2:
         raise ValueError("expected two guest boots")
@@ -24,9 +24,11 @@ def verify(data, quant=False, projection=False):
             markers.append(f"PAIR R610 PCIe caps BDF={bdf:016X} read={2:016X} write={2:016X}".encode())
         results = [f"QFN BATCH prompt={p:016X} rank={r:016X} PASS first 512 live prompt rows and seven stock mixer outputs".encode()
                    for p in range(2) for r in range(4)]
-        if quant or projection:
+        if deltanet:
+            results = [result + b" and complete stock layer 0 DeltaNet" for result in results]
+        elif quant or projection:
             results = [result + b" and checked INT8 input" for result in results]
-        if projection:
+        if projection and not deltanet:
             results = [result + b" and W4A8 projection" for result in results]
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
@@ -48,7 +50,8 @@ if __name__ == "__main__":
     parser.add_argument("destination", type=Path)
     parser.add_argument("--quant", action="store_true", help="require packed INT8, scale and counter comparisons")
     parser.add_argument("--projection", action="store_true", help="also require the 512 by 4096 projection on every rank")
+    parser.add_argument("--deltanet", action="store_true", help="require the full batched DeltaNet on every rank")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet)
     with args.destination.open("xb") as output:
         output.write(checked)

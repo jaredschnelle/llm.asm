@@ -120,6 +120,12 @@ bp_probe:
     push r14
     push r15
     xor r13d,r13d
+%ifdef QFN_BATCH_DELTANET
+    xor edi,edi
+    call tr_load
+    test eax,eax
+    jz .failed
+%endif
 .prompt:
     imul eax,r13d,BP_ROWS*4
     lea rbp,[bp_ids]
@@ -177,6 +183,11 @@ bp_probe:
     test eax,eax
     jz .failed
 %endif
+%ifdef QFN_BATCH_DELTANET
+    call bd_forward
+    test eax,eax
+    jz .failed
+%endif
     show32 bp_prompt,r13d
     show32 bp_rank,r12d
     say bp_pass
@@ -205,7 +216,9 @@ bp_probe:
     ret
 bp_prompt: db "QFN BATCH prompt=",0
 bp_rank: db " rank=",0
-%ifdef QFN_BATCH_PROJECTION
+%ifdef QFN_BATCH_DELTANET
+bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and complete stock layer 0 DeltaNet",13,10,0
+%elifdef QFN_BATCH_PROJECTION
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and checked INT8 input and W4A8 projection",13,10,0
 %elifdef QFN_BATCH_QUANT
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and checked INT8 input",13,10,0
@@ -324,4 +337,7 @@ bp_text matrix
 bp_text reduce
 align 16, db 0
 bg_refs: incbin "build/bg_refs.bin"
+%endif
+%ifdef QFN_BATCH_DELTANET
+%include "drivers/nvidia_ga10x/ga10x_batch_deltanet.inc"
 %endif
