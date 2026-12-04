@@ -65,3 +65,26 @@ acquires that sequence before reading the payload. Reproduce the delayed-rank
 and slot-reuse checks before timing changes to the reduction schedule.
 The DHD records are `rank-order-20261103/original-four-20261106/llm/screen0-3201/server.log`,
 `micro/bench-r0-3201.log` and `llm/communication-gate.log` under that run.
+
+### H12SSL-i BAR1 aperture check
+
+On DHD (H12SSL-i board revision 1.10, BIOS 2.7), the current boot journal
+shows a 256 MiB BAR1 on each of the five 3090s at initial PCI enumeration.
+The NVIDIA driver's later PCI assignments and the Linux sysfs resource table
+show a separate 32 GiB BAR1 per card. With 8bb7 moved to c2:00.0 the four
+compute cards use c2/81/83/82 in guest rank order. Each 3090 has 24 GiB of
+physical VRAM. The 32 GiB value describes the PCIe address window.
+
+The paired diagnostic that returned 0xbad0fb00 already reported a 32 GiB
+BAR1 for each of its four functions on both guest boots. OVMF reported
+the same four aperture sizes on the current decode-state run. These checks
+establish the available PCI window size independently of a GPU's ability to
+translate a particular offset into its own framebuffer allocation.
+
+Supermicro's H12SSL manual lists Above 4G Decoding under Advanced,
+PCIe/PCI/PnP Configuration (page 70). For a clean-boot audit, record that
+setting and Re-Size BAR Support if exposed. Supermicro identifies BIOS
+2.9 as supporting ReBAR for this board. The installed 2.7 menu values
+were not read. Linux resource assignment and a direct bare-metal UEFI boot
+are distinct observations. [Board manual](https://www.supermicro.com/manuals/motherboard/EPYC7000/MNL-2314.pdf#page=70)
+and [Supermicro FAQ 40001](https://www.supermicro.com/en/support/faqs/faq.php?faq=40001).
