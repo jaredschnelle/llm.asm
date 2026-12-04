@@ -1050,12 +1050,12 @@ ga102_run_m2:
     mov rdi,M2_VA_SMOKE_VRAM
     mov rsi,[GPU_FIELD(m2_vram_cur)]
     mov rax,rsi
-    add rax,384*1024*1024
+    add rax,512*1024*1024
     jc .err10
     cmp rax,[GPU_FIELD(m2_vram_limit)]
     ja .err10
     mov [GPU_FIELD(m2_vram_cur)],rax
-    mov edx,192                         ; rank scratch and resident expert groups
+    mov edx,256                         ; rank scratch, resident expert groups and thread-local memory
     xor ecx,ecx                         ; aperture = 0 (VIDEO_MEMORY!)
     xor r8d,r8d                         ; vol = 0 (GPU L2 cacheable!)
     call m2_map_pages_2m
@@ -1370,18 +1370,18 @@ ga102_run_m2:
 
     mov dword [r8+rcx*4],M2_NVM_HDR(1, M2_NVC7C0_SET_LMEM_A, 2)
     inc ecx
-    mov rax,M2_VA_LMEM
+    mov rax,M2_VA_SMOKE_VRAM+0x18000000
     shr rax,32
     mov [r8+rcx*4],eax
     inc ecx
-    mov dword [r8+rcx*4],(M2_VA_LMEM & 0xffffffff)
+    mov dword [r8+rcx*4],((M2_VA_SMOKE_VRAM+0x18000000) & 0xffffffff)
     inc ecx
 
     mov dword [r8+rcx*4],M2_NVM_HDR(1, M2_NVC7C0_SET_LMEM_NT_A, 3)
     inc ecx
     mov dword [r8+rcx*4],0
     inc ecx
-    mov dword [r8+rcx*4],0x40000
+    mov dword [r8+rcx*4],0x80000
     inc ecx
     mov dword [r8+rcx*4],0xff
     inc ecx

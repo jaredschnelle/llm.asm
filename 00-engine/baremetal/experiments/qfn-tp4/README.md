@@ -1,7 +1,7 @@
 # Four-GPU Qwen Flash Next UEFI checkpoint
 
 This development image runs four opening prompt tokens through the first
-DeltaNet attention sublayer, feed-forward input mixer, and expert router on four physical
+DeltaNet attention sublayer, feed-forward input mixer, router, and routed and shared experts on four physical
 RTX 3090s under QEMU/OVMF. It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
 The end-to-end model loop, generated tokens, speculative decoding, and throughput
@@ -56,5 +56,6 @@ DeltaNet reduction, then matched 40,960 updated feed-forward residual values,
 accumulator words per rank and boot. On the same live activations the guest
 matched all 2,112 router logits, 40 selected expert IDs and weights, four
 shared-expert gates, and the descriptors and row weights for 200 routed/shared
-group jobs across the four ranks on each boot. The arithmetic for those expert
-jobs has a Linux reference and awaits guest verification.
+group jobs across the four ranks on each boot. The stock gate/up and down kernels
+executed 49, 54, 48, and 49 group jobs on the four ranks, respectively. All
+10,240 FP32 partial output words per rank matched Chevron bit for bit on both boots.

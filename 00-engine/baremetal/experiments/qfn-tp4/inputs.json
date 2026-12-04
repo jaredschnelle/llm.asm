@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "69b893eab29c9c2039c32cb198cb0ef6535947851236514ea29d470709f4f7cc",
+  "efi_sha256": "2d91f871f81698ae1dcc084fc9971a20032240f7e6925e01fa83607778a17d5e",
   "inputs": {
     "ck_constants.inc": {
       "bytes": 63,
@@ -16,6 +16,26 @@
     "expert_router.sass": {
       "bytes": 46336,
       "sha256": "316114fd7ce68e63086de89611e389b50b06d095fa7919f70cc13441aad3c512"
+    },
+    "experts_dn.sass": {
+      "bytes": 6144,
+      "sha256": "d15c883aceccf85618a9ee5177e661b21f6d8c1e7419289776ec731a7473fbe7"
+    },
+    "experts_gu.sass": {
+      "bytes": 15360,
+      "sha256": "1b9c25c573f4e095cd19661f174ac13ce9f2f2af5b0312e88c4fab505fd381f1"
+    },
+    "experts_offsets.bin": {
+      "bytes": 16,
+      "sha256": "c7e29a09227935b8591f4c2f7e4025af3e49785da10053c702a119a44303cf8b"
+    },
+    "experts_partial.f32": {
+      "bytes": 163840,
+      "sha256": "4b6cf43f4fd04f0e9a08b47ee618f080ba54d094d1591240f2b58be37cd212ba"
+    },
+    "experts_reverse.bin": {
+      "bytes": 10276,
+      "sha256": "bc3f8dfbdd1082a25a9776eb48f1b4a6d3b47b73de90aeabad207c89704a4631"
     },
     "ffn_gold.bin": {
       "bytes": 204864,

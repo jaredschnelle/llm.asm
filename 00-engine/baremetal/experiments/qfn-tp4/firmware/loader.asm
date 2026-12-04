@@ -103,6 +103,7 @@ entry:
 %endif
     call ck_open
     call qfn_load_embeddings
+    call qfn_load_expert_groups
     say hc_loaded
     lea rdi,[gop_guid]
     xor esi,esi
@@ -485,6 +486,7 @@ crc32:
 
 %include "qfn_disk.inc"
 %include "qfn_embedding.inc"
+%include "qfn_expert_disk.inc"
 hc_loaded: db "QFN HC resident vocabulary ready",13,10,0
 %include "discovery.inc"
 %include "runtime.inc"

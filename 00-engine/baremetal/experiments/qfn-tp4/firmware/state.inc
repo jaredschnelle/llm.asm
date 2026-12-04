@@ -431,3 +431,6 @@ ck_emb_chunks: resq CK_EMB_CHUNKS
 
 reserve_align 16
 hc_host_residual: resd 4*4*CK_EMB_WIDTH
+
+reserve_align 16
+xp_chunks: resq (2565+15)/16
