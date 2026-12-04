@@ -56,6 +56,37 @@ struct cpu_view {
     volatile uint32_t *words;
 };
 
+struct view_control {
+    const char *node;
+    NvHandle subdevice;
+    const nv_ioctl_card_info_t *card;
+    const NV2080_CTRL_FB_GET_STATIC_BAR1_INFO_PARAMS *window;
+    int report_placement;
+};
+
+/* Query the existing CPU mapping while the memory handle and both FDs are live. */
+static void report_view(int ctl, NvHandle client, const struct view_control *control_info,
+                        const struct cpu_view *view, const char *name)
+{
+    NV2080_CTRL_FB_GET_BAR1_OFFSET_PARAMS offset = {.cpuVirtAddress = view->params.pLinearAddress};
+    control(ctl, client, control_info->subdevice, NV2080_CTRL_CMD_FB_GET_BAR1_OFFSET,
+            &offset, sizeof offset, "BAR1 offset of owned CPU mapping");
+    uint64_t size = control_info->card->fb_size;
+    uint64_t relative = offset.gpuVirtAddress;
+    uint64_t bytes = view->params.length;
+    if (relative >= size || bytes > size - relative) {
+        fprintf(stderr, "%s offset %#" PRIx64 " outside enumerated BAR1 length %#" PRIx64 "\n",
+                name, relative, size);
+        exit(1);
+    }
+    const NV2080_CTRL_FB_GET_STATIC_BAR1_INFO_PARAMS *window = control_info->window;
+    uint64_t start = window->staticBar1StartOffset, span = window->staticBar1Size;
+    int inside = window->bStaticBar1Enabled && relative >= start &&
+                 relative - start < span && bytes <= span - (relative - start);
+    printf("%s aperture_offset=%#" PRIx64 " bytes=%" PRIu64 " inside_static_window=%s\n",
+           name, relative, bytes, inside ? "yes" : "no");
+}
+
 static struct cpu_view map_view(int ctl, const char *node, NvHandle client,
                                 NvHandle device, NvHandle memory, NvU64 bytes, int writable)
 {
@@ -91,11 +122,15 @@ static void unmap_view(int ctl, struct cpu_view *view)
     check(close(view->map_fd), 0, "close mapping fd");
 }
 
-static void check_cpu_views(int ctl, const char *node, NvHandle client, NvHandle device,
+static void check_cpu_views(int ctl, const struct view_control *info, NvHandle client, NvHandle device,
                             NvHandle memory, NvU64 bytes)
 {
-    struct cpu_view writer = map_view(ctl, node, client, device, memory, bytes, 1);
-    struct cpu_view reader = map_view(ctl, node, client, device, memory, bytes, 0);
+    struct cpu_view writer = map_view(ctl, info->node, client, device, memory, bytes, 1);
+    struct cpu_view reader = map_view(ctl, info->node, client, device, memory, bytes, 0);
+    if (info->report_placement) {
+        report_view(ctl, client, info, &writer, "writer");
+        report_view(ctl, client, info, &reader, "reader");
+    }
     for (uint32_t generation = 1; generation <= 2; generation++) {
         uint32_t seed = generation * UINT32_C(0x6d2b79f5);
         for (uint32_t i = 0; i < bytes / sizeof(uint32_t); i++)
@@ -114,7 +149,7 @@ static void check_cpu_views(int ctl, const char *node, NvHandle client, NvHandle
 }
 
 static void check_backing(int fd, NvHandle client, NvHandle device, NvU64 requested,
-                          const char *cpu_view_node)
+                          const struct view_control *view_info)
 {
     NV_MEMORY_ALLOCATION_PARAMS params = {
         .owner=client, .type=NVOS32_TYPE_IMAGE, .size=requested, .numaNode=-1,
@@ -125,8 +160,8 @@ static void check_backing(int fd, NvHandle client, NvHandle device, NvU64 reques
         fprintf(stderr, "inconsistent allocation result\n");
         exit(1);
     }
-    if (cpu_view_node)
-        check_cpu_views(fd, cpu_view_node, client, device, memory, requested);
+    if (view_info)
+        check_cpu_views(fd, view_info, client, device, memory, requested);
     NVOS00_PARAMETERS release = {.hRoot=client, .hObjectParent=device, .hObjectOld=memory};
     int rc = ioctl(fd, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_FREE, NVOS00_PARAMETERS), &release);
     check(rc, release.status, "release framebuffer allocation");
@@ -138,8 +173,9 @@ int main(int argc, char **argv)
 {
     int backing = argc == 3 && strcmp(argv[2], "--backing-control") == 0;
     int views = argc == 3 && strcmp(argv[2], "--cpu-views") == 0;
-    if (argc != 2 && !backing && !views) {
-        fprintf(stderr, "usage: %s 0000:bb:dd.f [--backing-control|--cpu-views]\n", argv[0]);
+    int placement = argc == 3 && strcmp(argv[2], "--view-placement") == 0;
+    if (argc != 2 && !backing && !views && !placement) {
+        fprintf(stderr, "usage: %s 0000:bb:dd.f [--backing-control|--cpu-views|--view-placement]\n", argv[0]);
         return 2;
     }
     int ctl = open("/dev/nvidiactl", O_RDWR | O_CLOEXEC);
@@ -176,8 +212,11 @@ int main(int argc, char **argv)
             check_backing(ctl, client, device, 8192, NULL);
             check_backing(ctl, client, device, 65536, NULL);
         }
-        if (views)
-            check_backing(ctl, client, device, 8192, node);
+        if (views || placement) {
+            struct view_control view_info = {.node = node, .subdevice = subdevice,
+                .card = &cards[i], .window = &info, .report_placement = placement};
+            check_backing(ctl, client, device, 8192, &view_info);
+        }
         close(gpu);
         close(ctl);
         return 0;

@@ -259,3 +259,13 @@ object, opened one read/write and one read-only CPU view through
 NV_ESC_RM_MAP_MEMORY and mmap, and compared two full-buffer generations.
 Both 0000:81:00.0 and 0000:82:00.0 passed, including unmap and release.
 This is an owner-side CPU mapping control. It measures no peer bandwidth.
+
+Use `--view-placement` to ask FB_GET_BAR1_OFFSET about each live mapping.
+The input is the RM token returned by MAP_MEMORY. The result is an
+offset in the owning GPU's BAR1 VA. The diagnostic checks the full extent
+of each view against the enumerated aperture and the separately reported
+static window. On DHD both writers were at 0x6130000 in the static window.
+Both read-only views were at 0x5e9a20000, beyond its upper bound of
+0x5e9a00000. Two complete payload generations matched through both views
+on both cards. This provides a working Linux dynamic mapping reference
+for the UEFI owner-side implementation.
