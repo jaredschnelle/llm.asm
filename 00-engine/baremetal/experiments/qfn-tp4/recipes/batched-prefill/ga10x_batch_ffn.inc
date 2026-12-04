@@ -30,6 +30,15 @@ bf_mixer:
     call bp_dispatch
     test eax,eax
     jz .failed
+%ifdef QFN_BATCH_STREAM
+    cmp dword [bl_layer],2
+    jb .fixture
+    call bf_recast
+    test eax,eax
+    jz .failed
+    jmp .route
+.fixture:
+%endif
     mov dword [hc_step_no],0x424601
     imul r14d,r15d,BF_PROMPT_SECTORS
     add r14d,BF_FIRST_SECTOR

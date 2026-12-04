@@ -77,6 +77,7 @@ br_collect:
     rec_ptr 0x168,BP_INJ
     rec_ptr 0x170,BR_SUM
     qs_submit
+    bp_stream_jump .check_guard
     imul esi,r15d,BR_RESIDUAL_SECTORS
 %ifdef QFN_BATCH_EXPERTS
     test ebp,ebp
@@ -104,7 +105,16 @@ br_collect:
     call bd_disk_compare
     test eax,eax
     jz .failed
+.check_guard:
     bp_check_guard BR_SUM,BD_LEN_PART,70*2560*4
+%ifdef QFN_BATCH_STREAM
+    cmp dword [bl_layer],2
+    jb .fixture
+    test ebp,ebp
+    jnz .next_rank
+    jmp .feed_forward
+.fixture:
+%endif
 %ifdef QFN_BATCH_EXPERTS
     test ebp,ebp
     jz .attention_pass
@@ -135,6 +145,7 @@ br_collect:
     show32 bp_rank,r13d
     bp_say_result br_pass
 %ifdef QFN_BATCH_FFN
+.feed_forward:
     call bf_mixer
     test eax,eax
     jz .failed

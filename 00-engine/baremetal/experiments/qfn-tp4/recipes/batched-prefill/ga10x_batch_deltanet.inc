@@ -76,6 +76,7 @@ bd_disk_compare:
     ret
 
 %macro bd_check 3-4
+    bp_stream_jump %%guard
     mov rdi,%1
     lea esi,[r14+%2]
 %if %0 == 4
@@ -86,6 +87,7 @@ bd_disk_compare:
     call bd_disk_compare
     test eax,eax
     jz .failed
+%%guard:
 %if %0 == 4
     bp_check_guard %1,%3,%4
 %else

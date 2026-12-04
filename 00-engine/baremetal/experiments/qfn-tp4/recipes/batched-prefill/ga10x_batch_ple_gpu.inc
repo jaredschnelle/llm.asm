@@ -1,6 +1,9 @@
 ; Stock layer-one n-gram injection on the residual produced by layer zero.
 ; Collective workspace is available again after the four layer-zero exits.
 %include "build/bl_kernels.inc"
+%ifdef QFN_BATCH_STREAM
+%include "build/bp_stream_fields.inc"
+%endif
 %define BL_KEY BR_WORK
 %define BL_VALUE (BL_KEY+512*LP_RW*4+256)
 %define BL_GATE (BL_VALUE+512*LP_H*4+256)
@@ -188,6 +191,67 @@ bl_window:
     inc ebp
     cmp ebp,4
     jb .next_mixer
+%ifdef QFN_BATCH_STREAM
+    mov dword [bl_layer],2
+    xor ebp,ebp
+.stream_rank:
+    mov edi,ebp
+    call red_select
+    ; The gathered BF16 rows replaced the pre-gather quantizer input.
+    bq_quantize_input
+    mov r12d,ebp
+    call bg_project
+    test eax,eax
+    jz .failed
+    call bd_forward
+    test eax,eax
+    jz .failed
+    lea eax,[r13*4+rbp]
+    imul esi,eax,10240
+    add esi,BS_PART_FIRST
+    mov rdi,BD_PART
+    bp_select edx,512*10240,70*10240
+    call bd_disk_compare
+    test eax,eax
+    jz .failed
+    bp_show_window bs_dn_prompt,r13d
+    show32 bp_rank,ebp
+    bp_say_result bs_dn_pass
+    inc ebp
+    cmp ebp,4
+    jb .stream_rank
+    call br_collect
+    test eax,eax
+    jz .failed
+    mov edi,3
+    call tr_load
+    test eax,eax
+    jz .failed
+    xor ebp,ebp
+.sparse_input:
+    mov edi,ebp
+    call red_select
+    qs_upload HC_W,[tr_slab+TR_ATTN_MIX],6894080
+    call bp_dispatch
+    test eax,eax
+    jz .failed
+    call bf_recast
+    test eax,eax
+    jz .failed
+    imul esi,r13d,5120
+    add esi,BS_NEXT_FIRST
+    mov rdi,BP_X
+    bp_select edx,512*5120,70*5120
+    call bd_disk_compare
+    test eax,eax
+    jz .failed
+    bp_show_window bs_next_prompt,r13d
+    show32 bp_rank,ebp
+    bp_say_result bs_next_pass
+    inc ebp
+    cmp ebp,4
+    jb .sparse_input
+%endif
 %endif
 %ifdef QFN_BATCH_LAYER1_DN
     mov dword [bl_layer],0
@@ -208,6 +272,12 @@ bl_window:
     ret
 
 bl_prompt: db "QFN BATCH L1 prompt=",0
+%ifdef QFN_BATCH_STREAM
+bs_dn_prompt: db "QFN BATCH L2DN prompt=",0
+bp_result_text bs_dn_pass," live layer 2 DeltaNet rows"
+bs_next_prompt: db "QFN BATCH L3INPUT prompt=",0
+bp_result_text bs_next_pass," live layer 3 attention inputs"
+%endif
 %ifdef QFN_BATCH_LAYER1_EXPERTS
 bl_next_prompt: db "QFN BATCH L2INPUT prompt=",0
 bp_result_text bl_next_pass," live layer 2 attention inputs"

@@ -16,7 +16,7 @@ def overlay(src, dest, exclude):
     dest.mkdir()
     for entry in src.iterdir():
         if entry.name not in exclude:
-            (dest/entry.name).symlink_to(entry)
+            (dest/entry.name).symlink_to(entry.resolve())
 
 
 def replace(s, old, new):
@@ -58,6 +58,10 @@ def write_slot(out, data, capacity):
     out.write(bytes(capacity-len(data)))
 
 
+stream_layer = None
+if sys.argv[-2:-1] == ["--stream-layer2"]:
+    stream_layer = Path(sys.argv.pop()).resolve(strict=True)
+    sys.argv.pop()
 owner_experts = None
 if sys.argv[-2:-1] == ["--layer1-experts"]:
     owner_experts = Path(sys.argv.pop()).resolve(strict=True)
@@ -90,6 +94,8 @@ if owner_mixer and not next_deltanet:
     raise SystemExit("--layer1-ffn OWNER_CAPTURE follows --layer1-deltanet CAPTURE")
 if owner_experts and not owner_mixer:
     raise SystemExit("--layer1-experts QUALIFIED_REPLAY follows --layer1-ffn OWNER_CAPTURE")
+if stream_layer and not owner_experts:
+    raise SystemExit("--stream-layer2 CAPTURE follows --layer1-experts QUALIFIED_REPLAY")
 if full_prompts or sys.argv[-2:-1] == ["--two-chunks"]:
     continuation = Path(sys.argv.pop()).resolve(strict=True)
     sys.argv.pop()
@@ -314,7 +320,7 @@ if full:
         for name in ("gate","conv"):
             if digest(files/f"bp_pl_{name}.sass")!=digest(src/f"build/ple_{name}.sass"):
                 raise ValueError(f"pinned layer-one {name} kernel differs")
-    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn,(ple_inputs,attention) if ple_schedule else None,next_deltanet,owner_mixer,owner_experts)
+    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn,(ple_inputs,attention) if ple_schedule else None,next_deltanet,owner_mixer,owner_experts,stream_layer)
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -393,7 +399,7 @@ if quant:
         from check_batch_mixer import temporal_markers
         start=runner.index("        markers = [",runner.index("    if qfn and hardware:"))
         end=runner.index("        for marker in markers:",start)
-        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts,bool(ple_schedule),bool(next_deltanet),bool(owner_mixer),bool(owner_experts))) + "        ]\n"
+        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts,bool(ple_schedule),bool(next_deltanet),bool(owner_mixer),bool(owner_experts),bool(stream_layer))) + "        ]\n"
         runner=runner[:start]+formatted+runner[end:]
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
@@ -432,6 +438,8 @@ if owner_mixer:
     defines += ("QFN_BATCH_LAYER1_FFN",)
 if owner_experts:
     defines += ("QFN_BATCH_LAYER1_EXPERTS",)
+if stream_layer:
+    defines += ("QFN_BATCH_STREAM",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

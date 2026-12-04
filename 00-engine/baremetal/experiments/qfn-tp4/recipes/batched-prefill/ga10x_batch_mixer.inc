@@ -1,5 +1,13 @@
 ; Stock deterministic prefill for a 512-row chunk, using the November SM86 kernels.
 %define BP_ROWS 512
+; Later layers use the same numerical kernels. Their compact reference
+; contains the rank partials and gathered next-layer input at the boundary.
+%macro bp_stream_jump 1
+%ifdef QFN_BATCH_STREAM
+    cmp dword [bl_layer],2
+    jae %1
+%endif
+%endmacro
 %ifdef QFN_BATCH_FULL_PROMPTS
 %define BP_WINDOWS 6
 %elifdef QFN_BATCH_TWO_CHUNKS
@@ -483,6 +491,7 @@ bg_project:
     mov dword [rdi+0x198],8
     qs_submit
 .matrix_done:
+    bp_stream_jump .checked
     bp_select edx,BG_BYTES,70*QFN_N*4
 %ifdef QFN_BATCH_LAYER1_DN
     cmp dword [bl_layer],0

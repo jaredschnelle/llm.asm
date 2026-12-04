@@ -517,3 +517,12 @@ windows had one common 20-launch schedule across layers, ranks and both
 November prompts. These runs used the tensor-core prefill attention kernel
 and completed their combine in the forward call. The pinned CLI reproduced
 both 512-token continuations with the passive launch observer enabled.
+
+To stream layer two, append `--stream-layer2 CAPTURE`, where CAPTURE is the
+qualified three-window `trace_batch_deltanet.py --all-chunks --launches
+--layer 2` output. The guest carries independent recurrent state, requantizes
+the gathered BF16 input, runs the ordinary router and experts with layer-two
+weights, and checks the live rank-local DeltaNet partials and the gathered
+input to sparse layer three. The compact boundary reference avoids another
+full set of per-kernel comparison tensors. Both complete November prompts
+passed on all four cards twice. Use `check_batch_mixer.py --stream-layer2`.

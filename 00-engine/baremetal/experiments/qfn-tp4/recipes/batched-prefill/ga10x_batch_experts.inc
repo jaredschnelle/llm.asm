@@ -126,6 +126,13 @@ bj_expert:
     test eax,eax
     jz .failed
     mov r14d,[rsi]
+%ifdef QFN_BATCH_STREAM
+    test r14d,r14d
+    jz .failed
+    cmp r14d,3072
+    ja .failed
+    bp_stream_jump .valid_jobs
+%endif
     lea eax,[r15*4+r13]
     lea rsi,[bj_counts]
 %ifdef QFN_BATCH_LAYER1_EXPERTS
@@ -136,6 +143,7 @@ bj_expert:
 %endif
     cmp r14d,[rsi+rax*4]
     jne .failed
+.valid_jobs:
     hc_launch bp_xq,bp_xq_end,BP_XQ_REGS,BP_XQ_SHARED,BP_ROWS,1,160,0x424a02
     bp_tail_grid 70,1,1
     rec_ptr 0x160,BP_XH
@@ -192,6 +200,7 @@ bj_expert:
     qs_submit
     bp_convert BJ_ACC,BJ_PART,BP_ROWS*2560,256
     mov dword [hc_step_no],0x424a05
+    bp_stream_jump .guards
     lea eax,[r15*4+r13]
     imul esi,eax,BJ_PART_SECTORS
     add esi,BJ_FIRST_SECTOR
@@ -206,6 +215,7 @@ bj_expert:
     call bd_disk_compare
     test eax,eax
     jz .failed
+.guards:
     hc_check BJ_COUNT+4,[bq_poison],16
     hc_check BJ_JOBS+3072*48,[bq_poison],16
     bp_check_guard BJ_TL,BJ_LIST_BYTES,70*11*4
@@ -213,6 +223,7 @@ bj_expert:
     bp_check_guard BJ_ACT,BJ_ACT_BYTES,70*11*5*128*2
     bp_check_guard BJ_ACC,2*BD_LEN_PART,2*70*2560*4
     bp_check_guard BJ_PART,BD_LEN_PART,70*2560*4
+    bp_stream_jump .success
 %ifdef QFN_BATCH_LAYER1_EXPERTS
     cmp dword [bl_layer],1
     jne .show_first
@@ -224,6 +235,7 @@ bj_expert:
 .show_rank:
     show32 bp_rank,r13d
     bp_say_result bj_pass
+.success:
     mov eax,1
     jmp .done
 .failed:

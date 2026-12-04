@@ -249,7 +249,41 @@ def append_owner_experts(media,entries,sectors,fixture,windows,capture,owners,at
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None):
+def append_stream_window(media,entries,sectors,fixture,windows,capture,previous,attention):
+    trace=json.loads((capture/"deltanet.json").read_text())
+    prior=json.loads((previous/"deltanet.json").read_text())
+    inputs=json.loads((attention/"layers.json").read_text())
+    if (trace["layer"]!=2 or trace["mixer_sha256"]!=hashlib.sha256((attention/"layers.json").read_bytes()).hexdigest()
+            or any(trace[k]!=prior[k] for k in ("launches","later_launches","library_sha256"))):
+        raise ValueError("unsupported streamed DeltaNet schedule or stock input")
+    first=sectors
+    for case,off in windows:
+        rows=min(512,1094-off)
+        for r in range(4):
+            rank=trace["cases"][case][str(off)][r]
+            layout=prior["cases"][case][str(off)][r]
+            if (rank["rank"]!=r or rank["rows"]!=rows or any(rank[k]!=layout[k] for k in ("key_heads","value_heads"))
+                    or rank["fields"]["x.bf16"]!=inputs["cases"][case][2][str(off)]["input_bf16"]):
+                raise ValueError("wrong layer-two partial layout")
+            path=capture/case/(str(off) if off else "")/f"r{r}-partial.f32"
+            if path.stat().st_size!=rows*10240 or hashlib.sha256(path.read_bytes()).hexdigest()!=rank["fields"]["partial.f32"]:
+                raise ValueError(path)
+            window_extent(media,entries,f"stream-{case}-{off}-{r}.bin",path,0,rows*10240,512*10240)
+            sectors+=10240
+    boundary=sectors
+    for case,off in windows:
+        rows=min(512,1094-off)
+        path=attention/case/f"L3-{off}.bf16"
+        if (path.stat().st_size!=rows*5120 or hashlib.sha256(path.read_bytes()).hexdigest()
+                !=inputs["cases"][case][3][str(off)]["input_bf16"]):
+            raise ValueError(path)
+        window_extent(media,entries,f"stream-next-{case}-{off}.bin",path,0,rows*5120,512*5120)
+        sectors+=5120
+    (fixture/"bp_stream_fields.inc").write_text(f"%define BS_PART_FIRST {first}\n%define BS_NEXT_FIRST {boundary}\n")
+    return sectors
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None, stream_layer=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -334,6 +368,8 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
             sectors = append_owner_mixer(media,entries,sectors,fixture,windows,owner_mixer,trace["library_sha256"])
         if owner_experts:
             sectors = append_owner_experts(media,entries,sectors,fixture,windows,owner_experts,owner_mixer,ple_windows[1])
+        if stream_layer:
+            sectors = append_stream_window(media,entries,sectors,fixture,windows,stream_layer,next_deltanet,ple_windows[1])
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

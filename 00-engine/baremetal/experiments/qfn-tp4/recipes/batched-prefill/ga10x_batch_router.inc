@@ -65,6 +65,7 @@ bt_route:
     qs_submit
     mov dword [hc_step_no],0x425404
 %macro bt_check 3
+    bp_stream_jump %%guard
     mov rdi,%1
     imul esi,r15d,BT_PROMPT_SECTORS
     add esi,BT_FIRST_SECTOR+%2
@@ -78,6 +79,7 @@ bt_route:
     call bd_disk_compare
     test eax,eax
     jz .failed
+%%guard:
     bp_check_guard %1,BP_ROWS*(%3),70*(%3)
 %endmacro
     bt_check BT_LOGITS,BT_LOGITS_SECTOR,528*4
@@ -86,6 +88,7 @@ bt_route:
     bt_check BT_SHARED,BT_SHARED_SECTOR,4
     bp_check_guard BT_PACK,BP_ROWS*2560,70*2560
     bp_check_guard BT_QS,BP_ROWS*20*8,70*20*8
+    bp_stream_jump .experts
 %ifdef QFN_BATCH_LAYER1_EXPERTS
     cmp dword [bl_layer],1
     jne .first_layer
@@ -98,6 +101,7 @@ bt_route:
     show32 bp_rank,r13d
     bp_say_result bt_pass
 %ifdef QFN_BATCH_EXPERTS
+.experts:
     call bj_expert
     test eax,eax
     jz .failed
