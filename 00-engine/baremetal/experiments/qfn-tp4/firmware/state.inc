@@ -461,3 +461,6 @@ vb_request: resb 16
 vb_status: resb 1
 reserve_align 4096
 vb_buffer: resb 506880
+
+reserve_align 4096
+tr_slab: resb TR_BUFFER_SIZE

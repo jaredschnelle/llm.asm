@@ -10,8 +10,9 @@ driver with its own weights, expert placement and history. Layer 3 runs
 sparse attention on that live residual and completes its own MoE update.
 It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
-The end-to-end model loop, generated tokens, speculative decoding, and throughput
-measurements are pending.
+The current image continues through the complete 48-layer trunk. The output
+head, generated tokens, speculative decoding, and throughput measurements
+are pending.
 
 ## Assemble the tested image
 
@@ -36,6 +37,9 @@ Use `check_guest.py` with the read-only model and expert VMDKs and their extent
 files, the OVMF directory, and a fresh serial-log path. To expose the verified
 layer packs, run `python3 recipes/open-moe/expert_disk.py /path/to/packed /new/media`
 on the machine that holds their `L00` through `L47` and `mtp` directories.
+Then run `recipes/trunk/trunk_media.py` with the stock trace, mixer, DeltaNet,
+sparse projection, sparse normalization and expert media directories and a
+new output directory. Supply the resulting `trunk.vmdk` as the expert disk.
 The hardware path expects the
 four chosen GPUs already bound to VFIO. The host supplies its own driver handoff
 and restoration. Firmware computes the 64 row addresses for the opening tokens,
@@ -53,9 +57,9 @@ The modern PCI transport and block request format follow the
 
 ```sh
 python3 check_guest.py --tcg --four --qfn --dn-conv --iso guest.iso \
-  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --expert-disk /new/media/experts.vmdk --log control.serial
+  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --expert-disk /new/trunk/trunk.vmdk --log control.serial
 python3 check_guest.py --four --qfn --dn-conv --reverse-declarations --iso guest.iso \
-  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --expert-disk /new/media/experts.vmdk --log physical.serial \
+  --ovmf /path/to/OVMF --model-disk /path/to/checkpoint.vmdk --expert-disk /new/trunk/trunk.vmdk --log physical.serial \
   --gpus 0000:84:00.0 0000:81:00.0 0000:83:00.0 0000:82:00.0
 ```
 
@@ -146,4 +150,23 @@ generates the single-tile decode kernels, keeps each logical rank's six
 Q heads, and uses the stock 512-position ownership intervals. The CUDA
 control in `verify_sparse_opening.cu` takes the generated kernel directory
 and a four-row stock trace. It matched the combined BF16 outputs of all
-four logical ranks for all 12 sparse layers. UEFI has run layers 0–3.
+four logical ranks for all 12 sparse layers.
+
+## Full 48-layer opening
+
+The guest executes layer 0 and its live layer 1 n-gram injection, then uses
+a layer schedule for layers 1–47. It reads each packet after ExitBootServices
+into a reusable 80,253,440-byte buffer and checks the packet against the
+CRC embedded in the tested EFI. The 47 packets total 2,662,663,680 bytes.
+The corresponding per-layer model tensors, rank placement maps and stock
+comparison tensors occupy separate fields. GPU pointers come from the guest
+driver. All four ranks retain distinct per-layer recurrent and sparse histories.
+
+The complete four-token opening matched stock Chevron on every rank across
+two UEFI boots, including the 40,960 FP32 residual words at every layer
+exit. The final layer's residual SHA-256 is
+`d681c01d4cda8acab335d02646db966db39f030f2a4ae93c8b30b3e1315521a0`.
+The runner requires the full-trunk marker on both boots. Use
+`recipes/gpu-ple/check_ple_serial.py physical.serial verified.serial --full-trunk`
+to verify the ordered per-rank comparisons and guest shutdown in the transcript.
+Copies between the four GPUs still pass through guest RAM.

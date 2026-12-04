@@ -141,40 +141,6 @@ fm_load_jobs:
 ; Each opening layer has its own rank descriptors, mixer, router, expert
 ; placement and comparison data. All pointer fields are entry-relative.
 %define FM_LAYER_BYTES 48
-opening_dn_layers:
-    push rbx
-    lea rbx,[fm_desc]
-.next:
-    show32 fm_layer_label,[rbx]
-    call nl
-    mov rsi,[rbx+40]
-%ifdef QFN_OPEN_SPARSE
-    test rsi,rsi
-    jz .sparse
-%endif
-    add rsi,rbx
-    call od_layer
-%ifdef QFN_OPEN_SPARSE
-    jmp .mlp
-.sparse:
-    call qs_layer
-.mlp:
-%endif
-    test eax,eax
-    jz .done
-    mov rdi,rbx
-    call fm_layer
-    test eax,eax
-    jz .done
-    add rbx,FM_LAYER_BYTES
-    lea rax,[fm_desc_end]
-    cmp rbx,rax
-    jb .next
-    mov eax,1
-.done:
-    pop rbx
-    ret
-
 ; rdi points to the current layer descriptor.
 fm_layer:
     push rbx
@@ -300,10 +266,3 @@ fm_layer_label: db "QFN OPEN layer=",0
 fm_rank: db "QFN MOE rank=",0
 fm_pass: db " PASS attention reduction, MLP mixer, disk experts and final residual",13,10,0
 fm_fail: db "QFN MOE FAILED rank=",0
-align 16, db 0
-fm_mixer: incbin "build/fm_mixer.bin"
-fm_router: incbin "build/fm_router.bin"
-fm_maps: incbin "build/fm_maps.bin"
-fm_ref: incbin "build/fm_ref.bin"
-times -(($-fm_ref)!=fm_rank_count*FM_RANK_BYTES) db 0
-%include "build/fm_desc.inc"

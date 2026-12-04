@@ -1,3 +1,12 @@
+; Flat four-row KV, a 32-row pending index ring and the pooled block key
+; live in this sparse layer's own 64 KiB history, including across MoE.
+%macro tr_sp_address 1
+    mov eax,[fm_desc]
+    shr eax,2
+    shl eax,16
+    mov rcx,M2_VA_SMOKE_VRAM+0x24800000+%1
+    add rax,rcx
+%endmacro
 ; Four real opening rows of TP4 QSA-B. Each rank prepares its six local query
 ; heads and writes the KV rows it owns. The query and partial exchanges use
 ; the same completed copy-engine transfers as the validated MoE reduction.
@@ -81,8 +90,8 @@ qs_layer:
     qs_check HC_X,ATTN_X,QFN_X_BYTES
     qs_check HC_XH,ATTN_XH,QFN_X_BYTES
     qs_check HC_INJ,ATTN_INJ,64
-    imul eax,r13d,QSA_RANK_BYTES
-    lea r14,[qsa_qkv]
+    imul eax,r13d,QSA_QBYTES+QSA_SBYTES
+    lea r14,[tr_slab+TR_QS_QKV]
     add r14,rax
     qs_upload HC_W,[r14],QSA_QBYTES+QSA_SBYTES
     hc_launch qsa_w8,qsa_w8_end,40,4096,QSA_QROWS/16,1,160,0x515301
@@ -96,7 +105,7 @@ qs_layer:
     mov dword [rdi+0x194],4
     qs_submit
     qs_check QSA_QY,QSA_PROJ,4*QSA_QROWS*4
-    qs_upload HC_W,[qsa_index],QSA_IROWS*QFN_K*2
+    qs_upload HC_W,[tr_slab+TR_QS_INDEX],QSA_IROWS*QFN_K*2
     hc_launch gate_sass,gate_sass_end,44,4096,QSA_IROWS/16,1,256,0x515302
     rec_ptr 0x160,HC_W
     mov dword [rdi+0x168],QFN_K
@@ -112,7 +121,8 @@ qs_layer:
     rec_ptr 0x160,QSA_QY
     rec_ptr 0x168,QS_NORM
     rec_ptr 0x170,QS_QB
-    rec_ptr 0x178,QS_KV
+    tr_sp_address 0
+    mov [rdi+0x178],rax
     mov [rdi+0x180],r13d
     qs_submit
     hc_launch qs_index_code,qs_index_end,QS_INDEX_REGS,QS_INDEX_SHARED,1,1,128,0x515304
@@ -130,16 +140,21 @@ qs_layer:
     rec_ptr 0x160,QSA_IY
     rec_ptr 0x168,QS_NORM+1024
     rec_ptr 0x170,QS_IQ
-    rec_ptr 0x178,QS_TAIL
-    rec_ptr 0x180,QS_POOL
+    tr_sp_address 8192
+    mov [rdi+0x178],rax
+    tr_sp_address 32768
+    mov [rdi+0x180],rax
     mov [rdi+0x188],r13d
     qs_submit
     qs_check QS_IQ,QSA_INDEX_QUERY,8192
-    qs_check QS_TAIL,QSA_INDEX_TAIL,2048
+    tr_sp_address 8192
+    qs_check rax,QSA_INDEX_TAIL,2048
     test r13d,r13d
     jnz .queries
-    hc_check QS_KV,[qs_cache],4160
-    hc_check QS_POOL,[qs_cache+4160],256
+    tr_sp_address 0
+    hc_check rax,[qs_cache],4160
+    tr_sp_address 32768
+    hc_check rax,[qs_cache+4160],256
 .queries:
     xor r12d,r12d
 .row:
@@ -177,7 +192,8 @@ qs_layer:
     add r14,rax
     hc_launch qs_attn_code,qs_attn_end,QS_ATTENTION_REGS,QS_ATTENTION_SHARED,2,4,32,0x515305
     rec_ptr 0x160,QS_QB
-    rec_ptr 0x168,QS_KV
+    tr_sp_address 0
+    mov [rdi+0x168],rax
     mov [rdi+0x170],r14
     mov [rdi+0x178],r13d
     qs_submit
@@ -250,8 +266,9 @@ qs_attn_end:
 qs_comb_code: incbin "build/qs_combine.sass"
 qs_comb_end:
 qs_index_literal: incbin "build/qs_index_cb2.bin"
-qs_norms: incbin "build/L03-norms.bin"
-qs_mixer: incbin "build/qs_mixer.bin"
-qs_refs: incbin "build/qs_refs.bin"
-qs_cache: incbin "build/qs_cache_ref.bin"
-qs_out: incbin "build/qs_out_weights.bin"
+
+qs_norms equ tr_slab+TR_QS_NORM
+qs_mixer equ tr_slab+TR_ATTN_MIX
+qs_refs equ tr_slab+TR_QS_REFS
+qs_cache equ tr_slab+TR_QS_CACHE
+qs_out equ tr_slab+TR_QS_OUT

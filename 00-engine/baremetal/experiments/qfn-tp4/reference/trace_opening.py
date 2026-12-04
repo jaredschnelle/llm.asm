@@ -77,7 +77,7 @@ insert("    if (dh) k_dbg_hash<<<64, 256, 0, st_>>>(reinterpret_cast<const unsig
     opening_trace(p_.rank, li, m, "qsa-index", proj2_, size_t(m)*(IDX_NH+1)*IDX_HD*4, st_);
     opening_trace(p_.rank, li, m, "qsa-combined", ab_, size_t(m)*ql*HD*2, st_);
     opening_trace(p_.rank, li, m, "qsa-part", part_, size_t(m)*H*4, st_);
-    if (li == 3) {
+    {
         for (int t=0; t<m; ++t) {
             char label[32];
             snprintf(label,sizeof(label),"qsa-q-row%d",t);

@@ -28,6 +28,11 @@ def verify(data, deltanet=False, moe=False, layers=()):
                 if boot.count(marker) != 1 or b"QFN LAYER 1 FAILED" in boot:
                     raise ValueError(f"missing verified layer 1 exit on rank {rank}")
         if layers:
+            if tuple(layers)==tuple(range(1,48)):
+                for checkpoint in (b"QFN TRUNK DISK PASS first and last packets after ExitBootServices",
+                                   b"QFN TRUNK PASS 48 layers, four live opening rows, four ranks"):
+                    if boot.count(checkpoint)!=1:
+                        raise ValueError("missing or duplicated full-trunk result")
             sections = boot.split(b"QFN OPEN layer=")[1:]
             if len(sections) != len(layers):
                 raise ValueError("incorrect number of opening layer sections")
@@ -64,7 +69,9 @@ if __name__ == "__main__":
     parser.add_argument("--deltanet", action="store_true")
     parser.add_argument("--moe", action="store_true")
     parser.add_argument("--layers", type=int, nargs="+", default=())
+    parser.add_argument("--full-trunk", action="store_true")
     args = parser.parse_args()
-    result = verify(args.serial.read_bytes(), args.deltanet, args.moe, args.layers)
+    result = verify(args.serial.read_bytes(), args.deltanet, args.moe,
+                    range(1,48) if args.full_trunk else args.layers)
     with args.destination.open("xb") as output:
         output.write(result)

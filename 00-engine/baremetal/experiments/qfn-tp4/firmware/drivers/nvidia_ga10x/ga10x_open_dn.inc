@@ -31,51 +31,6 @@
 ; address. Four matrix records follow: key, length, retained host pointer.
 %define OD_DESC_BYTES (32+4*24)
 
-; rdi = table of descriptors, esi = count. Load from the read-only model disk.
-od_load_matrices:
-    push r12
-    push r13
-    push r14
-    push r15
-    mov r14,rdi
-    mov r12d,esi
-.rank:
-    lea r13,[r14+32]
-    mov r15d,4
-.matrix:
-    mov rax,[r13]
-    call ck_lookup
-    test rax,rax
-    jz ck_invalid
-    mov rcx,[r13+8]
-    cmp [rax+16],rcx
-    jne ck_invalid
-    push rax
-    lea rdx,[rcx+4095]
-    shr rdx,12
-    xor edi,edi
-    mov esi,2
-    lea rcx,[r13+16]
-    boot_call 40
-    checked
-    pop rdi
-    xor esi,esi
-    mov rdx,[r13+8]
-    mov rcx,[r13+16]
-    call ck_range
-    checked
-    add r13,24
-    dec r15d
-    jnz .matrix
-    add r14,OD_DESC_BYTES
-    dec r12d
-    jnz .rank
-    pop r15
-    pop r14
-    pop r13
-    pop r12
-    ret
-
 %macro od_matrix 2
     mov rdi,%2
     mov rsi,[r14+32+24*(%1)+16]
@@ -279,8 +234,3 @@ od_layer:
 od_prefix: db "QFN DN rank=",0
 od_pass: db " PASS mixer, QKVZ, gates, convolution, recurrence, norm and output projection",13,10,0
 od_fail: db "QFN DN FAILED rank=",0
-align 16, db 0
-od_mix: incbin "build/od_mixer.bin"
-od_weights: incbin "build/od_weights.bin"
-od_oracles: incbin "build/od_oracles.bin"
-%include "build/od_desc.inc"

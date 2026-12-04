@@ -467,3 +467,5 @@ pair_fail: db "PAIR FAILED",13,10,0
 %include "drivers/nvidia_ga10x/ga10x_open_moe.inc"
 
 %include "drivers/nvidia_ga10x/ga10x_open_sparse.inc"
+
+%include "drivers/nvidia_ga10x/ga10x_stream_trunk.inc"

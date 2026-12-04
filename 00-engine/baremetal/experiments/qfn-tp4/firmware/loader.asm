@@ -1,3 +1,4 @@
+%include "build/tr_constants.inc"
 %include "efi_header.inc"
 %define EFI_ERROR 0x8000000000000000
 %define UC_BITS 0x18
@@ -105,9 +106,6 @@ entry:
     call qfn_load_embeddings
     call qfn_load_expert_groups
     call ple_prepare_rows
-    lea rdi,[od_desc]
-    mov esi,open_rank_count
-    call od_load_matrices
     say hc_loaded
     lea rdi,[gop_guid]
     xor esi,esi

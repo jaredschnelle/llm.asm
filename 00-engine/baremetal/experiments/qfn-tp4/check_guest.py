@@ -64,6 +64,8 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
     guest.expect_exact(b"ExitBootServices OK")
     if dn_conv and guest.expect_exact([b"QFN EXPERT DISK PASS after ExitBootServices: 49 layers, 4 group CRCs",b"QFN EXPERT DISK FAILED",b"m0> "]) != 0:
         raise RuntimeError("Native expert disk validation failed")
+    if dn_conv and guest.expect_exact([b"QFN TRUNK DISK PASS first and last packets after ExitBootServices",b"QFN EXPERT DISK FAILED",b"m0> "]) != 0:
+        raise RuntimeError("Layer packet checksum failed")
     failures = [b"PAIR FAILED", b"M2 ERR", b"M2 SASS MISMATCH", b"m0> "]
     if ple or dn_conv:
         if guest.expect_exact([b"QFN LIVE PLE PASS 4 tokens, 64 lookups, 10240 BF16 words",
@@ -143,9 +145,9 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
             mark = f"QFN L1 PLE rank={rank:016X} PASS live projections, gate, residual, pending and committed history".encode()
             if guest.expect_exact([mark,b"QFN L1 PLE FAILED",*failures]) != 0:
                 raise RuntimeError(f"PLE integration failed on rank {rank}")
-        for layer in (1, 2, 3):
+        for layer in range(1,48):
             guest.expect_exact(f"QFN OPEN layer={layer:016X}".encode())
-            if layer == 3:
+            if layer%4 == 3:
                 for rank in range(4):
                     mark=f"QFN QSA rank={rank:016X} PASS live mixer, projections, KV, index, causal attention, output".encode()
                     if guest.expect_exact([mark,b"QFN QSA FAILED",*failures]) != 0:
@@ -159,6 +161,8 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
                 marker = f"QFN MOE rank={rank:016X} PASS attention reduction, MLP mixer, disk experts and final residual".encode()
                 if guest.expect_exact([marker,b"QFN MOE FAILED",*failures]) != 0:
                     raise RuntimeError(f"Opening MoE failed on rank {rank}")
+        if guest.expect_exact([b"QFN TRUNK PASS 48 layers, four live opening rows, four ranks",b"QFN TRUNK FAILED",*failures]) != 0:
+            raise RuntimeError("Opening trunk failed")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps
