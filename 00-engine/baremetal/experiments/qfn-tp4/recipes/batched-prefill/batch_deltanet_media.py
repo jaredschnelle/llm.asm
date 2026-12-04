@@ -110,7 +110,38 @@ def pack_comparisons(media, entries):
     return packed
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None):
+def append_ple_windows(media, entries, sectors, fixture, windows, capture, attention, library):
+    ple = json.loads((capture/"ple.json").read_text())
+    mixer = json.loads((attention/"layers.json").read_text())
+    if ple["library_sha256"] != library or mixer["library_sha256"] != library:
+        raise ValueError("layer-one fields and opening use different runtimes")
+    fields = (("entry-history.f32",9*40960),("key.f32",40960),("value.f32",10240),
+              ("gate.f32",40960),("normalized.f32",40960),("exit.f32",40960),
+              ("history.f32",9*40960),("attention.bf16",5120))
+    records = []
+    for case,off in windows:
+        record = []
+        for field,width in fields:
+            count = 1 if field.endswith("history.f32") else min(512,1094-off)
+            if field == "attention.bf16":
+                path = attention/case/f"L1-{off}.bf16"
+                expected = mixer["cases"][case][1][str(off)]["input_bf16"]
+            else:
+                path = capture/case/f"{off}-{field}"
+                expected = ple["cases"][case][str(off)][field]
+            size = count*width
+            if path.stat().st_size != size or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(path)
+            capacity = (size+511)//512*512
+            record.append(sectors)
+            window_extent(media,entries,f"layer1-{case}-{off}-{field}",path,0,size,capacity)
+            sectors += capacity//512
+        records.append("dd "+",".join(map(str,record)))
+    (fixture/"bl_windows.inc").write_text("\n".join(records)+"\n")
+    return sectors
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -187,6 +218,8 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
             for case, off in windows:
                 sectors += append_prefill_field(residual,exit_trace,case,"layer-exit.f32",row_bytes,media,entries,schedule="ple",row_offset=off)
             (fixture/"bj_fields.inc").write_text("\n".join(header)+"\n")
+        if ple_windows:
+            sectors = append_ple_windows(media,entries,sectors,fixture,windows,*ple_windows,trace["library_sha256"])
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

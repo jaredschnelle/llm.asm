@@ -82,7 +82,11 @@
 %define BP_RINV (BP_HH+BP_ROWS*320*2)
 %define BP_INJ (BP_RINV+BP_ROWS*4*4)
 %define BP_X (BP_INJ+BP_ROWS*4*4)
+%ifdef QFN_BATCH_PLE_GPU
+%define BP_XH (BP_X+BP_ROWS*2560*2+256) ; room for the BF16 mixer-output guard
+%else
 %define BP_XH (BP_X+BP_ROWS*2560*2)
+%endif
 %if BP_XH+BP_ROWS*2560*2 > M2_VA_SMOKE_VRAM+0x7000000
 %error "Batch mixer workspace exceeded"
 %endif
@@ -126,6 +130,22 @@
     qs_submit
 %endmacro
 
+%ifdef QFN_BATCH_QUANT
+%macro bq_quantize_input 0
+    qs_upload BQ_PACK,[bq_poison],BQ_COUNTER+20-BQ_PACK
+    hc_launch bp_quant,bp_quant_end,BP_QUANT_REGS,BP_QUANT_SHARED,BP_ROWS,1,256,0x425005
+    bp_tail_grid 70,1,1
+    rec_ptr 0x160,BP_X
+    mov dword [rdi+0x168],2560
+    mov dword [rdi+0x16c],2560
+    rec_ptr 0x170,BQ_PACK
+    rec_ptr 0x178,BQ_RECORDS
+    rec_ptr 0x180,BQ_COUNTER
+    mov dword [rdi+0x188],1
+    qs_submit
+%endmacro
+%endif
+
 bp_dispatch:
     push rbx
     push r12
@@ -168,17 +188,7 @@ bp_dispatch:
     bp_select dword [rdi+0x1a0],BP_ROWS,70
     qs_submit
 %ifdef QFN_BATCH_QUANT
-    qs_upload BQ_PACK,[bq_poison],BQ_COUNTER+20-BQ_PACK
-    hc_launch bp_quant,bp_quant_end,BP_QUANT_REGS,BP_QUANT_SHARED,BP_ROWS,1,256,0x425005
-    bp_tail_grid 70,1,1
-    rec_ptr 0x160,BP_X
-    mov dword [rdi+0x168],2560
-    mov dword [rdi+0x16c],2560
-    rec_ptr 0x170,BQ_PACK
-    rec_ptr 0x178,BQ_RECORDS
-    rec_ptr 0x180,BQ_COUNTER
-    mov dword [rdi+0x188],1
-    qs_submit
+    bq_quantize_input
 %endif
     mov eax,1
     jmp .done
@@ -290,6 +300,11 @@ bp_probe:
     jb .rank
 %ifdef QFN_BATCH_RESIDUAL
     call br_collect
+    test eax,eax
+    jz .failed
+%endif
+%ifdef QFN_BATCH_PLE_GPU
+    call bl_window
     test eax,eax
     jz .failed
 %endif
@@ -488,4 +503,7 @@ bg_refs: incbin "build/bg_refs.bin"
 %endif
 %ifdef QFN_BATCH_PLE_INPUTS
 %include "drivers/nvidia_ga10x/ga10x_batch_ple.inc"
+%endif
+%ifdef QFN_BATCH_PLE_GPU
+%include "drivers/nvidia_ga10x/ga10x_batch_ple_gpu.inc"
 %endif

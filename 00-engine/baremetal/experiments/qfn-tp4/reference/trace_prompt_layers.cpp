@@ -71,7 +71,11 @@ static std::string capture(const void* input, size_t bytes, cudaStream_t stream,
 static void trace_input(int li, int m, int rank, const int* posd, const void* input, cudaStream_t stream) {
     if (m <= MAXM || li < 0 || li >= LAYERS) return;
     const int position = position_on_stream(posd,stream);
-    const auto hash = capture(input,size_t(m)*H*2,stream);
+    std::string path;
+    if (const char* directory = std::getenv("QFN_ATTENTION_INPUTS"); directory && !rank) {
+        path = std::string(directory)+"/L"+std::to_string(li)+"-"+std::to_string(position)+".bf16";
+    }
+    const auto hash = capture(input,size_t(m)*H*2,stream,path);
     std::fprintf(stderr,"PREFILL LAYER %d %d %d %d %s\n",li,rank,position,m,hash.c_str());
 }
 

@@ -73,9 +73,12 @@ def run(a):
         idle()
         log = a.out/(name+".log")
         run_env = dict(env,LD_PRELOAD=str(so))
-        if a.ple_exit_capture:
+        if a.ple_exit_capture or a.attention_inputs:
             folder = a.out/name
             folder.mkdir()
+        if a.attention_inputs:
+            run_env["QFN_ATTENTION_INPUTS"] = str(folder)
+        if a.ple_exit_capture:
             run_env["QFN_PLE_CAPTURE"] = str(folder)
         with log.open("x") as stream:
             subprocess.run([a.cli,"--model",a.model,"--dev","0,1,2,3","--ctx","262144","--ids",
@@ -101,6 +104,11 @@ def run(a):
                 if len(values) != 1:
                     raise ValueError(f"{name} layer {li}, offset {off}: ranks disagree")
                 x = values.pop()
+                if a.attention_inputs:
+                    tensor = folder/f"L{li}-{off}.bf16"
+                    rows = mixers[off]["cases"][name]["rows"]
+                    if tensor.stat().st_size!=rows*5120 or sha(tensor)!=x:
+                        raise ValueError(f"attention tensor differs at {tensor}")
                 opening = mixers[off]["cases"][name]["fields"]
                 if li == 0 and x != opening["x.bf16"]:
                     raise ValueError(f"{name} opening at {off} differs from independent capture")
@@ -146,4 +154,6 @@ if __name__=="__main__":
     p.add_argument("--ple-exit-capture",type=lambda value:Path(value).resolve(),
                    help="also record the layer-one PLE and compare its entry residual to the layer-zero exit")
     p.add_argument("--ple-launches",action="store_true",help="record and cross-check the stock PLE CUDA launches")
+    p.add_argument("--attention-inputs",action="store_true",
+                   help="save the checked BF16 attention inputs once for each layer and window")
     run(p.parse_args())

@@ -450,3 +450,16 @@ projections, gate, normalized gate, residual and the live convolution
 history for both prompts across all three windows, using the guest's
 packed weights. The schedule and the per-field hashes are comparison
 data for the batched UEFI implementation.
+
+Use `trace_prompt_layers.py --attention-inputs` to save each checked BF16
+attention input on rank zero. All 288 layer/window digests from this run
+matched the separate digest-only trace over both November prompts.
+
+Append `--ple-gpu PLE_LAUNCH_JSON ATTENTION_INPUT_DIRECTORY` after
+`--ple-inputs` to run the complete batched layer-one n-gram injection in
+the guest. It uses the live layer-zero residual, the model-disk gathers,
+the packed PLE weights, and each GPU's own nine history rows. Both
+projections, the gates, the convolution output and history, and the BF16
+output of layer one's attention mixer are checked. DHD matched all 1,094
+rows for each November prompt on four GPUs across two guest boots.
+Validate with `check_batch_mixer.py --ple-gpu SERIAL DESTINATION`.

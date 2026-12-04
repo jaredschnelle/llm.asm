@@ -58,6 +58,10 @@ def write_slot(out, data, capacity):
     out.write(bytes(capacity-len(data)))
 
 
+ple_schedule = attention = None
+if sys.argv[-3:-2] == ["--ple-gpu"]:
+    ple_schedule,attention = (Path(p).resolve(strict=True) for p in sys.argv[-2:])
+    del sys.argv[-3:]
 ple_inputs = None
 if sys.argv[-2:-1] == ["--ple-inputs"]:
     ple_inputs = Path(sys.argv.pop()).resolve(strict=True)
@@ -66,6 +70,8 @@ continuation = None
 full_prompts = sys.argv[-2:-1] == ["--full-prompts"]
 if ple_inputs and not full_prompts:
     raise SystemExit("--ple-inputs DIRECTORY requires --full-prompts")
+if ple_schedule and not ple_inputs:
+    raise SystemExit("--ple-gpu SCHEDULE ATTENTION_DIRECTORY follows --ple-inputs DIRECTORY")
 if full_prompts or sys.argv[-2:-1] == ["--two-chunks"]:
     continuation = Path(sys.argv.pop()).resolve(strict=True)
     sys.argv.pop()
@@ -256,7 +262,26 @@ if full:
         (files/"bj_counts.bin").write_bytes(struct.pack(f"<{len(counts)}I", *counts))
         extract(cubin,files,{"jobs":"k_jobs_pfE","xq":"k_xh_to_qILi64E","gu":"k_moe_gu_qILi64ELi1E",
                              "edown":"k_moe_dn_pfILi2E"},"bj_kernels.inc")
-    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn)
+    if ple_schedule:
+        geometry=json.loads(ple_schedule.read_text())
+        if geometry["library_sha256"] != trace["library_sha256"] or set(geometry["windows"])!={"0","512","1024"}:
+            raise ValueError("unexpected layer-one reference")
+        for pos,launches in geometry["windows"].items():
+            short = pos=="1024"
+            rows = 70 if short else 512
+            key = dict(ops[13] if short else ops[1],grid=[160 if short else 82,1,1],
+                       plan=dict(full=160 if short else 640,parts=1,group=8))
+            value = dict(ops[13],grid=[40 if short else 160,1,1],plan=dict(full=40 if short else 160,parts=1,group=8))
+            quant_op = dict(ops[0],grid=[rows,1,1])
+            if (len(launches)!=6 or launches[:4]!=[quant_op,key,quant_op,value] or
+                    any(op["grid"]!=grid or op["block"]!=[256,1,1] or op["dynamic_shared"]!=0
+                        for op,grid in zip(launches[4:],([4,rows,1],[40,1,1])))):
+                raise ValueError(f"unsupported layer-one launch schedule at {pos}")
+        extract(cubin,files,{"pl_gate":launches[4]["symbol"],"pl_conv":launches[5]["symbol"]},"bl_kernels.inc")
+        for name in ("gate","conv"):
+            if digest(files/f"bp_pl_{name}.sass")!=digest(src/f"build/ple_{name}.sass"):
+                raise ValueError(f"pinned layer-one {name} kernel differs")
+    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn,(ple_inputs,attention) if ple_schedule else None)
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -269,6 +294,8 @@ trunk=(src/driver/"ga10x_stream_trunk.inc").read_text()
 (fw/driver/"ga10x_batch_mixer.inc").symlink_to(here/"ga10x_batch_mixer.inc")
 if ple_inputs:
     (fw/driver/"ga10x_batch_ple.inc").symlink_to(here/"ga10x_batch_ple.inc")
+    if ple_schedule:
+        (fw/driver/"ga10x_batch_ple_gpu.inc").symlink_to(here/"ga10x_batch_ple_gpu.inc")
     (fw/"state.inc").write_text((src/"state.inc").read_text()+
          "\nreserve_align 16\nbp_ple_rows: resb 2*1094*5120\n")
     vb = (src/"qfn_virtio_experts.inc").read_text()
@@ -333,7 +360,7 @@ if quant:
         from check_batch_mixer import temporal_markers
         start=runner.index("        markers = [",runner.index("    if qfn and hardware:"))
         end=runner.index("        for marker in markers:",start)
-        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts)) + "        ]\n"
+        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts,bool(ple_schedule))) + "        ]\n"
         runner=runner[:start]+formatted+runner[end:]
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
@@ -364,6 +391,8 @@ if full_prompts:
     defines += ("QFN_BATCH_FULL_PROMPTS",)
 if ple_inputs:
     defines += ("QFN_BATCH_PLE_INPUTS",)
+if ple_schedule:
+    defines += ("QFN_BATCH_PLE_GPU",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
