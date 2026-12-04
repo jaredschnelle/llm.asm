@@ -204,4 +204,6 @@ tr_disk_pass: db "QFN TRUNK DISK PASS first and last packets after ExitBootServi
 %include "drivers/nvidia_ga10x/ga10x_sparse_boundary.inc"
 
 %include "drivers/nvidia_ga10x/ga10x_feedback.inc"
+%include "drivers/nvidia_ga10x/ga10x_continuation.inc"
 %include "drivers/nvidia_ga10x/ga10x_feedback_dn.inc"
+%include "drivers/nvidia_ga10x/ga10x_continuation_ops.inc"

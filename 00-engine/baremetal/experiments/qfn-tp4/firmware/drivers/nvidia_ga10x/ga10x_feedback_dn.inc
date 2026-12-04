@@ -80,9 +80,7 @@ dc_dn_rank:
     mov r13d,edi
     mov r14,rsi
     mov r15,[r14+24]
-    imul ebp,r13d,dc_dn_stride
-    lea rax,[dc_dn_ref]
-    add rbp,rax
+    ct_ref rbp,r13d
     call red_select
     mov rdi,HC_W
     lea rsi,[od_desc]
@@ -194,8 +192,11 @@ dc_dn_rank:
     mov dword [rdi+0x194],1
     od_issue
     od_compare OD_PART,4*OUT_N*4/4
+    cmp dword [fm_desc],0
+    jne .verified
     show32 dc_rank_label,r13d
     say dc_partial_pass
+.verified:
     mov eax,1
     jmp .done
 .failed:

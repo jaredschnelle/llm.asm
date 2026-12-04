@@ -273,4 +273,8 @@ matched the stock run. All ranks matched the layer 0 mixer, committed
 convolution and recurrent state, gated normalization and output projection.
 The isolated opening diagnostic starts its recurrence at step zero. Its
 two pending banks are exchanged when handing state to the stock step counter.
-The complete second-token reference for this four-token prefix is 198.
+The complete one-row decode then matched the stock residual in all 48 layers
+and all 248,320 vocabulary logits across the four shards. All four cards
+selected token 198 from the saved state on two boots. The four-rank
+reductions in these checks use guest RAM as an intermediate buffer.
+Both archived long-prompt token streams and stock MTP3 remain open.

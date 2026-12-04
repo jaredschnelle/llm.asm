@@ -187,6 +187,12 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
         for marker in markers:
             if guest.expect_exact([marker,b"QFN DECODE FAILED",*failures]) != 0:
                 raise RuntimeError(f"Self-fed decode failed before {marker!r}")
+        markers=[f"QFN CONTINUATION layer={layer:016X} PASS single native row and four-rank residual".encode() for layer in range(48)]
+        markers += [f"QFN CONTINUATION rank={rank:016X} next token=00000000000000C6".encode() for rank in range(4)]
+        markers.append(b"QFN CONTINUATION PASS second greedy token from retained state")
+        for marker in markers:
+            if guest.expect_exact([marker,b"QFN CONTINUATION FAILED",*failures]) != 0:
+                raise RuntimeError(f"Stock continuation failed before {marker!r}")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps

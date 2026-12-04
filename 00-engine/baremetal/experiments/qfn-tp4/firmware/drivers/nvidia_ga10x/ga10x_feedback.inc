@@ -154,7 +154,7 @@ dc_feedback:
     cmp r13d,4
     jb .rank
     say dc_pass
-    mov eax,1
+    call ct_finish
     jmp .done
 .failed:
     show32 dc_failed,r13d

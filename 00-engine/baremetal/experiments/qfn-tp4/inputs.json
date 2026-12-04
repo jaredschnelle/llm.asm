@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "d59203580f96957a8305c77c26a1ca501224991c7d05b033475b192f1fd46577",
+  "efi_sha256": "a8d46aacea60be26a2e4169d710fa154f0513080d37b21a4011f33d82c31a431",
   "inputs": {
     "bs_attention.sass": {
       "bytes": 31104,
@@ -52,6 +52,22 @@
     "ck_constants.inc": {
       "bytes": 63,
       "sha256": "70a9f3b828e13c077b13bb0ba10096d8e5c3a0620f0393e65b3bda217955f722"
+    },
+    "ct_fields.inc": {
+      "bytes": 735,
+      "sha256": "9251f55744114d3c20cbcc6b83f764467334a8953a02fcc838f94954e2c87d27"
+    },
+    "ct_head.bin": {
+      "bytes": 1013808,
+      "sha256": "0641523a6ac812395128bc5d6d2924917add0e36b929f83979d6344337709d9e"
+    },
+    "ct_layers.bin": {
+      "bytes": 38103552,
+      "sha256": "075d9c04b3eb506a3761308e2a5a3c7843252f235a841372e0f1a4bbfdcf9e09"
+    },
+    "ct_ple.bin": {
+      "bytes": 40960,
+      "sha256": "c269e718f615472414c58e63157da2f8a7b28e1ee4d770cc909e51de811afd7d"
     },
     "dc_constants.inc": {
       "bytes": 87,

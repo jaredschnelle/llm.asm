@@ -37,3 +37,14 @@ guest RAM. The historical November auto transport used direct peer SM pulls
 for prefill, with release/acquire signaling. For throughput comparisons
 retain both the staged and direct measurements, per-rank wait times and
 the original two prompt fixtures.
+
+On December 4 the non-privileged Linux RM query
+`NV2080_CTRL_CMD_FB_GET_STATIC_BAR1_INFO` reported static mode and write
+combining enabled on 81, 82, 83 and 84. All four reported start offset zero
+and size `0x5e9a00000`. This is the current host configuration after Linux
+driver restoration. The guest must independently establish the translation
+for its own allocation. The host driver implements this query using its
+kernel-side bus state. Run `query_static_bar1.c` on the patched Linux host
+with one PCI address per invocation. Build it against the running driver's
+`src/common/sdk/nvidia/inc`, `src/nvidia/arch/nvalloc/unix/include` and
+`kernel-open/common/inc` include directories.
