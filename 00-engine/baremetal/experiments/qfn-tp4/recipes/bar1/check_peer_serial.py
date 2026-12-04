@@ -121,6 +121,72 @@ def check_alias(body):
     return results
 
 
+def check_views(body):
+    events = ALIAS_TARGET.split(body)
+    if events[1::2] != [b"3", b"1"] or OP.search(body):
+        raise ValueError("expected CPU-only tests on both targets")
+    results = []
+    field = rb"([0-9A-F]{16})"
+    prefix = b"QFN PEER BAR1 "
+    tail = [b"backing object released", b"reservation released", b"VAS reference released"]
+    for rank, section in zip(events[1::2], events[2::2]):
+        lines = [line[len(prefix):] for line in section.splitlines() if line.startswith(prefix)]
+        pci = re.fullmatch(rb"PCI base=" + field + rb" bytes=" + field, lines.pop(0)) if lines else None
+        if not pci or not all(int(word,16) for word in pci.groups()):
+            raise ValueError("missing enumerated PCI aperture")
+        limit = int(pci[2],16)
+        report = lines.pop(0) if lines else b""
+        rm = re.fullmatch(rb"RM bytes=" + field, report)
+        def status(pattern, before):
+            part = section.partition(prefix + before)[0]
+            matches = re.findall(pattern + field, part)
+            if len(matches) != 1 or int(matches[0],16) in (0,0xDEADBEEF):
+                raise ValueError("missing explicit firmware status")
+            return int(matches[0],16)
+        if rm:
+            aperture = f"RM aperture {int(rm[1],16)} bytes"
+            limit = min(limit, int(rm[1],16))
+        elif report == b"no matching RM BAR entry":
+            aperture, limit = "RM returned no matching BAR", 0
+        elif report == b"aperture query unavailable":
+            code = status(rb"fn=(?:0000000020801803 rmSt|000000000000004C res)=", report)
+            aperture = f"RM aperture query unavailable ({code:#x})"
+        else:
+            raise ValueError("incomplete aperture report")
+        if lines == [b"VAS reference unavailable"]:
+            outcome = f"VAS declined ({status(rb'fn=00000000000090F1 rmSt=',lines[0]):#x})"
+        elif lines == [b"reservation unavailable", b"VAS reference released"]:
+            outcome = f"reservation declined ({status(rb'fn=00000000000050A0 rmSt=',lines[0]):#x})"
+        else:
+            va = RESERVED.fullmatch(prefix + lines.pop(0)) if lines else None
+            if not va or int(va[1],16)%4096 or int(va[2],16) != 24576:
+                raise ValueError("invalid reservation for two views")
+            if lines == [b"backing allocation unavailable", *tail[1:]]:
+                code = status(rb"fn=(?:0000000000000040 rmSt|0000000000000067 res)=",lines[0])
+                outcome = f"backing declined ({code:#x})"
+            else:
+                if not lines or lines.pop(0) != b"backing object verified" or lines[-3:] != tail:
+                    raise ValueError("missing backing object or incomplete release")
+                ops = lines[:-3]
+                in_bounds = int(va[1],16) + 24576 <= limit
+                if ops == [b"views outside aperture report"] and not in_bounds:
+                    outcome = "views outside known aperture, no map attempted"
+                elif in_bounds and ops == [b"writer mapped", b"reader mapped",
+                        b"CPU views matched two 8192-byte generations", b"reader unmapped", b"writer unmapped"]:
+                    outcome = "two CPU views matched both generations"
+                else:
+                    filtered = [op for op in ops if not re.fullmatch(rb"map status=" + field,op)]
+                    writer = filtered == [b"writer map declined"]
+                    reader = filtered == [b"writer mapped", b"reader map declined", b"writer unmapped"]
+                    if not in_bounds or not (writer or reader):
+                        raise ValueError("incomplete map, verification or unmap sequence")
+                    name = b"writer" if writer else b"reader"
+                    code = status(rb"(?:fn=000000000000000E res=|QFN PEER BAR1 map status=)",name + b" map declined")
+                    outcome = f"{name.decode()} map declined ({code:#x})"
+        results.append(f"rank {rank.decode()}, {aperture}, {outcome}")
+    return results
+
+
 def check_placement(body):
     end = b"QFN PEER backing controls finished on both targets"
     if body.count(end) != 1 or b"QFN PEER backing control FAILED" in body:
@@ -177,6 +243,8 @@ def check_boot(data, mode):
         return check_reservation(body)
     if mode == "alias":
         return check_alias(body)
+    if mode == "views":
+        return check_views(body)
     if mode == "placement":
         return check_placement(body)
     if mode in ("owner", "tables"):
@@ -230,7 +298,7 @@ def check(data, mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("owner", "tables", "heap", "reserve", "alias", "placement", "window", "transfer"))
+    parser.add_argument("mode", choices=("owner", "tables", "heap", "reserve", "alias", "views", "placement", "window", "transfer"))
     parser.add_argument("serial", type=Path)
     args = parser.parse_args()
     for boot, results in enumerate(check(args.serial.read_bytes(), args.mode), 1):

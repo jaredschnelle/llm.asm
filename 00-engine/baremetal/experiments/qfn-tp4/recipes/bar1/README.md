@@ -238,3 +238,16 @@ The control did not map or touch any returned memory.
 Use `check_peer_serial.py placement` to verify the 16 outcomes and two
 guest exits. Serial SHA-256 is
 `9d38955070800db39d6a39bd0f00614226d7fc9b5321b962cce760f39fa5c65c`.
+
+The `--bar1-views` test queried BUS_GET_PCI_BAR_INFO by the enumerated
+BAR1 bus address. In pair-vfio-cdms1a, ranks 1 and 3 each reported
+0x800000000 bytes (32 GiB) from both PCI and RM on both UEFI boots.
+Each target held a verified 8 KiB RM-owned framebuffer object and a
+24 KiB BAR1 VA reservation simultaneously. On all four attempts the
+writer's MAP_MEMORY_DMA RPC (function 14) returned NV_ERR_INVALID_FUNCTION
+(0x2a) in the outer RPC result. The guest stopped before any CPU access
+and released all three resources. No GPU peer transaction was issued by
+this probe. The separate R610 capability query reported GPU unsupported
+for direct reads and writes. All five host GPUs were restored.
+Use `check_peer_serial.py views` to classify the guest trace. Serial
+SHA-256 is `7ea85396af30eee7d65b103b961f100292c06831522a7f538bb8f3dd4c8c1df4`.

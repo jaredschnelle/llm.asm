@@ -6,6 +6,10 @@
 
 peer_prepare_target:
     mov [peer_alias_rank],edi
+%ifdef PEER_RM_VIEWS
+    call red_select
+    jmp peer_query_bar_info
+%else
     mov esi,edi
     call peer_make_map               ; owner canary, live compute translations, guards
     test eax,eax
@@ -32,19 +36,24 @@ peer_prepare_target:
     say peer_alias_bad
     xor eax,eax
     ret
+%endif
 
 peer_check_cpu_alias:
     mov [peer_alias_offset],rdi
     gpu_addr rdi,m2_params
     mov ecx,128
     call m2_zero
+%ifdef PEER_RM_VIEWS
+    mov dword [GPU_FIELD(m2_params)],M2_H_CLIENT
+%else
     mov dword [GPU_FIELD(m2_params)],0x51464e31
     mov dword [GPU_FIELD(m2_params+8)],0x20000   ; USE_BEGIN_END, inclusive
-    mov dword [GPU_FIELD(m2_params+24)],(2 << 27) | (1 << 23) ; contiguous VRAM, 4 KiB pages
     mov rax,[peer_alias_phys]
     mov [GPU_FIELD(m2_params+48)],rax
     add rax,8191
     mov [GPU_FIELD(m2_params+56)],rax
+%endif
+    mov dword [GPU_FIELD(m2_params+24)],(2 << 27) | (1 << 23) ; contiguous VRAM, 4 KiB pages
     mov qword [GPU_FIELD(m2_params+64)],8192
     mov dword [GPU_FIELD(m2_params+120)],-1
     mov edi,M2_H_CLIENT
@@ -69,15 +78,22 @@ peer_check_cpu_alias:
     jne .invalid_backing
     cmp dword [rdx+20],128
     jne .invalid_backing
+%ifndef PEER_RM_VIEWS
     mov rax,[peer_alias_phys]
     cmp [rdx+32+80],rax
     jne .invalid_backing
+%endif
     cmp qword [rdx+32+64],8192
     jne .invalid_backing
     cmp qword [rdx+32+88],8191
     jne .invalid_backing
     say peer_alias_backed
-
+%ifdef PEER_RM_VIEWS
+    call peer_check_views
+    test eax,eax
+    jz .uncertain
+    jmp .free_fb
+%else
     mov ecx,56                        ; NVOS46_PARAMETERS_v2C_05
     call peer_alias_map_header
     mov qword [rdi+24],8192
@@ -130,6 +146,7 @@ peer_check_cpu_alias:
 .map_unavailable:
     say peer_alias_no_map
     jmp .free_fb
+%endif
 .invalid_backing:
     say peer_alias_bad
 .free_fb:
@@ -244,3 +261,6 @@ peer_alias_offset: dq 0
 peer_alias_rank: dd 0
 align 8, db 0
 peer_alias_pattern: times 8192 db 0
+%ifdef PEER_RM_VIEWS
+%include "drivers/nvidia_ga10x/ga10x_peer_views.inc"
+%endif

@@ -28,6 +28,7 @@ mode.add_argument("--framebuffer-tables", action="store_true", help="build and v
 mode.add_argument("--bar1-heap", action="store_true", help="acquire a normal BAR1 VAS reference and query its allocator before releasing the reference")
 mode.add_argument("--bar1-reserve", action="store_true", help="reserve 8 KiB of virtual addresses through the target's BAR1 handle and release the allocation")
 mode.add_argument("--bar1-alias", action="store_true", help="request an RM backing object for the two owned pages and check their CPU BAR1 alias")
+mode.add_argument("--bar1-views", action="store_true", help="check the RM aperture report and map two CPU views of the same allocator-selected VRAM object")
 mode.add_argument("--backing-placement", action="store_true", help="compare two VRAM allocation sizes with a scratch range or unrestricted placement")
 mode.add_argument("--reported-window", action="store_true", help="query the existing static BAR1 mapping and check the owner's canary if offered")
 mode.add_argument("--reported-peer", action="store_true", help="require both SM transfer directions through verified reported windows")
@@ -65,8 +66,10 @@ pair = once(pair, point, point + "    call ga10x_peer_test\n")
 (fw / driver / "ga10x_pair.inc").write_text(pair + '\n%include "drivers/nvidia_ga10x/ga10x_peer_access.inc"\n')
 (fw / driver / "ga10x_peer_access.inc").symlink_to(here / "ga10x_peer_access.inc")
 (fw / driver / "ga10x_peer_window.inc").symlink_to(here / "ga10x_peer_window.inc")
-if args.bar1_alias:
+if args.bar1_alias or args.bar1_views:
     (fw / driver / "ga10x_peer_alias.inc").symlink_to(here / "ga10x_peer_alias.inc")
+if args.bar1_views:
+    (fw / driver / "ga10x_peer_views.inc").symlink_to(here / "ga10x_peer_views.inc")
 if args.backing_placement:
     (fw / driver / "ga10x_peer_placement.inc").symlink_to(here / "ga10x_peer_placement.inc")
 gmmu = once((source / driver / "gmmu_v2.asm").read_text(),
@@ -164,7 +167,7 @@ if args.bar1_reserve:
             if outcome != 2 and guest.expect_exact([b"QFN PEER BAR1 VAS reference released", *failures]):
                 raise RuntimeError(f"BAR1 VAS reference cleanup failed for target {target}")
 ''' + line)
-if args.bar1_alias:
+if args.bar1_alias or args.bar1_views:
     runner = once(runner, line, '''        for target in (3, 1):
             guest.expect_exact(f"QFN PEER BAR1 alias target {target}".encode())
             outcome = guest.expect_exact([b"QFN PEER BAR1 VAS reference released",
@@ -189,12 +192,14 @@ if args.owner_layout or args.framebuffer_tables or args.bar1_alias:
     defines += ("PEER_OWNER_LAYOUT",)
 if args.framebuffer_tables:
     defines += ("PEER_FB_TABLES",)
-if args.bar1_heap or args.bar1_reserve or args.bar1_alias:
+if args.bar1_heap or args.bar1_reserve or args.bar1_alias or args.bar1_views:
     defines += ("PEER_BAR_HEAP",)
-if args.bar1_reserve or args.bar1_alias:
+if args.bar1_reserve or args.bar1_alias or args.bar1_views:
     defines += ("PEER_BAR_RESERVE",)
-if args.bar1_alias:
+if args.bar1_alias or args.bar1_views:
     defines += ("PEER_BAR_ALIAS",)
+if args.bar1_views:
+    defines += ("PEER_RM_VIEWS",)
 if args.backing_placement:
     defines += ("PEER_BACKING_PLACEMENT",)
 if args.reported_window or args.reported_peer:

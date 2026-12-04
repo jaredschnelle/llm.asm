@@ -582,6 +582,11 @@ peer_free_object:
 
 %ifdef PEER_BAR_RESERVE
 ; Reserve VA only. The allocator selects the offset. No page is mapped or accessed.
+%ifdef PEER_RM_VIEWS
+%define PEER_RESERVE_BYTES 24576       ; two 8 KiB CPU views, 8 KiB of unmapped VA between them
+%else
+%define PEER_RESERVE_BYTES 8192
+%endif
 peer_reserve_va:
     gpu_addr rdi,m2_params
     mov ecx,128
@@ -589,7 +594,7 @@ peer_reserve_va:
     mov dword [GPU_FIELD(m2_params)],0x51464e31 ; diagnostic's own memory-owner tag
     mov dword [GPU_FIELD(m2_params+8)],0x80000 ; NVOS32_ALLOC_FLAGS_VIRTUAL
     mov dword [GPU_FIELD(m2_params+24)],1 << 23 ; PAGE_SIZE_4KB
-    mov qword [GPU_FIELD(m2_params+64)],8192
+    mov qword [GPU_FIELD(m2_params+64)],PEER_RESERVE_BYTES
     mov dword [GPU_FIELD(m2_params+108)],0xc1000011
     mov dword [GPU_FIELD(m2_params+120)],-1
     mov edi,M2_H_CLIENT
@@ -624,7 +629,7 @@ peer_reserve_va:
     sub rcx,rax
     jc .invalid
     mov rax,[rdx+64]
-    cmp rax,8192
+    cmp rax,PEER_RESERVE_BYTES
     jb .invalid
     test eax,4095
     jnz .invalid
@@ -637,7 +642,7 @@ peer_reserve_va:
     show64 peer_reserve_size,[GPU_FIELD(gsp_rx_wire+48+32+64)]
     call nl
 %ifdef PEER_BAR_ALIAS
-    cmp qword [GPU_FIELD(gsp_rx_wire+48+32+64)],8192
+    cmp qword [GPU_FIELD(gsp_rx_wire+48+32+64)],PEER_RESERVE_BYTES
     jne .invalid
     mov rdi,[GPU_FIELD(gsp_rx_wire+48+32+80)]
     call peer_check_cpu_alias
