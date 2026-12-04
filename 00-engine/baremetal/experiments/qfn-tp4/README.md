@@ -533,3 +533,12 @@ Use `verify_sparse_projections.py CAPTURE PACKET CONSTANTS FLASH_CUBIN`
 to reproduce QKV and index projections from each real input window, and
 the output projection from each rank's recorded combined attention rows.
 All three projections matched on both full prompts and every rank.
+
+For the Linux half of the full-prompt throughput comparison, run
+`reference/paired_linux_baseline.py RUNTIME LAUNCH REFERENCE MODEL OUT` on DHD.
+It links a timed copy of the stock CLI against the pinned Chevron library and
+runs five fresh-process trials per prompt and decode mode (greedy and MTP3).
+The four 225 W cards use guest rank order 84, 81, 83, 82. Each trial times the
+first prefill and three warm prefills with prefix caching disabled, then 511
+decode tokens following the first output. The JSON includes raw durations,
+output hashes, the selected prefill transfers and per-condition medians.
