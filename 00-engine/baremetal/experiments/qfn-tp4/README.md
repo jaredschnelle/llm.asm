@@ -609,3 +609,13 @@ Pass `--through-layer 10` to the firmware builder and the serial checker to
 repeat that check. Higher boundaries through the input to layer 47 use the
 same per-window comparisons. Full-model token generation and throughput are
 separate validation steps.
+
+The four-GPU build with `--through-layer 46` passed two consecutive UEFI
+boots in one physical assignment. Both 1,094-token prompts matched Chevron
+bit for bit through the input to layer 47. Each boot produced 24 layer-47
+input checks across four ranks and the 512-, 512- and 70-row windows.
+The guest rebooted after the first pass and shut down after the second.
+Linux recovered all five GPU UUIDs at their expected addresses, each at
+225 W with persistence enabled, and the display manager was active.
+The checked serial transcript for run `pair-vfio-waEj5d` has SHA-256
+`318147a22f26da1f373b82f3ecec4076f1767f1b14abec7f3fb20d4bf0190493`.
