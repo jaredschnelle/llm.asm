@@ -22,6 +22,9 @@ def once(src, old, new):
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("parent", type=Path)
 p.add_argument("copy_cubin", type=Path)
+mode = p.add_mutually_exclusive_group()
+mode.add_argument("--owner-layout", action="store_true", help="verify the two target pages without changing a BAR1 binding")
+mode.add_argument("--reported-window", action="store_true", help="query the existing static BAR1 mapping and check the owner's canary if offered")
 args = p.parse_args()
 here = Path(__file__).resolve().parent
 parent = args.parent.resolve()
@@ -73,6 +76,33 @@ for name, guard, words in (("src",0x382e771a,payload), ("dest",0xc7d188e5,[0xaaa
     (build/f"peer_{name}.bin").write_bytes(struct.pack("<1056I", *([guard]*16 + words + [guard]*16)))
 runner = (parent / "pair_3090.py").read_text()
 line = "    if ple and hardware:"
+if args.owner_layout:
+    runner = once(runner, line, '''        for target in (3, 1):
+            passed = f"QFN PEER owner rank {target} PASS canary, both translations and unmapped guards".encode()
+            if guest.expect_exact([passed, b"QFN PEER owner layout FAILED", b"QFN PEER diagnostic complete"]) != 0:
+                raise RuntimeError(f"BAR1 layout check failed before target {target}")
+''' + line)
+if args.reported_window:
+    # Record the QEMU VFIO listener's mapping attempts and explicit skips.
+    # These events alone cannot establish that a GPU can read the mapping.
+    events = here / "vfio-map.events"
+    events.write_text("vfio_region_mmap\nvfio_listener_region_add_ram\n"
+                      "vfio_listener_region_add_no_dma_map\nvfio_listener_region_skip\n")
+    launch = "        guest = PopenSpawn(cmd, timeout=120)"
+    runner = once(runner, launch,
+                  f'        cmd += ["-trace", "events={events},file=" + str(args.log.with_suffix(".vfio.trace"))]\n' + launch)
+    runner = once(runner, line, '''        for target in (3, 1):
+            guest.expect_exact(f"QFN PEER static window target {target}".encode())
+            outcome = guest.expect_exact([
+                b"QFN PEER reported BAR1 matched owner canary",
+                b"QFN PEER static window query unavailable",
+                b"QFN PEER static window disabled",
+                b"QFN PEER static window check FAILED",
+                b"QFN PEER diagnostic complete",
+            ])
+            if outcome >= 3:
+                raise RuntimeError(f"Reported BAR1 check failed for target {target}")
+''' + line)
 runner = once(runner, line, '        guest.expect_exact(b"QFN PEER diagnostic complete")\n' + line)
 (here / "pair_3090.py").write_text(runner)
 iso = here / "ga10x-peer-map.iso"
@@ -81,6 +111,10 @@ efi = build/"BOOTX64_PEER_MAP.EFI"
 env = dict(os.environ, PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],
            LD_LIBRARY_PATH=str(root/"sysroot/usr/lib/x86_64-linux-gnu"))
 defines = ("GA10X_PAIR", "GA10X_FOUR", "GA10X_REDUCTION", "GA10X_QFN_W4", "QFN_DN_CONV", "FAST_DEV")
+if args.owner_layout:
+    defines += ("PEER_OWNER_LAYOUT",)
+if args.reported_window:
+    defines += ("PEER_REPORTED_WINDOW",)
 subprocess.run(["nasm", "-Wall", "-Werror", f"-I{base}/", *(f"-D{d}" for d in defines),
                 "-f", "bin", "loader.asm", "-o", efi], cwd=fw, env=env, check=True)
 gsp = Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

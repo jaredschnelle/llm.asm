@@ -48,6 +48,12 @@ peer_make_map:
     mov r13,[GPU_FIELD(peer_test_arena)]
     add r13,PEER_OFF
     jc .unavailable
+%ifdef PEER_REPORTED_WINDOW
+    ; rcx is the size from this GPU's PCI BAR record. The query uses this
+    ; target's own client/subdevice and never writes the BAR1 binding.
+    call peer_check_reported_window
+    jmp .done
+%endif
     lea rax,[r13+8192]
     test ebx,ebx
     jz .range
@@ -55,6 +61,12 @@ peer_make_map:
 .range:
     cmp rax,rcx
     ja .unavailable
+%ifdef PEER_OWNER_LAYOUT
+    cmp rcx,PEER_BAR_OFF+8192
+    jb .unavailable
+    call peer_export
+    jmp .done
+%endif
     test ebx,ebx
     jz .physical
     bt ebx,31
@@ -103,6 +115,80 @@ peer_make_map:
     pop r12
     pop rbx
     ret
+
+%ifdef PEER_REPORTED_WINDOW
+; rcx = PCI BAR size, r13 = owner-verified framebuffer byte offset.
+; A completed query may explicitly say that no static mapping is available.
+peer_check_reported_window:
+    push r12
+    mov r12,rcx
+    show64 peer_report_root,[GPU_FIELD(m2_static_sum+8)]
+    call nl
+    gpu_addr rdi,m2_params
+    xor eax,eax
+    mov ecx,3
+    rep stosq
+    mov edi,M2_H_CLIENT
+    mov esi,M2_H_SUBDEV
+    mov edx,0x20801354               ; NV2080_CTRL_CMD_FB_GET_STATIC_BAR1_INFO
+    gpu_addr rcx,m2_params
+    mov r8d,24
+    call m2_rm_control
+    test eax,eax
+    jz .unavailable
+    cmp byte [GPU_FIELD(m2_params)],0
+    je .disabled
+    cmp byte [GPU_FIELD(m2_params)],1
+    jne .invalid
+    show64 peer_report_base,[GPU_FIELD(m2_params+8)]
+    show64 peer_report_size,[GPU_FIELD(m2_params+16)]
+    call nl
+    mov rax,[GPU_FIELD(m2_params+8)] ; BAR-relative start of the static map
+    mov rcx,[GPU_FIELD(m2_params+16)]
+    mov rdx,r12
+    sub rdx,rax
+    jc .invalid
+    cmp rcx,rdx                      ; complete reported span inside this PCI BAR
+    ja .invalid
+    sub rcx,r13
+    jc .invalid
+    cmp rcx,PEER_BYTES               ; whole guarded buffer inside that span
+    jb .invalid
+    add rax,r13
+    jc .invalid
+    mov rdi,[GPU_FIELD(gpu_bar1)]
+    test rdi,rdi
+    jz .invalid
+    add rdi,rax
+    jc .invalid
+    mov rdx,rdi
+    add rdx,PEER_BYTES-1
+    jc .invalid
+    mfence
+    lea rsi,[peer_src]
+    mov ecx,PEER_BYTES/4
+    repe cmpsd
+    jne .mismatch
+    say peer_report_match
+    jmp .complete
+.unavailable:
+    say peer_report_unavailable
+    jmp .complete
+.disabled:
+    say peer_report_disabled
+.complete:
+    mov eax,1
+    pop r12
+    ret
+.mismatch:
+    mov eax,[rdi-4]
+    mov [peer_alias_value],eax
+    show32 peer_alias_result,[peer_alias_value]
+.invalid:
+    xor eax,eax
+    pop r12
+    ret
+%endif
 
 peer_kernel:
     push rbx
@@ -229,6 +315,38 @@ peer_direction:
     ret
 
 ga10x_peer_test:
+%ifdef PEER_REPORTED_WINDOW
+    say peer_report_three
+    mov edi,1
+    mov esi,3
+    call peer_make_map
+    test eax,eax
+    jz .reported_failed
+    say peer_report_one
+    mov edi,3
+    mov esi,1
+    call peer_make_map
+    test eax,eax
+    jnz .end
+.reported_failed:
+    say peer_report_fail
+%elifdef PEER_OWNER_LAYOUT
+    mov edi,1
+    mov esi,3
+    call peer_make_map
+    test eax,eax
+    jz .layout_failed
+    say peer_layout_three
+    mov edi,3
+    mov esi,1
+    call peer_make_map
+    test eax,eax
+    jz .layout_failed
+    say peer_layout_one
+    jmp .end
+.layout_failed:
+    say peer_layout_fail
+%else
     mov edi,1
     mov esi,3
     call peer_direction
@@ -237,6 +355,7 @@ ga10x_peer_test:
     mov edi,3
     mov esi,1
     call peer_direction
+%endif
 .end:
     say peer_end
     ret
@@ -249,6 +368,22 @@ peer_op: db "QFN PEER operation=",0
 peer_pass: db " PASS 1024 words and both guards",13,10,0
 peer_fail: db " FAILED transfer or owner readback",13,10,0
 peer_end: db "QFN PEER diagnostic complete",13,10,0
+%ifdef PEER_REPORTED_WINDOW
+peer_report_three: db "QFN PEER static window target 3",13,10,0
+peer_report_one: db "QFN PEER static window target 1",13,10,0
+peer_report_root: db "QFN PEER firmware BAR1 page-directory base=",0
+peer_report_base: db "QFN PEER reported BAR1 offset=",0
+peer_report_size: db " size=",0
+peer_report_match: db "QFN PEER reported BAR1 matched owner canary",13,10,0
+peer_report_unavailable: db "QFN PEER static window query unavailable",13,10,0
+peer_report_disabled: db "QFN PEER static window disabled",13,10,0
+peer_report_fail: db "QFN PEER static window check FAILED",13,10,0
+%endif
+%ifdef PEER_OWNER_LAYOUT
+peer_layout_three: db "QFN PEER owner rank 3 PASS canary, both translations and unmapped guards",13,10,0
+peer_layout_one: db "QFN PEER owner rank 1 PASS canary, both translations and unmapped guards",13,10,0
+peer_layout_fail: db "QFN PEER owner layout FAILED",13,10,0
+%endif
 peer_alias_result: db "QFN PEER owner BAR1 read=",0
 peer_stage: db " stage=",0
 align 4, db 0

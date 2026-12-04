@@ -73,6 +73,57 @@ peer_export:
     mov [rdi+0x200],rax
     mov qword [rdi+0x208],PEER_BAR_OFF+8191
     sfence
+%ifdef PEER_OWNER_LAYOUT
+    ; Compare two independent VA spaces before installing any BAR binding.
+    ; The compute engine already verified the contents through PEER_LOCAL.
+    xor r12d,r12d
+.check_page:
+    gpu_addr rdi,m2_gmmu_ctx
+    mov rsi,PEER_LOCAL
+    add rsi,r12
+    lea rdx,[rel peer_walk_result]
+    call gmmu_walk
+    test eax,eax
+    jz .failed
+    lea rax,[r13+r12]
+    cmp [rel peer_walk_result],rax
+    jne .failed
+    cmp qword [rel peer_walk_result+8],0
+    jne .failed
+    cmp qword [rel peer_walk_result+16],0x200000
+    jne .failed
+    gpu_addr rdi,peer_bar_ctx
+    lea rsi,[r12+PEER_BAR_OFF]
+    lea rdx,[rel peer_walk_result]
+    call gmmu_walk
+    test eax,eax
+    jz .failed
+    lea rax,[r13+r12]
+    cmp [rel peer_walk_result],rax
+    jne .failed
+    cmp qword [rel peer_walk_result+8],0
+    jne .failed
+    cmp qword [rel peer_walk_result+16],4096
+    jne .failed
+    add r12d,4096
+    cmp r12d,8192
+    jb .check_page
+    mov r12d,PEER_BAR_OFF-4096
+.guard:
+    gpu_addr rdi,peer_bar_ctx
+    mov esi,r12d
+    lea rdx,[rel peer_walk_result]
+    call gmmu_walk
+    test eax,eax
+    jnz .failed
+    cmp r12d,PEER_BAR_OFF+8192
+    je .layout_ok
+    mov r12d,PEER_BAR_OFF+8192
+    jmp .guard
+.layout_ok:
+    mov eax,1
+    jmp .done
+%else
     mov rdx,[GPU_FIELD(gpu_bar0)]
     mov eax,[rdx+0x1704]
     cmp eax,-1
@@ -91,6 +142,7 @@ peer_export:
     jz .done
     say peer_bound
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -107,3 +159,7 @@ align 4, db 0
 peer_bind_want: dd 0
 peer_bind_got: dd 0
 peer_bind_status: dd 0
+%ifdef PEER_OWNER_LAYOUT
+align 8, db 0
+peer_walk_result: times 3 dq 0
+%endif

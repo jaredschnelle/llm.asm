@@ -88,3 +88,37 @@ setting and Re-Size BAR Support if exposed. Supermicro identifies BIOS
 were not read. Linux resource assignment and a direct bare-metal UEFI boot
 are distinct observations. [Board manual](https://www.supermicro.com/manuals/motherboard/EPYC7000/MNL-2314.pdf#page=70)
 and [Supermicro FAQ 40001](https://www.supermicro.com/en/support/faqs/faq.php?faq=40001).
+
+### Checking the target GPU's BAR1 window
+
+Build the short four-card guest with `stage_peer_check.py --owner-layout`
+to exercise ranks 3 and 1. Each target copies a guarded 4,224-byte pattern
+to and from its own VRAM. The test walks the live compute mapping and the
+proposed two-page BAR1 mapping. Both must resolve to the same framebuffer
+bytes, and the BAR1 pages immediately before and after must be unmapped.
+This variant leaves the BAR1 binding in place.
+
+Use `--reported-window` in a separate stage to query each target's own
+subdevice for static BAR1 information. If the guest firmware reports an
+enabled mapping, the test checks the reported offset and size against the
+PCI BAR, then compares the whole guarded pattern through that CPU alias.
+A disabled mapping or unavailable control is a distinct diagnostic outcome.
+A reported span that fails its bounds or contents check fails the test.
+The QEMU VFIO listener trace goes alongside the serial log for this variant.
+The trace shows mapping attempts and skips. A peer still needs to issue a
+load and a store, with distinct payloads and target-owner readback, before
+either direction counts as working.
+
+Both images passed two device-absent OVMF boots. Native software tests on
+DHD checked the emitted page-table entries at two framebuffer addresses,
+including one above 4 GiB, and rejected a mismatched owner address, a system
+memory mapping, missing pages and the wrong compute page size. The
+reported-window routine accepted a synthetic mapping ending exactly at
+the aperture limit, rejected a modified last guard word, and distinguished
+unavailable mappings, malformed ranges and overflowing addresses. Physical
+results are recorded separately.
+
+The Nouveau GSP client uses the firmware-reported BAR1 page-directory
+base. NVIDIA's static BAR1 query documents a BAR-relative start offset.
+[Linux GSP BAR1 initialization](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/bar.c#L140-L159)
+and [NVIDIA subdevice framebuffer controls](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/common/sdk/nvidia/inc/ctrl/ctrl2080/ctrl2080fb.h#L2748-L2777).
