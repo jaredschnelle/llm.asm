@@ -49,6 +49,11 @@ int main(int argc,char** argv) try {
         Device<uint4> q(raw.size()/16); Device<__half> xh(rows*H);
         source.put(raw); x.put(mixed); xh.put(half_input);
         quantize_w8(source.p,router_width,H,q.p,scales.p,nullptr); ck(cudaGetLastError());
+        if(p.rank==0) {
+            std::ofstream out(output/"router.bin",std::ios::binary);
+            out.exceptions(std::ios::badbit|std::ios::failbit);
+            append(out,q.get(q.count)); append(out,scales.get(scales.count)); out.close();
+        }
         std::vector<int> map(p.gcard.size(),-1), keys;
         for(size_t i=0;i<p.gcard.size();++i) if(p.gcard[i]==p.rank) {map[i]=keys.size(); keys.push_back(i);}
         require(map.size()==(NE+1)*NGRP,"Unexpected expert placement");
@@ -86,8 +91,10 @@ int main(int argc,char** argv) try {
         for(int key:keys) if(selected[key/NGRP]) live.push_back(key);
         const int n=nj.get(1)[0]; require(n==int(live.size()) && n>0 && n<=max_jobs,"Unexpected job count");
         auto desc=jobs.get(n); auto jobw=jw.get(n*MAXM);
+        std::vector<int> local_jobs;
         for(int j=0;j<n;j++) {
             int key=live[j], e=key/NGRP;
+            local_jobs.push_back(map[key]);
             char* addr=groups.p+size_t(map[key])*GRP_BYTES;
             require((const void*)desc[j].gq==addr && (const void*)desc[j].gs==addr+GG_Q &&
                     (const void*)desc[j].dq==addr+GG_Q+GG_S && (const void*)desc[j].ds==addr+GG_Q+GG_S+GD_Q,
@@ -112,6 +119,12 @@ int main(int argc,char** argv) try {
         std::ofstream f(output/("rank-"+std::to_string(p.rank)+".bin"),std::ios::binary);
         f.exceptions(std::ios::badbit|std::ios::failbit);
         append(f,lg); append(f,ids); append(f,w); append(f,sh); append(f,live); append(f,jobw); append(f,partial);
+        std::ofstream metadata(output/("placement-"+std::to_string(p.rank)+".bin"),std::ios::binary);
+        metadata.exceptions(std::ios::badbit|std::ios::failbit);
+        append(metadata,map); append(metadata,keys); metadata.close();
+        std::ofstream local(output/("jobs-"+std::to_string(p.rank)+".bin"),std::ios::binary);
+        local.exceptions(std::ios::badbit|std::ios::failbit);
+        append(local,local_jobs); local.close();
         checked_jobs+=n; f.close(); ck(cuModuleUnload(mod));
         std::cout<<"Rank "<<p.rank<<": "<<n<<" jobs, 40 expert IDs, 10240 FP32 output values\n";
     }
