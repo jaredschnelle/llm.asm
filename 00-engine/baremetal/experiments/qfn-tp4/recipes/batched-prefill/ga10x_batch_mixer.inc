@@ -14,6 +14,17 @@
 %error "Batch mixer workspace exceeded"
 %endif
 %include "build/bp_kernels.inc"
+%ifdef QFN_BATCH_QUANT
+%include "build/bq_kernel.inc"
+%define BQ_PACK (BP_XH+BP_ROWS*2560*2)
+%define BQ_PACK_SIZE (BP_ROWS*2560)
+%define BQ_RECORDS (BQ_PACK+BQ_PACK_SIZE+16)
+%define BQ_RECORDS_SIZE (BP_ROWS*20*8*4)
+%define BQ_COUNTER (BQ_RECORDS+BQ_RECORDS_SIZE+16)
+%if BQ_COUNTER+20 > M2_VA_SMOKE_VRAM+0x7000000
+%error "Quantizer workspace exceeded"
+%endif
+%endif
 
 %macro bp_large_shared 0
     ; Both tiled kernels require more than the default 32 KiB carveout.
@@ -80,6 +91,18 @@ bp_dispatch:
     rec_ptr 0x198,BP_XH
     mov dword [rdi+0x1a0],BP_ROWS
     qs_submit
+%ifdef QFN_BATCH_QUANT
+    qs_upload BQ_PACK,[bq_poison],BQ_COUNTER+20-BQ_PACK
+    hc_launch bp_quant,bp_quant_end,BP_QUANT_REGS,BP_QUANT_SHARED,BP_ROWS,1,256,0x425005
+    rec_ptr 0x160,BP_X
+    mov dword [rdi+0x168],2560
+    mov dword [rdi+0x16c],2560
+    rec_ptr 0x170,BQ_PACK
+    rec_ptr 0x178,BQ_RECORDS
+    rec_ptr 0x180,BQ_COUNTER
+    mov dword [rdi+0x188],1
+    qs_submit
+%endif
     mov eax,1
     jmp .done
 .failed:
@@ -142,6 +165,13 @@ bp_probe:
     bp_check BP_INJ,BP_ROWS*16
     bp_check BP_X,BP_ROWS*5120
     bp_check BP_XH,BP_ROWS*5120
+%ifdef QFN_BATCH_QUANT
+    bp_check BQ_PACK,BQ_PACK_SIZE
+    bp_check BQ_RECORDS,BQ_RECORDS_SIZE
+    hc_check BQ_PACK+BQ_PACK_SIZE,[bq_poison],16
+    hc_check BQ_RECORDS+BQ_RECORDS_SIZE,[bq_poison],16
+    hc_check BQ_COUNTER,[bq_counter_ref],20
+%endif
     show32 bp_prompt,r13d
     show32 bp_rank,r12d
     say bp_pass
@@ -170,7 +200,11 @@ bp_probe:
     ret
 bp_prompt: db "QFN BATCH prompt=",0
 bp_rank: db " rank=",0
+%ifdef QFN_BATCH_QUANT
+bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and checked INT8 input",13,10,0
+%else
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs",13,10,0
+%endif
 bp_complete: db "QFN BATCH PASS both prompt openings on four ranks",13,10,0
 bp_fail: db "QFN BATCH FAILED prompt=",0
 align 16, db 0
@@ -188,3 +222,8 @@ bp_text down
 bp_text fx
 bp_text mid
 bp_text up
+%ifdef QFN_BATCH_QUANT
+bp_text quant
+bq_counter_ref: dd 0
+bq_poison: times BQ_COUNTER+20-BQ_PACK db 0xa5
+%endif

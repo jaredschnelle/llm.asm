@@ -313,3 +313,16 @@ the existing eight-token staging tree, the Linux trace directory, the saved
 prompt IDs and the cubin extracted from the pinned build. The recipe writes
 a separate EFI image, ISO and guest runner. Use `check_batch_mixer.py SERIAL
 DESTINATION` to verify the final two physical guest boots.
+
+The optional quantizer takes the BF16 output of this same mixer. For each
+512-by-2,560 input it checks every packed INT8 activation, every tiled
+scale/correction record, the stream-K work counter and three trailing
+guards. The scalar reference and the November SM86 CUDA kernel agreed on
+both prompts. The four-rank UEFI guest then agreed on two physical boots.
+
+To create the inputs, put `reference` and `recipes/sparse-boundary` on
+`PYTHONPATH` and run `reference/reference_batch_quant.py` with the Linux
+DeltaNet launch capture directory, the pinned `gemm.sm_86.cubin` and a new
+output directory, as positional arguments. Pass this new directory and the
+same GEMM cubin as the last two arguments to `stage_batch_mixer.py` to build
+the extended image. Use the checker's `--quant` flag for its serial log.

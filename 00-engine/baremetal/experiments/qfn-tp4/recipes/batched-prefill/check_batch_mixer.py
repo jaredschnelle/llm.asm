@@ -6,7 +6,7 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def verify(data):
+def verify(data, quant=False):
     boots = data.split(BOOT)[1:]
     if len(boots) < 2:
         raise ValueError("expected two guest boots")
@@ -24,6 +24,8 @@ def verify(data):
             markers.append(f"PAIR R610 PCIe caps BDF={bdf:016X} read={2:016X} write={2:016X}".encode())
         results = [f"QFN BATCH prompt={p:016X} rank={r:016X} PASS first 512 live prompt rows and seven stock mixer outputs".encode()
                    for p in range(2) for r in range(4)]
+        if quant:
+            results = [result + b" and checked INT8 input" for result in results]
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
             raise ValueError("unexpected prompt, rank or batch result")
@@ -42,7 +44,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--quant", action="store_true", help="require packed INT8, scale and counter comparisons")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes())
+    checked = verify(args.serial.read_bytes(), args.quant)
     with args.destination.open("xb") as output:
         output.write(checked)
