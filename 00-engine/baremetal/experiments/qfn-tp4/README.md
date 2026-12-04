@@ -440,3 +440,13 @@ make the guest look up all 35,008 n-gram rows on its read-only model disk.
 It retains both prompts' computed BF16 vectors for the subsequent layer.
 Two device-absent UEFI control boots matched all 5,601,280 BF16 words against
 the stock layer-one inputs. The projection and convolution have separate checks.
+
+Pass `--ple-launches` to the stock layer tracer for per-window launch
+dimensions, dynamic shared memory and W4A8 projection plans. It requires
+the same schedule on every rank and both prompts. Replay the complete
+injection on Linux with `reference/verify_batch_ple.py CAPTURE SCHEDULE
+PLE_WEIGHTS GEMM_CUBIN FLASH_CUBIN`. The standalone replay matched both
+projections, gate, normalized gate, residual and the live convolution
+history for both prompts across all three windows, using the guest's
+packed weights. The schedule and the per-field hashes are comparison
+data for the batched UEFI implementation.

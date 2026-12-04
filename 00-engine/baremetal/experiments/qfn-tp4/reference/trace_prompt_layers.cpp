@@ -3,9 +3,41 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <dlfcn.h>
 #include <string>
 #include <vector>
+#ifdef QFN_PLE_LAUNCHES
+#include <cupti.h>
+
+namespace {
+thread_local int ple_rank = -1;
+thread_local int ple_offset;
+CUpti_SubscriberHandle ple_subscriber;
+
+void CUPTIAPI ple_launch(void*, CUpti_CallbackDomain, CUpti_CallbackId, const void* event) {
+    const auto* call = static_cast<const CUpti_CallbackData*>(event);
+    if (ple_rank < 0 || call->callbackSite != CUPTI_API_ENTER) return;
+    const auto* p = static_cast<const cudaLaunchKernel_v7000_params*>(call->functionParams);
+    if (!call->symbolName) std::abort();
+    int full=0, parts=0, group=0;
+    if (std::strstr(call->symbolName,"gemm_i8v_kernel")) {
+        full = *static_cast<const int*>(p->args[12]);
+        parts = *static_cast<const int*>(p->args[13]);
+        group = *static_cast<const int*>(p->args[14]);
+    }
+    std::fprintf(stderr,"PLE LAUNCH %d %d %s %u %u %u %u %u %u %zu %d %d %d\n",
+                 ple_rank,ple_offset,call->symbolName,p->gridDim.x,p->gridDim.y,p->gridDim.z,
+                 p->blockDim.x,p->blockDim.y,p->blockDim.z,p->sharedMem,full,parts,group);
+}
+
+__attribute__((constructor)) void subscribe_ple() {
+    if (cuptiSubscribe(&ple_subscriber,ple_launch,nullptr) != CUPTI_SUCCESS ||
+        cuptiEnableCallback(1,ple_subscriber,CUPTI_CB_DOMAIN_RUNTIME_API,
+                            CUPTI_RUNTIME_TRACE_CBID_cudaLaunchKernel_v7000) != CUPTI_SUCCESS) std::abort();
+}
+}
+#endif
 
 extern "C" unsigned char* SHA256(const unsigned char*, size_t, unsigned char*);
 
@@ -63,13 +95,20 @@ void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
     static auto stock = reinterpret_cast<Ple>(dlsym(RTLD_NEXT,"_ZN5flash6Worker3pleERNS_5LayerEiiPK13__nv_bfloat16"));
     if (!stock) std::abort();
     const char* directory = std::getenv("QFN_PLE_CAPTURE");
-    if (!directory || !pf_ || m <= MAXM || &layer != &L_[PLE_LAYER]) {
+    if (!pf_ || m <= MAXM || &layer != &L_[PLE_LAYER]) {
         stock(this,layer,pos,m,rows);
         return;
     }
     static_assert(PLE_LAYER == 1);
+#ifndef QFN_PLE_LAUNCHES
+    if (!directory) {
+        stock(this,layer,pos,m,rows);
+        return;
+    }
+#endif
     const int offset = position_on_stream(posd_,st_);
     auto field = [&](const char* name, const void* ptr, size_t bytes) {
+        if (!directory) return;
         std::string path;
         if (p_.rank == 0) path = std::string(directory)+"/"+std::to_string(offset)+"-"+name;
         const auto hash = capture(ptr,bytes,st_,path);
@@ -78,7 +117,14 @@ void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
     field("ngram.bf16",pler_,size_t(m)*H*2);
     field("entry.f32",R_,size_t(m)*RW*4);
     field("entry-history.f32",layer.ple_hist,9*RW*4);
+#ifdef QFN_PLE_LAUNCHES
+    ple_rank = p_.rank;
+    ple_offset = offset;
+#endif
     stock(this,layer,pos,m,rows);
+#ifdef QFN_PLE_LAUNCHES
+    ple_rank = -1;
+#endif
     field("key.f32",gates_,size_t(m)*RW*4);
     field("value.f32",proj_,size_t(m)*H*4);
     field("gate.f32",proj2_,size_t(m)*RW*4);

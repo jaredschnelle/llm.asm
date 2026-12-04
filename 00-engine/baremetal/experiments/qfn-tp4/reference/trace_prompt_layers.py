@@ -55,9 +55,10 @@ def run(a):
     a.out.mkdir()
     so = a.out/"trace.so"
     src = a.runtime/"src/flash"
+    profiling = ["-DQFN_PLE_LAUNCHES","-Wl,-rpath,/usr/local/cuda/lib64","-lcupti"] if a.ple_launches else []
     subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-I"+str(src),"-I"+str(src.parent),
                     "-isystem","/usr/local/cuda/include",Path(__file__).with_suffix(".cpp"),"-L/usr/local/cuda/lib64",
-                    "-lcudart","-ldl","-l:libcrypto.so.3","-o",so],check=True)
+                    "-lcudart","-ldl","-l:libcrypto.so.3",*profiling,"-o",so],check=True)
     prefixes = ("FLASH_","STARGATE_","CUDA_")
     env = {k:v for k,v in os.environ.items() if not k.startswith((*prefixes,"QE_"))}
     env.update({k:v for k,v in json.loads(a.launch.read_text())["env"].items() if k.startswith(prefixes)})
@@ -66,6 +67,7 @@ def run(a):
         raise ValueError("wrong stock library in the CLI")
     cases = {}
     ple_cases = {}
+    launches = {}
     expected = {(li,rank,off) for li in range(48) for rank in range(4) for off in mixers}
     for name in ("rank-0","rank-1"):
         idle()
@@ -107,11 +109,34 @@ def run(a):
         cases[name] = result
         if a.ple_exit_capture:
             ple_cases[name] = verify_ple(text,folder,a.ple_exit_capture,name)
+        if a.ple_launches:
+            groups = {}
+            for line in text.splitlines():
+                if not line.startswith("PLE LAUNCH "):
+                    continue
+                _,_,rank,offset,symbol,*numbers = line.split()
+                gx,gy,gz,bx,by,bz,shared,full,parts,group = map(int,numbers)
+                op = dict(symbol=symbol,grid=[gx,gy,gz],block=[bx,by,bz],dynamic_shared=shared)
+                if "gemm_i8v_kernel" in symbol:
+                    if min(full,parts,group) <= 0:
+                        raise ValueError(f"invalid stock GEMM plan: {line}")
+                    op["plan"] = dict(full=full,parts=parts,group=group)
+                groups.setdefault((int(rank),int(offset)),[]).append(op)
+            if set(groups) != {(rank,off) for rank in range(4) for off in mixers}:
+                raise ValueError(f"incomplete PLE launch schedule for {name}")
+            for off in mixers:
+                ops = groups[0,off]
+                if (len(ops)<4 or "k_ple_gate" not in ops[-2]["symbol"] or "k_ple_conv" not in ops[-1]["symbol"]
+                        or any(groups[r,off]!=ops for r in range(4)) or launches.get(off,ops)!=ops):
+                    raise ValueError(f"unexpected PLE kernels at {name} offset {off}")
+                launches[off] = ops
         print(f"{name}: 48 layers, all three chunks, attention inputs identical on four ranks, 512 output IDs match",flush=True)
     (a.out/"layers.json").write_text(json.dumps(dict(library_sha256=sha(library),cli_sha256=sha(a.cli),
             launch_sha256=sha(a.launch),profiler_sha256=sha(so),cases=cases),indent=2)+"\n")
     if ple_cases:
         (a.out/"ple.json").write_text(json.dumps(dict(library_sha256=sha(library),cases=ple_cases),indent=2)+"\n")
+    if launches:
+        (a.out/"ple-launches.json").write_text(json.dumps(dict(library_sha256=sha(library),windows=launches),indent=2)+"\n")
 
 
 if __name__=="__main__":
@@ -120,4 +145,5 @@ if __name__=="__main__":
         p.add_argument(key,type=lambda value:Path(value).resolve())
     p.add_argument("--ple-exit-capture",type=lambda value:Path(value).resolve(),
                    help="also record the layer-one PLE and compare its entry residual to the layer-zero exit")
+    p.add_argument("--ple-launches",action="store_true",help="record and cross-check the stock PLE CUDA launches")
     run(p.parse_args())
