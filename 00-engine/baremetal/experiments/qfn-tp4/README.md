@@ -483,3 +483,11 @@ input from the owners' permuted FP16 rows and checks each window against the
 actual input observed on all four cards. Then run
 `verify_owner_residual.py OWNER_CAPTURE PLE_CAPTURE LAYER1_DELTANET OUT`
 to reproduce both residual updates using the four rank partials.
+
+Append `--layer1-ffn OWNER_CAPTURE` to the layer-one DeltaNet recipe to
+reduce the actual four rank partials, update the FP32 residual and run the
+layer-one FFN input mixer. The comparison media reassemble Chevron's owner
+slices in token order. Each card compares the full residual, FFN injection,
+BF16 hidden rows and the permuted FP16 rows. Both complete November prompts
+passed all six windows on two four-card UEFI boots. Verify a saved transcript
+with `check_batch_mixer.py --layer1-ffn SERIAL DESTINATION`.

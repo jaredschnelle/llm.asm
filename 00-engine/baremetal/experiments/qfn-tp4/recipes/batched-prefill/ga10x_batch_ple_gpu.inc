@@ -154,6 +154,11 @@ bl_window:
     inc ebp
     cmp ebp,4
     jb .rank
+%ifdef QFN_BATCH_LAYER1_FFN
+    call br_collect                    ; all four layer-one partials are live
+    test eax,eax
+    jz .failed
+%endif
 %ifdef QFN_BATCH_LAYER1_DN
     mov dword [bl_layer],0
 %endif

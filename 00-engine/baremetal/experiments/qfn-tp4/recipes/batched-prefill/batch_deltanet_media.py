@@ -177,7 +177,48 @@ def append_next_deltanet(media,entries,sectors,fixture,windows,capture,chunks,at
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None):
+def append_owner_mixer(media,entries,sectors,fixture,windows,capture,library):
+    report = json.loads((capture/"owners.json").read_text())
+    if report["layer"] != 1 or report["library_sha256"] != library:
+        raise ValueError("unexpected layer-one owner capture")
+    # Chevron updates only each rank's own contiguous rows of a collective unit.
+    # Reassemble those slices before cutting the guest's independent windows.
+    fields = {"residual.f32":40960,"inject.f32":16,"x.bf16":5120,"xh.f16":5120}
+    for case in ("rank-0","rank-1"):
+        checked = report["cases"][case]
+        units = checked["units"]["ffn"]
+        for field,width in fields.items():
+            with (media/f"owner-{case}-{field}").open("xb") as out:
+                for index,(offset,rows) in enumerate(checked["geometry"]["ffn"]):
+                    if out.tell() != offset*width:
+                        raise ValueError("nonconsecutive collective units")
+                    for rank in range(4):
+                        source = capture/case/f"ffn-r{rank}-u{index}-{field}"
+                        data = source.read_bytes()
+                        record = units[str(index)][str(rank)]
+                        count = rows*(rank+1)//4 - rows*rank//4
+                        if (record["rows"] != count or len(data) != count*width or
+                                hashlib.sha256(data).hexdigest() != record[field]):
+                            raise ValueError(source)
+                        out.write(data)
+                if out.tell() != 1094*width:
+                    raise ValueError("owner rows do not cover the full prompt")
+    header = []
+    for name,selected in (("LR",["residual.f32"]),("LF",["inject.f32","x.bf16","xh.f16"])):
+        header.append(f"%define {name}_FIRST_SECTOR {sectors}")
+        for case,offset in windows:
+            for field in selected:
+                width = fields[field]
+                rows = min(512,1094-offset)
+                source = media/f"owner-{case}-{field}"
+                window_extent(media,entries,f"owner-{case}-{offset}-{field}.bin",source,offset*width,
+                              rows*width,512*width)
+                sectors += width
+    (fixture/"bl_owner.inc").write_text("\n".join(header)+"\n")
+    return sectors
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -258,6 +299,8 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
             sectors = append_ple_windows(media,entries,sectors,fixture,windows,*ple_windows,trace["library_sha256"])
         if next_deltanet:
             sectors = append_next_deltanet(media,entries,sectors,fixture,windows,next_deltanet,chunks,ple_windows[1])
+        if owner_mixer:
+            sectors = append_owner_mixer(media,entries,sectors,fixture,windows,owner_mixer,trace["library_sha256"])
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

@@ -1,5 +1,8 @@
 ; Reuse the verified four-rank BF16 wire kernel for a full prompt chunk.
 %include "build/br_fields.inc"
+%ifdef QFN_BATCH_LAYER1_FFN
+%include "build/bl_owner.inc"
+%endif
 %define BR_WORK BG_LIMIT
 %define BR_SUM (BR_WORK+4*BD_LEN_PART)
 %ifdef QFN_BATCH_EXPERTS
@@ -79,6 +82,13 @@ br_collect:
     jmp .compare
 .attention_reference:
 %endif
+%ifdef QFN_BATCH_LAYER1_FFN
+    cmp dword [bl_layer],1
+    jne .first_layer
+    add esi,LR_FIRST_SECTOR
+    jmp .compare
+.first_layer:
+%endif
     add esi,BR_FIRST_SECTOR
 .compare:
     mov rdi,BP_R
@@ -96,7 +106,15 @@ br_collect:
     jmp .next_rank
 .attention_pass:
 %endif
+%ifdef QFN_BATCH_LAYER1_FFN
+    cmp dword [bl_layer],1
+    jne .show_first
+    bp_show_window br_l1_prompt,r15d
+    jmp .show_rank
+.show_first:
+%endif
     bp_show_window br_prompt,r15d
+.show_rank:
     show32 bp_rank,r13d
     bp_say_result br_pass
 %ifdef QFN_BATCH_FFN
@@ -109,6 +127,10 @@ br_collect:
     cmp r13d,4
     jb .apply
 %ifdef QFN_BATCH_EXPERTS
+%ifdef QFN_BATCH_LAYER1_FFN
+    cmp dword [bl_layer],1
+    je .complete                      ; the owner-mixer check ends before routing
+%endif
     test ebp,ebp
     jnz .complete
     inc ebp
@@ -134,6 +156,9 @@ br_collect:
     ret
 
 br_prompt: db "QFN BATCH REDUCTION prompt=",0
+%ifdef QFN_BATCH_LAYER1_FFN
+br_l1_prompt: db "QFN BATCH L1REDUCE prompt=",0
+%endif
 bp_result_text br_pass," live four-rank residual rows"
 br_failed: db "QFN BATCH REDUCTION FAILED rank=",0
 %ifdef QFN_BATCH_FFN
