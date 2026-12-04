@@ -630,3 +630,21 @@ throughput measurements remain pending. Run `pair-vfio-B6O0qw` ended with
 a clean guest shutdown and Linux restored all five GPUs. The checked serial
 transcript has SHA-256
 `b4816cc3f8db75b968d1c9a4b89c6c42276697d506831822b30be49b513a534c`.
+
+After the PCIe slot move, 20 stock Linux timing runs on the same GPU UUIDs
+all reproduced the archived 512 output IDs. Median warm prefill and total
+decode rates in tokens/s, respectively, were 4908.75/174.69 and
+4900.96/174.70 for greedy prompts A and B. With three draft tokens they
+were 4733.43/332.35 and 4723.06/374.43. Each cell covers five independent
+runs. Linux selected 12 direct peer pulls for prefill in all 20 runs.
+
+The separate diagnostic `reference/trace_full_prompt_decode.py` runs the
+two prompts with graphs off and retains the stock library. Supply the
+runtime, November launch JSON, reference directory, matched timing
+results JSON (alongside its timing CLI), model and a fresh output directory.
+On each prompt it records 496 reference tensors across four ranks for
+the first ordinary decode row at position 1094. These include all 48
+attention inputs per rank, the 36 DeltaNet convolution histories and
+recurrent matrices, and the layer-one n-gram row and PLE history. The
+observed token transitions were 71093 to 12305 and 2 to 417. The manifest
+has SHA-256 `9e8c1e95171bb51985dfa1b4f38da59825321fb82c83803452e4fb1d57b234ae`.
