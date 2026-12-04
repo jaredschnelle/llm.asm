@@ -6,10 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 #include <nv-ioctl.h>
 #include <nv_escape.h>
 #include <nvos.h>
+#include <nv-unix-nvos-params-wrappers.h>
 #include <class/cl0000.h>
 #include <class/cl0040.h>
 #include <class/cl0080.h>
@@ -48,20 +50,86 @@ static void control(int fd, NvHandle client, NvHandle obj, NvU32 cmd,
     check(rc, request.status, name);
 }
 
-static void check_backing(int fd, NvHandle client, NvHandle device, NvU64 requested)
+struct cpu_view {
+    int map_fd;
+    NVOS33_PARAMETERS params;
+    volatile uint32_t *words;
+};
+
+static struct cpu_view map_view(int ctl, const char *node, NvHandle client,
+                                NvHandle device, NvHandle memory, NvU64 bytes, int writable)
+{
+    struct cpu_view view = {.map_fd = open(node, O_RDWR | O_CLOEXEC)};
+    check(view.map_fd, 0, "open mapping fd");
+    nv_ioctl_nvos33_parameters_with_fd map = {
+        .fd = view.map_fd,
+        .params = {.hClient = client, .hDevice = device, .hMemory = memory,
+                   .length = bytes, .flags = writable ? NVOS33_FLAGS_ACCESS_READ_WRITE
+                                                     : NVOS33_FLAGS_ACCESS_READ_ONLY}
+    };
+    int rc = ioctl(ctl, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_MAP_MEMORY,
+                               nv_ioctl_nvos33_parameters_with_fd), &map);
+    check(rc, map.params.status, "RM map owned framebuffer object");
+    view.params = map.params;
+    view.words = mmap(NULL, bytes, writable ? PROT_READ | PROT_WRITE : PROT_READ,
+                      MAP_SHARED, view.map_fd, 0);
+    if (view.words == MAP_FAILED) {
+        perror("mmap framebuffer object");
+        exit(1);
+    }
+    return view;
+}
+
+static void unmap_view(int ctl, struct cpu_view *view)
+{
+    NVOS33_PARAMETERS *p = &view->params;
+    check(munmap((void *)view->words, p->length), 0, "munmap framebuffer object");
+    NVOS34_PARAMETERS unmap = {.hClient = p->hClient, .hDevice = p->hDevice,
+        .hMemory = p->hMemory, .pLinearAddress = p->pLinearAddress};
+    int rc = ioctl(ctl, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_UNMAP_MEMORY, NVOS34_PARAMETERS), &unmap);
+    check(rc, unmap.status, "RM unmap framebuffer object");
+    check(close(view->map_fd), 0, "close mapping fd");
+}
+
+static void check_cpu_views(int ctl, const char *node, NvHandle client, NvHandle device,
+                            NvHandle memory, NvU64 bytes)
+{
+    struct cpu_view writer = map_view(ctl, node, client, device, memory, bytes, 1);
+    struct cpu_view reader = map_view(ctl, node, client, device, memory, bytes, 0);
+    for (uint32_t generation = 1; generation <= 2; generation++) {
+        uint32_t seed = generation * UINT32_C(0x6d2b79f5);
+        for (uint32_t i = 0; i < bytes / sizeof(uint32_t); i++)
+            writer.words[i] = seed ^ (i * UINT32_C(0x45d9f3b));
+        __sync_synchronize();
+        for (uint32_t i = 0; i < bytes / sizeof(uint32_t); i++) {
+            if (reader.words[i] != (seed ^ (i * UINT32_C(0x45d9f3b)))) {
+                fprintf(stderr, "CPU view mismatch in generation %u word %u\n", generation, i);
+                exit(1);
+            }
+        }
+    }
+    unmap_view(ctl, &reader);
+    unmap_view(ctl, &writer);
+    printf("CPU views matched two %" PRIu64 "-byte generations and unmapped\n", (uint64_t)bytes);
+}
+
+static void check_backing(int fd, NvHandle client, NvHandle device, NvU64 requested,
+                          const char *cpu_view_node)
 {
     NV_MEMORY_ALLOCATION_PARAMS params = {
         .owner=client, .type=NVOS32_TYPE_IMAGE, .size=requested, .numaNode=-1,
         .attr=(NVOS32_ATTR_PHYSICALITY_CONTIGUOUS << 27) | (NVOS32_ATTR_PAGE_SIZE_4KB << 23)
     };
     NvHandle memory = allocate(fd, client, device, NV01_MEMORY_LOCAL_USER, &params, sizeof params);
-    NVOS00_PARAMETERS release = {.hRoot=client, .hObjectParent=device, .hObjectOld=memory};
-    int rc = ioctl(fd, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_FREE, NVOS00_PARAMETERS), &release);
-    check(rc, release.status, "release framebuffer allocation");
     if (!memory || params.size < requested || params.limit != params.size - 1) {
         fprintf(stderr, "inconsistent allocation result\n");
         exit(1);
     }
+    if (cpu_view_node)
+        check_cpu_views(fd, cpu_view_node, client, device, memory, requested);
+    NVOS00_PARAMETERS release = {.hRoot=client, .hObjectParent=device, .hObjectOld=memory};
+    int rc = ioctl(fd, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_FREE, NVOS00_PARAMETERS), &release);
+    check(rc, release.status, "release framebuffer allocation");
     printf("requested=%" PRIu64 " granted=%" PRIu64 " released=yes\n",
            (uint64_t)requested, (uint64_t)params.size);
 }
@@ -69,8 +137,9 @@ static void check_backing(int fd, NvHandle client, NvHandle device, NvU64 reques
 int main(int argc, char **argv)
 {
     int backing = argc == 3 && strcmp(argv[2], "--backing-control") == 0;
-    if (argc != 2 && !backing) {
-        fprintf(stderr, "usage: %s 0000:bb:dd.f [--backing-control]\n", argv[0]);
+    int views = argc == 3 && strcmp(argv[2], "--cpu-views") == 0;
+    if (argc != 2 && !backing && !views) {
+        fprintf(stderr, "usage: %s 0000:bb:dd.f [--backing-control|--cpu-views]\n", argv[0]);
         return 2;
     }
     int ctl = open("/dev/nvidiactl", O_RDWR | O_CLOEXEC);
@@ -104,9 +173,11 @@ int main(int argc, char **argv)
                bdf, info.bStaticBar1Enabled, info.bStaticBar1WriteCombined,
                (uint64_t)info.staticBar1StartOffset, (uint64_t)info.staticBar1Size);
         if (backing) {
-            check_backing(ctl, client, device, 8192);
-            check_backing(ctl, client, device, 65536);
+            check_backing(ctl, client, device, 8192, NULL);
+            check_backing(ctl, client, device, 65536, NULL);
         }
+        if (views)
+            check_backing(ctl, client, device, 8192, node);
         close(gpu);
         close(ctl);
         return 0;

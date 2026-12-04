@@ -251,3 +251,11 @@ this probe. The separate R610 capability query reported GPU unsupported
 for direct reads and writes. All five host GPUs were restored.
 Use `check_peer_serial.py views` to classify the guest trace. Serial
 SHA-256 is `7ea85396af30eee7d65b103b961f100292c06831522a7f538bb8f3dd4c8c1df4`.
+
+For the Linux CPU mapping control, run the existing query utility with
+`--cpu-views` and one target BDF. As an ordinary user on the same host
+boot, the test created a fresh local 8192-byte NV01_MEMORY_LOCAL_USER
+object, opened one read/write and one read-only CPU view through
+NV_ESC_RM_MAP_MEMORY and mmap, and compared two full-buffer generations.
+Both 0000:81:00.0 and 0000:82:00.0 passed, including unmap and release.
+This is an owner-side CPU mapping control. It measures no peer bandwidth.
