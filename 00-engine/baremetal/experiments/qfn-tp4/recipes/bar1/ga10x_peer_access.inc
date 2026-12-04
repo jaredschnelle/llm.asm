@@ -33,18 +33,9 @@ peer_make_map:
     show32 peer_block,ebx
     cmp ebx,-1
     je .unavailable
-    mov rdx,[GPU_FIELD(gpu_pci_record)]
-    lea rax,[pci_list]
-    sub rdx,rax
-    jc .unavailable
-    mov eax,[pci_count]
-    shl rax,6
-    cmp rdx,rax
-    jae .unavailable
-    test edx,63
-    jnz .unavailable
-    lea rax,[bar_lengths]
-    mov rcx,[rax+rdx+16]
+    call peer_bar1_length
+    test rcx,rcx
+    jz .unavailable
     mov r13,[GPU_FIELD(peer_test_arena)]
     add r13,PEER_OFF
     jc .unavailable
@@ -134,6 +125,24 @@ peer_make_map:
     pop r13
     pop r12
     pop rbx
+    ret
+
+; rcx = selected GPU's enumerated BAR1 length, or zero for an invalid record.
+peer_bar1_length:
+    xor ecx,ecx
+    mov rdx,[GPU_FIELD(gpu_pci_record)]
+    lea rax,[pci_list]
+    sub rdx,rax
+    jc .done
+    mov eax,[pci_count]
+    shl rax,6
+    cmp rdx,rax
+    jae .done
+    test edx,63
+    jnz .done
+    lea rax,[bar_lengths]
+    mov rcx,[rax+rdx+16]
+.done:
     ret
 
 %ifdef PEER_REPORTED_WINDOW
@@ -472,6 +481,11 @@ peer_bar_heap:
     call m2_rm_alloc
     test eax,eax
     jz .unavailable
+%ifdef PEER_BAR_RESERVE
+    call peer_reserve_va
+    test eax,eax
+    jz .cleanup_failed
+%else
     gpu_addr rdi,m2_params
     mov ecx,56
     call m2_zero
@@ -492,19 +506,12 @@ peer_bar_heap:
     jmp .release
 .no_info:
     say peer_heap_no_info
+%endif
 .release:
-    gpu_addr rdi,m2_rpc_body
-    mov dword [rdi+0],M2_H_CLIENT
-    mov dword [rdi+4],M2_H_DEVICE
-    mov dword [rdi+8],0xc1000011
-    mov dword [rdi+12],0
-    mov esi,16
-    mov edx,10                       ; FREE only the acquired VAS reference
-    call m2_rpc_call
+    mov edx,0xc1000011
+    call peer_free_object
     test eax,eax
     jz .cleanup_failed
-    cmp dword [GPU_FIELD(gsp_rx_wire+48+12)],0
-    jne .cleanup_failed
     say peer_heap_released
     jmp .ok
 .unavailable:
@@ -516,8 +523,122 @@ peer_bar_heap:
     say peer_heap_cleanup_fail
     xor eax,eax
     ret
+
+; Free a previously acquired device child, accepting only its own NVOS00 reply.
+peer_free_object:
+    push r12
+    mov r12d,edx
+    gpu_addr rdi,m2_rpc_body
+    mov dword [rdi],M2_H_CLIENT
+    mov dword [rdi+4],M2_H_DEVICE
+    mov [rdi+8],edx
+    mov dword [rdi+12],0
+    mov esi,16
+    mov edx,10
+    call m2_rpc_call
+    test eax,eax
+    jz .done
+    xor eax,eax
+    cmp dword [GPU_FIELD(gsp_rx_wire+24)],48
+    jb .done
+    gpu_addr rcx,gsp_rx_wire+48
+    cmp dword [rcx],M2_H_CLIENT
+    jne .done
+    cmp dword [rcx+4],M2_H_DEVICE
+    jne .done
+    cmp [rcx+8],r12d
+    jne .done
+    cmp dword [rcx+12],0
+    sete al
+.done:
+    pop r12
+    ret
+
+%ifdef PEER_BAR_RESERVE
+; Reserve VA only. The allocator selects the offset. No page is mapped or accessed.
+peer_reserve_va:
+    gpu_addr rdi,m2_params
+    mov ecx,128
+    call m2_zero
+    mov dword [GPU_FIELD(m2_params)],0x51464e31 ; diagnostic's own memory-owner tag
+    mov dword [GPU_FIELD(m2_params+8)],0x80000 ; NVOS32_ALLOC_FLAGS_VIRTUAL
+    mov dword [GPU_FIELD(m2_params+24)],1 << 23 ; PAGE_SIZE_4KB
+    mov qword [GPU_FIELD(m2_params+64)],8192
+    mov dword [GPU_FIELD(m2_params+108)],0xc1000011
+    mov dword [GPU_FIELD(m2_params+120)],-1
+    mov edi,M2_H_CLIENT
+    mov esi,M2_H_DEVICE
+    mov edx,0xc1000012
+    mov ecx,0x50a0                    ; NV50_MEMORY_VIRTUAL
+    gpu_addr r8,m2_params
+    mov r9d,128
+    call m2_rm_alloc
+    test eax,eax
+    jz .unavailable
+    cmp dword [GPU_FIELD(gsp_rx_wire+24)],192 ; RPC header + alloc header + params
+    jb .invalid
+    gpu_addr rdx,gsp_rx_wire+48
+    cmp dword [rdx],M2_H_CLIENT
+    jne .invalid
+    cmp dword [rdx+4],M2_H_DEVICE
+    jne .invalid
+    cmp dword [rdx+8],0xc1000012
+    jne .invalid
+    cmp dword [rdx+12],0x50a0
+    jne .invalid
+    cmp dword [rdx+20],128
+    jne .invalid
+    cmp dword [rdx+32+108],0xc1000011
+    jne .invalid
+    call peer_bar1_length
+    gpu_addr rdx,gsp_rx_wire+48+32
+    mov rax,[rdx+80]
+    test eax,4095
+    jnz .invalid
+    sub rcx,rax
+    jc .invalid
+    mov rax,[rdx+64]
+    cmp rax,8192
+    jb .invalid
+    test eax,4095
+    jnz .invalid
+    cmp rax,rcx
+    ja .invalid
+    dec rax
+    cmp rax,[rdx+88]
+    jne .invalid
+    show64 peer_reserve_offset,[GPU_FIELD(gsp_rx_wire+48+32+80)]
+    show64 peer_reserve_size,[GPU_FIELD(gsp_rx_wire+48+32+64)]
+    call nl
+    jmp .release_va
+.invalid:
+    say peer_reserve_bad
+.release_va:
+    mov edx,0xc1000012
+    call peer_free_object
+    test eax,eax
+    jz .done
+    say peer_reserve_released
+    jmp .ok
+.unavailable:
+    say peer_reserve_unavailable
+.ok:
+    mov eax,1
+.done:
+    ret
+peer_reserve_offset: db "QFN PEER BAR1 reserved offset=",0
+peer_reserve_size: db " size=",0
+peer_reserve_bad: db "QFN PEER BAR1 reservation reply FAILED",13,10,0
+peer_reserve_released: db "QFN PEER BAR1 reservation released",13,10,0
+peer_reserve_unavailable: db "QFN PEER BAR1 reservation unavailable",13,10,0
+%endif
+%ifdef PEER_BAR_RESERVE
+peer_heap_three: db "QFN PEER BAR1 reservation target 3",13,10,0
+peer_heap_one: db "QFN PEER BAR1 reservation target 1",13,10,0
+%else
 peer_heap_three: db "QFN PEER BAR1 heap target 3",13,10,0
 peer_heap_one: db "QFN PEER BAR1 heap target 1",13,10,0
+%endif
 peer_heap_no_ref: db "QFN PEER BAR1 VAS reference unavailable",13,10,0
 peer_heap_no_info: db "QFN PEER BAR1 heap query unavailable",13,10,0
 peer_heap_released: db "QFN PEER BAR1 VAS reference released",13,10,0

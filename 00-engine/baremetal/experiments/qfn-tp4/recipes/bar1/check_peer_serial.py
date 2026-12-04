@@ -18,6 +18,8 @@ TARGET = re.compile(rb"QFN PEER static window target ([13])")
 EDGE = re.compile(rb"QFN PEER issuing rank=([0-9A-F]{16}) target=([0-9A-F]{16})")
 OP = re.compile(rb"QFN PEER operation=([0-9A-F]{16}) PASS 1024 words and both guards")
 HEAP_TARGET = re.compile(rb"QFN PEER BAR1 heap target ([13])")
+RESERVE_TARGET = re.compile(rb"QFN PEER BAR1 reservation target ([13])")
+RESERVED = re.compile(rb"QFN PEER BAR1 reserved offset=([0-9A-F]{16}) size=([0-9A-F]{16})")
 HEAP_STATS = re.compile(rb"QFN PEER BAR1 heap total=([0-9A-F]{16}) free=([0-9A-F]{16})"
                         rb" largest offset=([0-9A-F]{16}) largest size=([0-9A-F]{16})")
 
@@ -44,6 +46,34 @@ def check_heap(body):
     return results
 
 
+def check_reservation(body):
+    events = RESERVE_TARGET.split(body)
+    if events[1::2] != [b"3", b"1"]:
+        raise ValueError("expected one virtual reservation attempt on each target")
+    results = []
+    for rank, section in zip(events[1::2], events[2::2]):
+        lines = [line.strip() for line in section.splitlines() if line.strip().startswith(b"QFN PEER BAR1")]
+        vas_free = b"QFN PEER BAR1 VAS reference released"
+        denied = b"QFN PEER BAR1 reservation unavailable"
+        if lines == [denied, vas_free] or lines == [b"QFN PEER BAR1 VAS reference unavailable"]:
+            obj = b"50A0" if lines[0] == denied else b"90F1"
+            status = re.findall(rb"fn=000000000000" + obj + rb" rmSt=([0-9A-F]{16})", section)
+            if len(status) != 1 or not int(status[0], 16):
+                raise ValueError("missing firmware refusal status for this object")
+            kind = "reservation" if lines[0] == denied else "address-space reference"
+            result = f"{kind} declined with status {int(status[0], 16):#x}"
+        else:
+            actual = RESERVED.fullmatch(lines[0]) if lines else None
+            if not actual or lines[1:] != [b"QFN PEER BAR1 reservation released", vas_free]:
+                raise ValueError("incomplete reservation or incorrect release order")
+            offset, size = (int(value, 16) for value in actual.groups())
+            if offset % 4096 or size % 4096 or size < 8192 or offset + size > 1 << 64:
+                raise ValueError("invalid returned BAR1 reservation bounds")
+            result = f"reserved and released {size} bytes at BAR1 offset {offset:#x}"
+        results.append(f"rank {rank.decode()} {result}")
+    return results
+
+
 def check_boot(data, mode):
     if data.count(END) != 1:
         raise ValueError("missing or duplicate diagnostic terminator")
@@ -54,6 +84,8 @@ def check_boot(data, mode):
         raise ValueError("failed test or unexpected change to the BAR binding")
     if mode == "heap":
         return check_heap(body)
+    if mode == "reserve":
+        return check_reservation(body)
     if mode in ("owner", "tables"):
         pattern = FB_TABLES if mode == "tables" else OWNER
         if pattern.findall(body) != [b"3", b"1"] or OP.search(body):
@@ -105,7 +137,7 @@ def check(data, mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("owner", "tables", "heap", "window", "transfer"))
+    parser.add_argument("mode", choices=("owner", "tables", "heap", "reserve", "window", "transfer"))
     parser.add_argument("serial", type=Path)
     args = parser.parse_args()
     for boot, results in enumerate(check(args.serial.read_bytes(), args.mode), 1):

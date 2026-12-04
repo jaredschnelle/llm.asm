@@ -183,3 +183,14 @@ resource-manager handle, without reserving VA or mapping memory. The next
 operation is an allocator-selected two-page virtual reservation on that
 handle. Use `check_peer_serial.py heap` to inspect the two-boot results.
 Serial SHA-256 is `4922bf6390a4a8c263bc66530c3fba05e94a95ebc2f7ba535ad25e6a799c500d`.
+
+The `--bar1-reserve` test asked RM to select an 8192-byte range in each
+target's existing BAR1 address space through NV50_MEMORY_VIRTUAL. On both
+UEFI boots in `pair-vfio-G05caQ`, each target returned exactly 8192 bytes
+at BAR1-relative offset `0x80000`. Each virtual object was freed before
+its address-space reference. A future mapping must request a fresh range
+and use the returned offset. The test did not attach backing memory.
+
+Run `check_peer_serial.py reserve` on the serial capture to verify both
+boots and the release order. The serial SHA-256 is
+`e8644b91d6f1aee5cb551accacedbcade9a90946a4e4aa1524d29a967faa8158`.
