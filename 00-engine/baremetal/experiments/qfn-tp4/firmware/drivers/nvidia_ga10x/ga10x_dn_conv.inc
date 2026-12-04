@@ -231,6 +231,12 @@ ga10x_dn_conv:
     call rec_window
     test eax,eax
     jz .rec_failed
+    test r13d,r13d
+    jnz .saved_opening
+    call dc_save_opening_state
+    test eax,eax
+    jz .fail
+.saved_opening:
     call out_window
     test eax,eax
     jz .out_failed

@@ -267,4 +267,10 @@ transport. It checks both 512-token continuations against the original
 responses preserved in the December pinned-server replay, including exact
 retokenization. This is the stock target for the November comparison.
 The later December stock0/stock3 server uses different output sequences.
-The guest still needs to carry its first emitted ID into ordinary decode.
+On two four-card boots the guest carried its first emitted ID, 248046, into
+ordinary single-row decode. The input embedding and all 16 n-gram lookups
+matched the stock run. All ranks matched the layer 0 mixer, committed
+convolution and recurrent state, gated normalization and output projection.
+The isolated opening diagnostic starts its recurrence at step zero. Its
+two pending banks are exchanged when handing state to the stock step counter.
+The complete second-token reference for this four-token prefix is 198.

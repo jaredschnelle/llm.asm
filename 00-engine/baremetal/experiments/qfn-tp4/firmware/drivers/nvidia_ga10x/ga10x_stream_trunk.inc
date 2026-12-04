@@ -15,6 +15,9 @@ tr_load:
     push r13
     push r14
     push r15
+    lea rbx,[dc_layer0_record]
+    test edi,edi
+    jz .entry
     mov eax,edi
     dec eax
     cmp eax,47
@@ -22,6 +25,7 @@ tr_load:
     shl eax,4
     lea rbx,[tr_records]
     add rbx,rax
+.entry:
     cmp edi,[rbx+12]
     jne .bad
     mov r12d,[rbx]
@@ -161,6 +165,9 @@ opening_dn_layers:
     test eax,eax
     jz .done
     call bs_boundary
+    test eax,eax
+    jz .done
+    call dc_feedback
     jmp .done
 .failed:
     show32 tr_fail,ebx
@@ -195,3 +202,6 @@ tr_disk_pass: db "QFN TRUNK DISK PASS first and last packets after ExitBootServi
 %include "drivers/nvidia_ga10x/ga10x_output_head.inc"
 
 %include "drivers/nvidia_ga10x/ga10x_sparse_boundary.inc"
+
+%include "drivers/nvidia_ga10x/ga10x_feedback.inc"
+%include "drivers/nvidia_ga10x/ga10x_feedback_dn.inc"

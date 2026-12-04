@@ -65,6 +65,16 @@ ple_gather:
     jae .bad
     lea rcx,[ple_visited]
     bts [rcx],rax
+    cmp r15d,2
+    jne .opening_table
+    push rdi
+    call dc_row
+    pop rdi
+    test rax,rax
+    jz .bad
+    mov rsi,rax
+    jmp .unpack
+.opening_table:
     ; Keep rows in private guest memory across ExitBootServices.
     ; Bind each slot to the global row ID so a different history cannot reuse it.
     imul ecx,eax,2500012
@@ -107,6 +117,7 @@ ple_gather:
     cmp [r9+r8*4],ecx
     jne .bad
     mov rsi,r10
+.unpack:
     movzx eax,word [rsi+160]
     vmovd xmm0,eax
     vcvtph2ps xmm0,xmm0

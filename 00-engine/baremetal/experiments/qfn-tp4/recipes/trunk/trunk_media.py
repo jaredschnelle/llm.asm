@@ -57,7 +57,7 @@ def pack(a):
     layouts={}
     maximum=0
     sector=EXPERT_CAPACITY
-    for layer in range(1,48):
+    for layer in ([0] if a.layer_zero_only else range(1,48)):
         tag=f"L{layer:02d}"
         is_sparse=layer%4==3
         def field(rank,name,size):
@@ -141,4 +141,5 @@ if __name__=="__main__":
     for name in ("run","mixer","dn","qsa","norms","experts","dest"):
         parser.add_argument(name,type=Path)
     parser.add_argument("--packed", type=Path, help="Use the offline checkpoint router weights")
+    parser.add_argument("--layer-zero-only", action="store_true", help="Build the reusable layer 0 packet")
     pack(parser.parse_args())

@@ -464,3 +464,11 @@ vb_buffer: resb 506880
 
 reserve_align 4096
 tr_slab: resb TR_BUFFER_SIZE
+
+reserve_align 16
+dc_residual: resb 40960
+dc_ple: resb 5120
+dc_history: resd 3
+dc_token: resd 1
+dc_step: resd 1
+dc_accept: resd 1

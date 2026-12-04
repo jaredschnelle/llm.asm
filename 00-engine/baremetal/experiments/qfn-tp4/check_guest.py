@@ -68,6 +68,8 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
         raise RuntimeError("Layer packet checksum failed")
     if dn_conv and guest.expect_exact([b"QFN HEAD DISK PASS first and last weight tiles", b"QFN EXPERT DISK FAILED", b"m0> "]) != 0:
         raise RuntimeError("Vocabulary disk validation failed")
+    if dn_conv and guest.expect_exact([b"QFN DECODE DISK PASS layer zero and post-boot n-gram gather",b"QFN EXPERT DISK FAILED",b"m0> "]) != 0:
+        raise RuntimeError("Dynamic decode disk validation failed")
     failures = [b"PAIR FAILED", b"M2 ERR", b"M2 SASS MISMATCH", b"m0> "]
     if ple or dn_conv:
         if guest.expect_exact([b"QFN LIVE PLE PASS 4 tokens, 64 lookups, 10240 BF16 words",
@@ -179,6 +181,12 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
                     raise RuntimeError(f"Sparse history boundary failed before {marker!r}")
         if guest.expect_exact([b"QFN BOUNDARY PASS dense 2051 and sparse 2052 with seeded history",*failures]) != 0:
             raise RuntimeError("Missing sparse boundary result")
+        markers=[b"QFN DECODE input token=000000000003C8EE PASS live embedding and disk n-gram rows"]
+        markers += [f"QFN DECODE layer 0 rank={r:016X} PASS single-row mixer, committed DeltaNet and output projection".encode() for r in range(4)]
+        markers.append(b"QFN DECODE PASS self-fed input and layer 0 DeltaNet on four ranks")
+        for marker in markers:
+            if guest.expect_exact([marker,b"QFN DECODE FAILED",*failures]) != 0:
+                raise RuntimeError(f"Self-fed decode failed before {marker!r}")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps

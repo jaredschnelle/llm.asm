@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "4d0df7359909190ed1132800eab854ae96d61c46501eb6131ae8a47053496875",
+  "efi_sha256": "d59203580f96957a8305c77c26a1ca501224991c7d05b033475b192f1fd46577",
   "inputs": {
     "bs_attention.sass": {
       "bytes": 31104,
@@ -52,6 +52,26 @@
     "ck_constants.inc": {
       "bytes": 63,
       "sha256": "70a9f3b828e13c077b13bb0ba10096d8e5c3a0620f0393e65b3bda217955f722"
+    },
+    "dc_constants.inc": {
+      "bytes": 87,
+      "sha256": "7aab0b1990d979f3cb5b87dd8bd876a4df280733af8bb5b5f1f729672c7f0014"
+    },
+    "dc_dn.bin": {
+      "bytes": 225728,
+      "sha256": "41cde3bca05ad8eca02e686586346d3f31015cecdad56f547ee9ae3f1a4510b7"
+    },
+    "dc_embedding.bin": {
+      "bytes": 40960,
+      "sha256": "641ec97b1673465b6fc55df667169a5021f4e6c939cf3a38f6c0fca597d6c3b5"
+    },
+    "dc_ple.bin": {
+      "bytes": 5120,
+      "sha256": "3372da01a274b03d5f85065f0f2491abb4547d441e2b151342df76ca0089b507"
+    },
+    "dc_shards.inc": {
+      "bytes": 4654,
+      "sha256": "1197349f74426dc7b174547508d0715ce8c5a544283a81e78e4f5a6147976536"
     },
     "dn_conv.sass": {
       "bytes": 7040,

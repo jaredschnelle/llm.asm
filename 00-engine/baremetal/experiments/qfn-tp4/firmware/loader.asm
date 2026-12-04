@@ -1,3 +1,4 @@
+%include "build/dc_constants.inc"
 %include "build/head_capacity.inc"
 %include "build/tr_constants.inc"
 %include "efi_header.inc"
