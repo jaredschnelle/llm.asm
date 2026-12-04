@@ -172,6 +172,11 @@ bp_probe:
     hc_check BQ_RECORDS+BQ_RECORDS_SIZE,[bq_poison],16
     hc_check BQ_COUNTER,[bq_counter_ref],20
 %endif
+%ifdef QFN_BATCH_PROJECTION
+    call bg_project
+    test eax,eax
+    jz .failed
+%endif
     show32 bp_prompt,r13d
     show32 bp_rank,r12d
     say bp_pass
@@ -200,7 +205,9 @@ bp_probe:
     ret
 bp_prompt: db "QFN BATCH prompt=",0
 bp_rank: db " rank=",0
-%ifdef QFN_BATCH_QUANT
+%ifdef QFN_BATCH_PROJECTION
+bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and checked INT8 input and W4A8 projection",13,10,0
+%elifdef QFN_BATCH_QUANT
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and checked INT8 input",13,10,0
 %else
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs",13,10,0
@@ -226,4 +233,95 @@ bp_text up
 bp_text quant
 bq_counter_ref: dd 0
 bq_poison: times BQ_COUNTER+20-BQ_PACK db 0xa5
+%endif
+
+%ifdef QFN_BATCH_PROJECTION
+%include "build/bg_kernels.inc"
+; After the mixer checks, reuse its input residual allocation for the output
+; matrix and the ten split tiles. The quantized inputs remain live above it.
+%define BG_OUTPUT BP_R
+%define BG_BYTES (BP_ROWS*QFN_N*4)
+%define BG_SCRATCH (BG_OUTPUT+BG_BYTES+256)
+%define BG_TEMP (10*4*128*64*4)
+%if BG_SCRATCH+BG_TEMP+16 > BP_FX
+%error "Projection exceeds reusable mixer residual allocation"
+%endif
+bg_project:
+    push rbx
+    push r12
+    push r15
+    lea eax,[r13*4+r12]
+    imul eax,BG_BYTES
+    lea r15,[bg_refs]
+    add r15,rax
+    imul esi,r12d,QFN_RANK_BYTES
+    lea rax,[qfn_fixture+QFN_X_BYTES]
+    add rsi,rax
+    mov rdi,HC_W4
+    mov edx,QFN_Q_BYTES+QFN_S_BYTES
+    call red_upload
+    test eax,eax
+    jz .failed
+%assign bg_chunk 0
+%rep 8
+    qs_upload BG_OUTPUT+bg_chunk*1048576,[bq_poison],1048576
+%assign bg_chunk bg_chunk+1
+%endrep
+    qs_upload BG_OUTPUT+BG_BYTES,[bq_poison],16
+    qs_upload BG_SCRATCH,[bq_poison],BG_TEMP+16
+    ; Ampere reserves 1 KiB per block. Round the complete static and dynamic
+    ; shared allocation up to the QMD's 128-byte granularity.
+    hc_launch bp_matrix,bp_matrix_end,BP_MATRIX_REGS,((1024+BP_MATRIX_SHARED+36048+127) & ~127),82,1,256,0x425006
+    bp_large_shared
+    ; The stock epilogue synchronizes its two half-CTAs on barriers 1 and 2,
+    ; in addition to the full CTA's barrier 0.
+    mov dword [rbx+23*4],3<<27
+    rec_ptr 0x160,HC_W4
+    rec_ptr 0x168,HC_W4+QFN_Q_BYTES
+    mov dword [rdi+0x170],QFN_N
+    mov dword [rdi+0x174],QFN_K
+    rec_ptr 0x178,BQ_PACK
+    rec_ptr 0x180,BQ_RECORDS
+    mov dword [rdi+0x188],BP_ROWS
+    rec_ptr 0x190,BG_OUTPUT
+    mov dword [rdi+0x198],QFN_N
+    rec_ptr 0x1a0,BQ_COUNTER
+    rec_ptr 0x1a8,BG_SCRATCH
+    mov dword [rdi+0x1b0],246
+    mov dword [rdi+0x1b4],4
+    mov dword [rdi+0x1b8],8
+    ; hc_launch clears the three optional writeback arguments and GLU flag.
+    qs_submit
+    hc_launch bp_reduce,bp_reduce_end,BP_REDUCE_REGS,BP_REDUCE_SHARED,320,1,256,0x425007
+    rec_ptr 0x160,BG_SCRATCH
+    mov dword [rdi+0x168],4
+    mov dword [rdi+0x16c],10
+    mov dword [rdi+0x170],246
+    mov dword [rdi+0x174],32
+    mov dword [rdi+0x178],128
+    mov dword [rdi+0x17c],64
+    mov dword [rdi+0x180],QFN_N
+    mov dword [rdi+0x184],BP_ROWS
+    rec_ptr 0x188,BG_OUTPUT
+    mov dword [rdi+0x190],QFN_N
+    mov byte [rdi+0x195],1
+    mov dword [rdi+0x198],8
+    qs_submit
+    hc_check BG_OUTPUT,[r15],BG_BYTES
+    hc_check BG_OUTPUT+BG_BYTES,[bq_poison],16
+    hc_check BG_SCRATCH+BG_TEMP,[bq_poison],16
+    hc_check BQ_COUNTER+4,[bq_poison],16
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop r12
+    pop rbx
+    ret
+bp_text matrix
+bp_text reduce
+align 16, db 0
+bg_refs: incbin "build/bg_refs.bin"
 %endif

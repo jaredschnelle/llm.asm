@@ -50,10 +50,11 @@ def extract(cubin, output, names, header):
     (output/header).write_text("\n".join(lines)+"\n")
 
 
-if len(sys.argv) not in (5,7):
-    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN]")
+if len(sys.argv) not in (5,7,8):
+    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN [GDN_CAPTURE]]")
 parent, capture, prompts, cubin=(Path(x).resolve(strict=True) for x in sys.argv[1:5])
-quant = len(sys.argv) == 7
+quant = len(sys.argv) >= 7
+projection = len(sys.argv) == 8
 here=Path(__file__).resolve().parent
 root=Path("/home/jafa/llm/experiments/dhd-uefi-3090")
 base=root/"two-card/00-engine/baremetal"
@@ -67,7 +68,7 @@ files=here/"fixture"
 files.mkdir()
 extract(cubin,files,{"down":"k_hcd_pf2","fx":"k_fx_to_f","mid":"k_hc_mid_pf","up":"k_hcu_pf2"},"bp_kernels.inc")
 if quant:
-    quant_path, gemm = (Path(x).resolve(strict=True) for x in sys.argv[5:])
+    quant_path, gemm = (Path(x).resolve(strict=True) for x in sys.argv[5:7])
     quant_report = json.loads((quant_path/"quant.json").read_text())
     launch = quant_report["launch"]
     if digest(gemm) != quant_report["cubin"] or "x_to_i8_kernelILi64ELi2" not in launch["symbol"]:
@@ -98,6 +99,28 @@ with (files/"bp_refs.bin").open("xb") as refs, (files/"bp_ids.bin").open("xb") a
                 if path.stat().st_size != size or digest(path) != case_ref["fields"][field]:
                     raise ValueError(path)
                 refs.write(path.read_bytes())
+if projection:
+    gdn = Path(sys.argv[7]).resolve(strict=True)
+    trace = json.loads((gdn/"deltanet.json").read_text())
+    qlaunch, matrix, reduce = trace["launches"][:3]
+    if (qlaunch != launch or matrix["grid"] != [82,1,1] or reduce["grid"] != [320,1,1]
+            or matrix["dynamic_shared"] != 36048 or reduce["dynamic_shared"] != 0
+            or any(op["block"] != [256,1,1] for op in (matrix,reduce))
+            or "gemm_i8v_kernel" not in matrix["symbol"] or "sk_reduce_kernel" not in reduce["symbol"]):
+        raise ValueError("unexpected projection geometry")
+    extract(gemm,files,{"matrix":matrix["symbol"],"reduce":reduce["symbol"]},"bg_kernels.inc")
+    with (files/"bg_refs.bin").open("xb") as out:
+        for case in ("rank-0","rank-1"):
+            ranks = trace["cases"][case]
+            if [r["rank"] for r in ranks] != list(range(4)):
+                raise ValueError("unexpected projection rank order")
+            for rank in ranks:
+                path = gdn/case/f"r{rank['rank']}-projection.f32"
+                fields = rank["fields"]
+                if (fields["x.bf16"] != quant_report["cases"][case]["input"]
+                        or path.stat().st_size != 512*4096*4 or digest(path) != fields["projection.f32"]):
+                    raise ValueError(path)
+                out.write(path.read_bytes())
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -122,6 +145,8 @@ runner=runner[:start]+'''    if qfn and hardware:
 (here/"pair_3090.py").write_text(runner)
 if quant:
     runner = replace(runner, "seven stock mixer outputs", "seven stock mixer outputs and checked INT8 input")
+    if projection:
+        runner = replace(runner, "checked INT8 input", "checked INT8 input and W4A8 projection")
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
 (here/"pair-window.sh").write_text(window)
@@ -131,6 +156,8 @@ env=dict(os.environ,PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRAR
 defines=("GA10X_PAIR","GA10X_FOUR","GA10X_REDUCTION","GA10X_QFN_W4","QFN_DN_CONV","FAST_DEV")
 if quant:
     defines += ("QFN_BATCH_QUANT",)
+if projection:
+    defines += ("QFN_BATCH_PROJECTION",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

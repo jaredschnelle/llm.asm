@@ -326,3 +326,17 @@ DeltaNet launch capture directory, the pinned `gemm.sm_86.cubin` and a new
 output directory, as positional arguments. Pass this new directory and the
 same GEMM cubin as the last two arguments to `stage_batch_mixer.py` to build
 the extended image. Use the checker's `--quant` flag for its serial log.
+
+The next image feeds the live INT8 values into November's 82-block
+stream-K input projection and its reduction kernel. It uses the existing
+rank-local checkpoint weights and compares all 512-by-4,096 FP32 elements
+on each of the four ranks with the independent Linux trace. Both historical
+prompts passed on two guest boots. The compute descriptor includes the
+kernel's named barriers and a 128-byte-aligned allocation covering static,
+dynamic and driver-reserved shared memory.
+
+`reference/verify_batch_projection.py` replays the same two kernels on
+Linux given the DeltaNet capture, checked quantizer directory, guest W4
+fixture and pinned GEMM cubin. To build the projection guest, append
+the DeltaNet capture directory to the quantizer build arguments, then
+use `check_batch_mixer.py --projection` on the resulting physical serial.
