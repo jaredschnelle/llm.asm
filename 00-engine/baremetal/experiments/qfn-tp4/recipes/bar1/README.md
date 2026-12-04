@@ -48,3 +48,20 @@ kernel-side bus state. Run `query_static_bar1.c` on the patched Linux host
 with one PCI address per invocation. Build it against the running driver's
 `src/common/sdk/nvidia/inc`, `src/nvidia/arch/nvalloc/unix/include` and
 `kernel-open/common/inc` include directories.
+
+November's four-card Gen4 ×8 measurements provide two separate controls.
+Receiver SM reads reached 13.3 GB/s on every directed link. The staged path
+reached 6.6–6.7 GB/s. On the 82→81 edge, the concurrent local compute workload
+took 24.13 times as long with sender SM writes, 1.73 times with receiver SM
+reads and 1.02 times with copy-engine transfers. Record both compute and
+transfer time when comparing schedules. The baseline's prefill already used
+receiver pulls. A separate four-rank test recorded collective medians of
+9.48 µs for one row and 11.41 µs for four rows.
+
+Chevron's existing flag exchange gives a concrete control for readiness.
+The producer orders its payload stores before publishing a sequence number
+in the consumer's sender-specific slot. The consumer polls locally and
+acquires that sequence before reading the payload. Reproduce the delayed-rank
+and slot-reuse checks before timing changes to the reduction schedule.
+The DHD records are `rank-order-20261103/original-four-20261106/llm/screen0-3201/server.log`,
+`micro/bench-r0-3201.log` and `llm/communication-gate.log` under that run.
