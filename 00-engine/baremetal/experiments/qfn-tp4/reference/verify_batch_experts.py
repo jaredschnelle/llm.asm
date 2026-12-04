@@ -1,4 +1,4 @@
-"""Validate stock batched expert jobs and replay layer-zero experts from the guest's checkpoint."""
+"""Validate stock batched expert jobs and replay them from the guest's checkpoint."""
 import argparse
 from collections import Counter
 import ctypes as C
@@ -65,13 +65,17 @@ def check_jobs(d, rows, descriptors, base):
 def run(a):
     idle()
     packet = a.packet.read_bytes()
-    if struct.unpack_from("<8sIIII", packet) != (b"QFNTRNK1", 1, 0, 0, len(packet)):
+    capture_report = a.capture/("owners.json" if a.owners else "layer-exit.json")
+    trace = json.loads(capture_report.read_text())
+    layer = trace["layer"] if a.owners else 0
+    if struct.unpack_from("<8sIIII", packet) != (b"QFNTRNK1", 1, layer, int(layer%4==3), len(packet)):
         raise ValueError("wrong layer packet")
     [offset] = [int(x) for x in re.findall(r"^%define TR_FM_MAPS (\d+)$", a.constants.read_text(), re.M)]
     manifest = json.loads((a.groups.parent / "manifest.json").read_text())
-    if (manifest["group_count"],manifest["group_bytes"]) != (GROUPS,GROUP_BYTES) or sha(a.groups) != manifest["sha256"]:
-        raise ValueError("incorrect packed layer-zero expert weights")
-    trace = json.loads((a.capture/"layer-exit.json").read_text())
+    if ((manifest["group_count"],manifest["group_bytes"]) != (GROUPS,GROUP_BYTES)
+            or (a.owners and manifest.get("source")!=f"layer-{layer:02d}.safetensors")
+            or sha(a.groups) != manifest["sha256"]):
+        raise ValueError(f"incorrect packed layer {layer} expert weights")
     call("cuInit", 0)
     d = Device("0000:81:00.0")
     d.load(a.cubin, {"jobs":"k_jobs_pfE", "quant":"k_xh_to_qILi64E", "gu":"k_moe_gu_qILi64ELi1E",
@@ -129,13 +133,14 @@ def run(a):
                 print(f"{name} rank {rank}: {nj} job descriptors, {list_rows:,} weighted row entries and {count*H:,} local expert output words matched", flush=True)
     if a.report:
         with a.report.open("x") as out:
-            json.dump(dict(capture_sha256=sha(a.capture/"layer-exit.json"), cubin_sha256=sha(a.cubin),
+            json.dump(dict(capture_sha256=sha(capture_report), cubin_sha256=sha(a.cubin),
                            group_sha256=manifest["sha256"], row_offset=a.row_offset, counts=counts), out, indent=2)
             out.write("\n")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--owners",action="store_true",help="use checked sequence-parallel expert data")
     p.add_argument("--row-offset", type=int, choices=(0,512,1024), default=0)
     for name in ("capture","packet","constants","cubin","groups"):
         p.add_argument(name,type=Path)

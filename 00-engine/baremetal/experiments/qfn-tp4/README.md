@@ -491,3 +491,13 @@ slices in token order. Each card compares the full residual, FFN injection,
 BF16 hidden rows and the permuted FP16 rows. Both complete November prompts
 passed all six windows on two four-card UEFI boots. Verify a saved transcript
 with `check_batch_mixer.py --layer1-ffn SERIAL DESTINATION`.
+
+For the layer-one expert reference, add `--owner-router` to
+`trace_prompt_layers.py --owner-layer 1`. The observer reads the real owner
+logits and the BF16 router input after the FP16 conversion and before the
+compressed all-gather. Replay all three offsets with `verify_batch_router.py
+--owners` and `verify_batch_experts.py --owners`, using the layer-one
+packet and packed groups. Run `prepare_owner_experts.py CAPTURE NORMALIZED`
+and save each expert verifier report to `NORMALIZED/counts-OFFSET.json`.
+Both prompts matched all router logits, top-10 selections and weights,
+shared gates, job lists and four rank-local partials at all three offsets.

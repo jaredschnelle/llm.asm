@@ -1,4 +1,4 @@
-"""Replay the stock batched Qwen layer-zero router using the guest checkpoint packet."""
+"""Replay the stock batched Qwen router using a guest checkpoint packet."""
 import argparse
 import hashlib
 import json
@@ -23,7 +23,44 @@ def chunk_rows(offset):
     return min(ROWS,1094-offset)
 
 
+OWNER_FIELDS = {
+    "ff-input.bf16":("router","x.bf16"), "ff-input.f16":("ffn","xh.f16"),
+    "router-logits.f32":("router","logits.f32"), "expert-ids.i32":("moe","ids.i32"),
+    "expert-weights.f32":("moe","weights.f32"), "shared-weight.f32":("moe","shared.f32"),
+    "expert-partial.f32":("moe","partial.f32"),
+}
+
+
+def owner_prefix(case, records, field, stride, offset, rank):
+    stage, tensor = OWNER_FIELDS[field]
+    count = chunk_rows(offset)
+    selected = bytearray()
+    for unit,(first,rows) in enumerate(records["geometry"][stage]):
+        ranks = records["units"][stage][str(unit)]
+        participants = [0 if rank is None else rank] if stage == "moe" else range(4)
+        for index in participants:
+            begin = first if stage == "moe" else first+rows*index//4
+            end = first+rows if stage == "moe" else first+rows*(index+1)//4
+            left,right = max(begin,offset),min(end,offset+count)
+            if left >= right:
+                continue
+            record = ranks[str(index)]
+            path = case/f"{stage}-r{index}-u{unit}-{tensor}"
+            data = path.read_bytes()
+            if (record["rows"]!=end-begin or len(data)!=(end-begin)*stride or
+                    hashlib.sha256(data).hexdigest()!=record[tensor]):
+                raise ValueError(path)
+            if stage == "moe" and rank is None and any(r[tensor]!=record[tensor] for r in ranks.values()):
+                raise ValueError(f"rank disagreement in {tensor}")
+            selected.extend(data[(left-begin)*stride:(right-begin)*stride])
+    if len(selected)!=count*stride:
+        raise ValueError(f"incomplete owner window for {field}")
+    return bytes(selected)
+
+
 def prefix(case, records, field, stride, row_offset=0, rank=None):
+    if "units" in records:
+        return owner_prefix(case,records,field,stride,row_offset,rank)
     count = chunk_rows(row_offset)
     index = 0 if rank is None else rank
     segments = records[index]["segments"]["moe"]
@@ -46,10 +83,11 @@ def prefix(case, records, field, stride, row_offset=0, rank=None):
 
 
 def run(a):
-    trace = json.loads((a.capture/"layer-exit.json").read_text())
+    trace = json.loads((a.capture/("owners.json" if a.owners else "layer-exit.json")).read_text())
+    layer = trace["layer"] if a.owners else 0
     source = a.packet.read_bytes()
-    if struct.unpack_from("<8sIIII", source) != (b"QFNTRNK1", 1, 0, 0, len(source)):
-        raise ValueError("invalid layer-zero checkpoint packet")
+    if struct.unpack_from("<8sIIII", source) != (b"QFNTRNK1", 1, layer, int(layer%4==3), len(source)):
+        raise ValueError(f"invalid layer {layer} checkpoint packet")
     offsets = dict(re.findall(r"^%define (TR_FM_\w+) (\d+)$", a.constants.read_text(), re.M))
     start = int(offsets["TR_FM_ROUTER"])
     qbytes, sbytes = H*N, H*N//64
@@ -89,6 +127,7 @@ def run(a):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--owners",action="store_true",help="use checked sequence-parallel owner routing data")
     parser.add_argument("--row-offset", type=int, choices=(0,512,1024), default=0)
     for name in ("capture", "packet", "constants", "cubin"):
         parser.add_argument(name, type=Path)

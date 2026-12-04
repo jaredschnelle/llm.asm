@@ -12,11 +12,13 @@ import subprocess
 from prompt_schedule_reference import idle, sha
 
 
-def verify_owners(text, folder, layers, layer):
+def verify_owners(text, folder, layers, layer, router=False):
     owner = {"residual.f32":40960,"inject.f32":16,"x.bf16":5120,"xh.f16":5120}
     widths = {"ffn":owner,"next":owner,"moe":{"ids.i32":40,"weights.f32":40,"shared.f32":4,"partial.f32":10240}}
     if layer == 1:
         widths["entry"] = {"inject.f32":16}
+    if router:
+        widths["router"] = {"x.bf16":5120,"logits.f32":528*4}
     records = {}
     for stage,rank,unit,rows,field,digest in re.findall(
             r"^OWNER (\w+) (\d+) (\d+) (\d+) ([a-z0-9.]+) ([0-9a-f]{64})$",text,re.M):
@@ -42,7 +44,7 @@ def verify_owners(text, folder, layers, layer):
         for unit,ranks in sorted(units.items()):
             if set(ranks) != set(range(4)) or any(set(r) != set(widths[stage])|{"rows"} for r in ranks.values()):
                 raise ValueError(f"missing {stage} unit {unit} rank or tensor")
-            if stage in ("ffn","next"):
+            if stage in ("ffn","next","router"):
                 rows = sum(rank["rows"] for rank in ranks.values())
                 if any(ranks[i]["rows"] != rows*(i+1)//4-rows*i//4 for i in range(4)):
                     raise ValueError(f"owner row split at {stage} unit {unit}")
@@ -61,6 +63,8 @@ def verify_owners(text, folder, layers, layer):
         geometry[stage] = spans
     if geometry["ffn"] != geometry["next"]:
         raise ValueError("owner intervals changed across the expert reduction")
+    if router and geometry["router"] != geometry["ffn"]:
+        raise ValueError("router consumed different owner intervals")
     # The stock gather transmits column-permuted FP16, scaled by 1/16.
     # Rebuild the full BF16 tensor independently from the four owners.
     lut = array("H")
@@ -69,13 +73,19 @@ def verify_owners(text, folder, layers, layer):
         word, = struct.unpack("<I",struct.pack("<f",half*16))
         lut.append(((word+0x7fff+((word>>16)&1))>>16)&0xffff)
     order = [(k&~63)|(k&1)|((k>>2)&14)|((k&6)<<3) for k in range(2560)]
+    def convert(stage,rank,unit):
+        packed = array("H")
+        packed.frombytes((folder/f"{stage}-r{rank}-u{unit}-xh.f16").read_bytes())
+        result = array("H")
+        for start in range(0,len(packed),2560):
+            result.extend(lut[packed[start+k]] for k in order)
+        return result
     gathered = array("H")
     for unit in sorted(records["next"]):
         for rank in range(4):
-            packed = array("H")
-            packed.frombytes((folder/f"next-r{rank}-u{unit}-xh.f16").read_bytes())
-            for start in range(0,len(packed),2560):
-                gathered.extend(lut[packed[start+k]] for k in order)
+            gathered.extend(convert("next",rank,unit))
+            if router and hashlib.sha256(convert("ffn",rank,unit).tobytes()).hexdigest() != records["router"][unit][rank]["x.bf16"]:
+                raise ValueError(f"router input differs at unit {unit} rank {rank}")
     for off,rows in ((0,512),(512,512),(1024,70)):
         digest = hashlib.sha256(gathered[off*2560:(off+rows)*2560].tobytes()).hexdigest()
         if digest != layers[layer+1][off]["input_bf16"]:
@@ -151,6 +161,8 @@ def run(a):
             folder.mkdir()
         if a.owner_layer is not None:
             run_env.update(QFN_OWNER_CAPTURE=str(folder),QFN_OWNER_LAYER=str(a.owner_layer))
+            if a.owner_router:
+                run_env["QFN_OWNER_ROUTER"] = "1"
         if a.attention_inputs:
             run_env["QFN_ATTENTION_INPUTS"] = str(folder)
         if a.ple_exit_capture:
@@ -191,7 +203,7 @@ def run(a):
             result.append(layer)
         cases[name] = result
         if a.owner_layer is not None:
-            owners[name] = verify_owners(text,folder,result,a.owner_layer)
+            owners[name] = verify_owners(text,folder,result,a.owner_layer,a.owner_router)
             print(f"{name}: all 1,094 owner rows reconstructed the next layer input",flush=True)
         if a.ple_exit_capture:
             ple_cases[name] = verify_ple(text,folder,a.ple_exit_capture,name)
@@ -239,4 +251,8 @@ if __name__=="__main__":
                    help="save the checked BF16 attention inputs once for each layer and window")
     p.add_argument("--owner-layer",type=int,choices=range(1,47),
                    help="check owner rows across this layer's expert block and the next attention input")
-    run(p.parse_args())
+    p.add_argument("--owner-router",action="store_true",help="also record the owner-side quantized router input and logits")
+    args = p.parse_args()
+    if args.owner_router and args.owner_layer is None:
+        p.error("--owner-router requires --owner-layer")
+    run(args)

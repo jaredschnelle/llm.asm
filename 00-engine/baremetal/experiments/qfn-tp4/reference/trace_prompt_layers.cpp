@@ -84,6 +84,7 @@ static int owner_layer() {
     static const int layer = std::getenv("QFN_OWNER_LAYER") ? std::atoi(std::getenv("QFN_OWNER_LAYER")) : -1;
     return layer;
 }
+static thread_local int pending_router_unit = -1;
 
 static void owner_field(const char* stage, int rank, int unit, int rows, const char* field,
                         const void* device, size_t stride, cudaStream_t stream) {
@@ -111,6 +112,25 @@ void Worker::hc_rows(const HcW& weights, float* residual, float* inject, bf16* x
     owner_field(stage,p_.rank,unit,rows,"inject.f32",inject,HC*4,stream);
     owner_field(stage,p_.rank,unit,rows,"x.bf16",x,H*2,stream);
     owner_field(stage,p_.rank,unit,rows,"xh.f16",xh,H*2,stream);
+    if (ffn && std::getenv("QFN_OWNER_ROUTER")) {
+        if (!agq_on_ || !L_[li].router8.q || pending_router_unit >= 0) std::abort();
+        pending_router_unit = unit;
+    }
+}
+
+void Worker::row_ag(unsigned mask, int first, int end, cudaStream_t stream, int channel,
+                    const int* ranges, int row_bytes) {
+    using Gather = void (*)(Worker*,unsigned,int,int,cudaStream_t,int,const int*,int);
+    static auto stock = reinterpret_cast<Gather>(dlsym(RTLD_NEXT,"_ZN5flash6Worker6row_agEjiiP11CUstream_stiPKii"));
+    if (!stock) std::abort();
+    if (pending_router_unit >= 0) {
+        if (mask != 1 || row_bytes <= 0 || end <= first || !ranges ||
+            ranges[2*p_.rank] != first || ranges[2*p_.rank+1] != end) std::abort();
+        owner_field("router",p_.rank,pending_router_unit,end-first,"x.bf16",agq_x_,H*2,stream);
+        owner_field("router",p_.rank,pending_router_unit,end-first,"logits.f32",agq_rlog_,528*4,stream);
+        pending_router_unit = -1;
+    }
+    stock(this,mask,first,end,stream,channel,ranges,row_bytes);
 }
 
 void Worker::moe(Layer& layer, int rows) {
