@@ -17,22 +17,25 @@ FIELDS = {"logits": ("router-logits.f32", N*4), "ids": ("expert-ids.i32", 40),
           "weights": ("expert-weights.f32", 40), "shared": ("shared-weight.f32", 4)}
 
 
-def prefix(case, records, field, stride):
+def prefix(case, records, field, stride, row_offset=0):
     segments = records[0]["segments"]["moe"]
-    if segments[0][0] != 0 or segments[0][2] < ROWS:
-        raise ValueError("missing first router chunk")
+    if row_offset < 0:
+        raise ValueError("negative router window offset")
     digest = hashlib.sha256()
-    first = None
+    selected = bytearray()
+    consumed = 0
     for offset, _, n in segments:
         data = (case/f"r0-{offset}-{field}").read_bytes()
-        if len(data) != n*stride:
+        if offset != consumed or len(data) != n*stride:
             raise ValueError(field)
+        consumed += n
         digest.update(data)
-        if offset == 0:
-            first = data[:ROWS*stride]
-    if {r["fields"][field] for r in records} != {digest.hexdigest()}:
+        start, end = max(offset,row_offset), min(offset+n,row_offset+ROWS)
+        if start < end:
+            selected.extend(data[(start-offset)*stride:(end-offset)*stride])
+    if len(selected) != ROWS*stride or {r["fields"][field] for r in records} != {digest.hexdigest()}:
         raise ValueError(f"incorrect captured tensor {field}")
-    return first
+    return bytes(selected)
 
 
 def run(a):
@@ -54,7 +57,7 @@ def run(a):
     device.put("scales", source[start+qbytes:start+qbytes+sbytes])
     for case in ("rank-0", "rank-1"):
         records = trace["cases"][case]
-        device.put("x", prefix(a.capture/case, records, "ff-input.bf16", H*2))
+        device.put("x", prefix(a.capture/case, records, "ff-input.bf16", H*2, a.row_offset))
         sizes = {"packed": ROWS*H, "qs": ROWS*(H//128)*8}
         sizes.update({key: ROWS*stride for key, (_, stride) in FIELDS.items()})
         for key, size in sizes.items():
@@ -65,7 +68,7 @@ def run(a):
         device.kernel("top", (ROWS, 1), 512, "logits", 1, "ids", "weights", "shared", U(0), ROWS)
         for key, (field, stride) in FIELDS.items():
             got = device.get(key, ROWS*stride)
-            expected = prefix(a.capture/case, records, field, stride)
+            expected = prefix(a.capture/case, records, field, stride, a.row_offset)
             if got != expected:
                 byte = next(i for i, (x,y) in enumerate(zip(got, expected)) if x != y)
                 raise ValueError(f"{case} {field} row {byte//stride}, byte {byte%stride} differs")
@@ -78,6 +81,7 @@ def run(a):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--row-offset", type=int, choices=(0,512), default=0)
     for name in ("capture", "packet", "constants", "cubin"):
         parser.add_argument(name, type=Path)
     run(parser.parse_args())

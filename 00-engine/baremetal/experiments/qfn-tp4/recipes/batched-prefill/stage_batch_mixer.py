@@ -160,7 +160,8 @@ if full:
     if router:
         extract(cubin,files,{"r8":"k_x_to_r8","router":"k_rows_qE","top":"k_topk_rows"},"bt_kernels.inc")
     if experts is not None:
-        if experts["cubin_sha256"] != digest(cubin) or experts["capture_sha256"] != digest(residual/"layer-exit.json"):
+        if (experts.get("row_offset",0) != 0 or experts["cubin_sha256"] != digest(cubin)
+                or experts["capture_sha256"] != digest(residual/"layer-exit.json")):
             raise ValueError("expert replay and selected reference differ")
         with (disk.parent/"L00.bin").open("rb") as weights:
             if hashlib.file_digest(weights, "sha256").hexdigest() != experts["group_sha256"]:

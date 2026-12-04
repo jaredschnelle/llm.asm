@@ -99,15 +99,15 @@ def run(a):
             d.put("map", struct.pack("<2565i", *loc))
             for name in ("rank-0", "rank-1"):
                 case, records = a.capture/name, trace["cases"][name]
-                ids = prefix(case, records, "expert-ids.i32", 40)
-                gates = prefix(case, records, "expert-weights.f32", 40)
-                shared = prefix(case, records, "shared-weight.f32", 4)
+                ids = prefix(case, records, "expert-ids.i32", 40, a.row_offset)
+                gates = prefix(case, records, "expert-weights.f32", 40, a.row_offset)
+                shared = prefix(case, records, "shared-weight.f32", 4, a.row_offset)
                 rows, desc, used = expected_jobs(struct.unpack("<5120i",ids), struct.unpack("<5120I",gates),
                                                  struct.unpack("<512I",shared),loc)
                 if used > sizes["act"]//256 or len(desc)>MAX_JOBS:
                     raise ValueError("job geometry exceeds allocation")
                 d.put("ids",ids); d.put("gates",gates); d.put("shared",shared)
-                d.put("xh",prefix(case, records, "ff-input.f16", H*2)+GUARD)
+                d.put("xh",prefix(case, records, "ff-input.f16", H*2, a.row_offset)+GUARD)
                 for key, n in sizes.items():
                     d.put(key, (bytes(n) if key=="acc" else b"\xcd"*n)+GUARD)
                 d.kernel("jobs",(1,1),512,ROWS,"map","groups",ColdTab(),ndev,"ids","gates","shared",
@@ -128,6 +128,9 @@ def run(a):
                 if digest.hexdigest()!=records[rank]["fields"]["expert-partial.f32"]:
                     raise ValueError("unverified expert partial reference")
                 with partfile.open("rb") as f:
+                    if chunks[0][0] != 0 or chunks[0][2] < a.row_offset+ROWS:
+                        raise ValueError("expert reference window exceeds the first saved segment")
+                    f.seek(a.row_offset*H*4)
                     expected = f.read(ROWS*H*4)
                 got = d.get("part", ROWS*H*4)
                 if got != expected:
@@ -140,12 +143,13 @@ def run(a):
     if a.report:
         with a.report.open("x") as out:
             json.dump(dict(capture_sha256=sha(a.capture/"layer-exit.json"), cubin_sha256=sha(a.cubin),
-                           group_sha256=manifest["sha256"], counts=counts), out, indent=2)
+                           group_sha256=manifest["sha256"], row_offset=a.row_offset, counts=counts), out, indent=2)
             out.write("\n")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--row-offset", type=int, choices=(0,512), default=0)
     for name in ("capture","packet","constants","cubin","groups"):
         p.add_argument(name,type=Path)
     p.add_argument("--report",type=Path)
