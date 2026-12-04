@@ -283,7 +283,37 @@ def append_stream_window(media,entries,sectors,fixture,windows,capture,previous,
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None, stream_layer=None):
+def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention):
+    fields=json.loads((capture/"sparse-fields.json").read_text())
+    schedules=json.loads((capture/"sparse-launches.json").read_text())
+    inputs=json.loads((attention/"layers.json").read_text())
+    if (fields["layer"]!=3 or any(fields[k]!=schedules[k] or fields[k]!=inputs[k]
+                                 for k in ("library_sha256","cli_sha256","launch_sha256"))):
+        raise ValueError("unexpected sparse comparison runtime")
+    base=sectors
+    for case,off in windows:
+        rows=min(512,1094-off)
+        for rank,record in enumerate(fields["cases"][case][str(off)]):
+            [schedule]=[r["launches"] for r in schedules["cases"][case]
+                        if (r["layer"],r["rank"],r["position"])==(3,rank,off)]
+            geometry=(("k_x_to_r8",[rows,1,1],160,0),("k_rows_qE",[(rows+127)//128,32,1],256,101376),
+                      ("k_rows_gemmILb0ELi32E",[10,(rows+31)//32,1],128,0))
+            if (len(schedule)!=20 or record["heads"]!=[rank*6,rank*6+6] or record["projection_width"]!=4096 or
+                    record["fields"]["x.bf16"]!=inputs["cases"][case][3][str(off)]["input_bf16"] or
+                    any(symbol not in op["symbol"] or (op["grid"],op["block"],op["dynamic_shared"])!=(grid,[threads,1,1],smem)
+                        for op,(symbol,grid,threads,smem) in zip(schedule[:3],geometry,strict=True))):
+                raise ValueError("unsupported sparse projection geometry")
+            for field,width in (("qkv.f32",4096*4),("index.f32",640*4)):
+                path=capture/case/f"r{rank}-{off}-{field}"
+                if path.stat().st_size!=rows*width or hashlib.sha256(path.read_bytes()).hexdigest()!=record["fields"][field]:
+                    raise ValueError(path)
+                window_extent(media,entries,f"sparse-{case}-{off}-r{rank}-{field}",path,0,rows*width,512*width)
+                sectors+=width
+    (fixture/"bp_sparse_sectors.inc").write_text(f"%define BP_SPARSE_FIRST {base}\n")
+    return sectors
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None, stream_layer=None, sparse_entry=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -370,6 +400,8 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
             sectors = append_owner_experts(media,entries,sectors,fixture,windows,owner_experts,owner_mixer,ple_windows[1])
         if stream_layer:
             sectors = append_stream_window(media,entries,sectors,fixture,windows,stream_layer,next_deltanet,ple_windows[1])
+        if sparse_entry:
+            sectors = append_sparse_entry(media,entries,sectors,fixture,windows,sparse_entry,ple_windows[1])
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

@@ -551,3 +551,10 @@ heads computed by each owner reproduced every prepared row, local attention
 partial and combined BF16 row on both 1,094-token prompts. This verifies the
 arithmetic when reusing owner-computed queries. Measure the exchange cost
 separately on the four physical cards.
+
+To extend the physical four-GPU full-prompt guest through the first two
+sparse projections, append `--sparse-projections CAPTURE` to the
+`--stream-layer2` recipe. Each rank projects its live gathered BF16 input
+using the stock W8 QKV and W16 index kernels. Both 1,094-token fixtures
+passed every output comparison on all four cards on two UEFI boots.
+Validate the serial with `check_batch_mixer.py --sparse-projections`.

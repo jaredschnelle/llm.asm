@@ -6,7 +6,7 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def temporal_markers(full_prompts=False,ple_gpu=False,layer1_dn=False,layer1_ffn=False,layer1_experts=False,stream=False):
+def temporal_markers(full_prompts=False,ple_gpu=False,layer1_dn=False,layer1_ffn=False,layer1_experts=False,stream=False,sparse=False):
     events = []
     for prompt in range(2):
         for offset in ((0,512,1024) if full_prompts else (0,512)):
@@ -40,13 +40,17 @@ def temporal_markers(full_prompts=False,ple_gpu=False,layer1_dn=False,layer1_ffn
                     events.extend(marker("L2INPUT",rank,"512 live layer 2 attention inputs") for rank in range(4))
                     if stream:
                         events.extend(marker("L2DN",rank,"512 live layer 2 DeltaNet rows") for rank in range(4))
-                        events.extend(marker("L3INPUT",rank,"512 live layer 3 attention inputs") for rank in range(4))
+                        for rank in range(4):
+                            events.append(marker("L3INPUT",rank,"512 live layer 3 attention inputs"))
+                            if sparse:
+                                events.append(marker("L3PROJ",rank,"512 live sparse QKV and index rows"))
     events.append(b"QFN BATCH PASS all 1094 rows of both prompts on four ranks" if full_prompts else
                   b"QFN BATCH PASS first 1024 rows of both prompts on four ranks")
     return events
 
 
-def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False, two_chunks=False, full_prompts=False, ple_inputs=False, ple_gpu=False, layer1_dn=False, layer1_ffn=False, layer1_experts=False, stream=False):
+def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False, two_chunks=False, full_prompts=False, ple_inputs=False, ple_gpu=False, layer1_dn=False, layer1_ffn=False, layer1_experts=False, stream=False,sparse=False):
+    stream = stream or sparse
     layer1_experts = layer1_experts or stream
     layer1_ffn = layer1_ffn or layer1_experts
     layer1_dn = layer1_dn or layer1_ffn
@@ -99,7 +103,7 @@ def verify(data, quant=False, projection=False, deltanet=False, residual=False, 
             results = ordered
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if two_chunks or full_prompts:
-            results = temporal_markers(full_prompts,ple_gpu,layer1_dn,layer1_ffn,layer1_experts,stream)
+            results = temporal_markers(full_prompts,ple_gpu,layer1_dn,layer1_ffn,layer1_experts,stream,sparse)
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
             raise ValueError("unexpected prompt, rank or batch result")
         markers.extend([*results, command])
@@ -132,7 +136,8 @@ if __name__ == "__main__":
     parser.add_argument("--layer1-ffn", action="store_true", help="require the live layer-one reduction and feed-forward mixer")
     parser.add_argument("--layer1-experts", action="store_true", help="require the full layer-one exit and gathered layer-two input")
     parser.add_argument("--stream-layer2",action="store_true",help="require layer two and the gathered input to sparse attention")
+    parser.add_argument("--sparse-projections",action="store_true",help="require both native sparse input projections")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts, args.ple_inputs, args.ple_gpu, args.layer1_deltanet, args.layer1_ffn, args.layer1_experts,args.stream_layer2)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts, args.ple_inputs, args.ple_gpu, args.layer1_deltanet, args.layer1_ffn, args.layer1_experts,args.stream_layer2,args.sparse_projections)
     with args.destination.open("xb") as output:
         output.write(checked)

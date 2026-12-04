@@ -248,6 +248,14 @@ bl_window:
     bp_show_window bs_next_prompt,r13d
     show32 bp_rank,ebp
     bp_say_result bs_next_pass
+%ifdef QFN_BATCH_SPARSE_ENTRY
+    call bp_sparse_entry
+    test eax,eax
+    jz .failed
+    bp_show_window bps_prompt,r13d
+    show32 bp_rank,ebp
+    bp_say_result bps_pass
+%endif
     inc ebp
     cmp ebp,4
     jb .sparse_input
@@ -291,3 +299,6 @@ bp_result_text bl_dn_pass," live layer 1 DeltaNet rows"
 align 4, db 0
 bl_windows:
 %include "build/bl_windows.inc"
+%ifdef QFN_BATCH_SPARSE_ENTRY
+%include "drivers/nvidia_ga10x/ga10x_batch_sparse.inc"
+%endif
