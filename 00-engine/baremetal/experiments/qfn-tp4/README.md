@@ -510,3 +510,10 @@ runs the layer-two attention mixer on the resulting live four-stream residual.
 Both 1,094-token prompts matched the archived layer-two attention input
 on all four cards across two UEFI boots. Check the saved transcript with
 `check_batch_mixer.py --layer1-experts SERIAL DESTINATION`.
+
+Use `trace_prompt_layers.py --sparse-launches` to capture the stock forward
+and deferred CUDA dispatches for all twelve sparse layers. Each of the three
+windows had one common 20-launch schedule across layers, ranks and both
+November prompts. These runs used the tensor-core prefill attention kernel
+and completed their combine in the forward call. The pinned CLI reproduced
+both 512-token continuations with the passive launch observer enabled.

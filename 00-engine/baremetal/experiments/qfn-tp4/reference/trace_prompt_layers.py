@@ -137,7 +137,7 @@ def run(a):
     a.out.mkdir()
     so = a.out/"trace.so"
     src = a.runtime/"src/flash"
-    profiling = ["-DQFN_PLE_LAUNCHES","-Wl,-rpath,/usr/local/cuda/lib64","-lcupti"] if a.ple_launches else []
+    profiling = ["-DQFN_PLE_LAUNCHES","-Wl,-rpath,/usr/local/cuda/lib64","-lcupti"] if a.ple_launches or a.sparse_launches else []
     subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-I"+str(src),"-I"+str(src.parent),
                     "-isystem","/usr/local/cuda/include",Path(__file__).with_suffix(".cpp"),"-L/usr/local/cuda/lib64",
                     "-lcudart","-ldl","-l:libcrypto.so.3",*profiling,"-o",so],check=True)
@@ -150,12 +150,15 @@ def run(a):
     cases = {}
     ple_cases = {}
     owners = {}
+    sparse_cases = {}
     launches = {}
     expected = {(li,rank,off) for li in range(48) for rank in range(4) for off in mixers}
     for name in ("rank-0","rank-1"):
         idle()
         log = a.out/(name+".log")
         run_env = dict(env,LD_PRELOAD=str(so))
+        if a.sparse_launches:
+            run_env["QFN_SPARSE_LAUNCHES"] = "1"
         if a.ple_exit_capture or a.attention_inputs or a.owner_layer is not None:
             folder = a.out/name
             folder.mkdir()
@@ -202,6 +205,29 @@ def run(a):
                 layer[off] = dict(input_bf16=x)
             result.append(layer)
         cases[name] = result
+        if a.sparse_launches:
+            schedules = {}
+            for line in text.splitlines():
+                if not line.startswith("QSA LAUNCH "):
+                    continue
+                _,_,li,rank,off,phase,symbol,*dims = line.split()
+                gx,gy,gz,bx,by,bz,shared = map(int,dims)
+                key = (int(li),int(rank),int(off))
+                if phase not in ("front","back") or min(gx,gy,gz,bx,by,bz)<1:
+                    raise ValueError(f"unexpected sparse launch {line}")
+                schedules.setdefault(key,[]).append(dict(phase=phase,symbol=symbol,
+                    grid=[gx,gy,gz],block=[bx,by,bz],dynamic_shared=shared))
+            expected_sparse = {(li,rank,off) for li in range(3,48,4) for rank in range(4) for off in mixers}
+            if set(schedules)!=expected_sparse:
+                raise ValueError("incomplete sparse-layer coverage")
+            for key,operations in schedules.items():
+                symbols = [op["symbol"] for op in operations]
+                for kernel in ("qsa_prep","qsa_attn","qsa_comb"):
+                    if not any(kernel in symbol for symbol in symbols):
+                        raise ValueError(f"sparse window {key} missing {kernel}")
+            sparse_cases[name] = [dict(layer=k[0],rank=k[1],position=k[2],launches=v)
+                                  for k,v in sorted(schedules.items())]
+            print(f"{name}: recorded {len(schedules)} sparse attention rank/windows",flush=True)
         if a.owner_layer is not None:
             owners[name] = verify_owners(text,folder,result,a.owner_layer,a.owner_router)
             print(f"{name}: all 1,094 owner rows reconstructed the next layer input",flush=True)
@@ -236,6 +262,9 @@ def run(a):
     if owners:
         (a.out/"owners.json").write_text(json.dumps(dict(layer=a.owner_layer,library_sha256=sha(library),
             cli_sha256=sha(a.cli),launch_sha256=sha(a.launch),cases=owners),indent=2)+"\n")
+    if sparse_cases:
+        (a.out/"sparse-launches.json").write_text(json.dumps(dict(library_sha256=sha(library),
+            cli_sha256=sha(a.cli),launch_sha256=sha(a.launch),cases=sparse_cases),indent=2)+"\n")
     if launches:
         (a.out/"ple-launches.json").write_text(json.dumps(dict(library_sha256=sha(library),windows=launches),indent=2)+"\n")
 
@@ -252,6 +281,7 @@ if __name__=="__main__":
     p.add_argument("--owner-layer",type=int,choices=range(1,47),
                    help="check owner rows across this layer's expert block and the next attention input")
     p.add_argument("--owner-router",action="store_true",help="also record the owner-side quantized router input and logits")
+    p.add_argument("--sparse-launches",action="store_true",help="record all sparse-attention forward and deferred kernels")
     args = p.parse_args()
     if args.owner_router and args.owner_layer is None:
         p.error("--owner-router requires --owner-layer")

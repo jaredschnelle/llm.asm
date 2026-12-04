@@ -13,13 +13,23 @@
 namespace {
 thread_local int ple_rank = -1;
 thread_local int ple_offset;
+struct SparseCall { int layer,position,rank; const char* phase; };
+thread_local SparseCall sparse_call{-1,0,0,nullptr};
+thread_local SparseCall sparse_pending[2]{};
 CUpti_SubscriberHandle ple_subscriber;
 
 void CUPTIAPI ple_launch(void*, CUpti_CallbackDomain, CUpti_CallbackId, const void* event) {
     const auto* call = static_cast<const CUpti_CallbackData*>(event);
-    if (ple_rank < 0 || call->callbackSite != CUPTI_API_ENTER) return;
+    if ((ple_rank < 0 && sparse_call.layer < 0) || call->callbackSite != CUPTI_API_ENTER) return;
     const auto* p = static_cast<const cudaLaunchKernel_v7000_params*>(call->functionParams);
     if (!call->symbolName) std::abort();
+    if (sparse_call.layer >= 0) {
+        std::fprintf(stderr,"QSA LAUNCH %d %d %d %s %s %u %u %u %u %u %u %zu\n",
+                     sparse_call.layer,sparse_call.rank,sparse_call.position,sparse_call.phase,
+                     call->symbolName,p->gridDim.x,p->gridDim.y,p->gridDim.z,
+                     p->blockDim.x,p->blockDim.y,p->blockDim.z,p->sharedMem);
+        return;
+    }
     int full=0, parts=0, group=0;
     if (std::strstr(call->symbolName,"gemm_i8v_kernel")) {
         full = *static_cast<const int*>(p->args[12]);
@@ -68,8 +78,8 @@ static std::string capture(const void* input, size_t bytes, cudaStream_t stream,
     return hex;
 }
 
-static void trace_input(int li, int m, int rank, const int* posd, const void* input, cudaStream_t stream) {
-    if (m <= MAXM || li < 0 || li >= LAYERS) return;
+static int trace_input(int li, int m, int rank, const int* posd, const void* input, cudaStream_t stream) {
+    if (m <= MAXM || li < 0 || li >= LAYERS) return -1;
     const int position = position_on_stream(posd,stream);
     std::string path;
     if (const char* directory = std::getenv("QFN_ATTENTION_INPUTS"); directory && !rank) {
@@ -77,6 +87,7 @@ static void trace_input(int li, int m, int rank, const int* posd, const void* in
     }
     const auto hash = capture(input,size_t(m)*H*2,stream,path);
     std::fprintf(stderr,"PREFILL LAYER %d %d %d %d %s\n",li,rank,position,m,hash.c_str());
+    return position;
 }
 
 using Attention = void (*)(Worker*, Layer&, int, int, int);
@@ -162,9 +173,32 @@ void Worker::gdn(Layer& layer, int li, int pos, int m) {
 void Worker::qsa(Layer& layer, int li, int pos, int m) {
     static auto stock = reinterpret_cast<Attention>(dlsym(RTLD_NEXT,"_ZN5flash6Worker3qsaERNS_5LayerEiii"));
     if (!stock) std::abort();
-    if (pf_) trace_input(li,m,p_.rank,posd_,x_,st_);
+    const int position = pf_ ? trace_input(li,m,p_.rank,posd_,x_,st_) : -1;
+#ifdef QFN_PLE_LAUNCHES
+    if (position >= 0 && std::getenv("QFN_SPARSE_LAUNCHES"))
+        sparse_call = {li,position,p_.rank,"front"};
+#endif
     stock(this,layer,li,pos,m);
+#ifdef QFN_PLE_LAUNCHES
+    if (sparse_call.layer >= 0 && qsa_split_ && qsa_deferred_) {
+        sparse_pending[qsa_buf_] = sparse_call;
+        sparse_pending[qsa_buf_].phase = "back";
+    }
+    sparse_call.layer = -1;
+#endif
 }
+
+#ifdef QFN_PLE_LAUNCHES
+void Worker::qsa_back(int slot) {
+    using Back = void (*)(Worker*,int);
+    static auto stock = reinterpret_cast<Back>(dlsym(RTLD_NEXT,"_ZN5flash6Worker8qsa_backEi"));
+    if (!stock || slot<0 || slot>=2) std::abort();
+    if (pf_ && qpend_[slot].L && sparse_pending[slot].phase) sparse_call = sparse_pending[slot];
+    stock(this,slot);
+    sparse_call.layer = -1;
+    sparse_pending[slot].phase = nullptr;
+}
+#endif
 
 void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
     using Ple = void (*)(Worker*, Layer&, int, int, const bf16*);
