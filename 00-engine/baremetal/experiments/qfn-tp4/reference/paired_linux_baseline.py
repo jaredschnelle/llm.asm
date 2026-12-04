@@ -12,6 +12,36 @@ import subprocess
 from prompt_schedule_reference import idle, sha
 
 
+def benchmark_ranks(inventory, previous=None):
+    # Recover the same four cards by UUID when a slot change renumbers the buses.
+    rank_buses = ["84:00.0", "81:00.0", "83:00.0", "82:00.0"]
+    original_lines = inventory.splitlines()
+    if previous is not None:
+        rank_buses = previous["logical_pci_order"]
+        original_lines = previous["inventory"]
+    previous_uuids = {}
+    for line in original_lines:
+        bus, uuid, *_ = (field.strip() for field in line.split(","))
+        previous_uuids[bus[-7:].lower()] = uuid
+    if len(rank_buses) != 4 or any(bus not in previous_uuids for bus in rank_buses):
+        raise ValueError("four logical ranks are required from the original inventory")
+    rank_uuids = [previous_uuids[bus] for bus in rank_buses]
+    if len(set(rank_uuids)) != 4:
+        raise ValueError("the reference must identify four distinct GPUs")
+    cards = {}
+    for line in inventory.splitlines():
+        bus, uuid, watts, _driver = (field.strip() for field in line.split(","))
+        if uuid in cards:
+            raise ValueError(f"duplicate GPU UUID {uuid}")
+        cards[uuid] = (bus, float(watts))
+    for uuid in rank_uuids:
+        if uuid not in cards:
+            raise ValueError(f"missing benchmark GPU {uuid}")
+        if cards[uuid][1] != 225:
+            raise ValueError(f"unexpected power limit on benchmark GPU {uuid}")
+    return rank_uuids, [cards[uuid][0][-7:].lower() for uuid in rank_uuids]
+
+
 def build_timer(runtime, out):
     src=runtime/"src/flash"
     source=(src/"flash_main.cpp").read_text()
@@ -93,11 +123,9 @@ def measure(a):
     env.update({k:v for k,v in launch.items() if k.startswith(prefixes)})
     inventory=subprocess.check_output(["nvidia-smi","--query-gpu=pci.bus_id,uuid,power.limit,driver_version",
         "--format=csv,noheader,nounits"],text=True)
-    cards={line.split(", ")[0][-7:].lower():line.split(", ")[1:] for line in inventory.splitlines()}
-    order=["84:00.0","81:00.0","83:00.0","82:00.0"]
-    if any(float(cards[bus][1])!=225 for bus in order):
-        raise ValueError("unexpected power limit on a benchmark card")
-    env.update(CUDA_VISIBLE_DEVICES=",".join(cards[bus][0] for bus in order),LD_LIBRARY_PATH=str(library.parent),
+    previous=json.loads(a.rank_baseline.read_text()) if a.rank_baseline else None
+    rank_uuids,order=benchmark_ranks(inventory,previous)
+    env.update(CUDA_VISIBLE_DEVICES=",".join(rank_uuids),LD_LIBRARY_PATH=str(library.parent),
                FLASH_COMM="auto",FLASH_GRAPH="1",FLASH_PREFIX_GB="0",FLASH_PFREP="4")
     if f"libqflash.so => {library} " not in subprocess.check_output(["ldd",cli],env=env,text=True):
         raise ValueError("timing CLI mapped another library")
@@ -152,4 +180,5 @@ if __name__=="__main__":
     for field in ("runtime","launch","reference","model","out"):
         p.add_argument(field,type=lambda x:Path(x).resolve())
     p.add_argument("--trials",type=int,choices=range(1,11),default=5)
+    p.add_argument("--rank-baseline",type=Path,help="prior results JSON supplying the four logical GPU identities after a slot move")
     measure(p.parse_args())
