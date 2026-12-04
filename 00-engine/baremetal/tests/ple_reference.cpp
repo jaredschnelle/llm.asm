@@ -4,13 +4,14 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <stdexcept>
 using namespace flash;
 #include "ple_chevron_row.inc"
 
 int main(int argc, char** argv) try {
-    if (argc != 3) throw std::runtime_error("Usage: ple_reference MODEL OUTPUT_DIRECTORY");
+    if (argc != 3 && argc != 4) throw std::runtime_error("Usage: ple_reference MODEL OUTPUT_DIRECTORY [TOKEN_IDS_I32]");
     namespace fs = std::filesystem;
     const fs::path model(argv[1]), output(argv[2]);
     SafeTensors st;
@@ -51,8 +52,19 @@ int main(int argc, char** argv) try {
     }
     meta << "\n";
     std::vector<int> tokens{0,42,EOS,EOS,4096,kImgToken,kImgToken+5,IMAGE_PAD,0,0,1,1,1,EOS,12345};
-    std::mt19937 rng(3090);
-    while (tokens.size() < 512) tokens.push_back(int(rng()%VOCAB));
+    if (argc == 4) {
+        const auto size = fs::file_size(argv[3]);
+        if (!size || size % sizeof(int) || size / sizeof(int) > std::numeric_limits<int>::max())
+            throw std::runtime_error("Invalid token file size");
+        tokens.resize(size / sizeof(int));
+        std::ifstream ids(argv[3],std::ios::binary);
+        ids.exceptions(std::ios::badbit | std::ios::failbit);
+        ids.read(reinterpret_cast<char*>(tokens.data()),size);
+        for (int id : tokens) if (id < 0) throw std::runtime_error("Negative token ID");
+    } else {
+        std::mt19937 rng(3090);
+        while (tokens.size() < 512) tokens.push_back(int(rng()%VOCAB));
+    }
     tokens_file.write((char*)tokens.data(),tokens.size()*sizeof(int));
     std::vector<bf16> row(H);
     for (size_t t=0; t<tokens.size(); ++t) {
