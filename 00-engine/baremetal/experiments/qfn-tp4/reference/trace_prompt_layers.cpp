@@ -10,11 +10,15 @@
 extern "C" unsigned char* SHA256(const unsigned char*, size_t, unsigned char*);
 
 namespace flash {
-static void trace_input(int li, int m, int rank, const int* posd, const void* input, cudaStream_t stream) {
-    if (m <= MAXM || li < 0 || li >= LAYERS) return;
+static int position_on_stream(const int* posd, cudaStream_t stream) {
     int position = -1;
     CUDA_CHECK(cudaMemcpyAsync(&position,posd,sizeof(position),cudaMemcpyDeviceToHost,stream));
-    std::vector<unsigned char> data(size_t(m)*H*2);
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    return position;
+}
+
+static std::string capture(const void* input, size_t bytes, cudaStream_t stream, const std::string& path = {}) {
+    std::vector<unsigned char> data(bytes);
     CUDA_CHECK(cudaMemcpyAsync(data.data(),input,data.size(),cudaMemcpyDeviceToHost,stream));
     CUDA_CHECK(cudaStreamSynchronize(stream));
     std::array<unsigned char,32> hash{};
@@ -25,7 +29,18 @@ static void trace_input(int li, int m, int rank, const int* posd, const void* in
         hex += digits[byte >> 4];
         hex += digits[byte & 15];
     }
-    std::fprintf(stderr,"PREFILL LAYER %d %d %d %d %s\n",li,rank,position,m,hex.c_str());
+    if (!path.empty()) {
+        auto* file = std::fopen(path.c_str(),"wbx");
+        if (!file || std::fwrite(data.data(),1,bytes,file) != bytes || std::fclose(file)) std::abort();
+    }
+    return hex;
+}
+
+static void trace_input(int li, int m, int rank, const int* posd, const void* input, cudaStream_t stream) {
+    if (m <= MAXM || li < 0 || li >= LAYERS) return;
+    const int position = position_on_stream(posd,stream);
+    const auto hash = capture(input,size_t(m)*H*2,stream);
+    std::fprintf(stderr,"PREFILL LAYER %d %d %d %d %s\n",li,rank,position,m,hash.c_str());
 }
 
 using Attention = void (*)(Worker*, Layer&, int, int, int);
@@ -41,5 +56,34 @@ void Worker::qsa(Layer& layer, int li, int pos, int m) {
     if (!stock) std::abort();
     if (pf_) trace_input(li,m,p_.rank,posd_,x_,st_);
     stock(this,layer,li,pos,m);
+}
+
+void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
+    using Ple = void (*)(Worker*, Layer&, int, int, const bf16*);
+    static auto stock = reinterpret_cast<Ple>(dlsym(RTLD_NEXT,"_ZN5flash6Worker3pleERNS_5LayerEiiPK13__nv_bfloat16"));
+    if (!stock) std::abort();
+    const char* directory = std::getenv("QFN_PLE_CAPTURE");
+    if (!directory || !pf_ || m <= MAXM || &layer != &L_[PLE_LAYER]) {
+        stock(this,layer,pos,m,rows);
+        return;
+    }
+    static_assert(PLE_LAYER == 1);
+    const int offset = position_on_stream(posd_,st_);
+    auto field = [&](const char* name, const void* ptr, size_t bytes) {
+        std::string path;
+        if (p_.rank == 0) path = std::string(directory)+"/"+std::to_string(offset)+"-"+name;
+        const auto hash = capture(ptr,bytes,st_,path);
+        std::fprintf(stderr,"PREFILL PLE %d %d %d %s %s\n",p_.rank,offset,m,name,hash.c_str());
+    };
+    field("ngram.bf16",pler_,size_t(m)*H*2);
+    field("entry.f32",R_,size_t(m)*RW*4);
+    field("entry-history.f32",layer.ple_hist,9*RW*4);
+    stock(this,layer,pos,m,rows);
+    field("key.f32",gates_,size_t(m)*RW*4);
+    field("value.f32",proj_,size_t(m)*H*4);
+    field("gate.f32",proj2_,size_t(m)*RW*4);
+    field("normalized.f32",yd_,size_t(m)*RW*4);
+    field("exit.f32",R_,size_t(m)*RW*4);
+    field("history.f32",layer.ple_hist,9*RW*4);
 }
 }

@@ -486,3 +486,6 @@ bg_refs: incbin "build/bg_refs.bin"
 %ifdef QFN_BATCH_RESIDUAL
 %include "drivers/nvidia_ga10x/ga10x_batch_residual.inc"
 %endif
+%ifdef QFN_BATCH_PLE_INPUTS
+%include "drivers/nvidia_ga10x/ga10x_batch_ple.inc"
+%endif

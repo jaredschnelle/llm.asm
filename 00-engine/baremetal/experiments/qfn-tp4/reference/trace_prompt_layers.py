@@ -1,5 +1,6 @@
 """Check stock layer inputs on all four ranks throughout both full November prompts."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,39 @@ import struct
 import subprocess
 
 from prompt_schedule_reference import idle, sha
+
+
+def verify_ple(text, folder, exit_capture, name):
+    widths = {"ngram.bf16":5120,"entry.f32":40960,"key.f32":40960,"value.f32":10240,
+              "gate.f32":40960,"normalized.f32":40960,"exit.f32":40960,
+              "history.f32":40960,"entry-history.f32":40960}
+    windows = {0:512,512:512,1024:70}
+    records = {}
+    for rank,offset,n,field,digest in re.findall(r"^PREFILL PLE (\d+) (\d+) (\d+) ([a-z0-9.-]+) ([0-9a-f]{64})$",text,re.M):
+        key = (int(rank),int(offset),field)
+        if key in records or int(n) != windows.get(key[1]) or field not in widths:
+            raise ValueError(f"unexpected PLE record {key}")
+        records[key] = digest
+    expected = {(rank,off,field) for rank in range(4) for off in windows for field in widths}
+    if set(records) != expected:
+        raise ValueError(f"incomplete PLE capture for {name}")
+    previous = hashlib.sha256(bytes(9*40960)).hexdigest()
+    report = {}
+    for off,n in windows.items():
+        fields = {}
+        for field,width in widths.items():
+            path = folder/f"{off}-{field}"
+            count = 9 if field.endswith("history.f32") else n
+            hashes = {records[rank,off,field] for rank in range(4)}
+            if path.stat().st_size != count*width or hashes != {sha(path)}:
+                raise ValueError(f"PLE field differs between ranks at {path}")
+            fields[field] = hashes.pop()
+        layer_exit = exit_capture/name/f"r0-{off}-layer-exit.f32"
+        if fields["entry.f32"] != sha(layer_exit) or fields["entry-history.f32"] != previous:
+            raise ValueError(f"wrong entry residual or causal history at {name} offset {off}")
+        previous = fields["history.f32"]
+        report[off] = fields
+    return report
 
 
 def run(a):
@@ -31,14 +65,20 @@ def run(a):
     if f"libqflash.so => {library} " not in subprocess.check_output(["ldd",a.cli],env=env,text=True):
         raise ValueError("wrong stock library in the CLI")
     cases = {}
+    ple_cases = {}
     expected = {(li,rank,off) for li in range(48) for rank in range(4) for off in mixers}
     for name in ("rank-0","rank-1"):
         idle()
         log = a.out/(name+".log")
+        run_env = dict(env,LD_PRELOAD=str(so))
+        if a.ple_exit_capture:
+            folder = a.out/name
+            folder.mkdir()
+            run_env["QFN_PLE_CAPTURE"] = str(folder)
         with log.open("x") as stream:
             subprocess.run([a.cli,"--model",a.model,"--dev","0,1,2,3","--ctx","262144","--ids",
                             "@"+str(a.reference/(name+".ids")),"--k","0","--gen","512"],cwd=a.out,
-                           env=dict(env,LD_PRELOAD=str(so)),stdout=stream,stderr=subprocess.STDOUT,check=True)
+                           env=run_env,stdout=stream,stderr=subprocess.STDOUT,check=True)
         text = log.read_text()
         [ids] = re.findall(r"^generated: ([0-9 ]+)$",text,re.M)
         if struct.pack("<512i",*map(int,ids.split())) != (a.reference/(name+"-output.i32")).read_bytes():
@@ -65,13 +105,19 @@ def run(a):
                 layer[off] = dict(input_bf16=x)
             result.append(layer)
         cases[name] = result
+        if a.ple_exit_capture:
+            ple_cases[name] = verify_ple(text,folder,a.ple_exit_capture,name)
         print(f"{name}: 48 layers, all three chunks, attention inputs identical on four ranks, 512 output IDs match",flush=True)
     (a.out/"layers.json").write_text(json.dumps(dict(library_sha256=sha(library),cli_sha256=sha(a.cli),
             launch_sha256=sha(a.launch),profiler_sha256=sha(so),cases=cases),indent=2)+"\n")
+    if ple_cases:
+        (a.out/"ple.json").write_text(json.dumps(dict(library_sha256=sha(library),cases=ple_cases),indent=2)+"\n")
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("runtime","launch","reference","model","cli","opening","later","out"):
         p.add_argument(key,type=lambda value:Path(value).resolve())
+    p.add_argument("--ple-exit-capture",type=lambda value:Path(value).resolve(),
+                   help="also record the layer-one PLE and compare its entry residual to the layer-zero exit")
     run(p.parse_args())

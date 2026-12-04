@@ -428,3 +428,15 @@ On two physical guest boots all four ranks matched both full 1,094-row
 layer-zero outputs, including 11,202,560 FP32 words per prompt and rank.
 Use `check_batch_mixer.py --full-prompts SERIAL DESTINATION` to validate
 both boots and all 48 prompt/window/rank layer-exit markers.
+
+To capture the inputs and outputs of layer one's learned n-gram injection,
+pass `--ple-exit-capture LAYER_EXIT_CAPTURE` to `trace_prompt_layers.py`.
+The trace checks the layer-zero residual, live convolution history across
+all three windows, and agreement across the four GPUs for nine fields.
+It also requires the two November token continuations to match.
+
+Append `--ple-inputs TRACE_DIRECTORY` after `--full-prompts DIRECTORY` to
+make the guest look up all 35,008 n-gram rows on its read-only model disk.
+It retains both prompts' computed BF16 vectors for the subsequent layer.
+Two device-absent UEFI control boots matched all 5,601,280 BF16 words against
+the stock layer-one inputs. The projection and convolution have separate checks.

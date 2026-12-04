@@ -28,7 +28,8 @@ def temporal_markers(full_prompts=False):
     return events
 
 
-def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False, two_chunks=False, full_prompts=False):
+def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False, experts=False, two_chunks=False, full_prompts=False, ple_inputs=False):
+    full_prompts = full_prompts or ple_inputs
     router = router or experts
     ffn = ffn or router
     residual = residual or ffn
@@ -46,6 +47,8 @@ def verify(data, quant=False, projection=False, deltanet=False, residual=False, 
             b"QFN HEAD DISK PASS first and last weight tiles",
             b"QFN DECODE DISK PASS layer zero and post-boot n-gram gather",
         ]
+        if ple_inputs:
+            markers.append(b"QFN PLE INPUT PASS both 1094-token prompts, 35008 lookups and 5601280 BF16 words")
         for bdf in (0x28, 0x30, 0x38, 0x40):
             markers.append(f"PAIR R610 PCIe caps BDF={bdf:016X} read={2:016X} write={2:016X}".encode())
         results = [f"QFN BATCH prompt={p:016X} rank={r:016X} PASS first 512 live prompt rows and seven stock mixer outputs".encode()
@@ -100,7 +103,8 @@ if __name__ == "__main__":
     parser.add_argument("--experts", action="store_true", help="also require the local expert partials and complete layer-zero output")
     parser.add_argument("--two-chunks", action="store_true", help="require both successive 512-row layer-zero windows for each prompt")
     parser.add_argument("--full-prompts", action="store_true", help="also require the live final 70-row layer-zero window")
+    parser.add_argument("--ple-inputs", action="store_true", help="also require the full layer-one n-gram inputs")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router, args.experts, args.two_chunks, args.full_prompts, args.ple_inputs)
     with args.destination.open("xb") as output:
         output.write(checked)

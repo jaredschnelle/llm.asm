@@ -58,8 +58,14 @@ def write_slot(out, data, capacity):
     out.write(bytes(capacity-len(data)))
 
 
+ple_inputs = None
+if sys.argv[-2:-1] == ["--ple-inputs"]:
+    ple_inputs = Path(sys.argv.pop()).resolve(strict=True)
+    sys.argv.pop()
 continuation = None
 full_prompts = sys.argv[-2:-1] == ["--full-prompts"]
+if ple_inputs and not full_prompts:
+    raise SystemExit("--ple-inputs DIRECTORY requires --full-prompts")
 if full_prompts or sys.argv[-2:-1] == ["--two-chunks"]:
     continuation = Path(sys.argv.pop()).resolve(strict=True)
     sys.argv.pop()
@@ -85,7 +91,10 @@ root=Path("/home/jafa/llm/experiments/dhd-uefi-3090")
 base=root/"two-card/00-engine/baremetal"
 src,fw=parent/"firmware",here/"firmware"
 driver=Path("drivers/nvidia_ga10x")
-overlay(src,fw,{"drivers","build"})
+root_files = {"drivers","build"}
+if ple_inputs:
+    root_files.update(("state.inc","qfn_virtio_experts.inc"))
+overlay(src,fw,root_files)
 overlay(src/"drivers",fw/"drivers",{"nvidia_ga10x"})
 changed = {"ga10x_pair.inc","ga10x_stream_trunk.inc"}
 if experts is not None:
@@ -162,6 +171,17 @@ if projection:
             or "gemm_i8v_kernel" not in matrix["symbol"] or "sk_reduce_kernel" not in reduce["symbol"]):
         raise ValueError("unexpected projection geometry")
     extract(gemm,files,{"matrix":matrix["symbol"],"reduce":reduce["symbol"]},"bg_kernels.inc")
+    if ple_inputs:
+        ple = json.loads((ple_inputs/"ple.json").read_text())
+        if ple["library_sha256"] != trace["library_sha256"]:
+            raise ValueError("PLE and DeltaNet references use different stock libraries")
+        with (files/"bp_ple_reference.bin").open("xb") as out:
+            for case,off in windows:
+                path = ple_inputs/case/f"{off}-ngram.bf16"
+                if (path.stat().st_size != min(512,1094-off)*5120
+                        or digest(path) != ple["cases"][case][str(off)]["ngram.bf16"]):
+                    raise ValueError(path)
+                out.write(path.read_bytes())
     with (files/"bg_refs.bin").open("xb") as out:
         for case,off in windows:
             dn_dir = continuation/f"chunk-{off}" if off else gdn
@@ -247,6 +267,13 @@ pair=pair[:start]+"    call bp_probe\n    test eax,eax\n    jz .fail\n"+pair[end
 trunk=(src/driver/"ga10x_stream_trunk.inc").read_text()
 (fw/driver/"ga10x_stream_trunk.inc").write_text(trunk+'\n%include "drivers/nvidia_ga10x/ga10x_batch_mixer.inc"\n')
 (fw/driver/"ga10x_batch_mixer.inc").symlink_to(here/"ga10x_batch_mixer.inc")
+if ple_inputs:
+    (fw/driver/"ga10x_batch_ple.inc").symlink_to(here/"ga10x_batch_ple.inc")
+    (fw/"state.inc").write_text((src/"state.inc").read_text()+
+         "\nreserve_align 16\nbp_ple_rows: resb 2*1094*5120\n")
+    vb = (src/"qfn_virtio_experts.inc").read_text()
+    (fw/"qfn_virtio_experts.inc").write_text(replace(vb,"    say dc_disk_pass",
+        "    say dc_disk_pass\n    call bp_gather_ple\n    test eax,eax\n    jz .fail"))
 if full:
     (fw/driver/"ga10x_batch_deltanet.inc").symlink_to(here/"ga10x_batch_deltanet.inc")
 if residual:
@@ -258,6 +285,11 @@ if router:
 if experts is not None:
     (fw/driver/"ga10x_batch_experts.inc").symlink_to(here/"ga10x_batch_experts.inc")
 runner=(parent/"pair_3090.py").read_text()
+if ple_inputs:
+    anchor = '        raise RuntimeError("Dynamic decode disk validation failed")\n'
+    runner = replace(runner,anchor,anchor+'''    if dn_conv and guest.expect_exact([b"QFN PLE INPUT PASS both 1094-token prompts, 35008 lookups and 5601280 BF16 words", b"QFN PLE INPUT FAILED", b"QFN EXPERT DISK FAILED", b"m0> "]) != 0:
+        raise RuntimeError("Full-prompt PLE gather differs")
+''')
 start=runner.index("    if qfn and hardware:")
 end=runner.index('    if guest.expect_exact([b"m0> ", b"PAIR FAILED"',start)
 runner=runner[:start]+'''    if qfn and hardware:
@@ -330,6 +362,8 @@ if continuation:
     defines += ("QFN_BATCH_TWO_CHUNKS",)
 if full_prompts:
     defines += ("QFN_BATCH_FULL_PROMPTS",)
+if ple_inputs:
+    defines += ("QFN_BATCH_PLE_INPUTS",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
