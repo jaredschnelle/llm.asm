@@ -1,5 +1,6 @@
 """Check stock layer inputs on all four ranks throughout both full November prompts."""
 import argparse
+from array import array
 import hashlib
 import json
 import os
@@ -9,6 +10,77 @@ import struct
 import subprocess
 
 from prompt_schedule_reference import idle, sha
+
+
+def verify_owners(text, folder, layers, layer):
+    owner = {"residual.f32":40960,"inject.f32":16,"x.bf16":5120,"xh.f16":5120}
+    widths = {"ffn":owner,"next":owner,"moe":{"ids.i32":40,"weights.f32":40,"shared.f32":4,"partial.f32":10240}}
+    if layer == 1:
+        widths["entry"] = {"inject.f32":16}
+    records = {}
+    for stage,rank,unit,rows,field,digest in re.findall(
+            r"^OWNER (\w+) (\d+) (\d+) (\d+) ([a-z0-9.]+) ([0-9a-f]{64})$",text,re.M):
+        rank,unit,rows = int(rank),int(unit),int(rows)
+        if rank not in range(4) or rows <= 0 or field not in widths.get(stage,{}):
+            raise ValueError(f"unexpected owner record {stage} {field}")
+        path = folder/f"{stage}-r{rank}-u{unit}-{field}"
+        if path.stat().st_size != rows*widths[stage][field] or sha(path) != digest:
+            raise ValueError(path)
+        fields = records.setdefault(stage,{}).setdefault(unit,{}).setdefault(rank,{})
+        if field in fields or fields.get("rows",rows) != rows:
+            raise ValueError(f"duplicate or inconsistent owner record {path}")
+        fields.update(rows=rows)
+        fields[field] = digest
+    if set(records) != set(widths):
+        raise ValueError("missing owner capture stage")
+    geometry = {}
+    for stage,units in records.items():
+        offset = 0
+        if stage != "entry" and sorted(units) != list(range(len(units))):
+            raise ValueError(f"nonconsecutive {stage} units")
+        spans = []
+        for unit,ranks in sorted(units.items()):
+            if set(ranks) != set(range(4)) or any(set(r) != set(widths[stage])|{"rows"} for r in ranks.values()):
+                raise ValueError(f"missing {stage} unit {unit} rank or tensor")
+            if stage in ("ffn","next"):
+                rows = sum(rank["rows"] for rank in ranks.values())
+                if any(ranks[i]["rows"] != rows*(i+1)//4-rows*i//4 for i in range(4)):
+                    raise ValueError(f"owner row split at {stage} unit {unit}")
+            else:
+                rows = ranks[0]["rows"]
+                if stage=="entry" and unit!=offset:
+                    raise ValueError(f"unexpected layer-one entry at {unit}")
+                for field in set(widths[stage])|{"rows"}:
+                    count = len({r[field] for r in ranks.values()})
+                    if (field=="partial.f32" and count<2) or (field!="partial.f32" and count!=1):
+                        raise ValueError(f"unexpected rank agreement for {stage} {field}")
+            spans.append((offset,rows))
+            offset += rows
+        if offset != 1094:
+            raise ValueError(f"{stage} covered {offset} prompt rows")
+        geometry[stage] = spans
+    if geometry["ffn"] != geometry["next"]:
+        raise ValueError("owner intervals changed across the expert reduction")
+    # The stock gather transmits column-permuted FP16, scaled by 1/16.
+    # Rebuild the full BF16 tensor independently from the four owners.
+    lut = array("H")
+    for value in range(65536):
+        half = struct.unpack("<e",struct.pack("<H",value))[0]
+        word, = struct.unpack("<I",struct.pack("<f",half*16))
+        lut.append(((word+0x7fff+((word>>16)&1))>>16)&0xffff)
+    order = [(k&~63)|(k&1)|((k>>2)&14)|((k&6)<<3) for k in range(2560)]
+    gathered = array("H")
+    for unit in sorted(records["next"]):
+        for rank in range(4):
+            packed = array("H")
+            packed.frombytes((folder/f"next-r{rank}-u{unit}-xh.f16").read_bytes())
+            for start in range(0,len(packed),2560):
+                gathered.extend(lut[packed[start+k]] for k in order)
+    for off,rows in ((0,512),(512,512),(1024,70)):
+        digest = hashlib.sha256(gathered[off*2560:(off+rows)*2560].tobytes()).hexdigest()
+        if digest != layers[layer+1][off]["input_bf16"]:
+            raise ValueError(f"gathered layer {layer+1} input mismatch at {off}")
+    return dict(geometry=geometry,units=records)
 
 
 def verify_ple(text, folder, exit_capture, name):
@@ -67,15 +139,18 @@ def run(a):
         raise ValueError("wrong stock library in the CLI")
     cases = {}
     ple_cases = {}
+    owners = {}
     launches = {}
     expected = {(li,rank,off) for li in range(48) for rank in range(4) for off in mixers}
     for name in ("rank-0","rank-1"):
         idle()
         log = a.out/(name+".log")
         run_env = dict(env,LD_PRELOAD=str(so))
-        if a.ple_exit_capture or a.attention_inputs:
+        if a.ple_exit_capture or a.attention_inputs or a.owner_layer is not None:
             folder = a.out/name
             folder.mkdir()
+        if a.owner_layer is not None:
+            run_env.update(QFN_OWNER_CAPTURE=str(folder),QFN_OWNER_LAYER=str(a.owner_layer))
         if a.attention_inputs:
             run_env["QFN_ATTENTION_INPUTS"] = str(folder)
         if a.ple_exit_capture:
@@ -115,6 +190,9 @@ def run(a):
                 layer[off] = dict(input_bf16=x)
             result.append(layer)
         cases[name] = result
+        if a.owner_layer is not None:
+            owners[name] = verify_owners(text,folder,result,a.owner_layer)
+            print(f"{name}: all 1,094 owner rows reconstructed the next layer input",flush=True)
         if a.ple_exit_capture:
             ple_cases[name] = verify_ple(text,folder,a.ple_exit_capture,name)
         if a.ple_launches:
@@ -143,6 +221,9 @@ def run(a):
             launch_sha256=sha(a.launch),profiler_sha256=sha(so),cases=cases),indent=2)+"\n")
     if ple_cases:
         (a.out/"ple.json").write_text(json.dumps(dict(library_sha256=sha(library),cases=ple_cases),indent=2)+"\n")
+    if owners:
+        (a.out/"owners.json").write_text(json.dumps(dict(layer=a.owner_layer,library_sha256=sha(library),
+            cli_sha256=sha(a.cli),launch_sha256=sha(a.launch),cases=owners),indent=2)+"\n")
     if launches:
         (a.out/"ple-launches.json").write_text(json.dumps(dict(library_sha256=sha(library),windows=launches),indent=2)+"\n")
 
@@ -156,4 +237,6 @@ if __name__=="__main__":
     p.add_argument("--ple-launches",action="store_true",help="record and cross-check the stock PLE CUDA launches")
     p.add_argument("--attention-inputs",action="store_true",
                    help="save the checked BF16 attention inputs once for each layer and window")
+    p.add_argument("--owner-layer",type=int,choices=range(1,47),
+                   help="check owner rows across this layer's expert block and the next attention input")
     run(p.parse_args())

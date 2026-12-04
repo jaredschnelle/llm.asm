@@ -80,10 +80,62 @@ static void trace_input(int li, int m, int rank, const int* posd, const void* in
 }
 
 using Attention = void (*)(Worker*, Layer&, int, int, int);
+static int owner_layer() {
+    static const int layer = std::getenv("QFN_OWNER_LAYER") ? std::atoi(std::getenv("QFN_OWNER_LAYER")) : -1;
+    return layer;
+}
+
+static void owner_field(const char* stage, int rank, int unit, int rows, const char* field,
+                        const void* device, size_t stride, cudaStream_t stream) {
+    const auto path = std::string(std::getenv("QFN_OWNER_CAPTURE")) + "/" + stage + "-r" +
+                      std::to_string(rank) + "-u" + std::to_string(unit) + "-" + field;
+    const auto digest = capture(device, size_t(rows)*stride, stream, path);
+    std::fprintf(stderr,"OWNER %s %d %d %d %s %s\n",stage,rank,unit,rows,field,digest.c_str());
+}
+
+void Worker::hc_rows(const HcW& weights, float* residual, float* inject, bf16* x, half* xh,
+                     int rows, cudaStream_t stream) {
+    using Rows = void (*)(Worker*,const HcW&,float*,float*,bf16*,half*,int,cudaStream_t);
+    static auto stock = reinterpret_cast<Rows>(dlsym(RTLD_NEXT,
+        "_ZN5flash6Worker7hc_rowsERKNS_3HcWEPfS4_P13__nv_bfloat16P6__halfiP11CUstream_st"));
+    if (!stock) std::abort();
+    stock(this,weights,residual,inject,x,xh,rows,stream);
+    const int li = owner_layer();
+    if (!pf_ || li < 1) return;
+    const bool ffn = &weights == &L_[li].hcm;
+    if (!ffn && &weights != &L_[li+1].hca) return;
+    static thread_local int counts[2]{};
+    const int unit = counts[ffn ? 0 : 1]++;
+    const char* stage = ffn ? "ffn" : "next";
+    owner_field(stage,p_.rank,unit,rows,"residual.f32",residual,RW*4,stream);
+    owner_field(stage,p_.rank,unit,rows,"inject.f32",inject,HC*4,stream);
+    owner_field(stage,p_.rank,unit,rows,"x.bf16",x,H*2,stream);
+    owner_field(stage,p_.rank,unit,rows,"xh.f16",xh,H*2,stream);
+}
+
+void Worker::moe(Layer& layer, int rows) {
+    using Moe = void (*)(Worker*,Layer&,int);
+    static auto stock = reinterpret_cast<Moe>(dlsym(RTLD_NEXT,"_ZN5flash6Worker3moeERNS_5LayerEi"));
+    if (!stock) std::abort();
+    stock(this,layer,rows);
+    const int li = owner_layer();
+    if (!pf_ || li < 1 || &layer != &L_[li]) return;
+    static thread_local int calls = 0;
+    const int part = calls++;
+    owner_field("moe",p_.rank,part,rows,"ids.i32",gsel_,TOPK*4,st_);
+    owner_field("moe",p_.rank,part,rows,"weights.f32",gw_,TOPK*4,st_);
+    owner_field("moe",p_.rank,part,rows,"shared.f32",gsh_,4,st_);
+    owner_field("moe",p_.rank,part,rows,"partial.f32",part_,H*4,st_);
+}
+
 void Worker::gdn(Layer& layer, int li, int pos, int m) {
     static auto stock = reinterpret_cast<Attention>(dlsym(RTLD_NEXT,"_ZN5flash6Worker3gdnERNS_5LayerEiii"));
     if (!stock) std::abort();
     if (pf_) trace_input(li,m,p_.rank,posd_,x_,st_);
+    if (pf_ && m > MAXM && li == 1 && owner_layer() == li) {
+        const int position = position_on_stream(posd_,st_);
+        owner_field("entry",p_.rank,position,m,"inject.f32",inj_,HC*4,st_);
+    }
     stock(this,layer,li,pos,m);
 }
 

@@ -474,3 +474,12 @@ convolution histories and recurrent matrices between windows. On four 3090s
 both November prompts matched stock through the layer-one rank-local outputs
 on two boots. Use `check_batch_mixer.py --layer1-deltanet SERIAL DESTINATION`
 to validate all 48 layer-one DeltaNet markers and the underlying comparisons.
+
+To check the stock sequence-parallel boundary for layer one, use
+`trace_prompt_layers.py --owner-layer 1` with the November controls. The
+observer captures each rank's owned FP32 residuals and mixer outputs, the
+expert choices and rank-local partials. It reconstructs the layer-two BF16
+input from the owners' permuted FP16 rows and checks each window against the
+actual input observed on all four cards. Then run
+`verify_owner_residual.py OWNER_CAPTURE PLE_CAPTURE LAYER1_DELTANET OUT`
+to reproduce both residual updates using the four rank partials.
