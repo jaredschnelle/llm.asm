@@ -1,0 +1,98 @@
+; Bind an isolated, two-page BAR1 address space on the target at the end of
+; the guest test. The saved firmware binding is restored after each direction.
+%define PEER_BAR_OFF 0x400000
+%define PEER_BIND_VREG 0xb80f40
+%define PEER_STATUS_VREG 0xb80f50
+
+; eax = requested BAR1 instance block. Verify the VREG alias and wait for the
+; pending and outstanding flags to clear, as in kbusBar1InstBlkBind_TU102.
+peer_bind:
+    mov rdx,[GPU_FIELD(gpu_bar0)]
+    mov ecx,[rdx+0x1704]
+    cmp ecx,[rdx+PEER_BIND_VREG]
+    jne .failed
+    mov [rdx+PEER_BIND_VREG],eax
+    mfence
+    mov ecx,1000000
+.wait:
+    mov r8d,[rdx+PEER_STATUS_VREG]
+    test r8d,3
+    jz .readback
+    pause
+    loop .wait
+.failed:
+    xor eax,eax
+    ret
+.readback:
+    cmp eax,[rdx+PEER_BIND_VREG]
+    jne .failed
+    cmp eax,[rdx+0x1704]
+    jne .failed
+    mov eax,1
+    ret
+
+; Publish only PEER_BYTES of test storage, rounded up to two device pages.
+; r13 = framebuffer physical address of the current target's scratch pages.
+peer_export:
+    push r12
+    gpu_addr rdi,peer_bar_ctx
+    gpu_addr rax,peer_bar_tables
+    mov [rdi],rax
+    mov [rdi+8],rax
+    mov qword [rdi+16],8
+    mov qword [rdi+32],2
+    mov qword [rdi+40],1
+    call gmmu_init
+    test eax,eax
+    jz .done
+    xor r12d,r12d
+.page:
+    gpu_addr rdi,peer_bar_ctx
+    lea rsi,[r12+PEER_BAR_OFF]
+    lea rdx,[r13+r12]
+    mov ecx,12
+    xor r8d,r8d                     ; target-owned framebuffer
+    mov r9d,1                       ; volatile device mapping
+    call gmmu_map
+    test eax,eax
+    jz .done
+    add r12d,4096
+    cmp r12d,8192
+    jb .page
+    gpu_addr rdi,peer_bar_inst
+    xor eax,eax
+    mov ecx,4096/8
+    rep stosq
+    gpu_addr rdi,peer_bar_inst
+    gpu_addr rax,peer_bar_tables
+    or rax,0xc06                    ; sys-coherent, volatile, v2 tables, 64K big pages
+    mov [rdi+0x200],rax
+    mov qword [rdi+0x208],PEER_BAR_OFF+8191
+    sfence
+    mov rdx,[GPU_FIELD(gpu_bar0)]
+    mov eax,[rdx+0x1704]
+    cmp eax,-1
+    je .failed
+    cmp eax,[rdx+PEER_BIND_VREG]
+    jne .failed
+    mov [GPU_FIELD(peer_original_bind)],eax
+    mov byte [GPU_FIELD(peer_restore_needed)],1
+    mov rax,rdi
+    shr rax,12
+    cmp rax,0xfffffff
+    ja .failed
+    or eax,0xa0000000               ; virtual BAR1, coherent sysmem instance
+    call peer_bind
+    test eax,eax
+    jz .done
+    say peer_bound
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r12
+    ret
+peer_bound: db " private test window bound",13,10,0
+peer_restored: db "QFN PEER original BAR1 binding restored",13,10,0
+peer_restore_fail: db "QFN PEER BAR1 restore FAILED",13,10,0

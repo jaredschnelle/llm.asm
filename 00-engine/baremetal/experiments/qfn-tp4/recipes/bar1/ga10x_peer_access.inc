@@ -1,0 +1,248 @@
+; The target verifies an owner-only scratch allocation through its own copy
+; engine and through its assigned PCI BAR before the other SM can address it.
+%define PEER_OFF 0x1300000
+%define PEER_LOCAL (M2_VA_SMOKE_VRAM+PEER_OFF)
+%define PEER_REMOTE 0x3000000000
+%define PEER_BYTES (1056*4)
+%include "drivers/nvidia_ga10x/ga10x_peer_window.inc"
+
+peer_make_map:
+    ; edi = issuing rank, esi = target rank. Both own valid compute contexts.
+    push rbx
+    push r12
+    push r13
+    mov r12d,edi
+    mov edi,esi
+    call red_select
+    mov rdx,[GPU_FIELD(gpu_bar0)]
+    mov ebx,[rdx+0x1704]             ; NV_PBUS_BAR1_BLOCK
+    show32 peer_block,ebx
+    cmp ebx,-1
+    je .unavailable
+    mov rdx,[GPU_FIELD(gpu_pci_record)]
+    lea rax,[pci_list]
+    sub rdx,rax
+    jc .unavailable
+    mov eax,[pci_count]
+    shl rax,6
+    cmp rdx,rax
+    jae .unavailable
+    test edx,63
+    jnz .unavailable
+    lea rax,[bar_lengths]
+    mov rcx,[rax+rdx+16]
+    mov r13,[GPU_FIELD(peer_test_arena)]
+    add r13,PEER_OFF
+    jc .unavailable
+    lea rax,[r13+8192]
+    test ebx,ebx
+    jz .range
+    mov eax,PEER_BAR_OFF+8192
+.range:
+    cmp rax,rcx
+    ja .unavailable
+    test ebx,ebx
+    jz .physical
+    bt ebx,31
+    jnc .unavailable
+    call peer_export
+    test eax,eax
+    jz .unavailable
+    mov r13d,PEER_BAR_OFF
+.physical:
+    mov rax,[GPU_FIELD(gpu_bar1)]
+    test rax,rax
+    jz .unavailable
+    add r13,rax                      ; guest bus address of assigned scratch pages
+    jc .unavailable
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_src]
+    mov edx,PEER_BYTES
+    call red_upload
+    test eax,eax
+    jz .unavailable
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_src]
+    mov edx,PEER_BYTES
+    call dn_check_words
+    test eax,eax
+    jz .unavailable
+    mfence
+    mov rdi,r13
+    lea rsi,[peer_src]
+    mov ecx,PEER_BYTES/4
+    repe cmpsd
+    jne .unavailable
+    say peer_alias_ok
+    mov edi,r12d
+    call red_select
+    mov rdi,PEER_REMOTE
+    mov rsi,r13
+    mov edx,2
+    mov ecx,3                        ; noncoherent SYSMEM aperture in source GPU VA
+    mov r8d,1                        ; volatile (uncached) peer IO
+    call m2_map_pages_4k
+    test eax,eax
+    jz .unavailable
+    call m2_tlb_invalidate
+    mov eax,1
+    jmp .done
+.unavailable:
+    xor eax,eax
+.done:
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+peer_kernel:
+    push rbx
+    push r12
+    push rsi                         ; destination
+    push rdi                         ; source
+    hc_launch peer_sass,peer_sass_end,8,0,4,1,256,0x504545
+    pop rax
+    mov [rdi+0x160],rax
+    pop rax
+    mov [rdi+0x168],rax
+    call red_submit_prepared
+    pop r12
+    pop rbx
+    ret
+
+; edi = issuing rank, esi = peer. Test a pull first, then a push.
+peer_direction:
+    push r12
+    push r13
+    push r14
+    mov r12d,edi
+    mov r13d,esi
+    show32 peer_issuer,r12d
+    show32 peer_target,r13d
+    mov edi,r12d
+    mov esi,r13d
+    call peer_make_map
+    test eax,eax
+    jz .unmapped
+    xor r14d,r14d                    ; 0 read, 1 write
+.operation:
+    mov edi,r12d
+    test r14d,r14d
+    jz .set_dest
+    mov edi,r13d
+.set_dest:
+    call red_select
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_dest]
+    mov edx,PEER_BYTES
+    call red_upload
+    test eax,eax
+    jz .failed
+    mov edi,r12d
+    call red_select
+    mov rdi,PEER_REMOTE+64
+    mov rsi,PEER_LOCAL+64
+    test r14d,r14d
+    jz .launch
+    ; The local source for the push must carry the source guards.
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_src]
+    mov edx,PEER_BYTES
+    call red_upload
+    test eax,eax
+    jz .failed
+    mov rdi,PEER_LOCAL+64
+    mov rsi,PEER_REMOTE+64
+.launch:
+    call peer_kernel
+    test eax,eax
+    jz .failed
+    mov edi,r13d
+    mov esi,r12d
+    test r14d,r14d
+    jz .check
+    xchg edi,esi
+.check:
+    push rsi
+    call red_select
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_src]
+    mov edx,PEER_BYTES
+    call dn_check_words
+    pop rdi
+    test eax,eax
+    jz .failed
+    call red_select
+    mov rdi,PEER_LOCAL
+    lea rsi,[peer_final]
+    mov edx,PEER_BYTES
+    call dn_check_words
+    test eax,eax
+    jz .failed
+    show32 peer_op,r14d
+    say peer_pass
+    inc r14d
+    cmp r14d,2
+    jb .operation
+    mov eax,1
+    jmp .done
+.unmapped:
+    say peer_skip
+    mov eax,1
+    jmp .done
+.failed:
+    show32 peer_op,r14d
+    say peer_fail
+    xor eax,eax
+.done:
+    push rax
+    mov edi,r13d
+    call red_select
+    cmp byte [GPU_FIELD(peer_restore_needed)],0
+    je .unbound
+    mov eax,[GPU_FIELD(peer_original_bind)]
+    call peer_bind
+    test eax,eax
+    jz .restore_error
+    mov byte [GPU_FIELD(peer_restore_needed)],0
+    say peer_restored
+.unbound:
+    pop rax
+    jmp .return
+.restore_error:
+    pop rax
+    say peer_restore_fail
+    xor eax,eax
+.return:
+    pop r14
+    pop r13
+    pop r12
+    ret
+
+ga10x_peer_test:
+    mov edi,1
+    mov esi,3
+    call peer_direction
+    test eax,eax
+    jz .end
+    mov edi,3
+    mov esi,1
+    call peer_direction
+.end:
+    say peer_end
+    ret
+peer_issuer: db "QFN PEER issuing rank=",0
+peer_target: db " target=",0
+peer_block: db " BAR1_BLOCK=",0
+peer_alias_ok: db " owner BAR1 alias verified",13,10,0
+peer_skip: db " owner mapping unavailable",13,10,0
+peer_op: db "QFN PEER operation=",0
+peer_pass: db " PASS 1024 words and both guards",13,10,0
+peer_fail: db " FAILED transfer or owner readback",13,10,0
+peer_end: db "QFN PEER diagnostic complete",13,10,0
+align 16, db 0
+peer_sass: incbin "build/peer_copy.sass"
+peer_sass_end:
+peer_src: incbin "build/peer_src.bin"
+peer_dest: incbin "build/peer_dest.bin"
+peer_final: incbin "build/peer_final.bin"

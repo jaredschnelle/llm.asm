@@ -20,7 +20,8 @@ std::string group_file(int key) {
 }
 
 int main(int argc,char** argv) try {
-    require(argc==6,"Usage: verify MODEL_LAYER FUSED_MIXER GROUP_FILES CUBIN EMPTY_OUTPUT_DIR");
+    const bool november=argc==7 && std::string(argv[6])=="--november-dn32";
+    require(argc==6 || november,"Usage: verify MODEL_LAYER FUSED_MIXER GROUP_FILES CUBIN EMPTY_OUTPUT_DIR [--november-dn32]");
     const fs::path output=argv[5], files=argv[3];
     require(fs::create_directory(output),"Use a fresh output directory");
     SafeTensors st; st.open(argv[1]);
@@ -44,7 +45,9 @@ int main(int argc,char** argv) try {
         ck(cuModuleLoad(&mod,argv[4]));
         ck(cuModuleGetFunction(&route,mod,"_ZN5flash9k_route_fEPK5uint4PK13__nv_bfloat16S5_iPfPjS6_PiS6_S6_S8_PKiPKcNS_7ColdTabEiPNS_6MoeJobES6_S8_S7_"));
         ck(cuModuleGetFunction(&gu,mod,"_ZN5flash8k_moe_guILi1EEEvPKNS_6MoeJobEPKiPKfPK6__halfPS8_i"));
-        ck(cuModuleGetFunction(&dn,mod,"_ZN5flash8k_moe_dnILi1EEEvPKNS_6MoeJobEPKiPK6__halfPfi"));
+        const char* dn_name=november?"_ZN5flash11k_moe_dn_32ILi1EEEvPKNS_6MoeJobEPKiPK6__halfPfi":
+                                     "_ZN5flash8k_moe_dnILi1EEEvPKNS_6MoeJobEPKiPK6__halfPfi";
+        ck(cuModuleGetFunction(&dn,mod,dn_name));
         Device<bf16> source(raw.size()), scales(raw.size()/128), x(rows*H);
         Device<uint4> q(raw.size()/16); Device<__half> xh(rows*H);
         source.put(raw); x.put(mixed); xh.put(half_input);
@@ -112,7 +115,7 @@ int main(int argc,char** argv) try {
         void* ga[]={&jobs.p,&nj.p,&jw.p,&xh.p,&act.p,&m};
         void* da[]={&jobs.p,&nj.p,&act.p,&y.p,&m};
         ck(cuLaunchKernel(gu,2*GRP/16,n,1,128,1,1,0,nullptr,ga,nullptr));
-        ck(cuLaunchKernel(dn,H/16,1,1,256,1,1,0,nullptr,da,nullptr)); ck(cudaDeviceSynchronize());
+        ck(cuLaunchKernel(dn,H/16,1,1,november?32:256,1,1,0,nullptr,da,nullptr)); ck(cudaDeviceSynchronize());
         auto partial=y.get(y.count);
         require(std::all_of(partial.begin(),partial.end(),[](float v){return std::isfinite(v);}) &&
                 std::any_of(partial.begin(),partial.end(),[](float v){return v!=0.f;}),"Invalid expert partial");
