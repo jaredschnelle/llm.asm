@@ -29,6 +29,7 @@ bt_route:
     bt_prepare BT_WEIGHTS,BP_ROWS*40
     bt_prepare BT_SHARED,BP_ROWS*4
     hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,BP_ROWS,1,160,0x425401
+    bp_tail_grid 70,1,1
     rec_ptr 0x160,BP_X
     mov dword [rdi+0x168],2560
     mov dword [rdi+0x16c],2560
@@ -36,6 +37,7 @@ bt_route:
     rec_ptr 0x178,BT_QS
     qs_submit
     hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,4,5,256,0x425402
+    bp_tail_grid 1,5,1
     bd_max_shared
     rec_ptr 0x160,BT_W
     rec_ptr 0x168,BT_S
@@ -45,9 +47,10 @@ bt_route:
     rec_ptr 0x180,BT_QS
     rec_ptr 0x188,BT_LOGITS
     mov dword [rdi+0x190],528
-    mov dword [rdi+0x194],BP_ROWS
+    bp_select dword [rdi+0x194],BP_ROWS,70
     qs_submit
     hc_launch bp_top,bp_top_end,BP_TOP_REGS,((1024+BP_TOP_SHARED+127) & ~127),BP_ROWS,1,512,0x425403
+    bp_tail_grid 70,1,1
     bd_literal bt_top_literal,8
     rec_ptr 0x160,BT_LOGITS
     mov dword [rdi+0x168],1
@@ -55,28 +58,28 @@ bt_route:
     rec_ptr 0x178,BT_WEIGHTS
     rec_ptr 0x180,BT_SHARED
     ; Statistics are disabled for stock inference.
-    mov dword [rdi+0x190],BP_ROWS
+    bp_select dword [rdi+0x190],BP_ROWS,70
     qs_submit
     mov dword [hc_step_no],0x425404
 %macro bt_check 3
     mov rdi,%1
     imul esi,r15d,BT_PROMPT_SECTORS
     add esi,BT_FIRST_SECTOR+%2
-    mov edx,BP_ROWS*(%3)
+    bp_select edx,BP_ROWS*(%3),70*(%3)
     call bd_disk_compare
     test eax,eax
     jz .failed
-    hc_check %1+BP_ROWS*(%3),[bq_poison],16
+    bp_check_guard %1,BP_ROWS*(%3),70*(%3)
 %endmacro
     bt_check BT_LOGITS,BT_LOGITS_SECTOR,528*4
     bt_check BT_IDS,BT_IDS_SECTOR,40
     bt_check BT_WEIGHTS,BT_WEIGHTS_SECTOR,40
     bt_check BT_SHARED,BT_SHARED_SECTOR,4
-    hc_check BT_PACK+BP_ROWS*2560,[bq_poison],16
-    hc_check BT_QS+BP_ROWS*20*8,[bq_poison],16
+    bp_check_guard BT_PACK,BP_ROWS*2560,70*2560
+    bp_check_guard BT_QS,BP_ROWS*20*8,70*20*8
     bp_show_window bt_prompt,r15d
     show32 bp_rank,r13d
-    say bt_pass
+    bp_say_result bt_pass
 %ifdef QFN_BATCH_EXPERTS
     call bj_expert
     test eax,eax
@@ -91,7 +94,7 @@ bt_route:
     pop rbx
     ret
 bt_prompt: db "QFN BATCH ROUTER prompt=",0
-bt_pass: db " PASS 512 live top-10 expert selections and gates",13,10,0
+bp_result_text bt_pass," live top-10 expert selections and gates"
 align 16, db 0
 bt_top_literal: incbin "build/bp_top_cb2.bin"
 bp_text r8

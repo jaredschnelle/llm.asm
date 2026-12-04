@@ -47,7 +47,8 @@ bd_disk_compare:
     cmp r14d,ebp
     cmovb ebp,r14d
     mov eax,r13d
-    mov edx,ebp
+    lea edx,[rbp+511]
+    and edx,~511
     call vb_read
     test rax,rax
     jz .failed
@@ -74,17 +75,30 @@ bd_disk_compare:
     pop rbp
     ret
 
-%macro bd_check 3
+%macro bd_check 3-4
     mov rdi,%1
     lea esi,[r14+%2]
+%if %0 == 4
+    bp_select edx,%3,%4
+%else
     mov edx,%3
+%endif
     call bd_disk_compare
     test eax,eax
     jz .failed
+%if %0 == 4
+    bp_check_guard %1,%3,%4
+%else
     hc_check %1+%3,[bq_poison],16
+%endif
 %endmacro
-%macro bd_guard 2
+%macro bd_guard 2-3
+%if %0 == 3
+    bp_guard_addr %1,%2,%3
+    qs_upload rdi,[bq_poison],16
+%else
     qs_upload %1+%2,[bq_poison],16
+%endif
 %endmacro
 %macro bd_rank_heads 0
     imul eax,ebp,4
@@ -99,6 +113,7 @@ bd_disk_compare:
     mov ecx,280/8
     rep movsq
     pop rdi
+    bp_select dword [rdi+%1+272],512,70
 %endmacro
 %macro bd_max_shared 0
     ; GA102's 100 KiB shared-memory carveout.
@@ -159,7 +174,11 @@ bd_forward:
     imul r14d,eax,BD_RANK_SECTORS
     add r14d,BD_FIRST_SECTOR
 %ifdef QFN_BATCH_TWO_CHUNKS
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp dword [bp_position],0
+%else
     test r13d,1
+%endif
     jz .reset_scratch
     bd_copy BD_CARRY,BD_HIST,BD_LEN_HIST
     bd_copy BD_CARRY+BD_LEN_HIST,BD_STATE,BD_LEN_STATE
@@ -174,21 +193,25 @@ bd_forward:
     dec ebx
     jnz .zero
 %ifdef QFN_BATCH_TWO_CHUNKS
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp dword [bp_position],0
+%else
     test r13d,1
+%endif
     jz .have_state
     bd_copy BD_HIST,BD_CARRY,BD_LEN_HIST
     bd_copy BD_STATE,BD_CARRY+BD_LEN_HIST,BD_LEN_STATE
 .have_state:
 %endif
-    bd_guard BD_GATE,BD_LEN_GATE
-    bd_guard BD_CV,BD_LEN_CONV
+    bd_guard BD_GATE,BD_LEN_GATE,(BD_LEN_GATE/512)*70
+    bd_guard BD_CV,BD_LEN_CONV,(BD_LEN_CONV/512)*70
     bd_guard BD_HIST,BD_LEN_HIST
-    bd_guard BD_QK,BD_LEN_QK
-    bd_guard BD_GB,BD_LEN_GB
+    bd_guard BD_QK,BD_LEN_QK,(BD_LEN_QK/512)*70
+    bd_guard BD_GB,BD_LEN_GB,(BD_LEN_GB/512)*70
     bd_guard BD_STATE,BD_LEN_STATE
-    bd_guard BD_REC,BD_LEN_REC
-    bd_guard BD_AB,BD_LEN_AB
-    bd_guard BD_PART,BD_LEN_PART
+    bd_guard BD_REC,BD_LEN_REC,(BD_LEN_REC/512)*70
+    bd_guard BD_AB,BD_LEN_AB,(BD_LEN_AB/512)*70
+    bd_guard BD_PART,BD_LEN_PART,(BD_LEN_PART/512)*70
     imul esi,ebp,184680
     lea rax,[tr_slab+TR_DN_PARAMS]
     add rsi,rax
@@ -198,6 +221,7 @@ bd_forward:
     test eax,eax
     jz .failed
     hc_launch bp_gate,bp_gate_end,BP_GATE_REGS,BP_GATE_SHARED+1024,2,64,256,0x424401
+    bp_tail_grid 2,9,1
     rec_ptr 0x160,OD_ABW
     ; No per-row scale pointer for the stock W16 gate matrix.
     mov dword [rdi+0x170],2560
@@ -205,17 +229,19 @@ bd_forward:
     mov dword [rdi+0x180],2560
     rec_ptr 0x188,BD_PAD
     mov dword [rdi+0x190],32
-    mov dword [rdi+0x194],512
+    bp_select dword [rdi+0x194],512,70
     qs_submit
     hc_launch bp_compact,bp_compact_end,BP_COMPACT_REGS,1024,48,1,256,0x424402
+    bp_tail_grid 7,1,1
     rec_ptr 0x160,BD_PAD
     rec_ptr 0x168,BD_GATE
-    mov dword [rdi+0x170],512
+    bp_select dword [rdi+0x170],512,70
     mov dword [rdi+0x174],24
     mov dword [rdi+0x178],32
     qs_submit
-    bd_check BD_GATE,BD_SEC_GATE,BD_LEN_GATE
+    bd_check BD_GATE,BD_SEC_GATE,BD_LEN_GATE,(BD_LEN_GATE/512)*70
     hc_launch bp_conv,bp_conv_end,BP_CONV_REGS,1024,10,32,256,0x424403
+    bp_tail_grid 10,5,1
     rec_ptr 0x160,BG_OUTPUT
     mov dword [rdi+0x168],4096
     mov dword [rdi+0x16c],2560
@@ -224,9 +250,9 @@ bd_forward:
     rec_ptr 0x180,BD_PEND
     rec_ptr 0x188,OD_ACCEPT
     rec_ptr 0x190,BD_CV
-    mov dword [rdi+0x198],512
+    bp_select dword [rdi+0x198],512,70
     qs_submit
-    bd_check BD_CV,BD_SEC_CONV,BD_LEN_CONV
+    bd_check BD_CV,BD_SEC_CONV,BD_LEN_CONV,(BD_LEN_CONV/512)*70
     hc_launch bp_hist,bp_hist_end,BP_HIST_REGS,1024,10,1,256,0x424404
     rec_ptr 0x160,BG_OUTPUT
     mov dword [rdi+0x168],4096
@@ -234,7 +260,7 @@ bd_forward:
     rec_ptr 0x170,BD_HIST
     rec_ptr 0x178,BD_PEND
     rec_ptr 0x180,OD_ACCEPT
-    mov dword [rdi+0x188],512
+    bp_select dword [rdi+0x188],512,70
     qs_submit
     bd_check BD_HIST,BD_SEC_HIST,BD_LEN_HIST
     hc_launch bp_commit,bp_commit_end,BP_COMMIT_REGS,BP_COMMIT_SHARED+1024,12,16,128,0x424405
@@ -254,6 +280,7 @@ bd_forward:
     mov byte [rdi+0x1c4],1
     qs_submit
     hc_launch bp_qk,bp_qk_end,BP_QK_REGS,BP_QK_SHARED+1024,512,5,128,0x424406
+    bp_tail_grid 70,5,1
     rec_ptr 0x160,BD_CV
     mov dword [rdi+0x168],2560
     mov dword [rdi+0x16c],4
@@ -265,16 +292,17 @@ bd_forward:
     rec_ptr 0x198,BD_QK
     rec_ptr 0x1a0,BD_GB
     qs_submit
-    bd_check BD_QK,BD_SEC_QK,BD_LEN_QK
-    bd_check BD_GB,BD_SEC_GB,BD_LEN_GB
+    bd_check BD_QK,BD_SEC_QK,BD_LEN_QK,(BD_LEN_QK/512)*70
+    bd_check BD_GB,BD_SEC_GB,BD_LEN_GB,(BD_LEN_GB/512)*70
     hc_launch bp_prep,bp_prep_end,BP_PREP_REGS,1024+91136,12,8,256,0x424407
+    bp_tail_grid 12,2,1
     bd_chunk_resources bd_prep_c2,8
     rec_ptr 0x160,BD_CV
     mov dword [rdi+0x168],2560
     bd_shape_arg 0x16c
     rec_ptr 0x288,BD_QK
     rec_ptr 0x290,BD_GB
-    mov dword [rdi+0x298],512
+    bp_select dword [rdi+0x298],512,70
     rec_ptr 0x2a0,BD_SK
     rec_ptr 0x2a8,BD_GCS
     ; The by-value DnConvIn at 0x2b0 is zero for the separate convolution.
@@ -284,15 +312,16 @@ bd_forward:
     bd_shape_arg 0x160
     rec_ptr 0x278,BD_SK
     rec_ptr 0x280,BD_GCS
-    mov dword [rdi+0x288],8
-    mov dword [rdi+0x28c],512
+    bp_select dword [rdi+0x288],8,2
+    bp_select dword [rdi+0x28c],512,70
     rec_ptr 0x290,BD_STATE
     rec_ptr 0x2a0,BD_ZERO
     rec_ptr 0x2b0,BD_REC
     qs_submit
     bd_check BD_STATE,BD_SEC_STATE,BD_LEN_STATE
-    bd_check BD_REC,BD_SEC_REC,BD_LEN_REC
+    bd_check BD_REC,BD_SEC_REC,BD_LEN_REC,(BD_LEN_REC/512)*70
     hc_launch bp_norm,bp_norm_end,BP_NORM_REGS,BP_NORM_SHARED+1024,12,512,128,0x424409
+    bp_tail_grid 12,70,1
     rec_ptr 0x160,BD_REC
     rec_ptr 0x168,BG_OUTPUT+2560*4
     mov dword [rdi+0x170],4096
@@ -301,8 +330,9 @@ bd_forward:
     mov dword [rdi+0x190],1536
     rec_ptr 0x198,BD_AB
     qs_submit
-    bd_check BD_AB,BD_SEC_AB,BD_LEN_AB
+    bd_check BD_AB,BD_SEC_AB,BD_LEN_AB,(BD_LEN_AB/512)*70
     hc_launch bp_quant,bp_quant_end,BP_QUANT_REGS,1024,512,1,256,0x42440a
+    bp_tail_grid 70,1,1
     rec_ptr 0x160,BD_AB
     mov dword [rdi+0x168],1536
     mov dword [rdi+0x16c],1536
@@ -319,7 +349,15 @@ bd_forward:
     call red_upload
     test eax,eax
     jz .failed
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp byte [bp_short],0
+    je .long_out
+    bg_tail_launch 30,0x42440b
+    jmp .out_args
+.long_out:
+%endif
     hc_launch bp_outgemm,bp_outgemm_end,BP_OUTGEMM_REGS,((1024+BP_OUTGEMM_SHARED+36048+127) & ~127),160,1,256,0x42440b
+.out_args:
     bp_large_shared
     mov dword [rbx+23*4],3<<27
     ; The 128-register output kernel spills into a 32-byte per-thread frame.
@@ -332,17 +370,17 @@ bd_forward:
     mov dword [rdi+0x174],1536
     rec_ptr 0x178,BD_OUTPACK
     rec_ptr 0x180,BD_OUTREC
-    mov dword [rdi+0x188],512
+    bp_select dword [rdi+0x188],512,70
     rec_ptr 0x190,BD_PART
     mov dword [rdi+0x198],2560
     rec_ptr 0x1a0,BQ_COUNTER
     rec_ptr 0x1a8,BG_SCRATCH
-    mov dword [rdi+0x1b0],160
+    bp_select dword [rdi+0x1b0],160,30
     mov dword [rdi+0x1b4],1
     mov dword [rdi+0x1b8],8
     qs_submit
     mov dword [hc_step_no],0x42440c
-    bd_check BD_PART,BD_SEC_PART,BD_LEN_PART
+    bd_check BD_PART,BD_SEC_PART,BD_LEN_PART,(BD_LEN_PART/512)*70
     mov eax,1
     jmp .done
 .failed:

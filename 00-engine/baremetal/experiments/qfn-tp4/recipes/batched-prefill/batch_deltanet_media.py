@@ -12,6 +12,25 @@ FIELDS = (("gate", "ab-gates.f32", 512*24*4), ("conv", "convolution.f32", 512*25
           ("part", "partial.f32", 512*2560*4))
 
 
+def window_extent(media, entries, name, source, offset, length, capacity):
+    """Keep each window at the same sector stride. Padding is never an input."""
+    if not 0 < length <= capacity or capacity % 512 or offset % 512:
+        raise ValueError((name, offset, length, capacity))
+    if length == capacity:
+        (media/name).symlink_to(source.resolve(strict=True))
+        first = offset//512
+    else:
+        with source.open("rb") as src, (media/name).open("xb") as dst:
+            src.seek(offset)
+            data = src.read(length)
+            if len(data) != length:
+                raise ValueError(source)
+            dst.write(data)
+            dst.truncate(capacity)
+        first = 0
+    entries.append(f'RW {capacity//512} FLAT "{name}" {first}')
+
+
 def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries, rank=None, schedule="moe", row_offset=0):
     records = exit_trace["cases"][case]
     if [r["rank"] for r in records] != list(range(4)) or (rank is None and len({r["fields"][field] for r in records}) != 1):
@@ -21,12 +40,13 @@ def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, en
     selected = None
     consumed = 0
     digest = hashlib.sha256()
+    rows = 70 if row_offset == 1024 else 512
     for offset, _, n in segments:
         src = residual/case/f"r{index}-{offset}-{field}"
         if offset != consumed or src.stat().st_size != n*row_bytes:
             raise ValueError(src)
         consumed += n
-        if offset <= row_offset and row_offset+512 <= offset+n:
+        if offset <= row_offset and row_offset+rows <= offset+n:
             selected = (src, (row_offset-offset)*row_bytes)
         with src.open("rb") as stream:
             while block := stream.read(1 << 20):
@@ -35,9 +55,7 @@ def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, en
         raise ValueError(f"{field} digest mismatch")
     label = case if not row_offset else f"{case}-at{row_offset}"
     name = f"{label}-{field}.bin" if rank is None else f"{label}-r{index}-{field}.bin"
-    (media/name).symlink_to(selected[0].resolve(strict=True))
-    # 512 rows times row_bytes, in 512-byte disk sectors.
-    entries.append(f'RW {row_bytes} FLAT "{name}" {selected[1]//512}')
+    window_extent(media, entries, name, selected[0], selected[1], rows*row_bytes, 512*row_bytes)
     return row_bytes
 
 
@@ -117,25 +135,26 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
     offsets=[]
     chunks = {0:(capture,trace)}
     if later:
-        chunks[512] = later
+        chunks.update(later)
     windows = [(case,off) for case in ("rank-0","rank-1") for off in chunks]
     for case, off in windows:
         directory, report = chunks[off]
         for rank,record in enumerate(report["cases"][case]):
-            if record["rank"]!=rank or record["rows"]!=512:
+            rows = 70 if off == 1024 else 512
+            if record["rank"]!=rank or record["rows"]!=rows:
                 raise ValueError(record)
             start=sectors
             for short,field,size in FIELDS:
                 src=(directory/case/f"r{rank}-{field}").resolve(strict=True)
-                if src.stat().st_size!=size or size%512:
+                length = size if short in ("state","hist") else size//512*rows
+                if src.stat().st_size!=length or size%512:
                     raise ValueError(src)
                 with src.open("rb") as stream:
                     if hashlib.file_digest(stream,"sha256").hexdigest()!=record["fields"][field]:
                         raise ValueError(src)
                 label = case if off==0 else f"{case}-at{off}"
                 name=f"{label}-r{rank}-{short}.bin"
-                (media/name).symlink_to(src)
-                entries.append(f'RW {size//512} FLAT "{name}" 0')
+                window_extent(media, entries, name, src, 0, length, size)
                 if start==first:
                     offsets.extend([f"%define BD_SEC_{short.upper()} {sectors-start}",
                                     f"%define BD_LEN_{short.upper()} {size}"])

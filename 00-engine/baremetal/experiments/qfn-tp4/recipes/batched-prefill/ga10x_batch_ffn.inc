@@ -13,7 +13,7 @@ bf_mixer:
     imul esi,r15d,BF_PROMPT_SECTORS
     add esi,BF_FIRST_SECTOR+%2
     mov rdi,%1
-    mov edx,%3
+    bp_select edx,%3,((%3)/BP_ROWS)*70
     call bd_disk_compare
     test eax,eax
     jz .failed
@@ -23,7 +23,7 @@ bf_mixer:
     bf_compare BP_XH,BF_XH_SECTOR,BP_ROWS*5120
     bp_show_window bf_prompt,r15d
     show32 bp_rank,r13d
-    say bf_pass
+    bp_say_result bf_pass
 %ifdef QFN_BATCH_ROUTER
     call bt_route
     test eax,eax
@@ -38,7 +38,7 @@ bf_mixer:
     pop rbx
     ret
 bf_prompt: db "QFN BATCH FFN prompt=",0
-bf_pass: db " PASS 512 live feed-forward mixer rows",13,10,0
+bp_result_text bf_pass," live feed-forward mixer rows"
 %ifdef QFN_BATCH_ROUTER
 %include "drivers/nvidia_ga10x/ga10x_batch_router.inc"
 %endif

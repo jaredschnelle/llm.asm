@@ -37,13 +37,13 @@ br_collect:
     mov rsi,BJ_PART
 .have_source:
 %endif
-    mov edx,BD_LEN_PART
+    bp_select edx,BD_LEN_PART,70*2560*4
     call m2_dma_copy
     test eax,eax
     jz .failed
     ; The producer and its peers use the same rank-indexed destination VA.
     push rbp
-    mov ebp,BD_LEN_PART
+    bp_select ebp,BD_LEN_PART,70*2560*4
     call qs_share
     pop rbp
     test eax,eax
@@ -56,9 +56,9 @@ br_collect:
     mov edi,r13d
     call red_select
     qs_upload BR_SUM,[bp_zeros],BD_LEN_PART
-    qs_upload BR_SUM+BD_LEN_PART,[bq_poison],16
+    bd_guard BR_SUM,BD_LEN_PART,70*2560*4
     mov dword [hc_step_no],0x425202
-    mov edi,BP_ROWS
+    bp_select edi,BP_ROWS,70
     mov rsi,BR_WORK
     mov edx,BD_LEN_PART
     mov rcx,BR_SUM
@@ -66,6 +66,7 @@ br_collect:
     test eax,eax
     jz .failed
     hc_launch exit_write,exit_write_end,22,0,BP_ROWS,1,512,0x425203
+    bp_tail_grid 70,1,1
     rec_ptr 0x160,BP_R
     rec_ptr 0x168,BP_INJ
     rec_ptr 0x170,BR_SUM
@@ -81,23 +82,23 @@ br_collect:
     add esi,BR_FIRST_SECTOR
 .compare:
     mov rdi,BP_R
-    mov edx,BP_ROWS*HC_ROW
+    bp_select edx,BP_ROWS*HC_ROW,70*HC_ROW
     call bd_disk_compare
     test eax,eax
     jz .failed
-    hc_check BR_SUM+BD_LEN_PART,[bq_poison],16
+    bp_check_guard BR_SUM,BD_LEN_PART,70*2560*4
 %ifdef QFN_BATCH_EXPERTS
     test ebp,ebp
     jz .attention_pass
     bp_show_window bj_exit_prompt,r15d
     show32 bp_rank,r13d
-    say bj_exit_pass
+    bp_say_result bj_exit_pass
     jmp .next_rank
 .attention_pass:
 %endif
     bp_show_window br_prompt,r15d
     show32 bp_rank,r13d
-    say br_pass
+    bp_say_result br_pass
 %ifdef QFN_BATCH_FFN
     call bf_mixer
     test eax,eax
@@ -133,7 +134,7 @@ br_collect:
     ret
 
 br_prompt: db "QFN BATCH REDUCTION prompt=",0
-br_pass: db " PASS 512 live four-rank residual rows",13,10,0
+bp_result_text br_pass," live four-rank residual rows"
 br_failed: db "QFN BATCH REDUCTION FAILED rank=",0
 %ifdef QFN_BATCH_FFN
 %include "drivers/nvidia_ga10x/ga10x_batch_ffn.inc"

@@ -415,3 +415,16 @@ November launch JSON, prompt reference directory, model, CLI, initial mixer
 capture, later mixer directory and a fresh output directory. It checks
 four-rank agreement at all 48 layers across 512, 512 and 70 rows and
 requires all 512 generated token IDs for each prompt to match the archive.
+
+Use `--full-prompts DIRECTORY` in place of `--two-chunks DIRECTORY` to
+process the 70-row tail after both full windows. Add `mixer-1024/`,
+`chunk-1024/`, `quant-tail/` and `experts-tail.json` to DIRECTORY.
+The guest selects the stock 70-row GEMM schedule and retains the live
+convolution and recurrent state from row 1,023. The media keeps a fixed
+maximum stride between tensor slots. Transfers and comparisons use their
+actual lengths, including the padded INT8 scale records.
+
+On two physical guest boots all four ranks matched both full 1,094-row
+layer-zero outputs, including 11,202,560 FP32 words per prompt and rank.
+Use `check_batch_mixer.py --full-prompts SERIAL DESTINATION` to validate
+both boots and all 48 prompt/window/rank layer-exit markers.

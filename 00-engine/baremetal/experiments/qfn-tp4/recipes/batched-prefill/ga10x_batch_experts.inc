@@ -82,15 +82,14 @@ bj_expert:
     jz .failed
 .resident:
     bd_guard BJ_JOBS,3072*48
-    bd_guard BJ_TL,BJ_LIST_BYTES
-    bd_guard BJ_WL,BJ_LIST_BYTES
-    bd_guard BJ_ACT,BJ_ACT_BYTES
-    bd_guard BJ_ACC,2*BD_LEN_PART
-    bd_guard BJ_PART,BD_LEN_PART
+    bd_guard BJ_TL,BJ_LIST_BYTES,70*11*4
+    bd_guard BJ_WL,BJ_LIST_BYTES,70*11*4
+    bd_guard BJ_ACT,BJ_ACT_BYTES,70*11*5*128*2
+    bd_guard BJ_PART,BD_LEN_PART,70*2560*4
     qs_upload BJ_COUNT,[bq_poison],20
     hc_launch bp_jobs,bp_jobs_end,BP_JOBS_REGS,((BP_JOBS_SHARED+1024+127) & ~127),1,1,512,0x424a01
     bd_literal bj_jobs_literal,8
-    mov dword [rdi+0x160],BP_ROWS
+    bp_select dword [rdi+0x160],BP_ROWS,70
     rec_ptr 0x168,BJ_MAP
     rec_ptr 0x170,BJ_GROUPS
     ; hc_launch clears the optional cold table and inverse map.
@@ -116,6 +115,7 @@ bj_expert:
     cmp r14d,[rsi+rax*4]
     jne .failed
     hc_launch bp_xq,bp_xq_end,BP_XQ_REGS,BP_XQ_SHARED,BP_ROWS,1,160,0x424a02
+    bp_tail_grid 70,1,1
     rec_ptr 0x160,BP_XH
     rec_ptr 0x168,BP_XH
     rec_ptr 0x170,BP_XH+2560
@@ -157,6 +157,7 @@ bj_expert:
     qs_upload BJ_ACC+bj_off,[bp_zeros],1048576
 %assign bj_off bj_off+1048576
 %endrep
+    bd_guard BJ_ACC,2*BD_LEN_PART,2*70*2560*4
     hc_launch bp_edown,bp_edown_end,BP_EDOWN_REGS,BP_EDOWN_SHARED,20,1,128,0x424a04
     mov [rbx+13*4],r14d
     mov [rdi+0x10],r14d
@@ -173,20 +174,20 @@ bj_expert:
     imul esi,eax,BJ_PART_SECTORS
     add esi,BJ_FIRST_SECTOR
     mov rdi,BJ_PART
-    mov edx,BD_LEN_PART
+    bp_select edx,BD_LEN_PART,70*2560*4
     call bd_disk_compare
     test eax,eax
     jz .failed
     hc_check BJ_COUNT+4,[bq_poison],16
     hc_check BJ_JOBS+3072*48,[bq_poison],16
-    hc_check BJ_TL+BJ_LIST_BYTES,[bq_poison],16
-    hc_check BJ_WL+BJ_LIST_BYTES,[bq_poison],16
-    hc_check BJ_ACT+BJ_ACT_BYTES,[bq_poison],16
-    hc_check BJ_ACC+2*BD_LEN_PART,[bq_poison],16
-    hc_check BJ_PART+BD_LEN_PART,[bq_poison],16
+    bp_check_guard BJ_TL,BJ_LIST_BYTES,70*11*4
+    bp_check_guard BJ_WL,BJ_LIST_BYTES,70*11*4
+    bp_check_guard BJ_ACT,BJ_ACT_BYTES,70*11*5*128*2
+    bp_check_guard BJ_ACC,2*BD_LEN_PART,2*70*2560*4
+    bp_check_guard BJ_PART,BD_LEN_PART,70*2560*4
     bp_show_window bj_prompt,r15d
     show32 bp_rank,r13d
-    say bj_pass
+    bp_say_result bj_pass
     mov eax,1
     jmp .done
 .failed:
@@ -200,10 +201,10 @@ bj_expert:
     ret
 
 bj_prompt: db "QFN BATCH EXPERT prompt=",0
-bj_pass: db " PASS 512 live routed expert partials",13,10,0
+bp_result_text bj_pass," live routed expert partials"
 bj_failed: db "QFN BATCH EXPERT FAILED step=",0
 bj_exit_prompt: db "QFN BATCH EXIT prompt=",0
-bj_exit_pass: db " PASS 512 live layer 0 output rows",13,10,0
+bp_result_text bj_exit_pass," live layer 0 output rows"
 align 16, db 0
 bj_ndev: times 4 dd 0
 bj_counts: incbin "build/bj_counts.bin"

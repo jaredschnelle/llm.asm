@@ -51,8 +51,16 @@ def extract(cubin, output, names, header):
     (output/header).write_text("\n".join(lines)+"\n")
 
 
+def write_slot(out, data, capacity):
+    if len(data) > capacity:
+        raise ValueError("reference exceeds the window stride")
+    out.write(data)
+    out.write(bytes(capacity-len(data)))
+
+
 continuation = None
-if sys.argv[-2:-1] == ["--two-chunks"]:
+full_prompts = sys.argv[-2:-1] == ["--full-prompts"]
+if full_prompts or sys.argv[-2:-1] == ["--two-chunks"]:
     continuation = Path(sys.argv.pop()).resolve(strict=True)
     sys.argv.pop()
 experts = None
@@ -103,8 +111,15 @@ fields=("down.f32","squares.f32","hidden.f16","rinv.f32","inject.f32","x.bf16","
 mixer_sources = {0:capture}
 if continuation:
     mixer_sources[512] = continuation/"mixer-512"
+if full_prompts:
+    mixer_sources[1024] = continuation/"mixer-1024"
 windows = [(case,off) for case in ("rank-0","rank-1") for off in mixer_sources]
-later_gdn = None
+later_gdn = {}
+quant_sources = {0:quant_path} if quant else {}
+if continuation:
+    quant_sources[512] = continuation/"quant-512"
+if full_prompts:
+    quant_sources[1024] = continuation/"quant-tail"
 with (files/"bp_refs.bin").open("xb") as refs, (files/"bp_ids.bin").open("xb") as ids:
     for case,off in windows:
         mixer_dir = mixer_sources[off]
@@ -112,30 +127,31 @@ with (files/"bp_refs.bin").open("xb") as refs, (files/"bp_ids.bin").open("xb") a
         if reports.get("position",0) != off:
             raise ValueError("opening mixer belongs to another position")
         rep=reports["cases"][case]
-        if (rep["rows"],rep["fixed"],rep["up_y"],rep["output_tokens"])!=(512,True,1,512):
+        rows = 70 if off == 1024 else 512
+        if (rep["rows"],rep["fixed"],rep["up_y"],rep["output_tokens"])!=(rows,True,1,512):
             raise ValueError(f"unexpected capture: {case}")
         tokens=list(map(int,(prompts/(case+".ids")).read_text().split(",")))
         if len(tokens)!=1094 or not all(0<=t<248320 for t in tokens):
             raise ValueError(f"unexpected prompt: {case}")
-        ids.write(struct.pack("<512i",*tokens[off:off+512]))
-        for field in fields:
+        write_slot(ids,struct.pack(f"<{rows}i",*tokens[off:off+rows]),512*4)
+        for field,row_bytes in zip(fields,(4*336*4,16,640,16,16,5120,5120)):
             path=mixer_dir/case/("r0-"+field)
-            if digest(path)!=rep["fields"][field]:
+            if path.stat().st_size != rows*row_bytes or digest(path)!=rep["fields"][field]:
                 raise ValueError(path)
-            refs.write(path.read_bytes())
+            write_slot(refs,path.read_bytes(),512*row_bytes)
         if quant:
-            quant_dir = continuation/"quant-512" if off else quant_path
+            quant_dir = quant_sources[off]
             qreport = json.loads((quant_dir/"quant.json").read_text()) if off else quant_report
-            if qreport["cubin"] != quant_report["cubin"] or qreport["launch"] != launch:
+            if qreport["cubin"] != quant_report["cubin"] or qreport["launch"] != dict(launch,grid=[rows,1,1]):
                 raise ValueError("later chunk uses another quantizer")
             case_ref = qreport["cases"][case]
             if case_ref["input"] != rep["fields"]["x.bf16"]:
                 raise ValueError("quantizer input disagrees with mixer")
-            for field, size in (("packed",512*2560),("records",512*20*8*4)):
+            for field, size, capacity in (("packed",rows*2560,512*2560),("records",((rows+15)//16)*16*640,512*640)):
                 path = quant_dir/case/field
                 if path.stat().st_size != size or digest(path) != case_ref["fields"][field]:
                     raise ValueError(path)
-                refs.write(path.read_bytes())
+                write_slot(refs,path.read_bytes(),capacity)
 if projection:
     gdn = Path(sys.argv[7]).resolve(strict=True)
     trace = json.loads((gdn/"deltanet.json").read_text())
@@ -148,24 +164,26 @@ if projection:
     extract(gemm,files,{"matrix":matrix["symbol"],"reduce":reduce["symbol"]},"bg_kernels.inc")
     with (files/"bg_refs.bin").open("xb") as out:
         for case,off in windows:
-            dn_dir = continuation/"chunk-512" if off else gdn
+            dn_dir = continuation/f"chunk-{off}" if off else gdn
             report = json.loads((dn_dir/"deltanet.json").read_text()) if off else trace
             if off:
-                if (report["library_sha256"] != trace["library_sha256"] or report["launches"] != trace["launches"]
+                if (report["library_sha256"] != trace["library_sha256"] or (off == 512 and report["launches"] != trace["launches"])
+                        or report.get("position",512) != off
                         or report["mixer_sha256"] != digest(mixer_sources[off]/"opening.json")):
                     raise ValueError("incompatible continuation trace")
-                later_gdn = (dn_dir,report)
+                later_gdn[off] = (dn_dir,report)
             ranks = report["cases"][case]
-            qreport = json.loads((continuation/"quant-512/quant.json").read_text()) if off else quant_report
+            qreport = json.loads((quant_sources[off]/"quant.json").read_text()) if off else quant_report
+            rows = 70 if off == 1024 else 512
             if [r["rank"] for r in ranks] != list(range(4)):
                 raise ValueError("unexpected projection rank order")
             for rank in ranks:
                 path = dn_dir/case/f"r{rank['rank']}-projection.f32"
                 fields = rank["fields"]
                 if (fields["x.bf16"] != qreport["cases"][case]["input"]
-                        or path.stat().st_size != 512*4096*4 or digest(path) != fields["projection.f32"]):
+                        or path.stat().st_size != rows*4096*4 or digest(path) != fields["projection.f32"]):
                     raise ValueError(path)
-                out.write(path.read_bytes())
+                write_slot(out,path.read_bytes(),512*4096*4)
 if full:
     import batch_deltanet_media
     chunk, disk = (Path(x).resolve(strict=True) for x in sys.argv[8:10])
@@ -183,6 +201,19 @@ if full:
         (("gate",3),("compact",4),("conv",5),("hist",6),("commit",7),("qk",8),("norm",11))},"bd_flash.inc")
     extract(chunk,files,{"prep":ops[9]["symbol"],"scan":ops[10]["symbol"]},"bd_chunk.inc")
     extract(gemm,files,{"outgemm":ops[13]["symbol"]},"bd_out.inc")
+    if full_prompts:
+        tail = later_gdn[1024][1]["launches"]
+        grids = ((70,1),(48,1),(2,9),(7,1),(10,5),(10,1),(12,16),(70,5),(12,2),(12,4),(12,70),(70,1),(30,1))
+        if len(tail)!=len(grids) or tail[1]["symbol"]!=tail[-1]["symbol"] or "gemm_i8v_kernel" not in tail[1]["symbol"]:
+            raise ValueError("unexpected tail kernels")
+        for i,(op,(gx,gy)) in enumerate(zip(tail,grids)):
+            ref = ops[i if i<2 else i+1]
+            matrix_op = i in (1,12)
+            if (op["grid"] != [gx,gy,1] or op["block"] != ref["block"]
+                    or op["dynamic_shared"] != (19152 if matrix_op else ref["dynamic_shared"])
+                    or (not matrix_op and op["symbol"] != ref["symbol"])):
+                raise ValueError(op)
+        extract(gemm,files,{"tail_matrix":tail[1]["symbol"]},"bg_tail.inc")
     if router:
         extract(cubin,files,{"r8":"k_x_to_r8","router":"k_rows_qE","top":"k_topk_rows"},"bt_kernels.inc")
     if experts is not None:
@@ -194,7 +225,8 @@ if full:
                 raise ValueError("expert replay used different layer-zero weights")
         counts = []
         for case,off in windows:
-            data = json.loads((continuation/"experts-512.json").read_text()) if off else experts
+            report_name = "experts-tail.json" if off == 1024 else "experts-512.json"
+            data = json.loads((continuation/report_name).read_text()) if off else experts
             if (data.get("row_offset",0) != off or any(data[key] != experts[key] for key in ("capture_sha256","group_sha256","cubin_sha256"))):
                 raise ValueError("expert reference window mismatch")
             jobs = data["counts"][case]
@@ -269,7 +301,7 @@ if quant:
         from check_batch_mixer import temporal_markers
         start=runner.index("        markers = [",runner.index("    if qfn and hardware:"))
         end=runner.index("        for marker in markers:",start)
-        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers()) + "        ]\n"
+        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts)) + "        ]\n"
         runner=runner[:start]+formatted+runner[end:]
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
@@ -296,6 +328,8 @@ if experts is not None:
     defines += ("QFN_BATCH_EXPERTS",)
 if continuation:
     defines += ("QFN_BATCH_TWO_CHUNKS",)
+if full_prompts:
+    defines += ("QFN_BATCH_FULL_PROMPTS",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

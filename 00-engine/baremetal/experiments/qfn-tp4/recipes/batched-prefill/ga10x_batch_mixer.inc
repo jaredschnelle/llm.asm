@@ -1,12 +1,67 @@
 ; Stock deterministic prefill for a 512-row chunk, using the November SM86 kernels.
 %define BP_ROWS 512
-%ifdef QFN_BATCH_TWO_CHUNKS
+%ifdef QFN_BATCH_FULL_PROMPTS
+%define BP_WINDOWS 6
+%elifdef QFN_BATCH_TWO_CHUNKS
 %define BP_WINDOWS 4
 %else
 %define BP_WINDOWS 2
 %endif
+; The workspace and reference slots keep their maximum stride. Dispatch and
+; comparisons use the actual row count, including the 70-row final window.
+%macro bp_select 3
+    mov %1,%2
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp byte [bp_short],0
+    je %%done
+    mov %1,%3
+%%done:
+%endif
+%endmacro
+%macro bp_tail_grid 3
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp byte [bp_short],0
+    je %%done
+    mov dword [rbx+12*4],%1
+    mov dword [rbx+13*4],%2
+    mov dword [rbx+14*4],%3
+    mov dword [rdi+0xc],%1
+    mov dword [rdi+0x10],%2
+    mov dword [rdi+0x14],%3
+%%done:
+%endif
+%endmacro
+%macro bp_guard_addr 3
+    bp_select eax,%2,%3
+    mov rdi,%1
+    add rdi,rax
+%endmacro
+%macro bp_check_guard 3
+    bp_guard_addr %1,%2,%3
+    hc_check rdi,[bq_poison],16
+%endmacro
+%macro bp_result_text 2
+%1: db " PASS 512",%2,13,10,0
+%ifdef QFN_BATCH_FULL_PROMPTS
+%1 %+ _tail: db " PASS 70",%2,13,10,0
+%endif
+%endmacro
+%macro bp_say_result 1
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp byte [bp_short],0
+    je %%long
+    say %1 %+ _tail
+    jmp %%done
+%%long:
+%endif
+    say %1
+%%done:
+%endmacro
 %macro bp_show_window 2
-%ifdef QFN_BATCH_TWO_CHUNKS
+%ifdef QFN_BATCH_FULL_PROMPTS
+    show32 %1,[bp_prompt_no]
+    show32 bp_offset,[bp_position]
+%elifdef QFN_BATCH_TWO_CHUNKS
     mov eax,%2
     shr eax,1
     show32 %1,eax
@@ -66,7 +121,8 @@
     or dword [rbx+20*4],1<<2
     rec_ptr 0x160,%1
     rec_ptr 0x168,%2
-    mov qword [rdi+0x170],%3
+    bp_select eax,%3,(%3/BP_ROWS)*70
+    mov [rdi+0x170],rax
     qs_submit
 %endmacro
 
@@ -78,12 +134,13 @@ bp_dispatch:
     hc_launch bp_down,bp_down_end,BP_DOWN_REGS,BP_DOWN_SHARED,3,16,224,0x425001
     mov dword [rbx+14*4],BP_ROWS/32
     mov dword [rdi+0x14],BP_ROWS/32
+    bp_tail_grid 3,16,3
     bp_large_shared
     rec_ptr 0x160,HC_W+20480
     rec_ptr 0x168,HC_W+3461120
     rec_ptr 0x170,BP_R
     rec_ptr 0x178,BP_U
-    mov dword [rdi+0x180],BP_ROWS
+    bp_select dword [rdi+0x180],BP_ROWS,70
     rec_ptr 0x188,BP_SS
     rec_ptr 0x190,BP_FX
     rec_ptr 0x198,BP_FSS
@@ -91,6 +148,7 @@ bp_dispatch:
     bp_convert BP_FX,BP_U,BP_ROWS*4*336,256
     bp_convert BP_FSS,BP_SS,BP_ROWS*4,64
     hc_launch bp_mid,bp_mid_end,BP_MID_REGS,0,BP_ROWS,1,352,0x425003
+    bp_tail_grid 70,1,1
     rec_ptr 0x160,BP_U
     rec_ptr 0x168,BP_SS
     rec_ptr 0x170,BP_HH
@@ -107,11 +165,12 @@ bp_dispatch:
     rec_ptr 0x188,HC_W
     rec_ptr 0x190,BP_X
     rec_ptr 0x198,BP_XH
-    mov dword [rdi+0x1a0],BP_ROWS
+    bp_select dword [rdi+0x1a0],BP_ROWS,70
     qs_submit
 %ifdef QFN_BATCH_QUANT
     qs_upload BQ_PACK,[bq_poison],BQ_COUNTER+20-BQ_PACK
     hc_launch bp_quant,bp_quant_end,BP_QUANT_REGS,BP_QUANT_SHARED,BP_ROWS,1,256,0x425005
+    bp_tail_grid 70,1,1
     rec_ptr 0x160,BP_X
     mov dword [rdi+0x168],2560
     mov dword [rdi+0x16c],2560
@@ -145,6 +204,17 @@ bp_probe:
     jz .failed
 %endif
 .prompt:
+%ifdef QFN_BATCH_FULL_PROMPTS
+    mov eax,r13d
+    xor edx,edx
+    mov ecx,3
+    div ecx
+    mov [bp_prompt_no],eax
+    shl edx,9
+    mov [bp_position],edx
+    cmp edx,1024
+    sete [bp_short]
+%endif
     imul eax,r13d,BP_ROWS*4
     lea rbp,[bp_ids]
     add rbp,rax
@@ -171,15 +241,21 @@ bp_probe:
     test eax,eax
     jz .failed
     inc ebx
-    cmp ebx,BP_ROWS
+    bp_select eax,BP_ROWS,70
+    cmp ebx,eax
     jb .embed
     qs_upload HC_W,[hc_weights],hc_weights_end-hc_weights
     call bp_dispatch
     test eax,eax
     jz .failed
     mov r15,r14
-%macro bp_check 2
-    hc_check %1,[r15],%2
+%macro bp_check 2-3
+%if %0 == 3
+    bp_select edx,%2,%3
+%else
+    bp_select edx,%2,((%2)/BP_ROWS)*70
+%endif
+    hc_check %1,[r15],edx
     add r15,%2
 %endmacro
     bp_check BP_U,BP_ROWS*4*336*4
@@ -191,9 +267,9 @@ bp_probe:
     bp_check BP_XH,BP_ROWS*5120
 %ifdef QFN_BATCH_QUANT
     bp_check BQ_PACK,BQ_PACK_SIZE
-    bp_check BQ_RECORDS,BQ_RECORDS_SIZE
-    hc_check BQ_PACK+BQ_PACK_SIZE,[bq_poison],16
-    hc_check BQ_RECORDS+BQ_RECORDS_SIZE,[bq_poison],16
+    bp_check BQ_RECORDS,BQ_RECORDS_SIZE,80*640
+    bp_check_guard BQ_PACK,BQ_PACK_SIZE,70*2560
+    bp_check_guard BQ_RECORDS,BQ_RECORDS_SIZE,80*640
     hc_check BQ_COUNTER,[bq_counter_ref],20
 %endif
 %ifdef QFN_BATCH_PROJECTION
@@ -208,7 +284,7 @@ bp_probe:
 %endif
     bp_show_window bp_prompt,r13d
     show32 bp_rank,r12d
-    say bp_pass
+    bp_say_result bp_pass
     inc r12d
     cmp r12d,4
     jb .rank
@@ -241,7 +317,7 @@ bp_prompt: db "QFN BATCH prompt=",0
 bp_rank: db " rank=",0
 %ifdef QFN_BATCH_TWO_CHUNKS
 bp_offset: db " offset=",0
-bp_pass: db " PASS 512 live rows through the layer 0 DeltaNet",13,10,0
+bp_result_text bp_pass," live rows through the layer 0 DeltaNet"
 %elifdef QFN_BATCH_DELTANET
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and complete stock layer 0 DeltaNet",13,10,0
 %elifdef QFN_BATCH_PROJECTION
@@ -251,7 +327,13 @@ bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs and 
 %else
 bp_pass: db " PASS first 512 live prompt rows and seven stock mixer outputs",13,10,0
 %endif
-%ifdef QFN_BATCH_TWO_CHUNKS
+%ifdef QFN_BATCH_FULL_PROMPTS
+align 4, db 0
+bp_prompt_no: dd 0
+bp_position: dd 0
+bp_short: db 0
+bp_complete: db "QFN BATCH PASS all 1094 rows of both prompts on four ranks",13,10,0
+%elifdef QFN_BATCH_TWO_CHUNKS
 bp_complete: db "QFN BATCH PASS first 1024 rows of both prompts on four ranks",13,10,0
 %else
 bp_complete: db "QFN BATCH PASS both prompt openings on four ranks",13,10,0
@@ -280,6 +362,12 @@ bq_poison: times BQ_COUNTER+20-BQ_PACK db 0xa5
 
 %ifdef QFN_BATCH_PROJECTION
 %include "build/bg_kernels.inc"
+%ifdef QFN_BATCH_FULL_PROMPTS
+%include "build/bg_tail.inc"
+%macro bg_tail_launch 2
+    hc_launch bp_tail_matrix,bp_tail_matrix_end,BP_TAIL_MATRIX_REGS,((1024+BP_TAIL_MATRIX_SHARED+19152+127) & ~127),%1,1,256,%2
+%endmacro
+%endif
 ; After the mixer checks, reuse its input residual allocation for the output
 ; matrix and the ten split tiles. The quantized inputs remain live above it.
 %ifdef QFN_BATCH_RESIDUAL
@@ -321,7 +409,15 @@ bg_project:
     qs_upload BG_SCRATCH,[bq_poison],BG_TEMP+16
     ; Ampere reserves 1 KiB per block. Round the complete static and dynamic
     ; shared allocation up to the QMD's 128-byte granularity.
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp byte [bp_short],0
+    je .long_matrix
+    bg_tail_launch 48,0x425006
+    jmp .matrix_args
+.long_matrix:
+%endif
     hc_launch bp_matrix,bp_matrix_end,BP_MATRIX_REGS,((1024+BP_MATRIX_SHARED+36048+127) & ~127),82,1,256,0x425006
+.matrix_args:
     bp_large_shared
     ; The stock epilogue synchronizes its two half-CTAs on barriers 1 and 2,
     ; in addition to the full CTA's barrier 0.
@@ -332,16 +428,20 @@ bg_project:
     mov dword [rdi+0x174],QFN_K
     rec_ptr 0x178,BQ_PACK
     rec_ptr 0x180,BQ_RECORDS
-    mov dword [rdi+0x188],BP_ROWS
+    bp_select dword [rdi+0x188],BP_ROWS,70
     rec_ptr 0x190,BG_OUTPUT
     mov dword [rdi+0x198],QFN_N
     rec_ptr 0x1a0,BQ_COUNTER
     rec_ptr 0x1a8,BG_SCRATCH
-    mov dword [rdi+0x1b0],246
-    mov dword [rdi+0x1b4],4
+    bp_select dword [rdi+0x1b0],246,48
+    bp_select dword [rdi+0x1b4],4,1
     mov dword [rdi+0x1b8],8
     ; hc_launch clears the three optional writeback arguments and GLU flag.
     qs_submit
+%ifdef QFN_BATCH_FULL_PROMPTS
+    cmp byte [bp_short],0
+    jne .matrix_done
+%endif
     hc_launch bp_reduce,bp_reduce_end,BP_REDUCE_REGS,BP_REDUCE_SHARED,320,1,256,0x425007
     rec_ptr 0x160,BG_SCRATCH
     mov dword [rdi+0x168],4
@@ -357,8 +457,10 @@ bg_project:
     mov byte [rdi+0x195],1
     mov dword [rdi+0x198],8
     qs_submit
-    hc_check BG_OUTPUT,[r15],BG_BYTES
-    hc_check BG_OUTPUT+BG_BYTES,[bq_poison],16
+.matrix_done:
+    bp_select edx,BG_BYTES,70*QFN_N*4
+    hc_check BG_OUTPUT,[r15],edx
+    bp_check_guard BG_OUTPUT,BG_BYTES,70*QFN_N*4
     hc_check BG_SCRATCH+BG_TEMP,[bq_poison],16
     hc_check BQ_COUNTER+4,[bq_poison],16
     mov eax,1
@@ -371,6 +473,9 @@ bg_project:
     pop rbx
     ret
 bp_text matrix
+%ifdef QFN_BATCH_FULL_PROMPTS
+bp_text tail_matrix
+%endif
 bp_text reduce
 align 16, db 0
 bg_refs: incbin "build/bg_refs.bin"
