@@ -1,0 +1,13 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HWARM stage=send cards=1 boot=81b0e0dd-25a4-416f-9fa1-09dd0edfe44b
+nvidia.ko: OK
+[    0.857637] 
+WARM stock R610 srcversion=CF35BFAB788A843184011E5
+0000:00:06.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26100000 bytes=8192 inside_static_window=yes
+WARM sender GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6100000-26100000-20000000-5e9a00000-8192 sha256=9084f3e8a22d32183f0feb52ca2f0ae59a34e20613a329bfda0c3f1149bedf7c
+WARM guest kexec loaded
+WARM stage=receive cards=1 boot=20531f1f-fe96-4543-a682-764d2fcb66fe
+WARM receiver PCI 0000:00:06.0 command=0403 memory=1 bus_master=0
+WARM receiver GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6100000-26100000-20000000-5e9a00000-8192 sha256=9084f3e8a22d32183f0feb52ca2f0ae59a34e20613a329bfda0c3f1149bedf7c result=MATCH
+WARM receiver complete
+[    0.562543] reboot: Power down

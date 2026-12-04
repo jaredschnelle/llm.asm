@@ -234,13 +234,21 @@ static int report_pair(int ctl, const nv_ioctl_card_info_t *cards, size_t count,
     return 0;
 }
 
+#ifdef QFN_WARM_HANDOFF
+#include "warm-handoff/warm_owner.h"
+#endif
+
 int main(int argc, char **argv)
 {
     int backing = argc == 3 && strcmp(argv[2], "--backing-control") == 0;
     int views = argc == 3 && strcmp(argv[2], "--cpu-views") == 0;
     int placement = argc == 3 && strcmp(argv[2], "--view-placement") == 0;
     int pair = argc == 4 && strcmp(argv[1], "--peer-report") == 0;
-    if (argc != 2 && !backing && !views && !placement && !pair) {
+    int warm = 0;
+#ifdef QFN_WARM_HANDOFF
+    warm = argc == 3 && (!strcmp(argv[2], "--warm-write") || !strcmp(argv[2], "--warm-read"));
+#endif
+    if (argc != 2 && !backing && !views && !placement && !pair && !warm) {
         fprintf(stderr, "usage: %s 0000:bb:dd.f [--backing-control|--cpu-views|--view-placement]\n", argv[0]);
         fprintf(stderr, "       %s --peer-report first-bdf second-bdf\n", argv[0]);
         return 2;
@@ -275,6 +283,12 @@ int main(int argc, char **argv)
         printf("%s enabled=%u write_combined=%u start=%#" PRIx64 " size=%#" PRIx64 "\n",
                bdf, info.bStaticBar1Enabled, info.bStaticBar1WriteCombined,
                (uint64_t)info.staticBar1StartOffset, (uint64_t)info.staticBar1Size);
+#ifdef QFN_WARM_HANDOFF
+        if (warm) {
+            const struct view_control local = {.node=node, .subdevice=subdevice, .card=&cards[i], .window=&info};
+            warm_owner(ctl, client, device, &local, !strcmp(argv[2], "--warm-write"));
+        }
+#endif
         if (backing) {
             check_backing(ctl, client, device, 8192, NULL);
             check_backing(ctl, client, device, 65536, NULL);

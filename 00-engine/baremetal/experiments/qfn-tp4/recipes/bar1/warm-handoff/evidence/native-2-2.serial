@@ -1,0 +1,16 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HWARM stage=send cards=2 boot=5f8872f7-4dac-4912-8796-e9a9322fea31
+nvidia.ko: OK
+[    0.843809] 
+WARM stock R610 srcversion=CF35BFAB788A843184011E5
+0000:00:06.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26100000 bytes=8192 inside_static_window=yes
+WARM sender GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6100000-26100000-20000000-5e9a00000-8192 sha256=210d50526e7e9602fbcc75956b808f6af6f1cd5bcb52584006ab65c9e5c03f99
+0000:00:08.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26100000 bytes=8192 inside_static_window=yes
+WARM sender GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c bytes=8192 range=6100000-26100000-20000000-5e9a00000-8192 sha256=528e56ae4fc94a324a80559b70edbbef251a992bc695ec81a2164baa42d0f30c
+WARM standalone kexec loaded
+
+WARM native entry
+WARM native slot=06 sha256=210d50526e7e9602fbcc75956b808f6af6f1cd5bcb52584006ab65c9e5c03f99 bus_master=0
+WARM native slot=08 sha256=528e56ae4fc94a324a80559b70edbbef251a992bc695ec81a2164baa42d0f30c bus_master=0
+WARM native complete

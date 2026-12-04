@@ -1,0 +1,45 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HWARM stage=send cards=1 boot=d4887bc7-7460-45f9-80fd-58d7fa090f45
+nvidia.ko: OK
+[    0.884140] 
+WARM stock R610 srcversion=CF35BFAB788A843184011E5
+0000:00:06.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26100000 bytes=8192 inside_static_window=yes
+WARM sender GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6100000-26100000-20000000-5e9a00000-8192 sha256=a31cf1bf2da7acc1897cc40e93e468ac4add7e50f128b8fdec1b34a7d4191aa5
+WARM guest kexec loaded
+WARM stage=receive cards=1 boot=1957b9c0-5d87-4e2d-9b78-6bbc7694c8d6
+WARM receiver PCI 0000:00:06.0 command=0403 memory=1 bus_master=0
+WARM receiver GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6100000-26100000-20000000-5e9a00000-8192 sha256=a31cf1bf2da7acc1897cc40e93e468ac4add7e50f128b8fdec1b34a7d4191aa5 result=MATCH
+nvidia.ko: OK
+[    1.171059] 
+open GPU: Input/output error
+[    6.041830] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041833] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041837] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041840] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041844] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041847] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041850] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041854] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041858] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041861] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041864] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041868] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041871] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041874] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041878] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041881] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041885] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041888] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041892] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041895] NVRM: GPU0 gpuHandleSanityCheckRegReadError_GM107: Possible bad register read: addr: 0x110100,  regvalue: 0xbadf5720,  error code: Unknown SYS_PRI_ERROR_CODE
+[    6.041912] NVRM: GPU0 kflcnWaitForHalt_TU102: Timeout waiting for Falcon to halt
+[    6.041927] NVRM: GPU0 gpuWaitForGfwBootComplete_TU102: GSP failed to halt with GFW_BOOT: (progress 0xff)
+[    6.041929] NVRM: GPU0 kgspWaitForGfwBootOk_TU102: failed to wait for GFW boot complete: 0x65 VBIOS version 94.02.4B.00.0B
+[    6.041931] NVRM: GPU0 kgspWaitForGfwBootOk_TU102: (the GPU may be in a bad state and may need to be reset)
+[    6.041934] NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: Call timed out [NV_ERR_TIMEOUT] (0x00000065) returned from kgspWaitForGfwBootOk_HAL(pGpu, pKernelGsp) @ kernel_gsp.c:5032
+[    6.041958] NVRM: GPU0 RmInitAdapter: Cannot initialize GSP firmware RM
+[    6.042258] NVRM: GPU 0000:00:06.0: RmInitAdapter failed! (0x62:0x65:2119)
+[    6.047616] NVRM: GPU 0000:00:06.0: rm_init_adapter failed, device minor number 0
+WARM stock reopen unavailable
+WARM receiver complete
+[    6.133138] reboot: Power down

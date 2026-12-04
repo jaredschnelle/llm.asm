@@ -1,0 +1,9 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HWARM stage=send cards=2 boot=cd045ce4-4918-43dc-8ad5-3a06f71ceb43
+nvidia.ko: OK
+[    1.708164] 
+WARM stock R610 srcversion=CF35BFAB788A843184011E5
+0000:00:06.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26100000 bytes=8192 inside_static_window=yes
+WARM sender GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6100000-26100000-20000000-5e9a00000-8192 sha256=dec8a4a52537cfbc49e97e52d2e888f592be3da6c0c3d3d25f654a506efced6b
+WARM FAIL GPU identity 08 
+[    6.389560] reboot: Power down
