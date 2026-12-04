@@ -1,4 +1,4 @@
-"""Check QFN layer 0 through its exit residual on four GPUs or boot the no-device control."""
+"""Check QFN through the opening layer 1 PLE injection on four GPUs or boot the no-device control."""
 import argparse
 import math
 from pathlib import Path
@@ -63,8 +63,8 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
     guest.expect_exact(b"QFN HC resident vocabulary ready")
     guest.expect_exact(b"ExitBootServices OK")
     failures = [b"PAIR FAILED", b"M2 ERR", b"M2 SASS MISMATCH", b"m0> "]
-    if ple:
-        if guest.expect_exact([b"QFN PLE PASS 512 positions, 8192 rows, 128 shards, 1310720/1310720 BF16 words",
+    if ple or dn_conv:
+        if guest.expect_exact([b"QFN LIVE PLE PASS 4 tokens, 64 lookups, 10240 BF16 words",
                                b"QFN PLE FAILED", b"QFN PLE requires", *failures]) != 0:
             raise RuntimeError("Host-RAM PLE output failed before the device test")
     if hardware:
@@ -137,11 +137,10 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
             mark = f"QFN LAYER 0 rank={rank:016X} PASS expert sum, exit residual, cleared accumulator".encode()
             if guest.expect_exact([mark,b"QFN LAYER 0 FAILED",*failures]) != 0:
                 raise RuntimeError(f"Layer exit failed on rank {rank}")
-    if ple and hardware:
         for rank in range(4):
-            marker = f"QFN PLE GPU rank={rank:016X} PASS 1310720/1310720 BF16 words".encode()
-            if guest.expect_exact([marker, b"QFN PLE GPU FAILED", *failures]) != 0:
-                raise RuntimeError(f"PLE GPU input mismatch on rank {rank}")
+            mark = f"QFN L1 PLE rank={rank:016X} PASS live projections, gate, residual, pending and committed history".encode()
+            if guest.expect_exact([mark,b"QFN L1 PLE FAILED",*failures]) != 0:
+                raise RuntimeError(f"PLE integration failed on rank {rank}")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps
@@ -164,7 +163,7 @@ def main():
     parser.add_argument("--reduction", action="store_true",
                         help="require all eight width/rank comparisons on each physical boot")
     args = parser.parse_args()
-    if args.dn_conv and (not args.qfn or args.ple_table):
+    if args.dn_conv and not args.qfn:
         parser.error("--dn-conv requires --four --qfn and its dedicated diagnostic image")
     if args.ple_table and (not args.qfn or args.ple_table.stat().st_size != 64 << 30):
         parser.error("--ple-table needs a 64 GiB table and --four --qfn")
@@ -227,7 +226,7 @@ def main():
                 guest.proc.kill()
                 guest.proc.wait(timeout=10)
     if args.ple_table:
-        print("PASS full host-RAM PLE on both boots: all 128 shards and 512 token positions")
+        print("PASS full host-RAM table, four live prompt tokens on both boots")
     if args.gpus:
         if args.four:
             print("PASS two boots: four GPUs, 12 directed shared-RAM edges, four-rank Chevron reduction and timing")

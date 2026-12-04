@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "8cb00077d942625f0538ce5f53b0f1926c848e1afaf21ebe0e06caefe5858ae7",
+  "efi_sha256": "d563e28a3d58667f9b9ea6126a05b01781d74c024f491d403d19a3a9d3de35dc",
   "inputs": {
     "ck_constants.inc": {
       "bytes": 63,
@@ -128,6 +128,54 @@
     "pair_vectors.bin": {
       "bytes": 614400,
       "sha256": "7b48cab6e9d99e6349ad11bc372e28a78913774bfeccccab3169e81e5234b3c3"
+    },
+    "ple_conv.sass": {
+      "bytes": 8192,
+      "sha256": "241beb936945e29311147af83ad67d0b9b975fbb2790e655a1ea494e06f9bb27"
+    },
+    "ple_expected.bin": {
+      "bytes": 20480,
+      "sha256": "58a7208e7bdd22dd456b0b85bb13c0e2564d1f56c0478d049a4a3c0b216cb84b"
+    },
+    "ple_gate.f32": {
+      "bytes": 163840,
+      "sha256": "757a1b5c2051e494d8a5b33bfed62a1b6483b174d1f3a4a5ee7e119518eeb040"
+    },
+    "ple_gate.sass": {
+      "bytes": 12160,
+      "sha256": "e2fc1f14e63fb6400343d61b4944bf0833b49713a2169ae287b73dcb9d761e4b"
+    },
+    "ple_key.f32": {
+      "bytes": 163840,
+      "sha256": "cf22ea7ebff17e4dcbcea96307ad8315d7735f19963430bed1ce0737780b00e3"
+    },
+    "ple_meta.inc": {
+      "bytes": 1933,
+      "sha256": "64db6c0bde94067ab5afd50fe2325b6b37c71dc169404b5ef20b2a043353bede"
+    },
+    "ple_pack.sass": {
+      "bytes": 2432,
+      "sha256": "0c2184f2935939ef031d55b94b014490df94981f52742cfb4a28c9842895566a"
+    },
+    "ple_pending.f32": {
+      "bytes": 163840,
+      "sha256": "22549ceb9afef625da7c19b1a877dec6d3c6632b0d7ff6703ea59fd1395bcf22"
+    },
+    "ple_res.f32": {
+      "bytes": 163840,
+      "sha256": "4731d972d8d51ab9373491a676d3a50ece986a5efcee98dce567563badb69180"
+    },
+    "ple_val.f32": {
+      "bytes": 40960,
+      "sha256": "ffd0b40ad5087254fa7ec53e0814581ca38ef15cd06dffd9ea7d18d0f5ce9ed3"
+    },
+    "ple_weights.bin": {
+      "bytes": 17039360,
+      "sha256": "bad1cb8560845d4c9860a7af0b6ea1361a08d8e3a60074666683dd03adda0753"
+    },
+    "ple_xh.bin": {
+      "bytes": 20480,
+      "sha256": "561081e5240c8fa0e7ad8e0a8883d2af8af42f097d2e9edf8b1cdb6bf47ee901"
     },
     "qfn_w4.sass": {
       "bytes": 9984,

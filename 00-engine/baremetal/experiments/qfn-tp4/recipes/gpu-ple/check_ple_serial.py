@@ -1,0 +1,34 @@
+"""Select and validate both complete physical boots of the final layer-1 PLE image."""
+import argparse
+from pathlib import Path
+
+
+def verify(data):
+    header = b"M0 EFI x64 / boot-device filesystem"
+    boots = data.split(header)[1:]
+    if len(boots) < 2:
+        raise ValueError("two guest boots required")
+    boots = boots[-2:]
+    for boot in boots:
+        if b"QFN LIVE PLE PASS 4 tokens, 64 lookups, 10240 BF16 words" not in boot:
+            raise ValueError("missing CPU checkpoint gather")
+        for rank in range(4):
+            marker = (f"QFN L1 PLE rank={rank:016X} PASS live projections, gate, residual, "
+                      "pending and committed history").encode()
+            if boot.count(marker) != 1:
+                raise ValueError(f"missing unique rank {rank} comparison")
+        if b"PAIR FAILED" in boot or b"QFN L1 PLE FAILED" in boot:
+            raise ValueError("guest failure in the final two boots")
+    if b"m0> reboot" not in boots[0] or b"ACPI S5 shutdown" not in boots[1]:
+        raise ValueError("missing clean guest reboot or shutdown")
+    return header+header.join(boots)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("serial",type=Path)
+    parser.add_argument("destination",type=Path)
+    args = parser.parse_args()
+    result = verify(args.serial.read_bytes())
+    with args.destination.open("xb") as output:
+        output.write(result)

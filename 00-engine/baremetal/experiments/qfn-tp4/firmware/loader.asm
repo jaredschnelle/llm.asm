@@ -104,6 +104,7 @@ entry:
     call ck_open
     call qfn_load_embeddings
     call qfn_load_expert_groups
+    call ple_prepare_rows
     say hc_loaded
     lea rdi,[gop_guid]
     xor esi,esi

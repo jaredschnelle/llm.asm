@@ -434,3 +434,11 @@ hc_host_residual: resd 4*4*CK_EMB_WIDTH
 
 reserve_align 16
 xp_chunks: resq (2565+15)/16
+
+reserve_align 16
+ple_visited: resq 2
+ple_output: resb 4*2560*2
+
+reserve_align 16
+ple_cache_ids: resd 4*16
+ple_cache_rows: resb 4*16*162

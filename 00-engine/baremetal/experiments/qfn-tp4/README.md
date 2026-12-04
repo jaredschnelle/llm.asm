@@ -3,6 +3,8 @@
 This development image runs four opening prompt tokens through the first
 DeltaNet attention sublayer, feed-forward input mixer, router, routed and shared
 experts, and final residual update on four physical RTX 3090s under QEMU/OVMF.
+Layer 1 uses those live residuals and quantized rows from the stock checkpoint
+to compute its learned n-gram injection.
 It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
 The end-to-end model loop, generated tokens, speculative decoding, and throughput
@@ -30,7 +32,10 @@ script sizes the FAT image for the actual EFI and GSP files and uses mtools and 
 Use `check_guest.py` with the same read-only checkpoint VMDK and its extent files,
 the OVMF directory, and a fresh serial-log path. The hardware path expects the
 four chosen GPUs already bound to VFIO. The host supplies its own driver handoff
-and restoration. The test boots the guest twice and requests ACPI shutdown.
+and restoration. Firmware computes the 64 row addresses for the opening tokens,
+reads the quantized rows from the checkpoint disk, and retains them in guest RAM.
+After ExitBootServices it rechecks each row ID and converts its 160 values to BF16.
+The test boots the guest twice and requests ACPI shutdown.
 
 ```sh
 python3 check_guest.py --tcg --four --qfn --dn-conv --iso guest.iso \
@@ -66,3 +71,11 @@ guest RAM. Each card runs the BF16 wire reduction and stock 512-thread
 `k_hc_write` kernel. The verifier checks 10,240 summed FP32 values, 40,960
 residual values and 10,240 cleared accumulator words on each GPU. The Linux
 reference also checks the stock residual flush against an independent FP32 FMA.
+
+On two consecutive guest boots, all four GPUs matched Chevron through the
+layer 1 n-gram key and value projections, gate, and convolution. Each GPU
+matched all 40,960 output residual values and 40,960 pending history values.
+The nine committed history rows remained zero as required for this deferred
+four-token update. A separate stock Chevron run captured all 48 layer outputs
+for the same four tokens. Its first layer matched all 40,960 words of the
+layer 0 reference used in the guest. Later layer outputs are Linux references.

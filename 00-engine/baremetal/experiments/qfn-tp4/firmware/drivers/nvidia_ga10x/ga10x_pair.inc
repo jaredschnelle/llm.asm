@@ -43,6 +43,7 @@ ga10x_pair_check_record:
     ret
 
 ga10x_pair_test:
+    call qfn_ple_test
 %ifdef QFN_PLE
     call qfn_ple_test
     test eax,eax
@@ -213,6 +214,9 @@ ga10x_pair_test:
     test eax,eax
     jz .fail
     call ga10x_layer_exit
+    test eax,eax
+    jz .fail
+    call ga10x_live_ple
     test eax,eax
     jz .fail
 %endif
@@ -445,3 +449,7 @@ pair_fail: db "PAIR FAILED",13,10,0
 %include "drivers/nvidia_ga10x/ga10x_expert_compute.inc"
 
 %include "drivers/nvidia_ga10x/ga10x_layer_exit.inc"
+
+%include "qfn_opening_ple.inc"
+
+%include "drivers/nvidia_ga10x/ga10x_live_ple.inc"
