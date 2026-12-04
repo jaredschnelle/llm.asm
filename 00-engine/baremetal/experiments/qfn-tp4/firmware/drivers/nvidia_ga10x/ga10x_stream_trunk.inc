@@ -157,7 +157,7 @@ opening_dn_layers:
     cmp ebx,48
     jb .layer
     say tr_pass
-    mov eax,1
+    call hd_head
     jmp .done
 .failed:
     show32 tr_fail,ebx
@@ -188,3 +188,5 @@ tr_crc_table:
 tr_pass: db "QFN TRUNK PASS 48 layers, four live opening rows, four ranks",13,10,0
 tr_fail: db "QFN TRUNK FAILED layer=",0
 tr_disk_pass: db "QFN TRUNK DISK PASS first and last packets after ExitBootServices",13,10,0
+
+%include "drivers/nvidia_ga10x/ga10x_output_head.inc"

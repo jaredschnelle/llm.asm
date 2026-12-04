@@ -17,7 +17,7 @@ vb_read:
     jz .failed
     cmp edx,VB_GROUP_BYTES
     ja .failed
-    mov ecx,TR_CAPACITY
+    mov ecx,HD_CAPACITY
     mov ebx,edx
     shr ebx,9
     sub ecx,ebx
@@ -177,7 +177,7 @@ vb_init:
     mov byte [r14+20],11
     test byte [r14+20],8
     jz .fail
-    cmp dword [rdx],TR_CAPACITY
+    cmp dword [rdx],HD_CAPACITY
     jne .fail
     cmp dword [rdx+4],0
     jne .fail
@@ -266,6 +266,15 @@ vb_init:
     test eax,eax
     jz .fail
     say tr_disk_pass
+    xor edi,edi
+    call hd_load
+    test eax,eax
+    jz .fail
+    mov edi,159
+    call hd_load
+    test eax,eax
+    jz .fail
+    say hd_disk_pass
     mov eax,1
     jmp .done
 .fail:

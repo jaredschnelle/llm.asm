@@ -44,6 +44,13 @@
 %endmacro
 
 hc_decode_mixer:
+    push r13
+    mov r13,HC_INJ
+    jmp hc_decode_body
+hc_decode_final:
+    push r13
+    xor r13d,r13d                    ; no injection output from final mixer
+hc_decode_body:
     push rbx
     push r12
     hc_launch hc_down,hc_down_end,44,1024,21,10,128,0x484301
@@ -60,7 +67,7 @@ hc_decode_mixer:
     rec_ptr 0x168,HC_R
     rec_ptr 0x170,HC_HH
     rec_ptr 0x178,HC_RINV
-    rec_ptr 0x180,HC_INJ
+    mov [rdi+0x180],r13
     rec_ptr 0x190,HC_INJ
     ; Chevron disables steering by setting SteerArg.li to -1 after five null pointers.
     mov dword [rdi+0x1c0],-1
@@ -83,6 +90,7 @@ hc_decode_mixer:
 .done:
     pop r12
     pop rbx
+    pop r13
     ret
 
 hc_decode_window:

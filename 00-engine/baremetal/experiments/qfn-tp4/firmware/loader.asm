@@ -1,3 +1,4 @@
+%include "build/head_capacity.inc"
 %include "build/tr_constants.inc"
 %include "efi_header.inc"
 %define EFI_ERROR 0x8000000000000000

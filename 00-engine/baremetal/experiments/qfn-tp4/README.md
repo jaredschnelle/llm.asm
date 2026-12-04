@@ -181,4 +181,29 @@ Run the four-token stock fixture with `QFN_OPENING_HEAD_TRACE=1` and
 output in `RUN/run.log`. It verifies that the four rank maps cover every
 vocabulary ID exactly once, checks 993,280 logits for finiteness, and
 independently reconstructs each local and global winner. The Linux CLI
-emitted token 248046. The physical UEFI verification ends at layer 47.
+emitted token 248046.
+
+### First stock UEFI output token
+
+For opening IDs 248045, 846, 198 and 74194 the four-GPU guest emitted
+248046 on two consecutive physical boots. On every rank the final mixer
+consumed the live layer 47 residual and matched the stock BF16 activation.
+The guest streamed 40 W8 weight tiles per vocabulary shard, computed all
+993,280 logits across four input rows and matched their FP32 bit patterns.
+The stock local argmax ran on each GPU. Each received the four ranks'
+winners through guest RAM and ran the stock final argmax. The four ranks
+reported the same next ID read back from their own device output buffers.
+
+The vocabulary projection uses one warp per block for the full 62,080-row
+shard. Retaining that launch width for each streamed tile preserves the
+stock accumulation order. A five-warp control differed in the first logit
+by one FP32 unit in the last place.
+
+`recipes/output-head/head_media.py` appends the rank-major weights to
+the trunk disk and separates the token maps from the Linux comparison
+tensors. Its arguments are the trunk media directory, stock trace run,
+packed mixers, stock ops cubin and new media directory, in that order.
+The verified serial checker takes the hardware log, a new output file,
+the trunk checker and `--token 248046`. This opening test emits one
+continuation token. Long-history parity, continued generation and the
+comparable throughput benchmark are separate checkpoints.

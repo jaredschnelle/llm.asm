@@ -66,6 +66,8 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
         raise RuntimeError("Native expert disk validation failed")
     if dn_conv and guest.expect_exact([b"QFN TRUNK DISK PASS first and last packets after ExitBootServices",b"QFN EXPERT DISK FAILED",b"m0> "]) != 0:
         raise RuntimeError("Layer packet checksum failed")
+    if dn_conv and guest.expect_exact([b"QFN HEAD DISK PASS first and last weight tiles", b"QFN EXPERT DISK FAILED", b"m0> "]) != 0:
+        raise RuntimeError("Vocabulary disk validation failed")
     failures = [b"PAIR FAILED", b"M2 ERR", b"M2 SASS MISMATCH", b"m0> "]
     if ple or dn_conv:
         if guest.expect_exact([b"QFN LIVE PLE PASS 4 tokens, 64 lookups, 10240 BF16 words",
@@ -163,6 +165,13 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
                     raise RuntimeError(f"Opening MoE failed on rank {rank}")
         if guest.expect_exact([b"QFN TRUNK PASS 48 layers, four live opening rows, four ranks",b"QFN TRUNK FAILED",*failures]) != 0:
             raise RuntimeError("Opening trunk failed")
+        for suffix in (" PASS final mixer, 248320 logits and local winners", " next token=000000000003C8EE"):
+            for rank in range(4):
+                marker = f"QFN HEAD rank={rank:016X}{suffix}".encode()
+                if guest.expect_exact([marker, b"QFN HEAD FAILED", *failures]) != 0:
+                    raise RuntimeError(f"Vocabulary head failed before {marker!r}")
+        if guest.expect_exact([b"QFN HEAD PASS first output from four live input tokens", b"QFN HEAD FAILED", *failures]) != 0:
+            raise RuntimeError("Missing output token")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps

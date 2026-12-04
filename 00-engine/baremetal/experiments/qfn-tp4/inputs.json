@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "ef49f9e97fa872d9ffb89905492e764f1fe637969b935a906706ed093279be3b",
+  "efi_sha256": "39ad4ef021afa5e688f3427f68be68cd019508d5ac2acf5a344e5c0b2295b466",
   "inputs": {
     "ck_constants.inc": {
       "bytes": 63,
@@ -104,6 +104,34 @@
     "hc_weights.bin": {
       "bytes": 6894080,
       "sha256": "9f4eb37294d58b3511127c29cb05ab0a75cc1396a189d3b695ae03160bc3b60e"
+    },
+    "head_capacity.inc": {
+      "bytes": 30,
+      "sha256": "044370619c60d3597495541d1a729c52618ddcab08fd6577d11715493b74aa9e"
+    },
+    "head_final.bin": {
+      "bytes": 6894080,
+      "sha256": "d2c481365568f71fbabb5ed64a789afc3cb253b5057b10f749906ae71b4ab2ee"
+    },
+    "head_final.sass": {
+      "bytes": 1920,
+      "sha256": "77a850da255eafd4f963f55918ac28bc1ee2d797ebc2781388936d6ed33127fe"
+    },
+    "head_local.sass": {
+      "bytes": 3200,
+      "sha256": "7da858cdbd82c97cfeb56bab0cb566f24669f47df82314e9b1b60ec5eba330fb"
+    },
+    "head_maps.bin": {
+      "bytes": 993280,
+      "sha256": "c7e5ce6e26709027b2422bd473e0a336e1f6fb2e2f03ae580803863ca52b067c"
+    },
+    "head_records.inc": {
+      "bytes": 4480,
+      "sha256": "d8cad7f08c22de0300b7d085970ffd6ff1cbac4395066c1c1480fe04a4609310"
+    },
+    "head_refs.bin": {
+      "bytes": 4055232,
+      "sha256": "1ae009a1e91badd00b6413635a204a99c4136c92bde0ee35942d5451b7bbc399"
     },
     "idx_global.sass": {
       "bytes": 9600,
