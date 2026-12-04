@@ -356,3 +356,13 @@ The latter uses the compute channel's per-thread local memory for a
 32-byte spill frame. Use `check_batch_mixer.py --deltanet SERIAL DESTINATION`
 to verify both prompts on all four ranks across a reboot. The subsequent
 tensor-parallel sum and residual update have their own checks.
+
+For the batched attention residual, append the directory containing
+`layer-exit.json` from `reference/trace_batch_layer_exit.py` to those
+arguments. Append `--ffn` to also feed the updated residual into the
+checkpoint's feed-forward mixer. Use the newly generated read-only disk.
+Each GPU contributes 512 rank-local output rows through the shared guest
+RAM transport. On two boots all four GPUs reproduced the 5,242,880 FP32
+residual words per prompt. Their 512 rows of FP32 injection gates and
+BF16 and FP16 expert inputs also matched on both November prompts.
+Use the serial checker's `--residual` or `--ffn` for the matching image.

@@ -194,6 +194,11 @@ bp_probe:
     inc r12d
     cmp r12d,4
     jb .rank
+%ifdef QFN_BATCH_RESIDUAL
+    call br_collect
+    test eax,eax
+    jz .failed
+%endif
     inc r13d
     cmp r13d,2
     jb .prompt
@@ -252,11 +257,18 @@ bq_poison: times BQ_COUNTER+20-BQ_PACK db 0xa5
 %include "build/bg_kernels.inc"
 ; After the mixer checks, reuse its input residual allocation for the output
 ; matrix and the ten split tiles. The quantized inputs remain live above it.
+%ifdef QFN_BATCH_RESIDUAL
+; Keep the live attention input residual until the four producers finish.
+%define BG_OUTPUT (M2_VA_SMOKE_VRAM+0xc000000)
+%define BG_LIMIT (M2_VA_SMOKE_VRAM+0xcc00000)
+%else
 %define BG_OUTPUT BP_R
+%define BG_LIMIT BP_FX
+%endif
 %define BG_BYTES (BP_ROWS*QFN_N*4)
 %define BG_SCRATCH (BG_OUTPUT+BG_BYTES+256)
 %define BG_TEMP (10*4*128*64*4)
-%if BG_SCRATCH+BG_TEMP+16 > BP_FX
+%if BG_SCRATCH+BG_TEMP+16 > BG_LIMIT
 %error "Projection exceeds reusable mixer residual allocation"
 %endif
 bg_project:
@@ -340,4 +352,7 @@ bg_refs: incbin "build/bg_refs.bin"
 %endif
 %ifdef QFN_BATCH_DELTANET
 %include "drivers/nvidia_ga10x/ga10x_batch_deltanet.inc"
+%endif
+%ifdef QFN_BATCH_RESIDUAL
+%include "drivers/nvidia_ga10x/ga10x_batch_residual.inc"
 %endif

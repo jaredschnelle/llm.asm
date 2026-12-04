@@ -50,12 +50,16 @@ def extract(cubin, output, names, header):
     (output/header).write_text("\n".join(lines)+"\n")
 
 
-if len(sys.argv) not in (5,7,8,10):
-    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN [GDN_CAPTURE [CHUNK_CUBIN DECODE_VMDK]]]")
+ffn = sys.argv[-1] == "--ffn"
+if ffn:
+    sys.argv.pop()
+if len(sys.argv) not in (5,7,8,10,11) or (ffn and len(sys.argv) != 11):
+    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN [GDN_CAPTURE [CHUNK_CUBIN DECODE_VMDK [LAYER_EXIT_CAPTURE]]]]")
 parent, capture, prompts, cubin=(Path(x).resolve(strict=True) for x in sys.argv[1:5])
 quant = len(sys.argv) >= 7
 projection = len(sys.argv) >= 8
-full = len(sys.argv) == 10
+full = len(sys.argv) >= 10
+residual = Path(sys.argv[10]).resolve(strict=True) if len(sys.argv) == 11 else None
 here=Path(__file__).resolve().parent
 root=Path("/home/jafa/llm/experiments/dhd-uefi-3090")
 base=root/"two-card/00-engine/baremetal"
@@ -124,7 +128,7 @@ if projection:
                 out.write(path.read_bytes())
 if full:
     import batch_deltanet_media
-    chunk, disk = (Path(x).resolve(strict=True) for x in sys.argv[8:])
+    chunk, disk = (Path(x).resolve(strict=True) for x in sys.argv[8:10])
     ops = trace["launches"]
     if len(ops)!=14 or ops[12]!=ops[0]:
         raise ValueError("unexpected DeltaNet schedule")
@@ -139,7 +143,7 @@ if full:
         (("gate",3),("compact",4),("conv",5),("hist",6),("commit",7),("qk",8),("norm",11))},"bd_flash.inc")
     extract(chunk,files,{"prep":ops[9]["symbol"],"scan":ops[10]["symbol"]},"bd_chunk.inc")
     extract(gemm,files,{"outgemm":ops[13]["symbol"]},"bd_out.inc")
-    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build")
+    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn)
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -152,6 +156,10 @@ trunk=(src/driver/"ga10x_stream_trunk.inc").read_text()
 (fw/driver/"ga10x_batch_mixer.inc").symlink_to(here/"ga10x_batch_mixer.inc")
 if full:
     (fw/driver/"ga10x_batch_deltanet.inc").symlink_to(here/"ga10x_batch_deltanet.inc")
+if residual:
+    (fw/driver/"ga10x_batch_residual.inc").symlink_to(here/"ga10x_batch_residual.inc")
+if ffn:
+    (fw/driver/"ga10x_batch_ffn.inc").symlink_to(here/"ga10x_batch_ffn.inc")
 runner=(parent/"pair_3090.py").read_text()
 start=runner.index("    if qfn and hardware:")
 end=runner.index('    if guest.expect_exact([b"m0> ", b"PAIR FAILED"',start)
@@ -170,6 +178,19 @@ if quant:
         runner = replace(runner, "checked INT8 input", "checked INT8 input and W4A8 projection")
     if full:
         runner = replace(runner, "checked INT8 input and W4A8 projection", "complete stock layer 0 DeltaNet")
+    if residual:
+        runner = replace(runner, '        markers.append(b"QFN BATCH PASS', '''        ordered = []
+        for prompt in range(2):
+            ordered.extend(markers[prompt*4:prompt*4+4])
+            ordered.extend(f"QFN BATCH REDUCTION prompt={prompt:016X} rank={rank:016X} PASS 512 live four-rank residual rows".encode() for rank in range(4))
+        markers = ordered
+        markers.append(b"QFN BATCH PASS''')
+    if ffn:
+        runner = replace(runner,
+            '            ordered.extend(f"QFN BATCH REDUCTION prompt={prompt:016X} rank={rank:016X} PASS 512 live four-rank residual rows".encode() for rank in range(4))',
+            '''            for rank in range(4):
+                ordered.append(f"QFN BATCH REDUCTION prompt={prompt:016X} rank={rank:016X} PASS 512 live four-rank residual rows".encode())
+                ordered.append(f"QFN BATCH FFN prompt={prompt:016X} rank={rank:016X} PASS 512 live feed-forward mixer rows".encode())''')
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
 if full:
@@ -185,6 +206,10 @@ if projection:
     defines += ("QFN_BATCH_PROJECTION",)
 if full:
     defines += ("QFN_BATCH_DELTANET",)
+if residual:
+    defines += ("QFN_BATCH_RESIDUAL",)
+if ffn:
+    defines += ("QFN_BATCH_FFN",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

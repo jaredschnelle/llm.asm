@@ -1,5 +1,6 @@
 """Extend the read-only decode disk with the pinned DeltaNet comparison tensors."""
 import hashlib
+import json
 from pathlib import Path
 import re
 
@@ -11,7 +12,31 @@ FIELDS = (("gate", "ab-gates.f32", 512*24*4), ("conv", "convolution.f32", 512*25
           ("part", "partial.f32", 512*2560*4))
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir):
+def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries):
+    records = exit_trace["cases"][case]
+    if [r["rank"] for r in records] != list(range(4)) or len({r["fields"][field] for r in records}) != 1:
+        raise ValueError(f"inconsistent rank capture for {field}")
+    segments = records[0]["segments"]["moe"]
+    if segments[0][0] != 0 or segments[0][2] < 512:
+        raise ValueError("incomplete first batch segment")
+    digest = hashlib.sha256()
+    for offset, _, n in segments:
+        src = residual/case/f"r0-{offset}-{field}"
+        if src.stat().st_size != n*row_bytes:
+            raise ValueError(src)
+        with src.open("rb") as stream:
+            while block := stream.read(1 << 20):
+                digest.update(block)
+    if digest.hexdigest() != records[0]["fields"][field]:
+        raise ValueError(f"{field} digest mismatch")
+    name = f"{case}-{field}.bin"
+    (media/name).symlink_to((residual/case/f"r0-0-{field}").resolve(strict=True))
+    # 512 rows times row_bytes, in 512-byte disk sectors.
+    entries.append(f'RW {row_bytes} FLAT "{name}" 0')
+    return row_bytes
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -56,6 +81,28 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir):
     if sectors>=2**32:
         raise ValueError("disk exceeds guest sector range")
     offsets += [f"%define BD_FIRST_SECTOR {first}", f"%define BD_RANK_SECTORS {(sectors-first)//8}"]
+    if residual is not None:
+        exit_trace = json.loads((residual/"layer-exit.json").read_text())
+        if exit_trace["library_sha256"] != trace["library_sha256"]:
+            raise ValueError("residual and DeltaNet captures use different libraries")
+        row_bytes = 4*2560*4
+        (fixture/"br_fields.inc").write_text(
+            f"%define BR_FIRST_SECTOR {sectors}\n%define BR_RESIDUAL_SECTORS {row_bytes}\n")
+        for case in ("rank-0", "rank-1"):
+            sectors += append_prefill_field(residual, exit_trace, case, "attention-residual.f32", row_bytes, media, entries)
+        if ffn:
+            fields = (("INJECT", "ff-inject.f32", 16), ("X", "ff-input.bf16", 5120), ("XH", "ff-input.f16", 5120))
+            header = [f"%define BF_FIRST_SECTOR {sectors}"]
+            for case in ("rank-0", "rank-1"):
+                start = sectors
+                for label, field, row_bytes in fields:
+                    if case == "rank-0":
+                        header.append(f"%define BF_{label}_SECTOR {sectors-start}")
+                    sectors += append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries)
+            header.append(f"%define BF_PROMPT_SECTORS {sectors-start}")
+            (fixture/"bf_fields.inc").write_text("\n".join(header)+"\n")
+        if sectors >= 2**32:
+            raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")
     (build_dir/"dc_constants.inc").write_text(constants.replace(definition,f"%define DC_CAPACITY {sectors}\n"))
     index=lines.index(original[-1])+1

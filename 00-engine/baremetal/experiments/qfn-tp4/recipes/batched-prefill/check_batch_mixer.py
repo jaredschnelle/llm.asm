@@ -6,7 +6,9 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def verify(data, quant=False, projection=False, deltanet=False):
+def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False):
+    residual = residual or ffn
+    deltanet = deltanet or residual
     boots = data.split(BOOT)[1:]
     if len(boots) < 2:
         raise ValueError("expected two guest boots")
@@ -30,6 +32,15 @@ def verify(data, quant=False, projection=False, deltanet=False):
             results = [result + b" and checked INT8 input" for result in results]
         if projection and not deltanet:
             results = [result + b" and W4A8 projection" for result in results]
+        if residual:
+            ordered = []
+            for prompt in range(2):
+                ordered.extend(results[prompt*4:prompt*4+4])
+                for rank in range(4):
+                    ordered.append(f"QFN BATCH REDUCTION prompt={prompt:016X} rank={rank:016X} PASS 512 live four-rank residual rows".encode())
+                    if ffn:
+                        ordered.append(f"QFN BATCH FFN prompt={prompt:016X} rank={rank:016X} PASS 512 live feed-forward mixer rows".encode())
+            results = ordered
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
             raise ValueError("unexpected prompt, rank or batch result")
@@ -51,7 +62,9 @@ if __name__ == "__main__":
     parser.add_argument("--quant", action="store_true", help="require packed INT8, scale and counter comparisons")
     parser.add_argument("--projection", action="store_true", help="also require the 512 by 4096 projection on every rank")
     parser.add_argument("--deltanet", action="store_true", help="require the full batched DeltaNet on every rank")
+    parser.add_argument("--residual", action="store_true", help="also require the four-rank attention residual on every rank")
+    parser.add_argument("--ffn", action="store_true", help="also require the feed-forward mixer on the live four-rank residual")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn)
     with args.destination.open("xb") as output:
         output.write(checked)
