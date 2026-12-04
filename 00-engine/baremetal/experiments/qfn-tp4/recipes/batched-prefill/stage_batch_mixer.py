@@ -58,6 +58,15 @@ def write_slot(out, data, capacity):
     out.write(bytes(capacity-len(data)))
 
 
+through_layer = None
+if sys.argv[-2:-1] == ["--through-layer"]:
+    through_layer = int(sys.argv.pop())
+    sys.argv.pop()
+    if not 3 <= through_layer <= 6:
+        raise SystemExit("the first repeated DeltaNet group ends at layer 6")
+sparse_attention = sys.argv[-1:] == ["--sparse-attention"]
+if sparse_attention:
+    sys.argv.pop()
 sparse_prepare = sys.argv[-1:] == ["--sparse-prepare"]
 if sparse_prepare:
     sys.argv.pop()
@@ -105,6 +114,10 @@ if stream_layer and not owner_experts:
     raise SystemExit("--stream-layer2 CAPTURE follows --layer1-experts QUALIFIED_REPLAY")
 if sparse_prepare and not sparse_entry:
     raise SystemExit("--sparse-prepare requires --sparse-projections CAPTURE")
+if sparse_attention and not sparse_prepare:
+    raise SystemExit("--sparse-attention follows --sparse-prepare")
+if through_layer is not None and not sparse_attention:
+    raise SystemExit("--through-layer requires --sparse-attention")
 if sparse_entry and not stream_layer:
     raise SystemExit("--sparse-projections CAPTURE follows --stream-layer2 CAPTURE")
 if full_prompts or sys.argv[-2:-1] == ["--two-chunks"]:
@@ -338,7 +351,11 @@ if full:
         subprocess.run(["/usr/local/cuda/bin/nvcc","-arch=sm_86","-O3","-cubin",
                         str(here/"pack_sparse_heads.cu"),"-o",str(kernels)],check=True)
         extract(kernels,files,{"qpack":"pack_query_heads","qgather":"gather_query_heads"},"bp_qheads.inc")
-    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn,(ple_inputs,attention) if ple_schedule else None,next_deltanet,owner_mixer,owner_experts,stream_layer,sparse_entry,sparse_prepare)
+    if sparse_attention:
+        extract(cubin,files,{"qxlocal":"k_qxlocal16E",
+                             "xsend":"k_xsend16E","comb":"k_qsa_comb16E"},"bp_sparse_attention.inc")
+        extract(here/"staged.cubin",files,{"tc2":"bsa_staged_tc2"},"bp_staged_tc2.inc")
+    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router,experts is not None,later_gdn,(ple_inputs,attention) if ple_schedule else None,next_deltanet,owner_mixer,owner_experts,stream_layer,sparse_entry,sparse_prepare,sparse_attention,through_layer)
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -357,6 +374,8 @@ if ple_inputs:
             (fw/driver/"ga10x_batch_sparse.inc").symlink_to(here/"ga10x_batch_sparse.inc")
         if sparse_prepare:
             (fw/driver/"ga10x_batch_qheads.inc").symlink_to(here/"ga10x_batch_qheads.inc")
+        if sparse_attention:
+            (fw/driver/"ga10x_batch_sparse_attention.inc").symlink_to(here/"ga10x_batch_sparse_attention.inc")
     (fw/"state.inc").write_text((src/"state.inc").read_text()+
          "\nreserve_align 16\nbp_ple_rows: resb 2*1094*5120\n")
     vb = (src/"qfn_virtio_experts.inc").read_text()
@@ -421,7 +440,7 @@ if quant:
         from check_batch_mixer import temporal_markers
         start=runner.index("        markers = [",runner.index("    if qfn and hardware:"))
         end=runner.index("        for marker in markers:",start)
-        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts,bool(ple_schedule),bool(next_deltanet),bool(owner_mixer),bool(owner_experts),bool(stream_layer),bool(sparse_entry),sparse_prepare)) + "        ]\n"
+        formatted="        markers = [\n" + "".join("            "+repr(m)+",\n" for m in temporal_markers(full_prompts,bool(ple_schedule),bool(next_deltanet),bool(owner_mixer),bool(owner_experts),bool(stream_layer),bool(sparse_entry),sparse_prepare,sparse_attention,through_layer)) + "        ]\n"
         runner=runner[:start]+formatted+runner[end:]
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
@@ -466,6 +485,8 @@ if sparse_entry:
     defines += ("QFN_BATCH_SPARSE_ENTRY",)
 if sparse_prepare:
     defines += ("QFN_BATCH_SPARSE_PREP",)
+if sparse_attention:
+    defines += ("QFN_BATCH_SPARSE_ATTN",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

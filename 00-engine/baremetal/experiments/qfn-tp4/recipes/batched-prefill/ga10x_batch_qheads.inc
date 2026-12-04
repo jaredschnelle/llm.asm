@@ -81,6 +81,16 @@ bqh_exchange:
     inc ebp
     cmp ebp,4
     jb .apply
+%ifdef QFN_BATCH_SPARSE_ATTN
+    call bsa_run
+    test eax,eax
+    jz .failed
+%ifdef BP_THROUGH_LAYER
+    call bsa_follow_layers
+    test eax,eax
+    jz .failed
+%endif
+%endif
     mov eax,1
     jmp .done
 .failed:
@@ -101,3 +111,6 @@ bqh_prep: incbin "build/bs_prep.sass"
 bqh_prep_end:
 bp_text qpack
 bp_text qgather
+%ifdef QFN_BATCH_SPARSE_ATTN
+%include "drivers/nvidia_ga10x/ga10x_batch_sparse_attention.inc"
+%endif

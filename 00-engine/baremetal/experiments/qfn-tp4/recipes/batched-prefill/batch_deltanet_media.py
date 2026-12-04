@@ -283,7 +283,7 @@ def append_stream_window(media,entries,sectors,fixture,windows,capture,previous,
     return sectors
 
 
-def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention,prepare):
+def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention,prepare,attention_output,through_layer):
     fields=json.loads((capture/"sparse-fields.json").read_text())
     schedules=json.loads((capture/"sparse-launches.json").read_text())
     inputs=json.loads((attention/"layers.json").read_text())
@@ -322,11 +322,42 @@ def append_sparse_entry(media,entries,sectors,fixture,windows,capture,attention,
                 raise ValueError("the checked ranks require one common prepared Q/K/V reference")
             window_extent(media,entries,f"prepared-{case}-{off}",path,0,rows*width,512*width)
             sectors += width
+    if attention_output:
+        header += f"%define BP_SPARSE_ATTN_FIRST {sectors}\n"
+        for case,off in windows:
+            rows = min(512,1094-off)
+            for rank,item in enumerate(fields["cases"][case][str(off)]):
+                [ops] = [v["launches"] for v in schedules["cases"][case] if (v["layer"],v["position"],v["rank"])==(3,off,rank)]
+                geometry = ((12,"k_qxlocal16E",3,16,256,0),(14,"k_qsa_attn_tc2ILi2ELb1E",12,(rows+31)//32,128,50688),
+                            (15,"k_xsend16E",3,16,256,0),(17,"k_qsa_comb16E",6,rows,256,0),
+                            (18,"k_x_to_r8",rows,1,96,0),(19,"k_rows_qE",(rows+127)//128,20,256,101376))
+                for i,symbol,x,y,threads,shared in geometry:
+                    op = ops[i]
+                    if symbol not in op["symbol"] or (op["grid"],op["block"],op["dynamic_shared"])!=([x,y,1],[threads,1,1],shared):
+                        raise ValueError("unsupported sparse attention launch")
+                for field,width in (("attention.f32",24*258*4),("combined.bf16",6*256*2),("partial.f32",2560*4)):
+                    path = capture/case/f"r{rank}-{off}-{field}"
+                    if path.stat().st_size!=rows*width or hashlib.sha256(path.read_bytes()).hexdigest()!=item["fields"][field]:
+                        raise ValueError(path)
+                    window_extent(media,entries,f"attn-{case}-{off}-{rank}-{field}",path,0,rows*width,512*width)
+                    sectors += width
     (fixture/"bp_sparse_sectors.inc").write_text(header)
+    if through_layer is not None:
+        with (fixture/"bp_sparse_sectors.inc").open("a") as f:
+            f.write(f"%define BP_THROUGH_LAYER {through_layer}\n%define BP_LAYER_INPUTS {sectors}\n")
+        for case,off in windows:
+            for li in range(4,through_layer+2):
+                rows = min(512,1094-off)
+                path = attention/case/f"L{li}-{off}.bf16"
+                digest = inputs["cases"][case][li][str(off)]["input_bf16"]
+                if path.stat().st_size!=rows*5120 or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+                    raise ValueError(path)
+                window_extent(media,entries,f"L{li}-input-{case}-{off}",path,0,rows*5120,512*5120)
+                sectors += 5120
     return sectors
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None, stream_layer=None, sparse_entry=None, sparse_prepare=False):
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False, experts=False, later=None, ple_windows=None, next_deltanet=None, owner_mixer=None, owner_experts=None, stream_layer=None, sparse_entry=None, sparse_prepare=False, sparse_attention=False, through_layer=None):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -414,7 +445,7 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
         if stream_layer:
             sectors = append_stream_window(media,entries,sectors,fixture,windows,stream_layer,next_deltanet,ple_windows[1])
         if sparse_entry:
-            sectors = append_sparse_entry(media,entries,sectors,fixture,windows,sparse_entry,ple_windows[1],sparse_prepare)
+            sectors = append_sparse_entry(media,entries,sectors,fixture,windows,sparse_entry,ple_windows[1],sparse_prepare,sparse_attention,through_layer)
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")

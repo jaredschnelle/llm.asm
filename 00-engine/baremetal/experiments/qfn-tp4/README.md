@@ -569,3 +569,26 @@ preflight use `verify_sparse_attention.py --guest-prep BOUNDARY_CUBIN
 --head-copy SPARSE_HEADS_CUBIN --staged` with the usual positional inputs.
 It checks the guest preparation and packing kernels, valid FP8 cache rows,
 compact sender mailboxes, and all local and combined attention results.
+
+### Four-GPU staged sparse prefill
+
+The four-card guest computes six query heads per card and gathers them before
+causal attention. The attention kernel retains Chevron's tensor-core math.
+The guest checks sender flags, uses ring slot zero and addresses flat KV storage.
+The following stock kernels combine the staged FP16 partials and project the output.
+The check compares every rank against the captured FP32 attention, BF16 combined
+rows and FP32 projection, including the 70-token tail.
+
+From the batched-prefill recipe directory, run
+`python3 build_staged_attention.py CHEVRON_CHECKOUT staged.cubin` with the
+configured c3f8ca7 Chevron source tree. The helper checks its input header hash.
+Then append `--sparse-attention --through-layer 6` to the sparse-prepare build.
+The next three DeltaNet layers use independent states. The guest compares the
+actual inputs to layers 4 through 7 with their stock captures.
+`check_batch_mixer.py --through-layer 6` verifies both complete physical boots.
+
+The initial four-GPU physical run passed attention, combination and projection
+on all four ranks for all 1,094 rows of the first prompt. An absolute marker
+pointer corrupted the printed names of the later layer checks. The recipe
+uses boot-image-relative label offsets for those messages. The complete
+two-prompt double-boot gate and end-to-end throughput are separate milestones.
