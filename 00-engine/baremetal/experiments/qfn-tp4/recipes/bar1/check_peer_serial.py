@@ -19,6 +19,7 @@ EDGE = re.compile(rb"QFN PEER issuing rank=([0-9A-F]{16}) target=([0-9A-F]{16})"
 OP = re.compile(rb"QFN PEER operation=([0-9A-F]{16}) PASS 1024 words and both guards")
 HEAP_TARGET = re.compile(rb"QFN PEER BAR1 heap target ([13])")
 RESERVE_TARGET = re.compile(rb"QFN PEER BAR1 reservation target ([13])")
+ALIAS_TARGET = re.compile(rb"QFN PEER BAR1 alias target ([13])")
 RESERVED = re.compile(rb"QFN PEER BAR1 reserved offset=([0-9A-F]{16}) size=([0-9A-F]{16})")
 HEAP_STATS = re.compile(rb"QFN PEER BAR1 heap total=([0-9A-F]{16}) free=([0-9A-F]{16})"
                         rb" largest offset=([0-9A-F]{16}) largest size=([0-9A-F]{16})")
@@ -74,6 +75,52 @@ def check_reservation(body):
     return results
 
 
+def check_alias(body):
+    events = ALIAS_TARGET.split(body)
+    if events[1::2] != [b"3", b"1"] or OP.search(body):
+        raise ValueError("expected two owner-only CPU alias tests")
+    results = []
+    prefix = b"QFN PEER BAR1 "
+    release = [b"reservation released", b"VAS reference released"]
+    for rank, section in zip(events[1::2], events[2::2]):
+        lines = [line[len(prefix):] for line in section.splitlines() if line.startswith(prefix)]
+        if not lines or lines.pop(0) != b"owner pages verified":
+            raise ValueError("missing owner-page verification")
+        status_patterns = []
+        if lines == [b"VAS reference unavailable"]:
+            outcome = "BAR1 reference declined"
+            status_patterns = [rb"fn=00000000000090F1 rmSt="]
+        elif lines == [b"reservation unavailable", b"VAS reference released"]:
+            outcome = "BAR1 VA reservation declined"
+            status_patterns = [rb"fn=00000000000050A0 rmSt="]
+        else:
+            match = RESERVED.fullmatch(prefix + lines.pop(0)) if lines else None
+            if not match or int(match[1], 16) % 4096 or int(match[2], 16) != 8192:
+                raise ValueError("missing exact two-page reservation")
+            if lines == [b"backing allocation unavailable", *release]:
+                outcome = "backing allocation declined"
+                status_patterns = [rb"fn=0000000000000040 rmSt=", rb"fn=0000000000000067 res="]
+            elif lines and lines[0] == b"backing object verified":
+                remaining = [line for line in lines[1:] if not line.startswith(b"map status=")]
+                if remaining == [b"owner map unavailable", b"backing object released", *release]:
+                    outcome = "mapping declined"
+                    status_patterns = [rb"QFN PEER BAR1 map status=", rb"fn=000000000000000E res="]
+                elif lines[1:] == [b"owner object mapped", b"CPU matched two 8192-byte generations",
+                                   b"owner mapping released", b"backing object released", *release]:
+                    outcome = "CPU alias verified with two 8192-byte generations"
+                else:
+                    raise ValueError("missing mapping evidence or incorrect release order")
+            else:
+                raise ValueError("unexpected framebuffer backing response or incomplete cleanup")
+        if status_patterns:
+            statuses = re.findall(b"(?:" + b"|".join(status_patterns) + rb")([0-9A-F]{16})", section)
+            if len(statuses) != 1 or int(statuses[0], 16) in (0, 0xDEADBEEF):
+                raise ValueError("missing explicit firmware refusal status")
+            outcome += f" with status {int(statuses[0], 16):#x}"
+        results.append(f"rank {rank.decode()} {outcome}")
+    return results
+
+
 def check_boot(data, mode):
     if data.count(END) != 1:
         raise ValueError("missing or duplicate diagnostic terminator")
@@ -86,6 +133,8 @@ def check_boot(data, mode):
         return check_heap(body)
     if mode == "reserve":
         return check_reservation(body)
+    if mode == "alias":
+        return check_alias(body)
     if mode in ("owner", "tables"):
         pattern = FB_TABLES if mode == "tables" else OWNER
         if pattern.findall(body) != [b"3", b"1"] or OP.search(body):
@@ -137,7 +186,7 @@ def check(data, mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("owner", "tables", "heap", "reserve", "window", "transfer"))
+    parser.add_argument("mode", choices=("owner", "tables", "heap", "reserve", "alias", "window", "transfer"))
     parser.add_argument("serial", type=Path)
     args = parser.parse_args()
     for boot, results in enumerate(check(args.serial.read_bytes(), args.mode), 1):

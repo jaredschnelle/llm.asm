@@ -402,13 +402,25 @@ ga10x_peer_test:
 %ifdef PEER_BAR_HEAP
     say peer_heap_three
     mov edi,3
+%ifdef PEER_BAR_ALIAS
+    call peer_prepare_target
+    test eax,eax
+    jz .end
+%else
     call red_select
+%endif
     call peer_bar_heap
     test eax,eax
     jz .end
     say peer_heap_one
     mov edi,1
+%ifdef PEER_BAR_ALIAS
+    call peer_prepare_target
+    test eax,eax
+    jz .end
+%else
     call red_select
+%endif
     call peer_bar_heap
     jmp .end
 %elifdef PEER_REPORT_ONLY
@@ -610,6 +622,14 @@ peer_reserve_va:
     show64 peer_reserve_offset,[GPU_FIELD(gsp_rx_wire+48+32+80)]
     show64 peer_reserve_size,[GPU_FIELD(gsp_rx_wire+48+32+64)]
     call nl
+%ifdef PEER_BAR_ALIAS
+    cmp qword [GPU_FIELD(gsp_rx_wire+48+32+64)],8192
+    jne .invalid
+    mov rdi,[GPU_FIELD(gsp_rx_wire+48+32+80)]
+    call peer_check_cpu_alias
+    test eax,eax
+    jz .done                         ; outstanding or uncertain object, abort this boot
+%endif
     jmp .release_va
 .invalid:
     say peer_reserve_bad
@@ -633,8 +653,13 @@ peer_reserve_released: db "QFN PEER BAR1 reservation released",13,10,0
 peer_reserve_unavailable: db "QFN PEER BAR1 reservation unavailable",13,10,0
 %endif
 %ifdef PEER_BAR_RESERVE
+%ifdef PEER_BAR_ALIAS
+peer_heap_three: db "QFN PEER BAR1 alias target 3",13,10,0
+peer_heap_one: db "QFN PEER BAR1 alias target 1",13,10,0
+%else
 peer_heap_three: db "QFN PEER BAR1 reservation target 3",13,10,0
 peer_heap_one: db "QFN PEER BAR1 reservation target 1",13,10,0
+%endif
 %else
 peer_heap_three: db "QFN PEER BAR1 heap target 3",13,10,0
 peer_heap_one: db "QFN PEER BAR1 heap target 1",13,10,0
@@ -647,6 +672,9 @@ peer_heap_total: db "QFN PEER BAR1 heap total=",0
 peer_heap_free: db " free=",0
 peer_heap_offset: db " largest offset=",0
 peer_heap_size: db " largest size=",0
+%endif
+%ifdef PEER_BAR_ALIAS
+%include "drivers/nvidia_ga10x/ga10x_peer_alias.inc"
 %endif
 %ifdef PEER_REPORTED_WINDOW
 peer_report_three: db "QFN PEER static window target 3",13,10,0

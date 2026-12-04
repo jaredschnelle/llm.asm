@@ -27,6 +27,7 @@ mode.add_argument("--owner-layout", action="store_true", help="verify the two ta
 mode.add_argument("--framebuffer-tables", action="store_true", help="build and verify the candidate BAR1 tables in each owner's allocated VRAM")
 mode.add_argument("--bar1-heap", action="store_true", help="acquire a normal BAR1 VAS reference and query its allocator before releasing the reference")
 mode.add_argument("--bar1-reserve", action="store_true", help="reserve 8 KiB of virtual addresses through the target's BAR1 handle and release the allocation")
+mode.add_argument("--bar1-alias", action="store_true", help="request an RM backing object for the two owned pages and check their CPU BAR1 alias")
 mode.add_argument("--reported-window", action="store_true", help="query the existing static BAR1 mapping and check the owner's canary if offered")
 mode.add_argument("--reported-peer", action="store_true", help="require both SM transfer directions through verified reported windows")
 args = p.parse_args()
@@ -60,6 +61,8 @@ pair = once(pair, point, point + "    call ga10x_peer_test\n")
 (fw / driver / "ga10x_pair.inc").write_text(pair + '\n%include "drivers/nvidia_ga10x/ga10x_peer_access.inc"\n')
 (fw / driver / "ga10x_peer_access.inc").symlink_to(here / "ga10x_peer_access.inc")
 (fw / driver / "ga10x_peer_window.inc").symlink_to(here / "ga10x_peer_window.inc")
+if args.bar1_alias:
+    (fw / driver / "ga10x_peer_alias.inc").symlink_to(here / "ga10x_peer_alias.inc")
 gmmu = once((source / driver / "gmmu_v2.asm").read_text(),
             ".sys:\n    cmp r8d,2\n    jne gmmu_bad\n",
             ".sys:\n    cmp r8d,2\n    jb gmmu_bad\n    cmp r8d,3\n    ja gmmu_bad\n")
@@ -155,6 +158,15 @@ if args.bar1_reserve:
             if outcome != 2 and guest.expect_exact([b"QFN PEER BAR1 VAS reference released", *failures]):
                 raise RuntimeError(f"BAR1 VAS reference cleanup failed for target {target}")
 ''' + line)
+if args.bar1_alias:
+    runner = once(runner, line, '''        for target in (3, 1):
+            guest.expect_exact(f"QFN PEER BAR1 alias target {target}".encode())
+            outcome = guest.expect_exact([b"QFN PEER BAR1 VAS reference released",
+                b"QFN PEER BAR1 VAS reference unavailable", b"QFN PEER BAR1 alias check FAILED",
+                b"QFN PEER BAR1 reference cleanup FAILED", b"QFN PEER diagnostic complete"])
+            if outcome > 1:
+                raise RuntimeError(f"BAR1 CPU alias or cleanup failure on target {target}")
+''' + line)
 runner = once(runner, line, '        guest.expect_exact(b"QFN PEER diagnostic complete")\n' + line)
 (here / "pair_3090.py").write_text(runner)
 iso = here / "ga10x-peer-map.iso"
@@ -165,14 +177,16 @@ efi = build/"BOOTX64_PEER_MAP.EFI"
 env = dict(os.environ, PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],
            LD_LIBRARY_PATH=str(root/"sysroot/usr/lib/x86_64-linux-gnu"))
 defines = ("GA10X_PAIR", "GA10X_FOUR", "GA10X_REDUCTION", "GA10X_QFN_W4", "QFN_DN_CONV", "FAST_DEV")
-if args.owner_layout or args.framebuffer_tables:
+if args.owner_layout or args.framebuffer_tables or args.bar1_alias:
     defines += ("PEER_OWNER_LAYOUT",)
 if args.framebuffer_tables:
     defines += ("PEER_FB_TABLES",)
-if args.bar1_heap or args.bar1_reserve:
+if args.bar1_heap or args.bar1_reserve or args.bar1_alias:
     defines += ("PEER_BAR_HEAP",)
-if args.bar1_reserve:
+if args.bar1_reserve or args.bar1_alias:
     defines += ("PEER_BAR_RESERVE",)
+if args.bar1_alias:
+    defines += ("PEER_BAR_ALIAS",)
 if args.reported_window or args.reported_peer:
     defines += ("PEER_REPORTED_WINDOW",)
 if args.reported_peer:

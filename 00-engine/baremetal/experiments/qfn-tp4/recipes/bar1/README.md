@@ -194,3 +194,15 @@ and use the returned offset. The test did not attach backing memory.
 Run `check_peer_serial.py reserve` on the serial capture to verify both
 boots and the release order. The serial SHA-256 is
 `e8644b91d6f1aee5cb551accacedbcade9a90946a4e4aa1524d29a967faa8158`.
+
+The `--bar1-alias` experiment requests an ordinary NV01_MEMORY_LOCAL_USER
+object limited to the two scratch pages already checked by the owner. If
+the firmware grants that exact range, the test requests a read-only BAR1
+map and checks two complete 8192-byte patterns from the CPU. On both boots
+of `pair-vfio-LsdB6c`, both targets passed the owner and VA checks, then
+the backing allocation returned NV_ERR_NO_MEMORY (0x51). No CPU alias
+or peer transaction ran. Each reservation was released before its VAS,
+and Linux restored all five cards. Run `check_peer_serial.py alias`
+to recover each per-target outcome from the two-boot log.
+
+Serial SHA-256 is `ba37a87af055a2127357f0bc12883912f7124a0fa4c309e4a5228fa959db2be7`.
