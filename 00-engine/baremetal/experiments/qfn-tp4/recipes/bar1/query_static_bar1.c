@@ -11,6 +11,7 @@
 #include <nv_escape.h>
 #include <nvos.h>
 #include <class/cl0000.h>
+#include <class/cl0040.h>
 #include <class/cl0080.h>
 #include <class/cl2080.h>
 #include <ctrl/ctrl0000/ctrl0000gpu.h>
@@ -47,10 +48,29 @@ static void control(int fd, NvHandle client, NvHandle obj, NvU32 cmd,
     check(rc, request.status, name);
 }
 
+static void check_backing(int fd, NvHandle client, NvHandle device, NvU64 requested)
+{
+    NV_MEMORY_ALLOCATION_PARAMS params = {
+        .owner=client, .type=NVOS32_TYPE_IMAGE, .size=requested, .numaNode=-1,
+        .attr=(NVOS32_ATTR_PHYSICALITY_CONTIGUOUS << 27) | (NVOS32_ATTR_PAGE_SIZE_4KB << 23)
+    };
+    NvHandle memory = allocate(fd, client, device, NV01_MEMORY_LOCAL_USER, &params, sizeof params);
+    NVOS00_PARAMETERS release = {.hRoot=client, .hObjectParent=device, .hObjectOld=memory};
+    int rc = ioctl(fd, _IOWR(NV_IOCTL_MAGIC, NV_ESC_RM_FREE, NVOS00_PARAMETERS), &release);
+    check(rc, release.status, "release framebuffer allocation");
+    if (!memory || params.size < requested || params.limit != params.size - 1) {
+        fprintf(stderr, "inconsistent allocation result\n");
+        exit(1);
+    }
+    printf("requested=%" PRIu64 " granted=%" PRIu64 " released=yes\n",
+           (uint64_t)requested, (uint64_t)params.size);
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s 0000:bb:dd.f\n", argv[0]);
+    int backing = argc == 3 && strcmp(argv[2], "--backing-control") == 0;
+    if (argc != 2 && !backing) {
+        fprintf(stderr, "usage: %s 0000:bb:dd.f [--backing-control]\n", argv[0]);
         return 2;
     }
     int ctl = open("/dev/nvidiactl", O_RDWR | O_CLOEXEC);
@@ -83,6 +103,10 @@ int main(int argc, char **argv)
         printf("%s enabled=%u write_combined=%u start=%#" PRIx64 " size=%#" PRIx64 "\n",
                bdf, info.bStaticBar1Enabled, info.bStaticBar1WriteCombined,
                (uint64_t)info.staticBar1StartOffset, (uint64_t)info.staticBar1Size);
+        if (backing) {
+            check_backing(ctl, client, device, 8192);
+            check_backing(ctl, client, device, 65536);
+        }
         close(gpu);
         close(ctl);
         return 0;

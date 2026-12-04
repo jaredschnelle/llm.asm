@@ -206,3 +206,21 @@ and Linux restored all five cards. Run `check_peer_serial.py alias`
 to recover each per-target outcome from the two-boot log.
 
 Serial SHA-256 is `ba37a87af055a2127357f0bc12883912f7124a0fa4c309e4a5228fa959db2be7`.
+
+Linux control on the same DHD host boot as the UEFI exact-range test:
+`query_static_bar1.c <BDF> --backing-control` requested regular contiguous
+VRAM objects with the allocator choosing their physical locations. Linux
+returned and freed both 8192 and 65536 bytes on both 81:00.0 and 82:00.0.
+The control checked allocation sizes, limits, and release. It did not issue
+a CPU mapping or a peer transaction. UEFI had been constrained to the exact
+two scratch pages, so the results do not isolate size from placement or the
+difference between the two memory managers. Linux evidence SHA-256 is
+`d4da2d5a58452b5b69a99a62e4029d70add528fad2ecf4c338ef4bdb30a2de40`.
+
+The [default-branch Linux uploader](https://github.com/Cinderella-Man/llm.asm/blob/cb3d23cc96f0e5e1274bc9c92691125b34b912f4/00-engine/kernels/sm86/dense/gpu_model.asm#L1364-L1401)
+tries an ordinary CPU-visible, write-combined VRAM allocation. The CPU copies
+weights into the selected GPU. The nine-card Pascal fork demonstrates
+[recovery of Linux-created BAR1 mappings after handoff](https://github.com/Cinderella-Man/llm.asm/blob/e0759da53cbbc85b61487bd92fd958e7f7f996c1/p106/docs/resume.md#L111-L132).
+Its [GPU-signaled inter-card hop](https://github.com/Cinderella-Man/llm.asm/blob/e0759da53cbbc85b61487bd92fd958e7f7f996c1/p106/docs/hops.md#L11-L31)
+uses shared system memory. DHD's cold-start UEFI test must establish its
+own backing object and owner alias before separately qualifying peer access.
