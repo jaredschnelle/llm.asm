@@ -207,3 +207,25 @@ The verified serial checker takes the hardware log, a new output file,
 the trunk checker and `--token 248046`. This opening test emits one
 continuation token. Long-history parity, continued generation and the
 comparable throughput benchmark are separate checkpoints.
+
+### Stock sparse-history boundary reference
+
+The layer 3 reference uses an archived 2,050-token input and three ordinary
+greedy outputs with four GPUs and RAM-backed KV. Both the traced CLI and
+the separate control CLI produced 220, 16 and 20 using `FLASH_PF=0`.
+The trace captures logical key and value rows through the stock reader's
+block mapping, along with projections, pooled index keys, block IDs and
+attention outputs. All previous logical KV rows and completed pooled keys
+were byte-identical across the transition. At 2,051 visible tokens all
+keys were eligible. At 2,052 the selector retained 512 of 513 full blocks
+and excluded logical rank 1's local block 22.
+
+Use `reference/trace_sparse_boundary.py` with the instrumented stock
+source and a fresh output source file. Compile that file using the stock
+target's compiler flags and link it with its other unchanged objects.
+`reference/run_sparse_boundary.py` runs the stock and traced CLIs on
+DHD. `reference/check_sparse_boundary.py` checks both continuations,
+per-rank buffer sizes, retained history and the sparse selection.
+An initial capture with bulk prefill produced a different continuation
+from its control and was excluded. The guest still needs to reproduce
+the attention outputs on both sides of this boundary.
