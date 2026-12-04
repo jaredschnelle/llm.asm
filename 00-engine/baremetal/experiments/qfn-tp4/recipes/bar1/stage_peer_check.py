@@ -25,6 +25,7 @@ p.add_argument("copy_cubin", type=Path)
 mode = p.add_mutually_exclusive_group()
 mode.add_argument("--owner-layout", action="store_true", help="verify the two target pages without changing a BAR1 binding")
 mode.add_argument("--reported-window", action="store_true", help="query the existing static BAR1 mapping and check the owner's canary if offered")
+mode.add_argument("--reported-peer", action="store_true", help="require both SM transfer directions through verified reported windows")
 args = p.parse_args()
 here = Path(__file__).resolve().parent
 parent = args.parent.resolve()
@@ -74,6 +75,12 @@ payload = [(i*2654435761 + 0x3679) & 0xffffffff for i in range(1024)]
 for name, guard, words in (("src",0x382e771a,payload), ("dest",0xc7d188e5,[0xaaaa5555]*1024),
                            ("final",0xc7d188e5,payload)):
     (build/f"peer_{name}.bin").write_bytes(struct.pack("<1056I", *([guard]*16 + words + [guard]*16)))
+if args.reported_peer:
+    for name, guard in (("sources", 0x382e771a), ("results", 0xc7d188e5)):
+        with (build / f"peer_{name}.bin").open("wb") as patterns:
+            for operation in range(4):
+                words = [word ^ ((operation + 1) * 0x11111111) for word in payload]
+                patterns.write(struct.pack("<1056I", *([guard] * 16 + words + [guard] * 16)))
 runner = (parent / "pair_3090.py").read_text()
 line = "    if ple and hardware:"
 if args.owner_layout:
@@ -82,7 +89,7 @@ if args.owner_layout:
             if guest.expect_exact([passed, b"QFN PEER owner layout FAILED", b"QFN PEER diagnostic complete"]) != 0:
                 raise RuntimeError(f"BAR1 layout check failed before target {target}")
 ''' + line)
-if args.reported_window:
+if args.reported_window or args.reported_peer:
     # Record the QEMU VFIO listener's mapping attempts and explicit skips.
     # These events alone cannot establish that a GPU can read the mapping.
     events = here / "vfio-map.events"
@@ -91,6 +98,7 @@ if args.reported_window:
     launch = "        guest = PopenSpawn(cmd, timeout=120)"
     runner = once(runner, launch,
                   f'        cmd += ["-trace", "events={events},file=" + str(args.log.with_suffix(".vfio.trace"))]\n' + launch)
+if args.reported_window:
     runner = once(runner, line, '''        for target in (3, 1):
             guest.expect_exact(f"QFN PEER static window target {target}".encode())
             outcome = guest.expect_exact([
@@ -103,6 +111,20 @@ if args.reported_window:
             if outcome >= 3:
                 raise RuntimeError(f"Reported BAR1 check failed for target {target}")
 ''' + line)
+if args.reported_peer:
+    runner = once(runner, line, '''        failures = [b"owner mapping unavailable", b"FAILED transfer or owner readback",
+                    b"QFN PEER diagnostic complete"]
+        for issuer, target in ((1, 3), (3, 1)):
+            edge = f"QFN PEER issuing rank={issuer:016X} target={target:016X}".encode()
+            if guest.expect_exact([edge, *failures]):
+                raise RuntimeError(f"Missing peer direction {issuer} to {target}")
+            if guest.expect_exact([b"QFN PEER reported BAR1 matched owner canary", *failures]):
+                raise RuntimeError(f"Target {target} did not supply a verified BAR1 mapping")
+            for op in (0, 1):
+                passed = f"QFN PEER operation={op:016X} PASS 1024 words and both guards".encode()
+                if guest.expect_exact([passed, *failures]):
+                    raise RuntimeError(f"Peer operation {op} failed for {issuer} to {target}")
+''' + line)
 runner = once(runner, line, '        guest.expect_exact(b"QFN PEER diagnostic complete")\n' + line)
 (here / "pair_3090.py").write_text(runner)
 iso = here / "ga10x-peer-map.iso"
@@ -113,8 +135,12 @@ env = dict(os.environ, PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],
 defines = ("GA10X_PAIR", "GA10X_FOUR", "GA10X_REDUCTION", "GA10X_QFN_W4", "QFN_DN_CONV", "FAST_DEV")
 if args.owner_layout:
     defines += ("PEER_OWNER_LAYOUT",)
-if args.reported_window:
+if args.reported_window or args.reported_peer:
     defines += ("PEER_REPORTED_WINDOW",)
+if args.reported_peer:
+    defines += ("PEER_REPORTED_TRANSFER",)
+elif args.reported_window:
+    defines += ("PEER_REPORT_ONLY",)
 subprocess.run(["nasm", "-Wall", "-Werror", f"-I{base}/", *(f"-D{d}" for d in defines),
                 "-f", "bin", "loader.asm", "-o", efi], cwd=fw, env=env, check=True)
 gsp = Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

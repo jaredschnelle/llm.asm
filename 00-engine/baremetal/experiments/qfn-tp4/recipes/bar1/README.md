@@ -122,3 +122,21 @@ The Nouveau GSP client uses the firmware-reported BAR1 page-directory
 base. NVIDIA's static BAR1 query documents a BAR-relative start offset.
 [Linux GSP BAR1 initialization](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/bar.c#L140-L159)
 and [NVIDIA subdevice framebuffer controls](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/src/common/sdk/nvidia/inc/ctrl/ctrl2080/ctrl2080fb.h#L2748-L2777).
+
+The `--reported-peer` image exercises ranks 1 and 3 with the SM86 transfer
+kernel. Run it after the owner and firmware-window checks succeed and the
+VFIO listener trace has been checked for the target BAR ranges. The guest
+also checks the reported alias again before each direction. Both complete
+pages must be aligned and inside the static mapping. Each operation seeds
+a distinct payload, poisons its destination, and requires owner readback
+of all 1,024 copied words, both guard regions, and the unchanged source.
+
+For archived hardware serials, run
+`python3 check_peer_serial.py {owner,window,transfer} boot-1.serial` with
+the applicable mode. This checks both guest boots, ordered rank and
+operation results, reboot and S5. A disabled or unavailable static window
+is a valid discovery outcome and makes the corresponding peer transfer
+ineligible. The transfer image passed both device-absent boots. Native
+controls covered bounds, corruption, and the unavailable path. The
+checker rejected the earlier physical failure and synthetic missing-edge
+and missing-operation transcripts. Physical peer transfer remains open.

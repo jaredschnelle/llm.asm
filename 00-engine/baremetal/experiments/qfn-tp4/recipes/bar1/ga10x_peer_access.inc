@@ -52,7 +52,14 @@ peer_make_map:
     ; rcx is the size from this GPU's PCI BAR record. The query uses this
     ; target's own client/subdevice and never writes the BAR1 binding.
     call peer_check_reported_window
+%ifdef PEER_REPORTED_TRANSFER
+    cmp eax,1
+    jne .unavailable
+    mov r13,rdx                      ; validated, page-aligned guest BAR address
+    jmp .map_issuer
+%else
     jmp .done
+%endif
 %endif
     lea rax,[r13+8192]
     test ebx,ebx
@@ -89,6 +96,7 @@ peer_make_map:
     repe cmpsd
     jne .wrong_alias
     say peer_alias_ok
+.map_issuer:
     mov dword [peer_progress],4
     mov edi,r12d
     call red_select
@@ -152,7 +160,11 @@ peer_check_reported_window:
     ja .invalid
     sub rcx,r13
     jc .invalid
+%ifdef PEER_REPORTED_TRANSFER
+    cmp rcx,8192                    ; both complete issuer-mapped GPU pages
+%else
     cmp rcx,PEER_BYTES               ; whole guarded buffer inside that span
+%endif
     jb .invalid
     add rax,r13
     jc .invalid
@@ -162,22 +174,42 @@ peer_check_reported_window:
     add rdi,rax
     jc .invalid
     mov rdx,rdi
+%ifdef PEER_REPORTED_TRANSFER
+    test edi,4095
+    jnz .invalid
+    add rdx,8191
+%else
     add rdx,PEER_BYTES-1
+%endif
     jc .invalid
+%ifdef PEER_REPORTED_TRANSFER
+    mov r12,rdi
+%endif
     mfence
     lea rsi,[peer_src]
     mov ecx,PEER_BYTES/4
     repe cmpsd
     jne .mismatch
     say peer_report_match
+%ifdef PEER_REPORTED_TRANSFER
+    mov rdx,r12
+    mov eax,1
+    pop r12
+    ret
+%else
     jmp .complete
+%endif
 .unavailable:
     say peer_report_unavailable
     jmp .complete
 .disabled:
     say peer_report_disabled
 .complete:
+%ifdef PEER_REPORTED_TRANSFER
+    mov eax,2                       ; discovery only, never eligible for peer DMA
+%else
     mov eax,1
+%endif
     pop r12
     ret
 .mismatch:
@@ -206,6 +238,19 @@ peer_kernel:
     ret
 
 ; edi = issuing rank, esi = peer. Test a pull first, then a push.
+%macro peer_pattern 2
+%ifdef PEER_REPORTED_TRANSFER
+    mov eax,r12d
+    and eax,2                       ; issuing rank 1 or 3
+    add eax,r14d                    ; pull or push
+    imul eax,PEER_BYTES
+    lea rsi,[%1]
+    add rsi,rax
+%else
+    lea rsi,[%2]
+%endif
+%endmacro
+
 peer_direction:
     push r12
     push r13
@@ -221,6 +266,18 @@ peer_direction:
     jz .unmapped
     xor r14d,r14d                    ; 0 read, 1 write
 .operation:
+%ifdef PEER_REPORTED_TRANSFER
+    mov edi,r13d
+    test r14d,r14d
+    cmovnz edi,r12d
+    call red_select
+    mov rdi,PEER_LOCAL
+    peer_pattern peer_sources,peer_src
+    mov edx,PEER_BYTES
+    call red_upload
+    test eax,eax
+    jz .failed
+%endif
     mov edi,r12d
     test r14d,r14d
     jz .set_dest
@@ -239,6 +296,7 @@ peer_direction:
     mov rsi,PEER_LOCAL+64
     test r14d,r14d
     jz .launch
+%ifndef PEER_REPORTED_TRANSFER
     ; The local source for the push must carry the source guards.
     mov rdi,PEER_LOCAL
     lea rsi,[peer_src]
@@ -246,6 +304,7 @@ peer_direction:
     call red_upload
     test eax,eax
     jz .failed
+%endif
     mov rdi,PEER_LOCAL+64
     mov rsi,PEER_REMOTE+64
 .launch:
@@ -261,7 +320,7 @@ peer_direction:
     push rsi
     call red_select
     mov rdi,PEER_LOCAL
-    lea rsi,[peer_src]
+    peer_pattern peer_sources,peer_src
     mov edx,PEER_BYTES
     call dn_check_words
     pop rdi
@@ -269,7 +328,7 @@ peer_direction:
     jz .failed
     call red_select
     mov rdi,PEER_LOCAL
-    lea rsi,[peer_final]
+    peer_pattern peer_results,peer_final
     mov edx,PEER_BYTES
     call dn_check_words
     test eax,eax
@@ -283,7 +342,11 @@ peer_direction:
     jmp .done
 .unmapped:
     say peer_skip
+%ifdef PEER_REPORTED_TRANSFER
+    xor eax,eax
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     show32 peer_op,r14d
@@ -315,7 +378,7 @@ peer_direction:
     ret
 
 ga10x_peer_test:
-%ifdef PEER_REPORTED_WINDOW
+%ifdef PEER_REPORT_ONLY
     say peer_report_three
     mov edi,1
     mov esi,3
@@ -395,3 +458,7 @@ peer_sass_end:
 peer_src: incbin "build/peer_src.bin"
 peer_dest: incbin "build/peer_dest.bin"
 peer_final: incbin "build/peer_final.bin"
+%ifdef PEER_REPORTED_TRANSFER
+peer_sources: incbin "build/peer_sources.bin"
+peer_results: incbin "build/peer_results.bin"
+%endif
