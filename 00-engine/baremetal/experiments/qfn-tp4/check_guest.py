@@ -193,6 +193,17 @@ def check_boot(guest, hardware, reduction=False, ranks=2, qfn=False, ple=False, 
         for marker in markers:
             if guest.expect_exact([marker,b"QFN CONTINUATION FAILED",*failures]) != 0:
                 raise RuntimeError(f"Stock continuation failed before {marker!r}")
+        expected = (248045, 74455, 198, 248068, 198, 760)
+        for position, token in enumerate(expected, start=5):
+            for rank in range(4):
+                if guest.expect_exact([b"QFN GREEDY position=", b"QFN DECODE FAILED", *failures]) != 0:
+                    raise RuntimeError(f"Greedy sequence failed before position {position} rank {rank}")
+                line = guest.readline().strip()
+                want = f"{position:016X} rank={rank:016X} next token={token:016X}".encode()
+                if line != want:
+                    raise RuntimeError(f"Greedy sequence differs: {line!r} versus {want!r}")
+        if guest.expect_exact([b"QFN GREEDY finished live sequence",*failures]) != 0:
+            raise RuntimeError("Greedy sequence failed before completion")
     if guest.expect_exact([b"m0> ", b"PAIR FAILED", b"REDUCE FAILED"]) != 0:
         raise RuntimeError("Guest failed before reaching the shell")
     return caps

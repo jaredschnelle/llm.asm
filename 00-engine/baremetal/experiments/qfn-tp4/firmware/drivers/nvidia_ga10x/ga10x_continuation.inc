@@ -1,3 +1,21 @@
+%macro seq_hc_check 3
+    cmp dword [seq_position],4
+    jne %%done
+    hc_check %1,%2,%3
+%%done:
+%endmacro
+%macro seq_fm_check 2
+    cmp dword [seq_position],4
+    jne %%done
+    fm_check %1,%2
+%%done:
+%endmacro
+%macro seq_od_compare 2
+    cmp dword [seq_position],4
+    jne %%done
+    od_compare %1,%2
+%%done:
+%endmacro
 ; Separate layer-owned KV storage includes space for the first 516 owned
 ; rows per rank. Preserve the four opening rows before appending row five.
 %include "build/ct_fields.inc"
@@ -65,8 +83,11 @@ ct_finish:
     call ct_moe
     test eax,eax
     jz .failed
+    cmp dword [seq_position],4
+    jne .advance
     show32 ct_layer,ebx
     say ct_layer_pass
+.advance:
     inc ebx
     cmp ebx,48
     jae .head
@@ -86,7 +107,7 @@ ct_finish:
     call ct_ple_dispatch
     test eax,eax
     jz .failed
-    hc_check HC_R,[ct_ple_ref],40960
+    seq_hc_check HC_R,[ct_ple_ref],40960
     inc r12d
     cmp r12d,4
     jb .ple
@@ -118,7 +139,10 @@ ct_finish:
     call ct_head
     test eax,eax
     jz .failed
+    cmp dword [seq_position],4
+    jne .ok
     say ct_pass
+.ok:
     mov eax,1
     jmp .done
 .failed:

@@ -278,3 +278,10 @@ and all 248,320 vocabulary logits across the four shards. All four cards
 selected token 198 from the saved state on two boots. The four-rank
 reductions in these checks use guest RAM as an intermediate buffer.
 Both archived long-prompt token streams and stock MTP3 remain open.
+
+The next image continued the same request for eight greedy outputs. Both
+physical boots matched the two independent Linux runs on every rank:
+`248046 198 248045 74455 198 248068 198 760`. The guest uses each distributed
+prediction as its next input. It advances the absolute position, commits
+one row per step, and reuses each layer's KV and recurrent state. Only the
+host serial checker receives the expected sequence for the six later rows.

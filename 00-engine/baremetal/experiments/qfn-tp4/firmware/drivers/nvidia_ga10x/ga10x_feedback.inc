@@ -32,8 +32,8 @@ dc_inputs:
     ; edi = live token. rsi = preceding two token IDs, in chronological order.
     push rbx
     push r15
-    mov [dc_history+8],edi
     mov rax,[rsi]
+    mov [dc_history+8],edi
     mov [dc_history],rax
     lea rsi,[dc_residual]
     call qfn_embed_residual
@@ -125,14 +125,16 @@ dc_feedback:
     jz .failed
     show32 dc_input_label,[dc_token]
     say dc_input_pass
+    mov dword [dc_step],2
+    mov dword [dc_accept],4
+    mov dword [seq_position],4
+.row:
     xor edi,edi
     call tr_load
     test eax,eax
     jz .failed
     mov dword [fm_desc],0
     call tr_dn_descriptors
-    mov dword [dc_step],2
-    mov dword [dc_accept],4
     xor r13d,r13d
 .rank:
     mov edi,r13d
@@ -153,8 +155,27 @@ dc_feedback:
     inc r13d
     cmp r13d,4
     jb .rank
+    cmp dword [seq_position],4
+    jne .trunk
     say dc_pass
+.trunk:
     call ct_finish
+    test eax,eax
+    jz .failed
+    inc dword [seq_position]
+    cmp dword [seq_position],11
+    jae .complete
+    inc dword [dc_step]
+    mov dword [dc_accept],1
+    mov edi,[seq_token]
+    lea rsi,[dc_history+4]
+    call dc_inputs
+    test eax,eax
+    jz .failed
+    jmp .row
+.complete:
+    say seq_complete
+    mov eax,1
     jmp .done
 .failed:
     show32 dc_failed,r13d
@@ -183,3 +204,10 @@ dc_ple_ref: incbin "build/dc_ple.bin"
 dc_dn_ref: incbin "build/dc_dn.bin"
 dc_dn_ref_end:
 dc_dn_stride equ (dc_dn_ref_end-dc_dn_ref)/4
+
+align 4, db 0
+seq_position: dd 4
+seq_token: dd 0
+seq_pos_label: db "QFN GREEDY position=",0
+seq_rank_label: db " rank=",0
+seq_complete: db "QFN GREEDY finished live sequence",13,10,0

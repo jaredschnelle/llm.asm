@@ -217,7 +217,7 @@ ct_moe:
     call red_select
     ct_ref r15,r12d
     add r15,CT_FM_START
-    fm_check FFN_SAVED_Y,RED_ROW_BYTES
+    seq_fm_check FFN_SAVED_Y,RED_ROW_BYTES
     mov rdi,HC_W
     mov rsi,[rbx+8]
     add rsi,rbx
@@ -228,11 +228,11 @@ ct_moe:
     call ct_ffn
     test eax,eax
     jz .failed
-    fm_check HC_R,HC_ROW
-    fm_check HC_INJ,16
-    fm_check HC_X,QFN_X_BYTES/4
-    fm_check HC_XH,QFN_X_BYTES/4
-    hc_check FFN_SAVED_Y,[rec_zeros],RED_ROW_BYTES
+    seq_fm_check HC_R,HC_ROW
+    seq_fm_check HC_INJ,16
+    seq_fm_check HC_X,QFN_X_BYTES/4
+    seq_fm_check HC_XH,QFN_X_BYTES/4
+    seq_hc_check FFN_SAVED_Y,[rec_zeros],RED_ROW_BYTES
     imul eax,r12d,FM_MAP_BYTES
     mov r14,[rbx+24]
     add r14,rbx
@@ -265,17 +265,17 @@ ct_moe:
     call ct_router
     test eax,eax
     jz .failed
-    fm_check RT_IDS,10*4
-    fm_check RT_WEIGHT,10*4
-    fm_check RT_SHARED,4
-    fm_check RT_NJ,4
+    seq_fm_check RT_IDS,10*4
+    seq_fm_check RT_WEIGHT,10*4
+    seq_fm_check RT_SHARED,4
+    seq_fm_check RT_NJ,4
     call fm_load_jobs
     test eax,eax
     jz .failed
     call ct_expert
     test eax,eax
     jz .failed
-    fm_check XP_Y,RED_ROW_BYTES
+    seq_fm_check XP_Y,RED_ROW_BYTES
     inc r12d
     cmp r12d,4
     jb .rank
@@ -289,12 +289,12 @@ ct_moe:
     call red_select
     ct_ref r15,r12d
     add r15,CT_FM_START+CT_FM_EXPERT_SUM
-    fm_check FFN_SAVED_Y,RED_ROW_BYTES
+    seq_fm_check FFN_SAVED_Y,RED_ROW_BYTES
     call ct_flush
     test eax,eax
     jz .failed
-    fm_check HC_R,HC_ROW
-    hc_check FFN_SAVED_Y,[rec_zeros],RED_ROW_BYTES
+    seq_fm_check HC_R,HC_ROW
+    seq_hc_check FFN_SAVED_Y,[rec_zeros],RED_ROW_BYTES
     inc r12d
     cmp r12d,4
     jb .exit
@@ -391,23 +391,26 @@ ct_sparse:
     mov edi,r13d
     call red_select
     ct_ref r15,r13d
+    cmp dword [seq_position],4
+    jne .cache_ready
     call ct_expand_kv
     test eax,eax
     jz .failed
+.cache_ready:
     qs_upload HC_W,[tr_slab+TR_ATTN_MIX],6894080
     call dc_hc_mixer
     test eax,eax
     jz .failed
-    hc_check HC_X,[r15+CT_QS_ATTN_X],5120
-    hc_check HC_XH,[r15+CT_QS_ATTN_XH],5120
-    hc_check HC_INJ,[r15+CT_QS_ATTN_INJ],16
+    seq_hc_check HC_X,[r15+CT_QS_ATTN_X],5120
+    seq_hc_check HC_XH,[r15+CT_QS_ATTN_XH],5120
+    seq_hc_check HC_INJ,[r15+CT_QS_ATTN_INJ],16
     qs_upload QS_NORM,[tr_slab+TR_QS_NORM],1536
     imul eax,r13d,QSA_QBYTES+QSA_SBYTES
     lea r14,[tr_slab+TR_QS_QKV]
     add r14,rax
     qs_upload HC_W,[r14],QSA_QBYTES+QSA_SBYTES
     bs_w8 2560,4096,HC_X,QSA_QY,0x425301
-    hc_check QSA_QY,[r15+CT_QS_QSA_PROJ],16384
+    seq_hc_check QSA_QY,[r15+CT_QS_QSA_PROJ],16384
     qs_upload HC_W,[tr_slab+TR_QS_INDEX],640*2560*2
     hc_launch gate_sass,gate_sass_end,44,4096,40,1,256,0x425302
     rec_ptr 0x160,HC_W
@@ -418,14 +421,14 @@ ct_sparse:
     mov dword [rdi+0x188],640
     mov dword [rdi+0x18c],1
     qs_submit
-    hc_check QSA_IY,[r15+CT_QS_QSA_INDEX],2560
+    seq_hc_check QSA_IY,[r15+CT_QS_QSA_INDEX],2560
     hc_launch bs_prep,bs_prep_end,BS_PREP_REGS,BS_PREP_SHARED,10,1,256,0x425303
     rec_ptr 0x160,QSA_QY
     rec_ptr 0x168,QS_NORM
     rec_ptr 0x170,QS_QB
     ct_cache_ptr 0x178,0
     mov [rdi+0x180],r13d
-    mov eax,[dc_accept]
+    mov eax,[seq_position]
     mov [rdi+0x184],eax
     qs_submit
     hc_launch bs_index,bs_index_end,BS_INDEX_REGS,BS_INDEX_SHARED,1,1,128,0x425304
@@ -435,14 +438,14 @@ ct_sparse:
     ct_cache_ptr 0x178,CT_TAIL
     ct_cache_ptr 0x180,CT_POOL
     mov [rdi+0x188],r13d
-    mov eax,[dc_accept]
+    mov eax,[seq_position]
     mov [rdi+0x18c],eax
     qs_submit
-    hc_check QS_IQ,[r15+CT_QS_QSA_INDEX_QUERY],2048
+    seq_hc_check QS_IQ,[r15+CT_QS_QSA_INDEX_QUERY],2048
     imul eax,r13d,6144
     mov r14,QS_QB
     add r14,rax
-    hc_check r14,[r15+CT_QS_QSA_Q_ROW0],6144
+    seq_hc_check r14,[r15+CT_QS_QSA_Q_ROW0],6144
     mov ebp,6144
     call qs_share
     test eax,eax
@@ -463,7 +466,7 @@ ct_sparse:
     ct_cache_ptr 0x168,0
     rec_ptr 0x170,BS_WARPS
     mov [rdi+0x178],r13d
-    mov eax,[dc_accept]
+    mov eax,[seq_position]
     mov [rdi+0x17c],eax
     rec_ptr 0x180,BS_IDS
     rec_ptr 0x188,BS_COUNT
@@ -479,7 +482,7 @@ ct_sparse:
     add r14,rax
     mov [rdi+0x168],r14
     qs_submit
-    hc_check r14,[r15+CT_QS_QSA_SOFTMAX_PART],BS_PART
+    seq_hc_check r14,[r15+CT_QS_QSA_SOFTMAX_PART],BS_PART
     mov ebp,BS_PART
     call qs_share
     test eax,eax
@@ -498,13 +501,13 @@ ct_sparse:
     rec_ptr 0x170,QS_AB
     mov [rdi+0x178],r13d
     qs_submit
-    hc_check QS_AB,[r15+CT_QS_QSA_COMBINED],3072
+    seq_hc_check QS_AB,[r15+CT_QS_QSA_COMBINED],3072
     imul eax,r13d,QS_OUT_BYTES+QS_OUT_BYTES/64
     lea r14,[tr_slab+TR_QS_OUT]
     add r14,rax
     qs_upload HC_W,[r14],QS_OUT_BYTES+QS_OUT_BYTES/64
     bs_w8 1536,2560,QS_AB,OD_PART,0x42530c
-    hc_check OD_PART,[r15+CT_QS_QSA_PART],10240
+    seq_hc_check OD_PART,[r15+CT_QS_QSA_PART],10240
     inc r13d
     cmp r13d,4
     jb .output
@@ -543,7 +546,7 @@ ct_head:
     call dc_hc_final
     test eax,eax
     jz .failed
-    hc_check HC_X,[r15],(QFN_X_BYTES/4)
+    seq_hc_check HC_X,[r15],(QFN_X_BYTES/4)
     xor r14d,r14d
 .tile:
     imul edi,r13d,HD_TILES
@@ -570,7 +573,7 @@ ct_head:
     inc r14d
     cmp r14d,HD_TILES
     jb .tile
-    hc_check HD_LOGITS,[r15+(QFN_X_BYTES/4)],HD_ROWS*4
+    seq_hc_check HD_LOGITS,[r15+(QFN_X_BYTES/4)],HD_ROWS*4
     imul eax,r13d,HD_ROWS*4
     lea rsi,[hd_maps]
     add rsi,rax
@@ -590,7 +593,7 @@ ct_head:
     mov [rdi+0x170],r14
     rec_ptr 0x178,HD_MAP
     qs_submit
-    hc_check r14,[r15+(QFN_X_BYTES/4)+HD_ROWS*4],8
+    seq_hc_check r14,[r15+(QFN_X_BYTES/4)+HD_ROWS*4],8
     inc r13d
     cmp r13d,4
     jb .rank
@@ -620,7 +623,7 @@ ct_head:
     imul eax,r13d,CT_HEAD_STRIDE
     lea r15,[ct_head_ref+(QFN_X_BYTES/4)+HD_ROWS*4+8]
     add r15,rax
-    hc_check HD_IDS,[r15],4
+    seq_hc_check HD_IDS,[r15],4
     ; Read the live single-row prediction.
     mov rdi,M2_VA_QMD+PAIR_OUTPUT
     mov rsi,HD_IDS
@@ -630,7 +633,22 @@ ct_head:
     jz .failed
     gpu_addr rdx,m2_qmd_buf+PAIR_OUTPUT
     mov ebp,[rdx]
+    cmp ebp,CK_EMB_VOCAB
+    jae .failed
+    test r13d,r13d
+    jnz .agree
+    mov [seq_token],ebp
+.agree:
+    cmp ebp,[seq_token]
+    jne .failed
+    cmp dword [seq_position],4
+    jne .stream
     show32 ct_head_label,r13d
+    jmp .print_id
+.stream:
+    show32 seq_pos_label,[seq_position]
+    show32 seq_rank_label,r13d
+.print_id:
     show32 hd_next,ebp
     call nl
     inc r13d

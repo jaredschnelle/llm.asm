@@ -94,10 +94,10 @@ dc_dn_rank:
     call dc_hc_window
     test eax,eax
     jz .failed
-    od_compare HC_X,QFN_X_BYTES/4
-    od_compare HC_XH,QFN_X_BYTES/4
-    od_compare HC_INJ,64/4
-    od_compare HC_Y,4*QFN_N*4/4
+    seq_od_compare HC_X,QFN_X_BYTES/4
+    seq_od_compare HC_XH,QFN_X_BYTES/4
+    seq_od_compare HC_INJ,64/4
+    seq_od_compare HC_Y,4*QFN_N*4/4
 
     mov rdi,OD_ABW
     lea rsi,[od_desc]
@@ -136,7 +136,7 @@ dc_dn_rank:
     inc ebx
     cmp ebx,1
     jb .compact
-    od_compare OD_GATE,REC_LOG/4
+    seq_od_compare OD_GATE,REC_LOG/4
     hc_launch dn_sass,dn_sass_end,48,1024,DN_CH/256,1,256,0x444e12
     rec_ptr 0x160,HC_Y
     mov dword [rdi+0x168],QFN_N
@@ -148,7 +148,7 @@ dc_dn_rank:
     rec_ptr 0x190,OD_CONV
     mov dword [rdi+0x198],1
     od_issue
-    od_compare OD_CONV,4*DN_ROW/4
+    seq_od_compare OD_CONV,4*DN_ROW/4
     hc_launch rec_sass,rec_sass_end,56,2048,12,16,128,0x444e13
     rec_ptr 0x160,OD_CONV
     mov dword [rdi+0x168],DN_CH
@@ -168,7 +168,7 @@ dc_dn_rank:
     rec_ptr 0x1b8,OD_REC
     mov dword [rdi+0x1c0],1
     od_issue
-    od_compare OD_REC,4*REC_ROW/4
+    seq_od_compare OD_REC,4*REC_ROW/4
     hc_launch out_norm_code,out_norm_end,21,1024,12,1,128,0x444e14
     rec_ptr 0x160,OD_REC
     rec_ptr 0x168,HC_Y+DN_CH*4
@@ -178,7 +178,7 @@ dc_dn_rank:
     rec_ptr 0x188,OD_HALF
     mov dword [rdi+0x190],OUT_K
     od_issue
-    od_compare OD_HALF,4*OUT_K*2/4
+    seq_od_compare OD_HALF,4*OUT_K*2/4
     od_matrix 2,HC_W4
     od_matrix 3,HC_W4+OUT_Q_BYTES
     hc_launch out_w4_code,out_w4_end,60,4096,OUT_N/16,1,160,0x444e15
@@ -191,7 +191,9 @@ dc_dn_rank:
     mov dword [rdi+0x190],OUT_N
     mov dword [rdi+0x194],1
     od_issue
-    od_compare OD_PART,4*OUT_N*4/4
+    seq_od_compare OD_PART,4*OUT_N*4/4
+    cmp dword [seq_position],4
+    jne .verified
     cmp dword [fm_desc],0
     jne .verified
     show32 dc_rank_label,r13d
