@@ -1,0 +1,116 @@
+"""Build the native first batched mixer for the two historical prompt openings."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def overlay(src, dest, exclude):
+    dest.mkdir()
+    for entry in src.iterdir():
+        if entry.name not in exclude:
+            (dest/entry.name).symlink_to(entry)
+
+
+def replace(s, old, new):
+    if s.count(old)!=1:
+        raise ValueError(old)
+    return s.replace(old,new)
+
+
+def extract(cubin, output):
+    data=cubin.read_bytes()
+    off,=struct.unpack_from("<Q",data,40)
+    stride,count,st=struct.unpack_from("<HHH",data,58)
+    entries=[struct.unpack_from("<IIQQQQIIQQ",data,off+i*stride) for i in range(count)]
+    strings=data[entries[st][4]:][:entries[st][5]]
+    sections={strings[e[0]:].split(b"\0",1)[0].decode():e for e in entries}
+    names={"down":"k_hcd_pf2","fx":"k_fx_to_f","mid":"k_hc_mid_pf","up":"k_hcu_pf2"}
+    lines=[]
+    for label,part in names.items():
+        [name]=[k[6:] for k in sections if k.startswith(".text.") and part in k]
+        key=".text."+name
+        e=sections[key]
+        if e[5]>49152 or ".rel"+key in sections or ".rela"+key in sections:
+            raise ValueError(f"unsupported code or relocation: {name}")
+        (output/f"bp_{label}.sass").write_bytes(data[e[4]:e[4]+e[5]])
+        sh=sections.get(".nv.shared."+name)
+        lines+=[f"%define BP_{label.upper()}_REGS {e[7]>>24}",f"%define BP_{label.upper()}_SHARED {sh[5] if sh else 0}"]
+        k=sections.get(".nv.constant2."+name)
+        if k:
+            if label!="fx" or k[5]!=8:
+                raise ValueError(f"unexpected constant bank: {name}")
+            (output/"bp_fx_cb2.bin").write_bytes(data[k[4]:k[4]+k[5]])
+    (output/"bp_kernels.inc").write_text("\n".join(lines)+"\n")
+
+
+parent, capture, prompts, cubin=(Path(x).resolve(strict=True) for x in sys.argv[1:])
+here=Path(__file__).resolve().parent
+root=Path("/home/jafa/llm/experiments/dhd-uefi-3090")
+base=root/"two-card/00-engine/baremetal"
+src,fw=parent/"firmware",here/"firmware"
+driver=Path("drivers/nvidia_ga10x")
+overlay(src,fw,{"drivers","build"})
+overlay(src/"drivers",fw/"drivers",{"nvidia_ga10x"})
+overlay(src/driver,fw/driver,{"ga10x_pair.inc","ga10x_stream_trunk.inc"})
+overlay(src/"build",fw/"build",set())
+files=here/"fixture"
+files.mkdir()
+extract(cubin,files)
+fields=("down.f32","squares.f32","hidden.f16","rinv.f32","inject.f32","x.bf16","xh.f16")
+reports=json.loads((capture/"opening.json").read_text())
+with (files/"bp_refs.bin").open("xb") as refs, (files/"bp_ids.bin").open("xb") as ids:
+    for case in ("rank-0","rank-1"):
+        rep=reports["cases"][case]
+        if (rep["rows"],rep["fixed"],rep["up_y"],rep["output_tokens"])!=(512,True,1,512):
+            raise ValueError(f"unexpected capture: {case}")
+        tokens=list(map(int,(prompts/(case+".ids")).read_text().split(",")))
+        if len(tokens)!=1094 or not all(0<=t<248320 for t in tokens):
+            raise ValueError(f"unexpected prompt: {case}")
+        ids.write(struct.pack("<512i",*tokens[:512]))
+        for field in fields:
+            path=capture/case/("r0-"+field)
+            if digest(path)!=rep["fields"][field]:
+                raise ValueError(path)
+            refs.write(path.read_bytes())
+for p in files.iterdir():
+    (fw/"build"/p.name).symlink_to(p)
+pair=(src/driver/"ga10x_pair.inc").read_text()
+start=pair.index("    call ga10x_hc_input")
+end=pair.index("%endif\n%endif\n%ifdef QFN_PLE",start)
+pair=pair[:start]+"    call bp_probe\n    test eax,eax\n    jz .fail\n"+pair[end+len("%endif\n"):]
+(fw/driver/"ga10x_pair.inc").write_text(pair)
+trunk=(src/driver/"ga10x_stream_trunk.inc").read_text()
+(fw/driver/"ga10x_stream_trunk.inc").write_text(trunk+'\n%include "drivers/nvidia_ga10x/ga10x_batch_mixer.inc"\n')
+(fw/driver/"ga10x_batch_mixer.inc").symlink_to(here/"ga10x_batch_mixer.inc")
+runner=(parent/"pair_3090.py").read_text()
+start=runner.index("    if qfn and hardware:")
+end=runner.index('    if guest.expect_exact([b"m0> ", b"PAIR FAILED"',start)
+runner=runner[:start]+'''    if qfn and hardware:
+        markers = [f"QFN BATCH prompt={p:016X} rank={r:016X} PASS first 512 live prompt rows and seven stock mixer outputs".encode()
+                   for p in range(2) for r in range(4)]
+        markers.append(b"QFN BATCH PASS both prompt openings on four ranks")
+        for marker in markers:
+            if guest.expect_exact([marker,b"QFN BATCH FAILED",*failures]) != 0:
+                raise RuntimeError(f"Batched mixer failed before {marker!r}")
+'''+runner[end:]
+(here/"pair_3090.py").write_text(runner)
+window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
+(here/"pair-window.sh").write_text(window)
+(here/"pair-window.sh").chmod(0o755)
+efi=fw/"build/BOOTX64_BATCH.EFI"
+env=dict(os.environ,PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(root/"sysroot/usr/lib/x86_64-linux-gnu"))
+defines=("GA10X_PAIR","GA10X_FOUR","GA10X_REDUCTION","GA10X_QFN_W4","QFN_DN_CONV","FAST_DEV")
+subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
+               cwd=fw,env=env,check=True)
+gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
+mib=(gsp.stat().st_size+efi.stat().st_size+(1<<20)-1)//(1<<20)+12
+script=replace((base/"tests/pair_media.sh").read_text(),"truncate -s 112M",f"truncate -s {mib}M")
+subprocess.run(["bash","-s","--",gsp,efi,here/"ga10x-batch.iso"],input=script,text=True,cwd=fw,env=env,check=True)

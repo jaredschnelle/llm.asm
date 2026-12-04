@@ -1,0 +1,48 @@
+"""Validate two physical boots of the four-rank stock prefill mixer probe."""
+import argparse
+from pathlib import Path
+
+
+BOOT = b"M0 EFI x64 / boot-device filesystem"
+
+
+def verify(data):
+    boots = data.split(BOOT)[1:]
+    if len(boots) < 2:
+        raise ValueError("expected two guest boots")
+    for boot, command in zip(boots[-2:], (b"m0> reboot", b"m0> shutdown")):
+        lines = boot.splitlines()
+        if any(word in boot for word in (b"mismatch word", b"PAIR FAILED", b"QFN BATCH FAILED")):
+            raise ValueError("firmware reported a failed comparison")
+        markers = [
+            b"QFN EXPERT DISK PASS after ExitBootServices: 49 layers, 4 group CRCs",
+            b"QFN TRUNK DISK PASS first and last packets after ExitBootServices",
+            b"QFN HEAD DISK PASS first and last weight tiles",
+            b"QFN DECODE DISK PASS layer zero and post-boot n-gram gather",
+        ]
+        for bdf in (0x28, 0x30, 0x38, 0x40):
+            markers.append(f"PAIR R610 PCIe caps BDF={bdf:016X} read={2:016X} write={2:016X}".encode())
+        results = [f"QFN BATCH prompt={p:016X} rank={r:016X} PASS first 512 live prompt rows and seven stock mixer outputs".encode()
+                   for p in range(2) for r in range(4)]
+        results.append(b"QFN BATCH PASS both prompt openings on four ranks")
+        if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
+            raise ValueError("unexpected prompt, rank or batch result")
+        markers.extend([*results, command])
+        if command == b"m0> shutdown":
+            markers.append(b"ACPI S5 shutdown")
+        cursor = 0
+        for marker in markers:
+            if lines.count(marker) != 1:
+                raise ValueError(f"missing or duplicate marker {marker!r}")
+            cursor = lines.index(marker, cursor) + 1
+    return BOOT + BOOT.join(boots[-2:])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("serial", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    checked = verify(args.serial.read_bytes())
+    with args.destination.open("xb") as output:
+        output.write(checked)

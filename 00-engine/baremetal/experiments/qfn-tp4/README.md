@@ -293,3 +293,23 @@ reproduced all 512 IDs for each prompt. Processing the first four prompt
 tokens together and the remainder individually first diverged at output
 21 for rank-0 and output 91 for rank-1 (one-based). Both runs used identical
 greedy decode after prefill. See `reference/prompt_schedule_reference.py`.
+
+### First stock batched prefill mixer
+
+The standalone probe in `recipes/batched-prefill/` takes the first 512 IDs
+of each November prompt and constructs the input residuals from the resident
+checkpoint embedding table. It dispatches the four stock SM86 kernels for
+the layer 0 attention hyperconnection mixer. On two guest boots, all four
+RTX 3090s matched seven complete Linux arrays for each prompt, including
+the BF16 and FP16 projections consumed by the next operator. The run used
+the same read-only model and expert disks as the eight-token decode image.
+
+`reference/trace_batch_opening.py` captures the comparison arrays from the
+pinned Linux runtime and checks that the full 512-token responses still
+match on both prompts. In a fresh staging directory, copy the files from
+`recipes/batched-prefill/` and run `python3 stage_batch_mixer.py GREEDY_STAGE
+CAPTURE_DIR NOVEMBER_REFERENCE_DIR STOCK_SM86_CUBIN` on DHD. The inputs are
+the existing eight-token staging tree, the Linux trace directory, the saved
+prompt IDs and the cubin extracted from the pinned build. The recipe writes
+a separate EFI image, ISO and guest runner. Use `check_batch_mixer.py SERIAL
+DESTINATION` to verify the final two physical guest boots.
