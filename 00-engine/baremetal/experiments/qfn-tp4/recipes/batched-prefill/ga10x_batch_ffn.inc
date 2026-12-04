@@ -24,6 +24,11 @@ bf_mixer:
     show32 bf_prompt,r15d
     show32 bp_rank,r13d
     say bf_pass
+%ifdef QFN_BATCH_ROUTER
+    call bt_route
+    test eax,eax
+    jz .failed
+%endif
     mov eax,1
     jmp .done
 .failed:
@@ -34,3 +39,6 @@ bf_mixer:
     ret
 bf_prompt: db "QFN BATCH FFN prompt=",0
 bf_pass: db " PASS 512 live feed-forward mixer rows",13,10,0
+%ifdef QFN_BATCH_ROUTER
+%include "drivers/nvidia_ga10x/ga10x_batch_router.inc"
+%endif

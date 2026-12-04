@@ -44,17 +44,18 @@ def extract(cubin, output, names, header):
         lines+=[f"%define BP_{label.upper()}_REGS {e[7]>>24}",f"%define BP_{label.upper()}_SHARED {sh[5] if sh else 0}"]
         k=sections.get(".nv.constant2."+name)
         if k:
-            if (label,k[5]) not in (("fx",8),("prep",8),("scan",16)):
+            if (label,k[5]) not in (("fx",8),("prep",8),("scan",16),("top",8)):
                 raise ValueError(f"unexpected constant bank: {name}")
             (output/f"bp_{label}_cb2.bin").write_bytes(data[k[4]:k[4]+k[5]])
     (output/header).write_text("\n".join(lines)+"\n")
 
 
-ffn = sys.argv[-1] == "--ffn"
+router = sys.argv[-1] == "--router"
+ffn = router or sys.argv[-1] == "--ffn"
 if ffn:
     sys.argv.pop()
 if len(sys.argv) not in (5,7,8,10,11) or (ffn and len(sys.argv) != 11):
-    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN [GDN_CAPTURE [CHUNK_CUBIN DECODE_VMDK [LAYER_EXIT_CAPTURE]]]]")
+    raise SystemExit("stage_batch_mixer.py GREEDY_STAGE MIXER_CAPTURE PROMPTS FLASH_CUBIN [QUANT_REFERENCE GEMM_CUBIN [GDN_CAPTURE [CHUNK_CUBIN DECODE_VMDK [LAYER_EXIT_CAPTURE [--ffn|--router]]]]]")
 parent, capture, prompts, cubin=(Path(x).resolve(strict=True) for x in sys.argv[1:5])
 quant = len(sys.argv) >= 7
 projection = len(sys.argv) >= 8
@@ -143,7 +144,9 @@ if full:
         (("gate",3),("compact",4),("conv",5),("hist",6),("commit",7),("qk",8),("norm",11))},"bd_flash.inc")
     extract(chunk,files,{"prep":ops[9]["symbol"],"scan":ops[10]["symbol"]},"bd_chunk.inc")
     extract(gemm,files,{"outgemm":ops[13]["symbol"]},"bd_out.inc")
-    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn)
+    if router:
+        extract(cubin,files,{"r8":"k_x_to_r8","router":"k_rows_qE","top":"k_topk_rows"},"bt_kernels.inc")
+    replay_disk=batch_deltanet_media.build(disk,src/"build/dc_constants.inc",gdn,trace,here,files,fw/"build",residual,ffn,router)
 for p in files.iterdir():
     (fw/"build"/p.name).symlink_to(p)
 pair=(src/driver/"ga10x_pair.inc").read_text()
@@ -160,6 +163,8 @@ if residual:
     (fw/driver/"ga10x_batch_residual.inc").symlink_to(here/"ga10x_batch_residual.inc")
 if ffn:
     (fw/driver/"ga10x_batch_ffn.inc").symlink_to(here/"ga10x_batch_ffn.inc")
+if router:
+    (fw/driver/"ga10x_batch_router.inc").symlink_to(here/"ga10x_batch_router.inc")
 runner=(parent/"pair_3090.py").read_text()
 start=runner.index("    if qfn and hardware:")
 end=runner.index('    if guest.expect_exact([b"m0> ", b"PAIR FAILED"',start)
@@ -191,6 +196,9 @@ if quant:
             '''            for rank in range(4):
                 ordered.append(f"QFN BATCH REDUCTION prompt={prompt:016X} rank={rank:016X} PASS 512 live four-rank residual rows".encode())
                 ordered.append(f"QFN BATCH FFN prompt={prompt:016X} rank={rank:016X} PASS 512 live feed-forward mixer rows".encode())''')
+    if router:
+        marker = '                ordered.append(f"QFN BATCH FFN prompt={prompt:016X} rank={rank:016X} PASS 512 live feed-forward mixer rows".encode())'
+        runner = replace(runner, marker, marker+'\n                ordered.append(f"QFN BATCH ROUTER prompt={prompt:016X} rank={rank:016X} PASS 512 live top-10 expert selections and gates".encode())')
     (here/"pair_3090.py").write_text(runner)
 window=replace((parent/"pair-window.sh").read_text(),"ga10x-greedy.iso","ga10x-batch.iso")
 if full:
@@ -210,6 +218,8 @@ if residual:
     defines += ("QFN_BATCH_RESIDUAL",)
 if ffn:
     defines += ("QFN_BATCH_FFN",)
+if router:
+    defines += ("QFN_BATCH_ROUTER",)
 subprocess.run(["nasm","-Wall","-Werror",f"-I{base}/",*(f"-D{x}" for x in defines),"-f","bin","loader.asm","-o",efi],
                cwd=fw,env=env,check=True)
 gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

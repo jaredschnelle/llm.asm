@@ -366,3 +366,13 @@ RAM transport. On two boots all four GPUs reproduced the 5,242,880 FP32
 residual words per prompt. Their 512 rows of FP32 injection gates and
 BF16 and FP16 expert inputs also matched on both November prompts.
 Use the serial checker's `--residual` or `--ffn` for the matching image.
+
+Use `trace_batch_layer_exit.py --router` to capture the batched expert
+choices alongside the existing residuals. Its independent checks cover
+the sorted top ten experts and routing weights for every prompt row.
+Use this capture as the last positional argument to the guest builder
+and append `--router`. After its feed-forward mixer, each GPU runs the
+stock row quantizer, W8 router matrix and top-k kernel. The serial checker
+accepts `--router`. The first 512 rows of each November prompt matched
+all 270,336 logits, 5,120 expert IDs and weights, and 512 shared gates
+on every physical GPU across two guest boots.

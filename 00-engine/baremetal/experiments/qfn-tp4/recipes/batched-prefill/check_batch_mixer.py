@@ -6,7 +6,8 @@ from pathlib import Path
 BOOT = b"M0 EFI x64 / boot-device filesystem"
 
 
-def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False):
+def verify(data, quant=False, projection=False, deltanet=False, residual=False, ffn=False, router=False):
+    ffn = ffn or router
     residual = residual or ffn
     deltanet = deltanet or residual
     boots = data.split(BOOT)[1:]
@@ -40,6 +41,8 @@ def verify(data, quant=False, projection=False, deltanet=False, residual=False, 
                     ordered.append(f"QFN BATCH REDUCTION prompt={prompt:016X} rank={rank:016X} PASS 512 live four-rank residual rows".encode())
                     if ffn:
                         ordered.append(f"QFN BATCH FFN prompt={prompt:016X} rank={rank:016X} PASS 512 live feed-forward mixer rows".encode())
+                    if router:
+                        ordered.append(f"QFN BATCH ROUTER prompt={prompt:016X} rank={rank:016X} PASS 512 live top-10 expert selections and gates".encode())
             results = ordered
         results.append(b"QFN BATCH PASS both prompt openings on four ranks")
         if [line for line in lines if line.startswith(b"QFN BATCH ")] != results:
@@ -64,7 +67,8 @@ if __name__ == "__main__":
     parser.add_argument("--deltanet", action="store_true", help="require the full batched DeltaNet on every rank")
     parser.add_argument("--residual", action="store_true", help="also require the four-rank attention residual on every rank")
     parser.add_argument("--ffn", action="store_true", help="also require the feed-forward mixer on the live four-rank residual")
+    parser.add_argument("--router", action="store_true", help="also require all layer-zero routing logits, choices and gates")
     args = parser.parse_args()
-    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn)
+    checked = verify(args.serial.read_bytes(), args.quant, args.projection, args.deltanet, args.residual, args.ffn, args.router)
     with args.destination.open("xb") as output:
         output.write(checked)

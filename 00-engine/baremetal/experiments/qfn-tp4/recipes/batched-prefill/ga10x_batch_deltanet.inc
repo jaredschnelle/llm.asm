@@ -100,12 +100,14 @@ bd_disk_compare:
     rep movsq
     pop rdi
 %endmacro
-%macro bd_chunk_resources 2
-    ; GA102's 100 KiB shared-memory carveout and the stock kernel literals.
+%macro bd_max_shared 0
+    ; GA102's 100 KiB shared-memory carveout.
     and dword [rbx+17*4],~(0x3f<<18)
     or dword [rbx+17*4],26<<18
     and dword [rbx+20*4],~(0x3f<<17)
     or dword [rbx+20*4],26<<17
+%endmacro
+%macro bd_literal 2
     gpu_addr rsi,m2_qmd_buf+0x1400
     mov rax,[%1]
     mov [rsi],rax
@@ -120,6 +122,10 @@ bd_disk_compare:
     or eax,0x10<<19
     mov [rbx+37*4],eax
     or dword [rbx+20*4],1<<2
+%endmacro
+%macro bd_chunk_resources 2
+    bd_max_shared
+    bd_literal %1,%2
 %endmacro
 
 bd_forward:

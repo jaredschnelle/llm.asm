@@ -36,7 +36,20 @@ def append_prefill_field(residual, exit_trace, case, field, row_bytes, media, en
     return row_bytes
 
 
-def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False):
+def append_fields(residual, trace, fields, media, entries, sectors, header_file, prefix):
+    header = [f"%define {prefix}_FIRST_SECTOR {sectors}"]
+    for case in ("rank-0", "rank-1"):
+        start = sectors
+        for label, field, row_bytes in fields:
+            if case == "rank-0":
+                header.append(f"%define {prefix}_{label}_SECTOR {sectors-start}")
+            sectors += append_prefill_field(residual, trace, case, field, row_bytes, media, entries)
+    header.append(f"%define {prefix}_PROMPT_SECTORS {sectors-start}")
+    header_file.write_text("\n".join(header)+"\n")
+    return sectors
+
+
+def build(disk, src_constants, capture, trace, here, fixture, build_dir, residual=None, ffn=False, router=False):
     media = here/"media"
     media.mkdir()
     lines = disk.read_text().splitlines()
@@ -92,15 +105,11 @@ def build(disk, src_constants, capture, trace, here, fixture, build_dir, residua
             sectors += append_prefill_field(residual, exit_trace, case, "attention-residual.f32", row_bytes, media, entries)
         if ffn:
             fields = (("INJECT", "ff-inject.f32", 16), ("X", "ff-input.bf16", 5120), ("XH", "ff-input.f16", 5120))
-            header = [f"%define BF_FIRST_SECTOR {sectors}"]
-            for case in ("rank-0", "rank-1"):
-                start = sectors
-                for label, field, row_bytes in fields:
-                    if case == "rank-0":
-                        header.append(f"%define BF_{label}_SECTOR {sectors-start}")
-                    sectors += append_prefill_field(residual, exit_trace, case, field, row_bytes, media, entries)
-            header.append(f"%define BF_PROMPT_SECTORS {sectors-start}")
-            (fixture/"bf_fields.inc").write_text("\n".join(header)+"\n")
+            sectors = append_fields(residual, exit_trace, fields, media, entries, sectors, fixture/"bf_fields.inc", "BF")
+        if router:
+            fields = (("LOGITS", "router-logits.f32", 528*4), ("IDS", "expert-ids.i32", 40),
+                      ("WEIGHTS", "expert-weights.f32", 40), ("SHARED", "shared-weight.f32", 4))
+            sectors = append_fields(residual, exit_trace, fields, media, entries, sectors, fixture/"bt_fields.inc", "BT")
         if sectors >= 2**32:
             raise ValueError("residual disk exceeds guest sector range")
     (fixture/"bd_fields.inc").write_text("\n".join(offsets)+"\n")
