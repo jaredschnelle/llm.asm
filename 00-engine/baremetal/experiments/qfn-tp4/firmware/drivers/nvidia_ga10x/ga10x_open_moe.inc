@@ -138,27 +138,58 @@ fm_load_jobs:
 %define FM_MIX_BYTES (SUM_STRIDE+4*HC_ROW+64+2*QFN_X_BYTES)
 %define FM_ROUTE_BYTES (40*4+40*4+4*4+4)
 %define FM_RANK_BYTES (FM_MIX_BYTES+FM_ROUTE_BYTES+2*SUM_STRIDE+4*HC_ROW)
-fm_layer1:
+; Each opening layer has its own rank descriptors, mixer, router, expert
+; placement and comparison data. All pointer fields are entry-relative.
+%define FM_LAYER_BYTES 48
+opening_dn_layers:
+    push rbx
+    lea rbx,[fm_desc]
+.next:
+    show32 fm_layer_label,[rbx]
+    call nl
+    mov rsi,[rbx+40]
+    add rsi,rbx
+    call od_layer
+    test eax,eax
+    jz .done
+    mov rdi,rbx
+    call fm_layer
+    test eax,eax
+    jz .done
+    add rbx,FM_LAYER_BYTES
+    lea rax,[fm_desc_end]
+    cmp rbx,rax
+    jb .next
+    mov eax,1
+.done:
+    pop rbx
+    ret
+
+; rdi points to the current layer descriptor.
+fm_layer:
     push rbx
     push r12
     push r13
     push r14
     push r15
+    mov rbx,rdi
+    mov r13d,[rbx]
     mov rsi,OD_PART
     call fm_reduce
     test eax,eax
     jz .failed
-    mov r13d,1
     xor r12d,r12d
 .rank:
     mov edi,r12d
     call red_select
     imul eax,r12d,FM_RANK_BYTES
-    lea r15,[fm_ref]
+    mov r15,[rbx+32]
+    add r15,rbx
     add r15,rax
     fm_check FFN_SAVED_Y,SUM_STRIDE
     mov rdi,HC_W
-    lea rsi,[fm_mixer]
+    mov rsi,[rbx+8]
+    add rsi,rbx
     mov edx,6894080
     call red_upload
     test eax,eax
@@ -172,10 +203,12 @@ fm_layer1:
     fm_check HC_XH,QFN_X_BYTES
     hc_check FFN_SAVED_Y,[rec_zeros],SUM_STRIDE
     imul eax,r12d,FM_MAP_BYTES
-    lea r14,[fm_maps]
+    mov r14,[rbx+24]
+    add r14,rbx
     add r14,rax
     mov rdi,RT_Q
-    lea rsi,[fm_router]
+    mov rsi,[rbx+16]
+    add rsi,rbx
     mov edx,528*2560+528*2560/64
     call red_upload
     test eax,eax
@@ -224,7 +257,8 @@ fm_layer1:
     mov edi,r12d
     call red_select
     imul eax,r12d,FM_RANK_BYTES
-    lea r15,[fm_ref+FM_MIX_BYTES+FM_ROUTE_BYTES+SUM_STRIDE]
+    mov r15,[rbx+32]
+    lea r15,[rbx+r15+FM_MIX_BYTES+FM_ROUTE_BYTES+SUM_STRIDE]
     add r15,rax
     fm_check FFN_SAVED_Y,SUM_STRIDE
     call exit_flush
@@ -252,12 +286,14 @@ fm_layer1:
     pop rbx
     ret
 
-fm_rank: db "QFN LAYER 1 rank=",0
+fm_layer_label: db "QFN OPEN layer=",0
+fm_rank: db "QFN MOE rank=",0
 fm_pass: db " PASS attention reduction, MLP mixer, disk experts and final residual",13,10,0
-fm_fail: db "QFN LAYER 1 FAILED rank=",0
+fm_fail: db "QFN MOE FAILED rank=",0
 align 16, db 0
 fm_mixer: incbin "build/fm_mixer.bin"
 fm_router: incbin "build/fm_router.bin"
 fm_maps: incbin "build/fm_maps.bin"
 fm_ref: incbin "build/fm_ref.bin"
-times -(($-fm_ref)!=4*FM_RANK_BYTES) db 0
+times -(($-fm_ref)!=open_rank_count*FM_RANK_BYTES) db 0
+%include "build/fm_desc.inc"

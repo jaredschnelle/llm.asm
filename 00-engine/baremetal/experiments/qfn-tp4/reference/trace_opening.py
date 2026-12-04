@@ -36,7 +36,7 @@ insert("        if (L.full) qsa(L, li, 0, m);", r'''        if (li == 1)
         opening_trace(p_.rank, li, m, "attn-inj", inj_, size_t(m)*HC*4, st_);
 ''')
 insert('    KCHK("dn_out gemv");', r'''    opening_trace(p_.rank, li, m, "dn-proj", proj_, size_t(m)*ld*4, st_);
-    if (li == 1) {
+    {
         opening_trace(p_.rank, li, m, "weight-ab", L.dn_ab.w, size_t(L.dn_ab.n)*H*2, st_);
         opening_trace(p_.rank, li, m, "weight-conv", L.conv_w, size_t(ch)*8, st_);
         opening_trace(p_.rank, li, m, "weight-A", L.A, size_t(vl)*4, st_);
@@ -62,7 +62,7 @@ insert("        next_hc_ = li + 1 < p_.l1 ? &L_[li + 1].hca : p_.last() ? &mixer
         opening_trace(p_.rank, li, m, "expert-ids", gsel_, size_t(m)*TOPK*4, st_);
         opening_trace(p_.rank, li, m, "expert-weights", gw_, size_t(m)*TOPK*4, st_);
         opening_trace(p_.rank, li, m, "expert-shared", gsh_, size_t(m)*4, st_);
-        if (li == 1) {
+        {
             opening_trace(p_.rank, li, m, "group-map", L.gmap, size_t(NE+1)*NGRP*4, st_);
             opening_trace(p_.rank, li, m, "job-count", njobs_, 4, st_);
         }
@@ -72,5 +72,10 @@ insert("        next_hc_ = li + 1 < p_.l1 ? &L_[li + 1].hca : p_.last() ? &mixer
         }
 ''')
 insert("        steer_mark(li, nullptr);  // the layer output:",r'''        opening_trace(p_.rank, li, m, "expert-sum", y_, size_t(m)*H*4, st_);
+''')
+insert("    if (dh) k_dbg_hash<<<64, 256, 0, st_>>>(reinterpret_cast<const unsigned*>(part_), (size_t)m * H, dh + 11);", r'''    opening_trace(p_.rank, li, m, "qsa-proj", proj_, size_t(m)*ld*4, st_);
+    opening_trace(p_.rank, li, m, "qsa-index", proj2_, size_t(m)*(IDX_NH+1)*IDX_HD*4, st_);
+    opening_trace(p_.rank, li, m, "qsa-combined", ab_, size_t(m)*ql*HD*2, st_);
+    opening_trace(p_.rank, li, m, "qsa-part", part_, size_t(m)*H*4, st_);
 ''')
 source.write_text(code)

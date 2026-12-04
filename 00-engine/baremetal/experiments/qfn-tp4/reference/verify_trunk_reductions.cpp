@@ -32,7 +32,8 @@ int main(int argc,char** argv) try {
     if (argc!=2) throw std::runtime_error("usage: verify_trunk_reductions TRACED_RUN");
     const fs::path run=argv[1];
     auto trunk=read(run/"opening.f32",48*residual_words);
-    int checked_dn=0;
+    int checked_dn=0, checked_qsa=0;
+    const bool sparse_trace=fs::exists(run/"trace"/"L03-r0-qsa-part.bin");
     for (int li=0;li<48;++li) {
         auto path=[&](int r,const char* field) {
             char name[128];
@@ -51,7 +52,13 @@ int main(int argc,char** argv) try {
             }
         };
         sum("expert-part","expert-sum");
-        if(fs::exists(path(0,"dn-part"))) {sum("dn-part","attn-sum"); checked_dn++;}
+        if ((li+1)%4 != 0) {
+            sum("dn-part","attn-sum");
+            checked_dn++;
+        } else if (sparse_trace) {
+            sum("qsa-part","attn-sum");
+            checked_qsa++;
+        }
         auto mr=read(path(0,"mlp-r"),residual_words);
         auto mg=read(path(0,"mlp-inj"),16);
         auto ms=read(path(0,"expert-sum"),words);
@@ -60,6 +67,6 @@ int main(int argc,char** argv) try {
             same(v,trunk[size_t(li)*residual_words+i],li,"layer exit",i);
         }
     }
-    std::cout<<"PASS "<<checked_dn<<" DeltaNet and 48 expert collectives, all four ranks; "
+    std::cout<<"PASS "<<checked_dn<<" DeltaNet, "<<checked_qsa<<" sparse-attention and 48 expert collectives, all four ranks; "
              <<48*residual_words<<" stock layer-exit residual words matched independent FP32 FMA.\n";
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

@@ -1,5 +1,5 @@
 {
-  "efi_sha256": "2e6406b09c4365e62ba46b6a66a29a99952ecb341a6316646b9e6d88d03e8e48",
+  "efi_sha256": "fccdec5272f5ba6a681b30740247e6fc533c4f8c56e1f1a1cdc0795277fae5fe",
   "inputs": {
     "ck_constants.inc": {
       "bytes": 63,
@@ -61,21 +61,25 @@
       "bytes": 6894080,
       "sha256": "5699af19c43434f038772b96f6a8cf67909d24391e4e74bf20c0300dddc09adc"
     },
+    "fm_desc.inc": {
+      "bytes": 452,
+      "sha256": "40c3c7be4f008966ac4495e37ff00027aecc8c8896032c0ad7ae3097d0b54e64"
+    },
     "fm_maps.bin": {
-      "bytes": 51328,
-      "sha256": "f279ad2b2aaa1e8f4d6dabed50393c17687cea614301f1bdf551b1d76e83579f"
+      "bytes": 102656,
+      "sha256": "841090d948ff6861c2c073e622b7f9a2902e3c4cc6be441120d32e13d038796d"
     },
     "fm_mixer.bin": {
-      "bytes": 6894080,
-      "sha256": "9f2f2f835cb86c13bc4f3fb3e798a28af48c110e2e131782a48b42a3b4e4d860"
+      "bytes": 13788160,
+      "sha256": "58780c986caf8591b1ac53db0bbcc2febaab884f3108cc1c120e696d40777f6b"
     },
     "fm_ref.bin": {
-      "bytes": 1967696,
-      "sha256": "2fb002bc2c84f2ef5a118e76b4cbffcea647e8b708a704e50ae26f79b30d69bf"
+      "bytes": 3935392,
+      "sha256": "ae5997926022a48cc00a9770336ac82713521ff4b1dfc050264eb9c4d612aec9"
     },
     "fm_router.bin": {
-      "bytes": 1372800,
-      "sha256": "52c022dc364149fdb2f417ac3ba23a5e6852027f1531360aed1bd7d16441a366"
+      "bytes": 2745600,
+      "sha256": "cb28b786bbbfbc88dddc154f86945138c1f3cde9db38d29c51421bf0ed2deb98"
     },
     "four_reduce.sass": {
       "bytes": 768,
@@ -138,20 +142,20 @@
       "sha256": "0a1a5b2341413f0f4a45d56b0d1d28e7a1eb6255955dd111d0183d594fc74fec"
     },
     "od_desc.inc": {
-      "bytes": 996,
-      "sha256": "5abaa82a3dc1a1743b4817903a107bcac7157799c90ffb77b1d78cf69f39dcce"
+      "bytes": 2224,
+      "sha256": "9074cf80c838a3bf9ef1b2327242473c8b438b8dd05551782480d5c144c1cc2e"
     },
     "od_mixer.bin": {
-      "bytes": 6894080,
-      "sha256": "9c9b0fbff692ac137f890484226d58c986abe35655acf48db9396da7661db661"
+      "bytes": 13788160,
+      "sha256": "e75a4e9a0d12803f03854b3e2159e8a55d602f59585584b85f4aa3d41e857fa7"
     },
     "od_oracles.bin": {
-      "bytes": 902912,
-      "sha256": "70d28f6e383211c661dcc23e2ce60d6c61d93442df76d44d79fd8b97af9ae038"
+      "bytes": 1805824,
+      "sha256": "a774d41fad49928167150e57833acde3538d29d2d55aded11dd25a650e2319b1"
     },
     "od_weights.bin": {
-      "bytes": 738720,
-      "sha256": "d422faf5fa0db48b2df1b909a9dcc5aa0c9e9378f5ca2009b97903ad3c5a50dd"
+      "bytes": 1477440,
+      "sha256": "f1644edf0c7e720f87d653e793a5ea588e51e88e172382cfe5d258ab987a625a"
     },
     "out_fixture.bin": {
       "bytes": 8483840,

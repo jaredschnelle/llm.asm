@@ -255,14 +255,16 @@ od_rank:
     pop rbx
     ret
 
-od_layer1:
+; rsi = first rank descriptor for this layer's four GPUs.
+od_layer:
     push rbx
+    push r14
+    mov r14,rsi
     xor ebx,ebx
 .rank:
     mov edi,ebx
     imul esi,ebx,OD_DESC_BYTES
-    lea rax,[od_desc]
-    add rsi,rax
+    add rsi,r14
     call od_rank
     test eax,eax
     jz .done
@@ -270,12 +272,13 @@ od_layer1:
     cmp ebx,4
     jb .rank
 .done:
+    pop r14
     pop rbx
     ret
 
-od_prefix: db "QFN L1 DN rank=",0
+od_prefix: db "QFN DN rank=",0
 od_pass: db " PASS mixer, QKVZ, gates, convolution, recurrence, norm and output projection",13,10,0
-od_fail: db "QFN L1 DN FAILED rank=",0
+od_fail: db "QFN DN FAILED rank=",0
 align 16, db 0
 od_mix: incbin "build/od_mixer.bin"
 od_weights: incbin "build/od_weights.bin"

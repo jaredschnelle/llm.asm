@@ -222,10 +222,7 @@ ga10x_pair_test:
     call ga10x_live_ple
     test eax,eax
     jz .fail
-    call od_layer1
-    test eax,eax
-    jz .fail
-    call fm_layer1
+    call opening_dn_layers
     test eax,eax
     jz .fail
 %endif

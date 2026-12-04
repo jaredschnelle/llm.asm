@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 
-def verify(data, deltanet=False, moe=False):
+def verify(data, deltanet=False, moe=False, layers=()):
     header = b"M0 EFI x64 / boot-device filesystem"
     boots = data.split(header)[1:]
     if len(boots) < 2:
@@ -27,7 +27,25 @@ def verify(data, deltanet=False, moe=False):
                           "disk experts and final residual").encode()
                 if boot.count(marker) != 1 or b"QFN LAYER 1 FAILED" in boot:
                     raise ValueError(f"missing verified layer 1 exit on rank {rank}")
-        if moe and boot.count(b"QFN EXPERT DISK PASS after ExitBootServices: 49 layers, 4 group CRCs") != 1:
+        if layers:
+            sections = boot.split(b"QFN OPEN layer=")[1:]
+            if len(sections) != len(layers):
+                raise ValueError("incorrect number of opening layer sections")
+            for layer, section in zip(layers, sections):
+                if not section.startswith(f"{layer:016X}\r\n".encode()):
+                    raise ValueError(f"unexpected layer order at layer {layer}")
+                offset = 0
+                for op, detail in (("DN","mixer, QKVZ, gates, convolution, recurrence, norm and output projection"),
+                                   ("MOE","attention reduction, MLP mixer, disk experts and final residual")):
+                    for rank in range(4):
+                        marker = f"QFN {op} rank={rank:016X} PASS {detail}".encode()
+                        pos = section.find(marker,offset)
+                        if pos < 0 or section.count(marker) != 1:
+                            raise ValueError(f"missing or reordered {op} on layer {layer}, rank {rank}")
+                        offset = pos+len(marker)
+                if b"FAILED" in section:
+                    raise ValueError(f"guest failure on layer {layer}")
+        if (moe or layers) and boot.count(b"QFN EXPERT DISK PASS after ExitBootServices: 49 layers, 4 group CRCs") != 1:
             raise ValueError("missing expert disk CRC check")
         if b"PAIR FAILED" in boot or b"QFN L1 PLE FAILED" in boot:
             raise ValueError("guest failure in the final two boots")
@@ -42,7 +60,8 @@ if __name__ == "__main__":
     parser.add_argument("destination",type=Path)
     parser.add_argument("--deltanet", action="store_true")
     parser.add_argument("--moe", action="store_true")
+    parser.add_argument("--layers", type=int, nargs="+", default=())
     args = parser.parse_args()
-    result = verify(args.serial.read_bytes(), args.deltanet, args.moe)
+    result = verify(args.serial.read_bytes(), args.deltanet, args.moe, args.layers)
     with args.destination.open("xb") as output:
         output.write(result)

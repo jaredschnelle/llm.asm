@@ -5,7 +5,8 @@ DeltaNet attention sublayer, feed-forward input mixer, router, routed and shared
 experts, and final residual update on four physical RTX 3090s under QEMU/OVMF.
 Layer 1 uses those live residuals and quantized rows from the stock checkpoint
 to compute its n-gram injection, DeltaNet attention, and routed/shared experts
-through the final residual update.
+through the final residual update. Layer 2 uses the same DeltaNet and MoE
+driver with its own weights, expert placement and history.
 It checks the live device values against a separate
 Chevron Linux run. It also checks deferred recurrent state at widths two and one.
 The end-to-end model loop, generated tokens, speculative decoding, and throughput
@@ -116,5 +117,13 @@ Each rank matched all 40,960 FP32 exit words against the stock model's layer 1
 output (SHA-256 `0ad749ea6417960503cfe1136d487fc8026b8277d6a7d6d70f766214c53758bd`).
 The host-side `reference/verify_trunk_reductions.cpp` also reproduced 36
 DeltaNet and 48 expert wire sums from Linux rank partials and all 1,966,080
-Linux layer-exit words from the opening trace using FP32 FMA. The UEFI
-model path currently covers the first two trunk layers.
+Linux layer-exit words from the opening trace using FP32 FMA.
+
+The descriptor-driven guest subsequently completed layers 0 through 2 on
+all four GPUs on two consecutive boots. For layer 2, ranks 0–3 requested
+42, 42, 40 and 46 expert groups. All 40,960 FP32 residual words on each
+card matched stock layer 2 (SHA-256
+`febce5d56f3458ff96aad7beabcd6e5c9ec1bbdcfd36534a532c6204f7ac96b0`).
+The extended Linux trace includes all 12 sparse-attention output partials
+and reproduces their 12 wire sums on each rank. The first sparse-attention
+layer in the full UEFI opening is layer 3 and is pending.
