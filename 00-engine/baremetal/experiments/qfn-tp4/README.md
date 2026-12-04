@@ -170,3 +170,15 @@ The runner requires the full-trunk marker on both boots. Use
 `recipes/gpu-ple/check_ple_serial.py physical.serial verified.serial --full-trunk`
 to verify the ordered per-rank comparisons and guest shutdown in the transcript.
 Copies between the four GPUs still pass through guest RAM.
+
+### Stock vocabulary-head reference
+
+After applying `reference/trace_opening.py` to a private stock checkout,
+`reference/trace_head.py` adds output-head readbacks for the opening.
+Run the four-token stock fixture with `QFN_OPENING_HEAD_TRACE=1` and
+`QFN_OPENING_TRACE` set to the trace directory.
+`reference/check_head_reference.py RUN` reads `RUN/trace` and the CLI
+output in `RUN/run.log`. It verifies that the four rank maps cover every
+vocabulary ID exactly once, checks 993,280 logits for finiteness, and
+independently reconstructs each local and global winner. The Linux CLI
+emitted token 248046. The physical UEFI verification ends at layer 47.
