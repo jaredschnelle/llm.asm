@@ -500,3 +500,38 @@ kernel bytes and all arguments, and rejected 13 injected output errors.
 The control EFI booted twice under TCG. A physical comparison against the
 stock draft router and the four-card throughput benchmark are pending.
 [Router guest checks](router-guest-check.json)
+
+### Short-row draft expert reference
+
+Chevron selects the same eight-row kernel specialization for each opening
+batch of one through four rows. Its gate/up kernel reads the mixer's
+permuted FP16 input, produces 128 weighted FP16 activations per job and
+active row, and stores them at a stride of 32 rows per job. The November
+decode settings select the 32-thread down projection, which accumulates
+in job order. The archived four-row trunk control used the eight-warp
+job partition. The stock capture checks both schedules.
+
+The CPU implementation unpacks W4 fragments and models the four half
+accumulation steps and FP32 scale updates per 64-column chunk. Across
+40,960 archived layer-zero output values its largest rank-relative L2
+error was 0.0761%. The sparse analytic control checked 215,040 values.
+A separate disk test used archived layer-47 routes with real draft
+expert weights. All 30,720 comparisons of the first output row across
+the longer batch sizes matched under ordered accumulation.
+[Expert arithmetic and disk controls](expert-check.json)
+
+```sh
+python3 reference/check_mtp_experts.py
+python3 reference/verify_mtp_experts.py audit FLASH_CUBIN GUEST TRUNK_TRACE L0_PLACEMENT L0_GROUP_DIR
+python3 reference/verify_mtp_experts.py capture FLASH_CUBIN GUEST TRUNK_TRACE L0_PLACEMENT L0_GROUP_DIR \
+    RESIDUAL_JSON ROUTER_JSON JOBS_JSON DRAFT_MEDIA_DIR NEW_CAPTURE
+```
+
+After host restoration, the stock capture runs the four logical ranks on
+8c4c. It checks the archived eight-warp result byte for byte, then compares
+the specialized 32-thread result with the general kernel configured for
+one-warp accumulation. Each genuine draft case reads its own router jobs
+and model group bytes. The receipt records gate/up activations, both
+FP32 partials, their CPU comparison errors and input hashes. The four-card
+guest comparison uses `rank-R-down.f32` for the November setting. Stock
+draft capture, guest parity and throughput measurements are pending.

@@ -1,0 +1,102 @@
+{
+  "kernels": {
+    "experts_gu.sass": {
+      "sha256": "1b9c25c573f4e095cd19661f174ac13ce9f2f2af5b0312e88c4fab505fd381f1",
+      "parameters": 6,
+      "registers": 62,
+      "stack": 0,
+      "static_shared": 2048,
+      "local": 0
+    },
+    "experts_dn.sass": {
+      "sha256": "d15c883aceccf85618a9ee5177e661b21f6d8c1e7419289776ec731a7473fbe7",
+      "parameters": 5,
+      "registers": 48,
+      "stack": 8,
+      "static_shared": 4096,
+      "local": 0
+    },
+    "decode_dn32.sass": {
+      "sha256": "38e581f54b72f10957ccf9585b90e9670fc8916e795f700a5bdc97c564b1fdc4",
+      "parameters": 5,
+      "registers": 69,
+      "stack": 0,
+      "static_shared": 0,
+      "local": 0
+    }
+  },
+  "layer0_archive": [
+    {
+      "rank": 0,
+      "jobs": 49,
+      "error": {
+        "relative_l2": 0.0005145612801190781,
+        "max_abs": 0.00012993067502975464,
+        "peak": 0.26767924427986145
+      },
+      "cpu_one_vs_eight_distinct_words": 5154
+    },
+    {
+      "rank": 1,
+      "jobs": 54,
+      "error": {
+        "relative_l2": 0.0007609771598426695,
+        "max_abs": 0.0021436214447021484,
+        "peak": 2.6791014671325684
+      },
+      "cpu_one_vs_eight_distinct_words": 4828
+    },
+    {
+      "rank": 2,
+      "jobs": 48,
+      "error": {
+        "relative_l2": 0.0005925185732602535,
+        "max_abs": 7.352977991104126e-05,
+        "peak": 0.13423754274845123
+      },
+      "cpu_one_vs_eight_distinct_words": 4432
+    },
+    {
+      "rank": 3,
+      "jobs": 49,
+      "error": {
+        "relative_l2": 0.0004481185248413077,
+        "max_abs": 7.303804159164429e-05,
+        "peak": 0.44018155336380005
+      },
+      "cpu_one_vs_eight_distinct_words": 4954
+    }
+  ],
+  "stock_archive_variant": "eight-warps",
+  "arithmetic": "CPU approximation, archived four-row trunk inputs",
+  "draft_gpu_capture": "pending",
+  "analytic_fixture": {
+    "row_and_rank_cases": 16,
+    "checked_numeric_values": 215040,
+    "simulated_kernel_calls": 64,
+    "rejected_faults": [
+      "inactive row",
+      "unused job",
+      "activation guard",
+      "unwritten activation",
+      "inactive weight",
+      "down guard",
+      "down tail",
+      "unwritten down",
+      "ordered down differs"
+    ],
+    "wrong_cpu_output_rejected": true
+  },
+  "draft_media_control": {
+    "source": "archived layer 47 mixture inputs and routes with draft expert disk weights",
+    "rank_row_cases": 16,
+    "job_records": 415,
+    "gate_up_half_values": 155520,
+    "down_float_values_per_variant": 102400,
+    "cpu_one_vs_eight_distinct_words": 59151,
+    "identical_first_row_prefix_values": 30720,
+    "rejected_damaged_receipts": 5
+  },
+  "november_variant": "NT=1 for 1\u20134 rows, gate/up 128 threads, specialized DN32 32 threads",
+  "gpu_comparison": "pending on 8c4c"
+}
