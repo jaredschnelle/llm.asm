@@ -92,22 +92,35 @@ def reference_word(half):
     return high + int(low>32768 or (low==32768 and high%2))
 
 
-def exercise(lib, case, start, owners, failure=None):
+def exercise(lib, case, start, owners, failure=None, sources=None, inspect=None):
     # Rank-local inputs differ even for the same token and column. Poison
     # non-owner rows so copying the wrong producer cannot pass by coincidence.
     cols=np.arange(H)
     row_id=np.arange(ROWS)[:,None]
     banks=np.stack([PATTERN[(row_id*3+cols+case+start//512+rank*7)%len(PATTERN)]
                     for rank in range(4)])
-    original=banks.copy()
     x=np.full_like(banks,0xcafe)
+    words=set(map(int,PATTERN))
+    if sources:
+        for (token,field),raw in sources.items():
+            off=token-start
+            if not 0<=off<len(owners):
+                continue
+            owner=owners[off]
+            ranks=range(4) if owner is None else [owner]
+            row=np.frombuffer(raw,"<u2")
+            for rank in ranks:
+                (banks if field=="xh" else x)[rank,off]=row
+            if field=="xh":
+                words.update(map(int,np.unique(row)))
+    original=banks.copy()
     expect_h=original.copy()
     expect_x=x.copy()
     col_order=(cols&~63)|(cols&1)|((cols>>2)&14)|((cols&6)<<3)
     inverse=(cols&~63)|(cols&1)|((cols&14)<<2)|((cols&48)>>3)
     decode=np.zeros(65536,dtype="<u2")
-    for half in PATTERN:
-        decode[half]=reference_word(int(half))
+    for half in words:
+        decode[half]=reference_word(half)
     for row,owner in enumerate(owners):
         if owner is not None:
             expect_h[:,row]=original[owner,row]
@@ -194,6 +207,8 @@ def exercise(lib, case, start, owners, failure=None):
     assert run()==1 and current==3 and not waiting and not errors,(calls,errors)
     np.testing.assert_array_equal(banks,expect_h)
     np.testing.assert_array_equal(x,expect_x)
+    if inspect:
+        inspect(case,start,len(owners),banks,x)
     gathered=sum(owner is not None for owner in owners)
     for kind,mult in (("read",1),("write",3),("recast",4)):
         assert sum(n for op,rank,off,n in calls if op==kind)==gathered*mult
@@ -253,6 +268,62 @@ def edge_windows(fw,temp,src,nasm):
     exercise(lib,1,512,[None]*70)
 
 
+def attention_observer(fw,temp,nasm,capture,cases):
+    # Run the real post-gather descriptors against the four resulting banks.
+    # Only compare to stock where we have an independent producer sample.
+    from check_projection_samples import WRAPPER as sample_wrapper
+    src="%define PM_REPLAY_MIXER 1\n%define PQ_SAMPLE_INPUTS 1\n"+sample_wrapper
+    probe=assemble(fw,temp/"attention",src,nasm).sample_window
+    emit_type=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,*([ct.c_uint32]*5))
+    probe.argtypes=[ct.c_uint32]*5+[emit_type]
+    sources=[]
+    expected={}
+    counts={"matched_fields":0,"unsampled_producer_fields":0}
+    for case,name in enumerate(sorted(cases)):
+        src_rows={}
+        for section,suffix in (("prefill_mixer","mixer"),("prefill_qsa_inputs","qsa-inputs")):
+            folder=capture/(name+"-"+suffix)
+            for tile in cases[name][section]["tiles"]:
+                pos,n,rank=(tile[k] for k in ("position","rows","rank"))
+                for field in tile["fields"]:
+                    if field not in ("x","xh"):
+                        continue
+                    data=(folder/f"r{rank}-p{pos}-{field}").read_bytes()
+                    for i,token in enumerate(sorted({pos,pos+n-1})):
+                        row=data[i*ROW_BYTES:(i+1)*ROW_BYTES]
+                        if section=="prefill_mixer":
+                            assert src_rows.setdefault((token,field),row)==row
+                        else:
+                            expected[case,rank,token,field]=row
+        sources.append(src_rows)
+    seen=set()
+    def inspect(case,start,n,banks,x):
+        errors=[]
+        @emit_type
+        def emit(address,size,rank,depth,token,rows):
+            try:
+                assert rows==1 and size==ROW_BYTES and depth in (58,59)
+                field="x" if depth==58 else "xh"
+                base=0x2600000000 if field=="x" else 0x2700000000
+                offset,rem=divmod(address-base,ROW_BYTES)
+                assert rem==0 and offset==token-start and 0<=offset<n
+                key=case,rank,token,field
+                assert key in expected and key not in seen
+                seen.add(key)
+                if (token,field) in sources[case]:
+                    bank=x if field=="x" else banks
+                    assert bank[rank,offset].tobytes()==expected[key],key
+                    counts["matched_fields"]+=1
+                else:
+                    counts["unsampled_producer_fields"]+=1
+                return 1
+            except Exception as error:
+                errors.append(repr(error))
+                return 0
+        assert probe(case,start,n,4,49,emit)==1 and not errors,errors
+    return sources,inspect,counts,seen,expected
+
+
 def check(image,capture,nasm):
     fw=image/"firmware"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -264,10 +335,15 @@ def check(image,capture,nasm):
     counts={"read":0,"write":0,"recast":0}
     gathered=0
     failures=0
+    attention_counts={}
     with tempfile.TemporaryDirectory() as directory:
         temp=Path(directory)
         lib=assemble(fw,temp/"captured",src,nasm)
         edge_windows(fw,temp,src,nasm)
+        sources=[None]*len(cases)
+        inspect=None
+        if "qsa_file" in config["projection_samples"]:
+            sources,inspect,attention_counts,seen,expected=attention_observer(fw,temp,nasm,capture,cases)
         fault_job=None
         for case,name in enumerate(sorted(cases)):
             owners=[None]*length
@@ -278,9 +354,11 @@ def check(image,capture,nasm):
             gathered+=sum(owner is not None for owner in owners)
             for start in range(0,length,512):
                 window=owners[start:start+512]
-                ops=exercise(lib,case,start,window)
+                ops=exercise(lib,case,start,window,sources=sources[case],inspect=inspect)
                 if ops and fault_job is None:fault_job=(case,start,window,ops)
                 for op,_,_,_ in ops:counts[op]+=1
+        if inspect:
+            assert seen==set(expected)
         if fault_job:
             case,start,window,ops=fault_job
             for kind in ("read","write","recast"):
@@ -290,7 +368,7 @@ def check(image,capture,nasm):
                 failures+=1
     return dict(length=length,owned_rows=gathered,replicated_rows=2*length-gathered,
                 submissions=counts,retried_failures=failures,rejected_plans=check_planner(),
-                directed_windows=3,physical_execution=False)
+                directed_windows=3,physical_execution=False,**attention_counts)
 
 
 if __name__=="__main__":

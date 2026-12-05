@@ -872,3 +872,13 @@ ranks. For rank-owned mixer rows it also checks the FP16-to-BF16 conversion.
 Where a sampled attention row coincides with a sampled mixer output, it checks
 the producer's bytes and records how many endpoints matched. The report stores
 these counts separately for rank-owned and replicated rows. [Attention input observer controls](prefill-qsa-input-trace-check.json)
+
+Use `--mtp-verify-qsa-inputs` with `--mtp-gather-xh` and a matching stock
+capture to compare the guest inputs at the same point. After all four ranks
+finish the gather and conversion, the verifier reads the sampled BF16 rows
+and any captured packed FP16 rows using fenced copy-engine transfers. Each
+mismatch identifies its prompt, token, rank, field and first differing
+element. The report records attention-input transfer bytes, submissions, DMA
+time and host comparison time. The 64-token and 1,094-token CPU fixtures
+exercise the gather, sampled addresses and serial comparison together.
+[Guest attention input checks](prefill-guest-qsa-input-check.json)

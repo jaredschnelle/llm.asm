@@ -1,4 +1,4 @@
-"""Pack and compare the first and last draft projection and attention mixer rows observed by stock Chevron."""
+"""Pack and compare sampled draft projection, mixer and attention inputs from stock Chevron."""
 import hashlib
 import heapq
 import json
@@ -15,6 +15,11 @@ FIELDS = (
 
 MIXER_FIELDS = (
     (55,"inj","BP_INJ",4,4), (56,"x","BP_X",2,2560), (57,"xh","BP_XH",2,2560),
+)
+
+
+QSA_FIELDS = (
+    (58,"x","BP_X",2,2560), (59,"xh","BP_XH",2,2560),
 )
 
 
@@ -45,7 +50,18 @@ def sampled_rows(folder, report, fields, case):
     return samples
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False):
+def write_masked_samples(path, ordered, samples):
+    digest = hashlib.sha256()
+    with path.open("wb") as output:
+        for key in ordered:
+            mask,row = samples[key]
+            record = struct.pack("<4I",*key,mask) + row
+            output.write(record)
+            digest.update(record)
+    return str(path.resolve()),digest.hexdigest()
+
+
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -87,10 +103,26 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                                       stock["cases"][name]["prefill_mixer"], MIXER_FIELDS, case))
         if mixer.keys() != samples.keys():
             raise ValueError("The mixer and projection sample positions differ")
-        data = b"".join(struct.pack("<4I", *key, mixer[key][0])+mixer[key][1] for key in ordered)
-        path = fw/"build/pm_samples.ref"
-        path.write_bytes(data)
-        extra.update(mixer_file=str(path.resolve()), mixer_sha256=hashlib.sha256(data).hexdigest())
+        extra["mixer_file"],extra["mixer_sha256"] = write_masked_samples(
+            fw/"build/pm_samples.ref",ordered,mixer)
+    if verify_qsa:
+        from check_prefill_qsa_inputs import validate_qsa_inputs
+        if not gather or stock.get("prefill_qsa_input_errors"):
+            raise ValueError("Gather verification requires a validated stock attention trace")
+        consumers = {}
+        for case in range(len(reports)):
+            name = f"rank-{case}"
+            folder = capture/(name+"-qsa-inputs")
+            report = stock["cases"][name]
+            checked = validate_qsa_inputs(folder,capture/(name+"-mixer"),report["prefill_mixer"],length)
+            if checked != report.get("prefill_qsa_inputs"):
+                raise ValueError(f"Attention input observation changed for {name}")
+            consumers.update(sampled_rows(folder,checked,QSA_FIELDS,case))
+        consumer_order = sorted(consumers, key=lambda k: (k[0],k[2]//512,k[1],k[2]))
+        plan = ["    dd " + ",".join(map(str,(*key,consumers[key][0]))) for key in consumer_order]
+        (fw/"build/pq_sample_plan.inc").write_text("\n".join(plan)+"\n")
+        extra["qsa_file"],extra["qsa_sha256"] = write_masked_samples(
+            fw/"build/pq_samples.ref",consumer_order,consumers)
     plan = "".join(f"    dd {case},{rank},{pos}" +
                    (f",{mixer[case,rank,pos][0]}" if mixer_weights else "") + "\n"
                    for case,rank,pos in ordered)
@@ -104,21 +136,21 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                 source=stock["environment"],stock_manifest_sha256=hashlib.sha256(receipt).hexdigest(),**extra)
 
 
-def _references(path, digest, fields, has_mask):
+def _references(path, digest, fields, required_bit):
     blob = Path(path).read_bytes()
     if not blob or hashlib.sha256(blob).hexdigest() != digest:
         raise ValueError("Corrupt staged projection or mixer sample reference")
     view = memoryview(blob)
-    header = struct.Struct("<4I" if has_mask else "<3I")
+    header = struct.Struct("<4I" if required_bit else "<3I")
     offset = 0
     while offset < len(blob):
         if len(blob)-offset < header.size:
             raise ValueError("Short staged sample header")
         case, rank, pos, *mask_word = header.unpack_from(blob, offset)
         offset += header.size
-        mask = mask_word[0] if has_mask else (1 << len(fields))-1
-        if has_mask and (mask & ~7 or not mask & 2):
-            raise ValueError("Invalid mixer output mask")
+        mask = mask_word[0] if required_bit else (1 << len(fields))-1
+        if required_bit and (mask >> len(fields) or not mask & required_bit):
+            raise ValueError("Invalid sample output mask")
         for bit, (depth, field, _, item, width) in enumerate(fields):
             if not mask & (1 << bit):
                 continue
@@ -130,17 +162,22 @@ def _references(path, digest, fields, has_mask):
 
 
 def references(config):
-    fc = _references(config["file"],config["sha256"],FIELDS,False)
+    fc = _references(config["file"],config["sha256"],FIELDS,0)
     if "mixer_file" not in config:
+        if "qsa_file" in config:
+            raise ValueError("Attention input references require mixer references")
         yield from fc
         return
-    mixer = _references(config["mixer_file"],config["mixer_sha256"],MIXER_FIELDS,True)
+    mixer = _references(config["mixer_file"],config["mixer_sha256"],MIXER_FIELDS,2)
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        return (case,pos//512,rank,depth>=55,pos,depth)
+        return (case,pos//512,depth>=58,rank,depth>=55,pos,depth)
 
-    yield from heapq.merge(fc,mixer,key=order)
+    streams = [fc,mixer]
+    if "qsa_file" in config:
+        streams.append(_references(config["qsa_file"],config["qsa_sha256"],QSA_FIELDS,1))
+    yield from heapq.merge(*streams,key=order)
 
 
 def difference(actual, expected, item):

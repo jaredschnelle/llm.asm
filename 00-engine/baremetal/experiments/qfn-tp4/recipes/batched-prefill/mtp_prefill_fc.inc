@@ -112,6 +112,11 @@ pc_window:
     call pg_window
     test eax,eax
     jz .failed
+%ifdef PQ_SAMPLE_INPUTS
+    call pq_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
     mov eax,1
     jmp .done

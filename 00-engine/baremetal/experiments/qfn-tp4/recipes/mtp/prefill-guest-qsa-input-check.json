@@ -1,0 +1,45 @@
+{
+  "execution": "Assembled x86 gather and sample routines, modeled GPU copies and recast, synthetic Chevron-format fixtures, and QEMU absent-GPU boots",
+  "transport": "shared guest RAM",
+  "controls": [
+    {
+      "prompt_tokens": 64,
+      "both_prompts": true,
+      "attention_input_transfers": 80,
+      "attention_input_bytes": 409600,
+      "independently_matched_gather_fields": 48,
+      "fields_without_captured_producer_row": 32,
+      "rejected_sampled_fields": 10,
+      "rejected_protocol_faults": 16,
+      "rejected_attention_reference_faults": 5,
+      "efi_sha256": "b320a3a7b0cb8adf2a95ac7399c1fb9e511bf77b43cd9dd03ef83830563c0f7c",
+      "absent_gpu_boots": 2
+    },
+    {
+      "prompt_tokens": 1094,
+      "both_prompts": true,
+      "attention_input_transfers": 88,
+      "attention_input_bytes": 450560,
+      "independently_matched_gather_fields": 88,
+      "fields_without_captured_producer_row": 0,
+      "rejected_sampled_fields": 10,
+      "rejected_protocol_faults": 17,
+      "rejected_attention_reference_faults": 5,
+      "efi_sha256": "9ce1fc3c81367b40a400c61ab59617c704aedda4f5d8124d28ef20b90283f39a",
+      "absent_gpu_boots": 2
+    }
+  ],
+  "rejected_staging_faults": [
+    "recorded consumer failure",
+    "changed consumer count",
+    "changed consumer hash",
+    "missing consumer report",
+    "changed recipient activation",
+    "missing recipient activation",
+    "sample without gather"
+  ],
+  "host_verifier_tests": 10,
+  "reproducible_efi_and_packed_references": true,
+  "gather_only_efi_matches_previous": true,
+  "physical_attention_input_parity": "pending"
+}

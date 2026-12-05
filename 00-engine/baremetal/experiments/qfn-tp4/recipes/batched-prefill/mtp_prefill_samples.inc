@@ -16,14 +16,14 @@
     jz .failed
 %endmacro
 
-%macro pc_read_phase 2
+%macro pc_read_phase 3
 %1:
     cmp dword [vf_depth],49
     jne .pass
     push rbp
-    lea rbp,[pc_sample_plan]
+    lea rbp,[%3]
 .next:
-    lea rax,[pc_sample_plan_end]
+    lea rax,[%3 %+ _end]
     cmp rbp,rax
     jae .done
     mov eax,[bp_prompt_no]
@@ -35,7 +35,12 @@
     sub eax,[bp_position]
     cmp eax,r14d
     jae .skip
-%if %2
+%if %2 == 2
+    pc_emit_field 58,BP_X,5120
+    test byte [rbp+12],2
+    jz .skip
+    pc_emit_field 59,BP_XH,5120
+%elif %2 == 1
     test byte [rbp+12],1
     jz .activation
     pc_emit_field 55,BP_INJ,16
@@ -66,12 +71,43 @@
 
 %endmacro
 
-pc_read_phase pc_read_samples,0
+pc_read_phase pc_read_samples,0,pc_sample_plan
 %ifdef PM_REPLAY_MIXER
-pc_read_phase pm_read_samples,1
+pc_read_phase pm_read_samples,1,pc_sample_plan
 %endif
 
 align 4,db 0
 pc_sample_plan:
 %include "build/pc_sample_plan.inc"
 pc_sample_plan_end:
+
+%ifdef PQ_SAMPLE_INPUTS
+pq_read_window:
+    cmp dword [vf_depth],49
+    jne .pass
+    push r15
+    xor r15d,r15d
+.attention_inputs:
+    mov edi,r15d
+    call red_select
+    call pq_read_samples
+    test eax,eax
+    jz .failed
+    inc r15d
+    cmp r15d,4
+    jb .attention_inputs
+    pop r15
+.pass:
+    mov eax,1
+    ret
+.failed:
+    pop r15
+    xor eax,eax
+    ret
+
+pc_read_phase pq_read_samples,2,pq_sample_plan
+align 4,db 0
+pq_sample_plan:
+%include "build/pq_sample_plan.inc"
+pq_sample_plan_end:
+%endif
