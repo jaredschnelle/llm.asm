@@ -1,0 +1,39 @@
+{
+  "execution": "CPU packing of archived stock prefill operands",
+  "layer": 3,
+  "valid_rows_by_prompt_and_rank": [
+    [
+      512,
+      512,
+      70,
+      0
+    ],
+    [
+      512,
+      512,
+      70,
+      0
+    ]
+  ],
+  "slots_per_rank": 516,
+  "plane_bytes_per_row": [
+    512,
+    512,
+    8,
+    8
+  ],
+  "bytes": 4293120,
+  "sha256": "70571e19200ce5c7ac74a51f1381a1d0e42c85169b5b2d51751b911e1461f36d",
+  "oracle": "NVIDIA host E4M3 conversion with independent plane and rank offsets",
+  "live_rows": 2188,
+  "fp8_values": 2240512,
+  "scale_words": 8752,
+  "all_cache_bytes": 4293120,
+  "mismatches": 0,
+  "rejected_faults": [
+    "scale mismatch",
+    "unexpected unowned row",
+    "exchanged ranks"
+  ],
+  "postprefill_device_comparison": "pending"
+}
