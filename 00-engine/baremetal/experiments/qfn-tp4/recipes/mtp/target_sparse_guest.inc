@@ -6,11 +6,24 @@ tq_rank:
     push r13
     push r14
     mov r13d,r15d
+%ifdef MD_STREAM_TARGET_SPARSE
+    cmp r13d,3
+    ja .failed
+    mov eax,[fm_desc]
+    cmp eax,47
+    ja .failed
+    and eax,3
+    cmp eax,3
+    jne .failed
+    cmp dword [rs_opening],0
+    jne .project
+%else
     mov eax,[md_case]
     test eax,eax
     jz .seed
     cmp eax,6
     jne .project
+%endif
 .seed:
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
@@ -21,9 +34,15 @@ tq_rank:
     jmp .project
 .first_sparse:
 %endif
+%ifdef MD_STREAM_TARGET_SPARSE
+    mov ecx,[rs_request]
+    cmp ecx,1
+    ja .failed
+%else
     xor ecx,ecx
     cmp eax,6
     sete cl
+%endif
     lea eax,[r13+rcx*4]
     imul eax,TQ_CACHE_BYTES
     lea rsi,[tq_seeds]
@@ -48,6 +67,9 @@ tq_rank:
     mov eax,[tw_position]
     mov [rdi+0x184],eax
     qs_submit
+%ifdef MD_STREAM_TARGET_SPARSE
+    call ti_rank
+%else
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .index
@@ -101,6 +123,7 @@ tq_rank:
 %endif
     call ti_rank
 %endif
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -114,6 +137,24 @@ tq_rank:
 tq_run:
     mov eax,[fm_desc]
     push rax
+%ifdef MD_STREAM_TARGET_SPARSE
+    lea rdi,[tq_epoch]
+    call tw_begin_layer
+    test eax,eax
+    jz .failed
+    mov eax,[as_length]
+    cmp eax,[as_limit]
+    jae .failed
+    mov eax,[tw_position]
+    cmp eax,[as_position]
+    jne .failed
+    cmp eax,[dw_plan+4]
+    jb .failed
+    add eax,4
+    jc .failed
+    cmp eax,[dw_plan+8]
+    ja .failed
+%else
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
@@ -135,6 +176,7 @@ tq_run:
     sub eax,1
     cmp eax,[tq_epoch]
     jne .failed
+%endif
 .load:
     mov dword [tq_epoch],-1
     mov dword [fm_desc],3
@@ -154,10 +196,14 @@ tq_run:
     test eax,eax
     jz .failed
 %endif
+%ifdef MD_STREAM_TARGET_SPARSE
+    mov eax,[rs_epoch]
+%else
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
     div ecx
+%endif
     mov [tq_epoch],eax
     mov eax,1
     jmp .done

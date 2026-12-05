@@ -47,12 +47,22 @@ tt_seed:
     dec eax
     cmp eax,11
     jae .bad
+%ifdef MD_STREAM_TARGET_SPARSE
+    cmp dword [rs_opening],0
+    jne .bad
+    mov ecx,[rs_request]
+    cmp ecx,1
+    ja .bad
+    imul ecx,11
+    add eax,ecx
+%else
     mov ecx,[md_case]
     test ecx,ecx
     jz .offset
     cmp ecx,6
     jne .bad
     add eax,11
+%endif
 .offset:
     lea eax,[r15+rax*4]
     imul eax,TT_STATE
@@ -73,7 +83,19 @@ tt_seed:
 ; fences completion, then compares every FP32 bit in ordinary system RAM.
 tt_check_logits:
     push r12
+%ifdef MD_STREAM_TARGET_SPARSE
+    ; Only the bounded diagnostic consults the archived target logits.
+    mov eax,[md_case]
+    xor edx,edx
+    mov ecx,3
+    div ecx
+    test edx,edx
+    jnz .bad
+    cmp eax,4
+    jae .bad
+%else
     mov eax,[ts_opening]
+%endif
     lea eax,[r13+rax*4]
     imul eax,4*HD_ROWS*4
     lea r12,[tt_logits]
@@ -83,6 +105,12 @@ tt_check_logits:
     call td_compare
     pop r12
     ret
+%ifdef MD_STREAM_TARGET_SPARSE
+.bad:
+    pop r12
+    xor eax,eax
+    ret
+%endif
 
 tt_layer_fail: db "QFN four-row target failed in layer ",0
 align 8,db 0

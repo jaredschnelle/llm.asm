@@ -52,6 +52,25 @@ def build(guest, work):
                  "md_make_bounds:", section(dense,".for_window:","md_preflight:"),
                  section(dense,"align 128,db 0\nmd_warp:","align 16,db 0\nmd_calls:"),
                  section((fw/"target_score_guest.inc").read_text(),"ts_run:","align 8,db 0")]
+    live="live_target_sparse" in json.loads((guest/"projection-build.json").read_bytes())
+    if live:
+        fragments.insert(0,"%define MD_STREAM_TARGET_SPARSE 1")
+        fragments.extend([section(dense,"md_read_live:","%endif"),"""
+section .data
+global ts_policy,ms_queries_cpu
+ts_policy: incbin "build/ts_policy.bin"
+ts_rank_kv: times 16*(MS_QROW-4*MS_OWN) db 0
+ms_queries_cpu: times 4*MS_QROW db 0
+section .text
+global calc_bounds
+calc_bounds:
+    push r15
+    mov r15d,edi
+    mov [tw_position],esi
+    call ts_bounds
+    pop r15
+    ret
+"""])
     if trunk:
         pointer=section((drv/"ga10x_continuation.inc").read_text(),"%macro ct_cache_ptr","ct_expand_kv:")
         fragments.insert(0,"%define MD_TARGET_TRUNK 1\n"+pointer)
@@ -151,6 +170,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 def check(guest):
     with TemporaryDirectory() as tmp:
         lib,v = build(guest,Path(tmp))
+    live="live_target_sparse" in json.loads((guest/"projection-build.json").read_bytes())
     def addr(name):
         return ct.addressof(ct.c_char.in_dll(lib,name))
     def put(name,off,data):
@@ -175,10 +195,12 @@ def check(guest):
         from check_target_output_flow import OutputProbe,FAULTS
         layer_output=OutputProbe(v,addr,put,partial,guest/"firmware")
 
+    from bisect import bisect_right
+    stripes=[list(range(r*512,(r+1)*512)) for r in range(4)]
     def bounds(rank,position,splits):
         buf=bytearray(b"\xff"*512)
         for t in range(4):
-            keys=sum(1 for k in range(position+t+1) if k//512==rank)
+            keys=bisect_right(stripes[rank],position+t)
             tiles=(keys+15)//16
             for j in range(splits):
                 struct.pack_into("<4i",buf,(8*t+j)*16,keys,j*tiles//splits,(j+1)*tiles//splits,0)
@@ -186,7 +208,7 @@ def check(guest):
 
     def run(opening,position,splits,fault=None,layer=3):
         if "CT_LAYER_BYTES" in v:ct.c_uint32.from_address(addr("fm_desc")).value=layer
-        if layer_output:layer_output.reset(opening,position,layer)
+        if layer_output:layer_output.reset(opening,position,layer,live=live)
         gpu.clear();output.clear();sent.clear();received.clear();launches.clear()
         for r in range(4):
             gpu[r]=bytearray([0xef])*(4*ROW)
@@ -197,6 +219,10 @@ def check(guest):
                 put("tq_refs",(opening*4+r)*REF+t*(OWN+KV),owner(r,t)+local_kv(r,t))
             shape=struct.pack("<4i",splits,2048,r*512,512)+bounds(r,position,splits)
             if r==0 and fault=="bounds":shape=shape[:16]+bytes([shape[16]^1])+shape[17:]
+            if live:
+                put("ts_policy",r*16,shape[:16])
+                if fault=="bad split count" and r==2:put("ts_policy",r*16,struct.pack("<i",9))
+                if fault=="bad stripe" and r==2:put("ts_policy",r*16+8,struct.pack("<i",0))
             put("ts_shapes",(opening*4+r)*528,shape)
             put("ts_partials",(opening*4+r)*RESULT,partial(r,position)+bytes([0xa5])*16)
         def event(tag,r,a,b,n):
@@ -204,7 +230,20 @@ def check(guest):
                 if layer_output:
                     handled=layer_output.event(tag,r,a,b,n,fault)
                     if handled is not None:return handled
+                if live and tag==2 and a==v["QS_QB"]:
+                    assert sent==list(range(4)) and received==list(range(r)) and n==4*ROW
+                    expected=b"".join(b"".join(owner(src,row) for src in range(4))+local_kv(r,row) for row in range(4))
+                    actual=ct.string_at(b,n)
+                    assert actual==expected
+                    gpu[r][:]=actual
+                    received.append(r)
+                    return int(fault!="recipient copy")
                 if tag==3:
+                    if live and (a,b)==(HOST,v["QS_QB"]):
+                        assert n==4*ROW and sent==list(range(r)) and not received
+                        put("vf_buffer",0,gpu[r])
+                        sent.append(r)
+                        return int(fault!="producer copy")
                     if a==stage_addr:
                         off=b-v["QS_QB"];t,lane=divmod(off,ROW);owner_rank,sub=divmod(lane,OWN)
                         assert t<4 and owner_rank==r and sub in (0,4096) and n==min(4096,OWN-sub)
@@ -225,7 +264,8 @@ def check(guest):
                         output[r]=bytearray(ct.string_at(addr("vf_buffer"),n))
                         assert output[r]==bytes([0xa5])*RESULT
                     else:
-                        assert (a,b,n)==(HOST,v["MS_PART"],RESULT if layer==3 else 4*PART)
+                        assert (a,b,n)==(HOST,v["MS_PART"],RESULT if layer==3 and not live else 4*PART)
+                        if fault=="partial copy":return 0
                         if fault=="partial":output[r][0]^=1
                         if fault=="guard":output[r][-1]^=1
                         put("vf_buffer",0,output[r][:n])
@@ -245,22 +285,45 @@ def check(guest):
                         assert splits>1 and (ptr(0x160),ptr(0x168),ptr(0x170)&0xffffffff)==(v["MD_SPLIT"],v["MS_PART"],splits)
                     launches.append((r,index))
                     if index==(1 if splits==1 else 2):
-                        if layer==3:output[r][:-16]=partial(r,position)
+                        if layer==3 and not live:output[r][:-16]=partial(r,position)
                         else:output[r]=bytearray(partial(r,position))
                 return int(fault!=tag)
             except Exception as e:
                 errors.append((tag,r,str(e),a,b,n));return 0
         cb=OP(event)
-        value=lib.run(cb,opening*3,position)
+        value=lib.run(cb,0x7fffffff if live else opening*3,position)
         assert not errors,errors
         if not fault:
             if layer_output:layer_output.finish()
-            assert value==1 and sorted(received)==sorted((a,b,t,u) for a in range(4) for b in range(4) if a!=b for t in range(4) for u in (0,4096))
+            assert value==1
+            if live:
+                assert sent==received==list(range(4))
+            else:
+                assert sorted(received)==sorted((a,b,t,u) for a in range(4) for b in range(4) if a!=b for t in range(4) for u in (0,4096))
             assert launches==[(r,i) for r in range(4) for i in range(2+int(splits>1))]
         else:
             assert value==0,fault
         return len(launches)
 
+    if live:
+        count=sum(run(i%4,pos,i%8+1,layer=3+4*i) for i,pos in enumerate(
+            (1094,1095,1159,1279,1362,1495,1532,1533,1534,1535,1536,1604)))
+        faults=("producer copy","recipient copy","partial copy","bad stripe","bad split count",
+                2,*tags,"gather upload","weight upload",0x51530a,0x51530b)
+        for fault in faults:run(1,1535,8,fault,layer=47)
+        # Independent scalar oracle for every legal four-row opening in the staged horizon.
+        checked=0
+        for policy in range(1,9):
+            for r in range(4):
+                put("ts_policy",r*16,struct.pack("<4I",policy,2048,r*512,512))
+                for pos in range(1094,1607):
+                    assert lib.calc_bounds(r,pos)==1
+                    assert ct.string_at(addr("md_bounds_cpu"),512)==bounds(r,pos,policy)
+                    checked+=1
+        return dict(execution="assembled sparse score, query exchange and output projection with instrumented GPUs",
+                    sparse_layers=12,rank_layer_calls=48,score_descriptors=count,output_descriptors=96,
+                    query_reads=48,query_uploads=48,partial_reads=48,bounds_checked=checked,
+                    reply_budget=512,split_counts=list(range(1,9)),injected_failures=len(faults))
     count=sum(run(i%4,1094+i%5,i+1) for i in range(8))
     faults=("bounds","local KV","lost peer byte","producer copy","recipient copy","partial","guard",2,*tags)
     if layer_output:faults+=FAULTS

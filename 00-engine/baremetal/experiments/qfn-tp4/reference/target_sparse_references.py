@@ -145,6 +145,25 @@ def install_scores(build, trace, cases):
                 shape_bytes=len(shapes), partial_bytes=len(partials), local_capacity=ROWS)
 
 
+def stream_score_policy(shapes):
+    """Extract the configured split count and KV stripe for each physical rank."""
+    record_bytes=16+512
+    if len(shapes)!=16*record_bytes:
+        raise ValueError("Expected four openings with four target score shapes each")
+    policy=[]
+    for slot in range(16):
+        rank=slot%4
+        entry=struct.unpack_from("<4I",shapes,slot*record_bytes)
+        splits,*stripe=entry
+        if not 1<=splits<=8 or stripe!=[2048,rank*512,512]:
+            raise ValueError("Invalid target score policy")
+        if slot<4:
+            policy.append(entry)
+        elif policy[rank]!=entry:
+            raise ValueError("Target score policy changed between openings")
+    return b"".join(struct.pack("<4I",*entry) for entry in policy)
+
+
 def score_inputs(trace, cases):
     packed, positions = pack(captured_seeds(trace, cases), trace, cases)
     for prompt, case in enumerate(CASE_NAMES):

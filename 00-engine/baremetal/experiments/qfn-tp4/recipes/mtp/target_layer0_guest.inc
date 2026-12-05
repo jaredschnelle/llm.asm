@@ -102,6 +102,10 @@ tm_experts:
 ; r12d = rank. The common residual is compared first. Diagnostic tensors
 ; stay resident unless the final residual check on this rank fails.
 tm_verify:
+%ifdef MD_STREAM_TARGET_SPARSE
+    mov eax,1
+    ret
+%else
 %ifdef MD_TARGET_PREFIX
     ; Later layers use the terminal prefix residual comparison once all ranks finish.
 %ifdef MD_TARGET_LAYER3
@@ -163,6 +167,7 @@ tm_verify:
     pop rbx
     ret
 
+%endif
 %include "target_layer0_forward.inc"
 %ifdef MD_TARGET_LAYER3
 tm_exit_fail: db "QFN TARGET EXPERT residual check failed",13,10,0

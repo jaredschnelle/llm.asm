@@ -1,9 +1,11 @@
 ts_run:
+%ifndef MD_STREAM_TARGET_SPARSE
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
     div ecx
     mov [ts_opening],eax
+%endif
     ms_phase ts_publish
     ms_phase ts_score_rank
 %ifdef MD_TARGET_OUT
@@ -18,6 +20,58 @@ ts_run:
 ; Each producer owns six heads per row. Publish all four producers before
 ; any rank reads the gathered queries or starts a causal attention dispatch.
 ts_publish:
+%ifdef MD_STREAM_TARGET_SPARSE
+    ; Save the six local query heads and this producer's private KV tail.
+    mov rsi,QS_QB
+    mov edx,4*MS_QROW
+    call md_read_live
+    test eax,eax
+    jz .done
+    imul eax,r15d,MS_OWN
+    lea r8,[vf_buffer]
+    lea r9,[ms_queries_cpu]
+    add r9,rax
+    imul ecx,r15d,4*(MS_QROW-4*MS_OWN)
+    lea r10,[ts_rank_kv]
+    add r10,rcx
+    mov r11d,4
+.row:
+    lea rsi,[r8+rax]
+    mov rdi,r9
+    mov ecx,MS_OWN/8
+    rep movsq
+    lea rsi,[r8+4*MS_OWN]
+    mov rdi,r10
+    mov ecx,(MS_QROW-4*MS_OWN)/8
+    rep movsq
+    mov r10,rdi
+    add r8,MS_QROW
+    add r9,MS_QROW
+    dec r11d
+    jnz .row
+    mov eax,1
+.done:
+    ret
+
+ts_upload_queries:
+    imul eax,r15d,4*(MS_QROW-4*MS_OWN)
+    lea rsi,[ts_rank_kv]
+    add rsi,rax
+    lea r8,[ms_queries_cpu+4*MS_OWN]
+    mov r9d,4
+.row:
+    mov rdi,r8
+    mov ecx,(MS_QROW-4*MS_OWN)/8
+    rep movsq
+    add r8,MS_QROW
+    dec r9d
+    jnz .row
+    mov rdi,QS_QB
+    lea rsi,[ms_queries_cpu]
+    mov edx,4*MS_QROW
+    jmp red_upload
+
+%else
     push rbp
     push r12
     push r13
@@ -42,6 +96,7 @@ ts_publish:
     pop rbp
     ret
 
+%endif
 ; One fenced read verifies all 24 queries and the four untouched local KV
 ; heads in each row. The reference for a query comes from its original owner.
 ts_queries:
@@ -89,11 +144,19 @@ ts_bounds:
     push r12
     push r13
     push r14
+%ifdef MD_STREAM_TARGET_SPARSE
+    cmp r15d,3
+    ja .bad
+    imul eax,r15d,16
+    lea r12,[ts_policy]
+    add r12,rax
+%else
     mov eax,[ts_opening]
     lea eax,[r15+rax*4]
     imul eax,TS_SHAPE_BYTES
     lea r12,[ts_shapes]
     add r12,rax
+%endif
     mov r10d,[r12]
     cmp r10d,1
     jb .bad
@@ -115,11 +178,21 @@ ts_bounds:
     mov eax,[tw_position]
     mov [ts_window],eax
     lea rbx,[ts_window]
+%ifdef MD_STREAM_TARGET_SPARSE
+    call md_fill_window
+    jmp md_make_bounds.return
+%else
     jmp md_make_bounds.for_window
+%endif
 .bad:
     jmp md_make_bounds.bad
 
 ts_score_rank:
+%ifdef MD_STREAM_TARGET_SPARSE
+    call ts_upload_queries
+    test eax,eax
+    jz .done
+%else
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .bounds
@@ -130,6 +203,7 @@ ts_score_rank:
 %ifdef MD_TARGET_TRUNK
 .bounds:
 %endif
+%endif
     call ts_bounds
     test eax,eax
     jz .done
@@ -139,6 +213,7 @@ ts_score_rank:
     call red_upload
     test eax,eax
     jz .done
+%ifndef MD_STREAM_TARGET_SPARSE
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .dispatch
@@ -147,9 +222,18 @@ ts_score_rank:
 %ifdef MD_TARGET_TRUNK
 .dispatch:
 %endif
+%endif
     call ts_dispatch
     test eax,eax
     jz .done
+%ifdef MD_STREAM_TARGET_SPARSE
+    mov rsi,MS_PART
+    mov edx,4*MS_PART_ROW
+    call md_read_live
+    test eax,eax
+    jz .done
+    jmp to_collect
+%else
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
     je .reference
@@ -176,6 +260,7 @@ ts_score_rank:
     jz .failed
     call to_collect
 %endif
+%endif
 .done:
     ret
 .failed:
@@ -188,6 +273,11 @@ ts_dispatch:
 align 8,db 0
 TS_RESULT_BYTES equ 4*MS_PART_ROW+16
 TS_SHAPE_BYTES equ 4*4+512
+%ifdef MD_STREAM_TARGET_SPARSE
+ts_policy: incbin "build/ts_policy.bin"
+times -(($-ts_policy)!=4*16) db 0
+ts_rank_kv: times 16*(MS_QROW-4*MS_OWN) db 0
+%endif
 ts_opening: dd 0
 ts_window: dd 0,4
 ts_shapes: incbin "build/ts_shapes.bin"

@@ -740,7 +740,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_STREAM_TARGET_INPUTS
+%ifdef MD_STREAM_TARGET_SPARSE
+md_ok: db "QFN MTP LIVE TARGET SPARSE PASS call=",0
+%elifdef MD_STREAM_TARGET_INPUTS
 md_ok: db "QFN MTP LIVE TARGET INPUTS PASS call=",0
 %elifdef MD_STREAM_FFN
 md_ok: db "QFN MTP LIVE DRAFT FFN PASS call=",0

@@ -81,6 +81,29 @@ tt_seed:
     mov r9d,8
     jmp event
 """
+    if "live_target_sparse" in json.loads((guest/"projection-build.json").read_bytes()):
+        h+="%define MD_STREAM_TARGET_SPARSE 1\n"
+        cache=(fw/"target_trunk_guest.inc").read_text()
+        seed=cache[cache.index("tt_seed:"):cache.index("; All four rows of this rank")]
+        stub=stub[:stub.index("tt_seed:")]+seed
+        inputs=(fw/"target_input_guest.inc").read_text()
+        entry=inputs[inputs.index("tw_begin_layer:"):].split("%endif",1)[0]
+        stub+=entry
+        data+="""
+section .data
+global rs_request,rs_opening,rs_epoch,tw_epoch,tw_commit,as_length,as_limit,as_position,tt_seeds
+rs_request: dd 0
+rs_opening: dd 0
+rs_epoch: dd 0
+tw_epoch: dd 0
+tw_commit: dd 0
+as_length: dd 0
+as_limit: dd 512
+as_position: dd 0
+dw_plan: incbin "build/dw_plan.bin"
+TT_STATE equ CT_TAIL+TI_STATE_BYTES
+tt_seeds: incbin "build/tt_seeds.bin"
+"""
     if layer3:h+="%define MD_TARGET_LAYER3 1\n%define MD_TARGET_SCORES 1\n"
     if indexed:
         h+="%define MD_TARGET_INDEX 1\nglobal ti_refs,ti_seeds\n"
@@ -94,6 +117,11 @@ tt_seed:
 
 def check(guest):
     with TemporaryDirectory() as tmp:lib,v=probe(guest,Path(tmp))
+    if "live_target_sparse" in json.loads((guest/"projection-build.json").read_bytes()):
+        from check_live_target_sparse import check_policy, check_projection
+        result=check_projection(lib,v)
+        result["invalid_build_policies"]=check_policy(guest/"firmware")
+        return result
     def addr(name):return ct.addressof(ct.c_ubyte.in_dll(lib,name))
     def word(name):return ct.c_uint32.in_dll(lib,name)
     qkv,index,prep=0x515301,0x515302,0x515305

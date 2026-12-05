@@ -89,6 +89,13 @@ section .bss
 vf_buffer: resb 4*HD_ROWS*4
 section .text
 """
+    live="live_target_sparse" in json.loads((guest/"projection-build.json").read_bytes())
+    if live:
+        header="%define MD_STREAM_TARGET_SPARSE 1\n"+header
+        src=src.replace(
+            "    cmp dword [md_case],0\n    je .seed\n    cmp dword [md_case],6\n    jne .next",
+            "    cmp dword [rs_opening],0\n    jne .next")
+        src+="section .data\nglobal rs_opening,rs_request\nrs_opening: dd 0\nrs_request: dd 0\nsection .text\n"
     with TemporaryDirectory() as d:
         root=Path(d);asm=root/"flow.asm";obj=root/"flow.o";libpath=root/"flow.so"
         asm.write_text(header+src+macros+compare+loop+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n")
@@ -108,7 +115,8 @@ section .text
             layer=word("fm_desc").value
             if tag==8:
                 assert (a,b,n)==(0x1100000000,v["HD_LOGITS"],shard)
-                value=1+4*word("ts_opening").value+target_rank
+                opening=word("md_case").value//3 if live else word("ts_opening").value
+                value=1+4*opening+target_rank
                 ct.memset(addr("vf_buffer"),value,shard)
                 if fault=="wrong logit":ct.c_uint8.from_address(addr("vf_buffer")+shard-4).value^=1
                 return int(fault!="readback")
@@ -126,6 +134,9 @@ section .text
     ct.c_void_p.in_dll(lib,"callback").value=ct.cast(handle,ct.c_void_p).value
     def run(phase):
         word("fm_desc").value=3;word("md_case").value=phase;events.clear()
+        if live:
+            word("rs_request").value=phase//6
+            word("rs_opening").value=phase//3%2
         ok=lib.run();assert not errors and word("fm_desc").value==3,errors
         return ok
     for op in range(4):
@@ -138,12 +149,16 @@ section .text
                 assert seq[1:-1]==middle+[(5,3)]
             else:assert [t for t,r in seq]==[1,2,3,3,3,3,6] and [r for t,r in seq if t==3]==list(range(4))
             assert seq[-1]==(6,3)
-        word("ts_opening").value=op
+        word("ts_opening").value=0xffffffff if live else op
         for target_rank in range(4):
             assert lib.logit(target_rank)
             for fault in ("wrong logit","readback"):
                 assert not lib.logit(target_rank)
             fault=None
+    if live:
+        for phase in (1,2,10,11,12,0xffffffff):
+            word("md_case").value=phase
+            assert not lib.logit(0)
     failures=[(1,47),(3,46),(4,47),(5,47),(6,45),(7,7)]
     for fault in failures:
         assert not run(0) and (events[-1][1],events[-1][0])==fault

@@ -23,6 +23,7 @@ to_rank:
     push r12
     push r14
     qs_upload MS_ALL,[ms_partials_cpu],16*MS_PART_ROW
+%ifndef MD_STREAM_TARGET_SPARSE
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .combine
@@ -31,12 +32,14 @@ to_rank:
 %ifdef MD_TARGET_TRUNK
 .combine:
 %endif
+%endif
     hc_launch qs_comb_code,qs_comb_end,QS_COMBINE_REGS,QS_COMBINE_SHARED,6,4,256,0x51530a
     rec_ptr 0x160,MS_ALL
     rec_ptr 0x168,QSA_QY
     rec_ptr 0x170,MS_AB
     mov [rdi+0x178],r15d
     qs_submit
+%ifndef MD_STREAM_TARGET_SPARSE
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .weights
@@ -50,10 +53,12 @@ to_rank:
 %ifdef MD_TARGET_TRUNK
 .weights:
 %endif
+%endif
     imul eax,r15d,QS_OUT_BYTES+QS_OUT_BYTES/64
     lea r14,[qs_out]
     add r14,rax
     qs_upload HC_W,[r14],QS_OUT_BYTES+QS_OUT_BYTES/64
+%ifndef MD_STREAM_TARGET_SPARSE
 %ifdef MD_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .project
@@ -67,6 +72,7 @@ to_rank:
 %ifdef MD_TARGET_TRUNK
 .project:
 %endif
+%endif
     hc_launch qsa_w8,qsa_w8_end,40,4096,160,1,160,0x51530b
     rec_ptr 0x160,HC_W
     rec_ptr 0x168,HC_W+QS_OUT_BYTES
@@ -77,6 +83,9 @@ to_rank:
     mov dword [rdi+0x190],2560
     mov dword [rdi+0x194],4
     qs_submit
+%ifdef MD_STREAM_TARGET_SPARSE
+    mov eax,1
+%else
 %ifdef MD_TARGET_TRUNK
     mov eax,1
     cmp dword [fm_desc],3
@@ -87,6 +96,7 @@ to_rank:
     mov rsi,OD_PART
     mov edx,4*MS_OUT_ROW
     call td_compare
+%endif
     jmp .done
 .failed:
     xor eax,eax

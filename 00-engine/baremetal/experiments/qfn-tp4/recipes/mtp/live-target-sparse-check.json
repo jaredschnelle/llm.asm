@@ -1,0 +1,56 @@
+{
+  "control_efi_sha256": "7616ad7400a05eeab24ce704e37c7107b34feffe64ca854763f7e3cb0f4569be",
+  "no_device_boots": 2,
+  "transcript_mode_combinations": 25,
+  "transport": "coherent guest system RAM",
+  "target_score_policy": "matched stock configuration per rank",
+  "sparse_projections": {
+    "execution": "assembled live projection/index control with instrumented GPU uploads and dispatch",
+    "requests": 2,
+    "output_budget": 512,
+    "openings": 410,
+    "rank_layer_calls": 19680,
+    "checked_cache_seed_extents": 104,
+    "checked_index_rows": 78720,
+    "invalid_scheduler_states": 8,
+    "invalid_layer_or_rank": 4,
+    "propagated_failures": 9,
+    "invalid_build_policies": 7
+  },
+  "scores_and_exchange": {
+    "execution": "assembled sparse score, query exchange and output projection with instrumented GPUs",
+    "sparse_layers": 12,
+    "rank_layer_calls": 48,
+    "score_descriptors": 136,
+    "output_descriptors": 96,
+    "query_reads": 48,
+    "query_uploads": 48,
+    "partial_reads": 48,
+    "bounds_checked": 16416,
+    "reply_budget": 512,
+    "split_counts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "injected_failures": 13
+  },
+  "target_head_control": {
+    "execution": "assembled CPU loop and DMA calls with instrumented devices",
+    "openings": 4,
+    "remaining_layers_per_opening": 44,
+    "expert_calls": 176,
+    "rank_seed_uploads": 88,
+    "full_logit_readbacks": 16,
+    "logit_words_verified": 3973120,
+    "injected_failures": 38
+  },
+  "bounded_adapter": "two openings per prompt with final logits and emitted words checked",
+  "device_numerical_parity": "pending",
+  "measured_speed": "pending"
+}

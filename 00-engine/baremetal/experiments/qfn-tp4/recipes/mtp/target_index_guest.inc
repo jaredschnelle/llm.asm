@@ -13,6 +13,13 @@ ti_rank:
     cmp dword [fm_desc],3
     jne .prepare
 %endif
+%ifdef MD_STREAM_TARGET_SPARSE
+    cmp dword [rs_opening],0
+    jne .prepare
+    mov ecx,[rs_request]
+    cmp ecx,1
+    ja .failed
+%else
     mov eax,[md_case]
     test eax,eax
     jz .seed
@@ -22,6 +29,7 @@ ti_rank:
     xor ecx,ecx
     cmp eax,6
     sete cl
+%endif
     lea eax,[r13+rcx*4]
     imul eax,TI_STATE_BYTES
     lea rsi,[ti_seeds]
@@ -59,6 +67,9 @@ ti_rank:
     inc r14d
     cmp r14d,4
     jb .row
+%ifdef MD_STREAM_TARGET_SPARSE
+    mov eax,1
+%else
 %ifdef MD_TARGET_TRUNK
     mov eax,1
     cmp dword [fm_desc],3
@@ -80,6 +91,7 @@ ti_rank:
     mov rsi,CT_CACHE+CT_TAIL
     mov edx,TI_STATE_BYTES
     call td_compare
+%endif
     jmp .done
 .failed:
     xor eax,eax

@@ -19,8 +19,8 @@ class OutputProbe:
         for r,weight in enumerate(self.weights):
             put("qs_out",r*WEIGHT,weight)
 
-    def reset(self, opening, position, layer=3):
-        self.check_intermediates=layer==3
+    def reset(self, opening, position, layer=3, *, live=False):
+        self.check_intermediates=layer==3 and not live
         self.order=[]
         self.live={}
         self.position=position
