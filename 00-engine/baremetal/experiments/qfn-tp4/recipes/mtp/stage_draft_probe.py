@@ -36,6 +36,23 @@ def probe_table(media, layout):
     return rows
 
 
+def assemble(fw, iso):
+    builddir = fw / "build"
+    env = dict(os.environ, PATH=f"{ROOT}/sysroot/usr/bin:" + os.environ["PATH"],
+               LD_LIBRARY_PATH=str(ROOT / "sysroot/usr/lib/x86_64-linux-gnu"))
+    features = "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK"
+    flags = "GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV VF_TAIL=70 QFN_STREAM_OUTPUTS=512".split()
+    flags += ["QFN_BATCH_" + feature for feature in features.split()]
+    efi = builddir / "BOOTX64_BATCH.EFI"
+    subprocess.run(["nasm", "-Wall", "-Werror", f"-I{BASE}/", *("-D" + f for f in flags),
+                    "-f", "bin", "loader.asm", "-o", efi], cwd=fw, env=env, check=True)
+    gsp = Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
+    mib = (efi.stat().st_size + gsp.stat().st_size + 1048575) // 1048576 + 12
+    script = once((BASE / "tests/pair_media.sh").read_text(), "truncate -s 112M", f"truncate -s {mib}M")
+    subprocess.run(["bash", "-s", "--", gsp, efi, iso],
+                   cwd=fw, env=env, input=script, text=True, check=True)
+
+
 def build(parent, media, out):
     layout = json.loads((media / "draft-layout.json").read_text())
     out.mkdir()
@@ -69,19 +86,7 @@ def build(parent, media, out):
 .read_ok:
 """)
     write(pair, src + '\n%include "draft_read.inc"\n%include "probe_draft.inc"\n')
-    env = dict(os.environ, PATH=f"{ROOT}/sysroot/usr/bin:" + os.environ["PATH"],
-               LD_LIBRARY_PATH=str(ROOT / "sysroot/usr/lib/x86_64-linux-gnu"))
-    features = "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK"
-    flags = "GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV VF_TAIL=70 QFN_STREAM_OUTPUTS=512".split()
-    flags += ["QFN_BATCH_" + feature for feature in features.split()]
-    efi = builddir / "BOOTX64_BATCH.EFI"
-    subprocess.run(["nasm", "-Wall", "-Werror", f"-I{BASE}/", *("-D" + f for f in flags),
-                    "-f", "bin", "loader.asm", "-o", efi], cwd=fw, env=env, check=True)
-    gsp = Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
-    mib = (efi.stat().st_size + gsp.stat().st_size + 1048575) // 1048576 + 12
-    script = once((BASE / "tests/pair_media.sh").read_text(), "truncate -s 112M", f"truncate -s {mib}M")
-    subprocess.run(["bash", "-s", "--", gsp, efi, out / "draft-probe.iso"],
-                   cwd=fw, env=env, input=script, text=True, check=True)
+    assemble(fw, out / "draft-probe.iso")
     print(f"Built a native probe for {len(layout['fields'])} draft fields in {len(rows)} reads")
 
 

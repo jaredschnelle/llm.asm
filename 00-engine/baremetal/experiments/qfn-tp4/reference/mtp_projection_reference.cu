@@ -69,6 +69,7 @@ int main(int argc, char** argv) try {
     ck(cudaDeviceGetByPCIBusId(&gpu, argv[5]));
     ck(cudaSetDevice(gpu));
     ck(cudaFree(nullptr));
+    gemv_workspace_init();  // Stock W8 packs activations when the hidden branch exceeds eight rows.
     CUmodule module;
     CUfunction prep, combine;
     ck(cuModuleLoad(&module, argv[3]));

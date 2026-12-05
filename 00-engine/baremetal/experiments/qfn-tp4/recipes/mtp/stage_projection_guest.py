@@ -1,0 +1,145 @@
+"""Build the draft projection test on top of the verified, read-only draft reader guest."""
+import argparse
+import ctypes
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+from build_projection_kernels import section_data
+from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
+
+OUTPUTS = (("embedding-norm.bf16", 5120), ("hidden-norm.bf16", 20480),
+           ("embedding-projection.f32", 10240), ("hidden-projection.f32", 40960),
+           ("draft-residual.f32", 40960))
+
+# Argument offsets are relative to the SM86 kernel parameter area at CB0+0x160.
+KERNELS = (
+    ("gemv", "14gemv_w8_kernelE", 40, 4096, ((0,8),(8,8),(16,4),(24,8),(32,4),(40,8),(48,4),(52,4))),
+    ("packed", "15gemv_w8p_kernelILi2EE", 52, 8192, ((0,8),(8,8),(16,4),(24,8),(32,8),(40,4),(44,4))),
+    ("xpack", "12xpack_kernelE", 16, 0, ((0,8),(8,4),(12,4),(16,4),(20,4),(24,8),(32,1))),
+)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def kernels(runtime, native, build):
+    lib = runtime / "build/libqflash.so"
+    with lib.open("rb") as fp:
+        if hashlib.file_digest(fp, "sha256").hexdigest() != "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae":
+            raise ValueError("Unexpected Chevron binary")
+    pick = ctypes.CDLL(str(lib))._Z10pick_warpsiib
+    pick.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_bool]
+    if pick(160, 20, True) != 5:
+        raise ValueError("The draft W8 projections require the stock five-warp setting")
+    tool = "/usr/local/cuda/bin/cuobjdump"
+    subprocess.run([tool, "-xelf", "gemv.sm_86.cubin", lib], cwd=build, check=True, capture_output=True)
+    cubin = build / "gemv.sm_86.cubin"
+    info = subprocess.check_output([tool, "-elf", cubin], text=True)
+    blocks = dict(re.findall(r"^\.nv\.info\.([^\n]+)\n(.*?)(?=^\.|\Z)", info, re.M | re.S))
+    hashes = {}
+    include = []
+    def binary(label, code):
+        name = "mp-" + label + ".bin"
+        (build/name).write_bytes(code)
+        hashes[label] = digest(code)
+        include.extend((f'mp_{label}: incbin "build/{name}"', f"mp_{label}_end:"))
+    for label, match, regs, shared, args in KERNELS:
+        symbol, = [s for s in blocks if match in s]
+        params = sorted(tuple(int(x,16) for x in entry) for entry in re.findall(
+            r"Ordinal\s*:\s*0x(\w+)\s+Offset\s*:\s*0x(\w+)\s+Size\s*:\s*0x(\w+)",blocks[symbol]))
+        usage = subprocess.check_output([tool, "-res-usage", "-fun", symbol, cubin], text=True)
+        if params != [(i,*p) for i,p in enumerate(args)] or f"REG:{regs} STACK:0 SHARED:{shared} LOCAL:0 " not in usage:
+            raise ValueError(f"Unexpected stock {label} launch ABI")
+        binary(label, section_data(cubin, symbol))
+    expected = json.loads((HERE / "projection-kernels.json").read_text())
+    for label in ("prep","combine"):
+        data = (native / (label+".bin")).read_bytes()
+        if digest(data) != expected[label]["code_sha256"]:
+            raise ValueError(f"Wrong {label} kernel")
+        binary(label, data)
+    (build/"mp_code.inc").write_text("\n".join(include)+"\n")
+    return hashes
+
+
+def references(source, build):
+    refs = ["align 4,db 0", "mp_refs:"]
+    bodies = []
+    for m in range(1, 5):
+        for k, (field, width) in enumerate(OUTPUTS):
+            if source is None:
+                refs.append("    dd 0")
+                continue
+            raw = (source/f"rows-{m}"/field).read_bytes()
+            if len(raw) != m*width:
+                raise ValueError(f"Invalid reference length for {field}, {m} rows")
+            name = f"mp-ref-{m}-{k}.bin"
+            symbol = f"mp_ref_{m}_{k}"
+            (build/name).write_bytes(raw)
+            refs.append(f"    dd {symbol}-mp_refs")
+            bodies.append(f'{symbol}: incbin "build/{name}"')
+    (build/"mp_refs.inc").write_text("\n".join(refs + bodies) + "\n")
+
+
+def install_runner(source, output, hardware):
+    runner = source.read_text()
+    # Keep the established QEMU/VFIO arguments and restore checks in the calling service.
+    runner = once(runner, "from hold_guest import", f"import sys\nsys.path.append({str(source.resolve().parent)!r})\nfrom hold_guest import")
+    start = '                from verify_guest import verify\n                verify(guest,Path(tmp),args.log,Path(__file__).with_name("verification.json"))'
+    runner = once(runner, start, "                from projection_boot import verify_projection\n                verify_projection(guest)")
+    if not hardware:
+        runner = once(runner, "    devices = []", '    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n    devices = []')
+    (output/"pair_3090.py").write_text(runner)
+    shutil.copyfile(HERE/"projection_boot.py",output/"projection_boot.py")
+
+
+def stage(parent, runtime, native, inputs, output, reference, runner):
+    output.mkdir()
+    fw = output / "firmware"
+    overlay(parent/"firmware", fw, {"drivers","build"})
+    overlay(parent/"firmware/drivers", fw/"drivers", {"nvidia_ga10x"})
+    overlay(parent/"firmware"/DRIVER, fw/DRIVER)
+    build = fw/"build"
+    overlay(parent/"firmware/build", build, {"BOOTX64_BATCH.EFI"})
+    hashes = kernels(runtime, native, build)
+    expected = json.loads((HERE/"projection-inputs.json").read_text())["files"]
+    for source, filename in (("target-residual.f32","mp-target.f32"),("embedding.bf16","mp-embedding.bf16")):
+        data = (inputs/source).read_bytes()
+        if digest(data) != expected[source]["sha256"]:
+            raise ValueError(f"Unexpected fixture {source}")
+        (build/filename).write_bytes(data)
+    references(reference, build)
+    shutil.copyfile(HERE/"projection_guest.inc",fw/"projection_guest.inc")
+    pair = fw/DRIVER/"ga10x_pair.inc"
+    src = once(pair.read_text(),"    call bp_probe\n", "    call mtp_projection_test\n")
+    # vb_init runs before the GPU branch saves the original GS base on the stack.
+    src = once(src, "    call vb_init\n    test eax,eax\n    jz .fail", """    call vb_init
+    test eax,eax
+    jnz .projection_disk_ready
+    say pair_fail
+    ret
+.projection_disk_ready:""")
+    if reference is not None:
+        src = once(src, "    say mtp_probe_no_gpu", "    say mp_wrong_devices")
+        src = once(src, "    cmp dword [ga102_count],0\n    je .no_gpu", """    cmp dword [ga102_count],GA10X_RANKS
+    je .no_gpu
+    cmp dword [ga102_count],0
+    je .no_gpu""")
+    write(pair,src+'\n%include "projection_guest.inc"\n')
+    install_runner(runner, output, reference is not None)
+    assemble(fw,output/"draft-projection.iso")
+    print(json.dumps(dict(kernels=hashes, hardware_compare=reference is not None),indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("reader_guest","runtime","kernels","inputs","output"):
+        parser.add_argument(name,type=Path)
+    parser.add_argument("--runner", required=True, type=Path, help="Existing two-boot verifier runner with the selected PCI attachment order")
+    parser.add_argument("--reference",type=Path,help="Stock GPU capture from mtp_projection_reference")
+    a = parser.parse_args()
+    stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),a.reference,a.runner)

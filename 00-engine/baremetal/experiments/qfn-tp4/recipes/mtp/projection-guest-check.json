@@ -1,0 +1,15 @@
+{
+  "kernels": {
+    "gemv": "f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67",
+    "packed": "854bf55a9628a2f782ab53cbe1cde7919a59abdeaa183b515c8e9205738e93e8",
+    "xpack": "f8f7f2e46b1010bc10652fdba8b91fe183b2ce2fd203bec7a7a9311a55fa206e",
+    "prep": "f15c7c570aa50e3d725948fc3b7cf83bfd8e48073f81feb30fec67f681ed66fe",
+    "combine": "859840585de2fad709073bae3088769d6fdf46d92c72c03eae142c320896e5ab"
+  },
+  "hardware_compare": false,
+  "tcg_boots": 2,
+  "physical_gpus": 0,
+  "verified_draft_fields_per_boot": 26,
+  "control_efi_sha256": "c3bad31c9a137be73bad6c3b1a1da2184680e7d8526b74ce5ed3f19059e83714",
+  "serial_sha256": "6ef0d359d4fd6a54b09db9c6d122536b3d11006df43e63df275be835e39e46a1"
+}

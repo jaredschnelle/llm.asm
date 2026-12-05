@@ -172,3 +172,33 @@ comparison. Hardware parity and chained drafting are pending.
 ```sh
 ./projection-reference MODEL NEW_INPUTS flash.sm_86.cubin NEW_KERNELS/draft.sm_86.cubin HEADLESS_BDF NEW_REFERENCE
 ```
+
+## Native projection guest
+
+The diagnostic guest stages both W8 matrices and the two normalization vectors
+from the draft disk into each rank's local scratch allocation. It runs the
+embedding and hidden projections at one, two, three and four input rows. At
+three and four rows the hidden branch has 12 and 16 activation rows. Chevron
+uses an FP16 activation packing kernel and its two-tile W8 kernel for those
+sizes. The embedding branch uses the original W8 GEMV at all four sizes.
+
+Pass the existing runner that has the verified QEMU attachment order. A build
+without stock reference outputs supports the no-GPU control. The physical
+comparison build takes the directory written by `mtp_projection_reference`.
+
+```sh
+python3 recipes/mtp/stage_projection_guest.py "$READER_GUEST" "$RUNTIME" "$KERNELS" "$INPUTS" "$CONTROL" --runner "$PAIR_RUNNER"
+python3 "$CONTROL/pair_3090.py" --tcg --four --qfn --dn-conv --iso "$CONTROL/draft-projection.iso" \
+  --expert-disk "$MTP_MEDIA/draft.vmdk" --ovmf "$OVMF" --log "$CONTROL/guest.serial"
+
+python3 recipes/mtp/stage_projection_guest.py "$READER_GUEST" "$RUNTIME" "$KERNELS" "$INPUTS" "$PHYSICAL" \
+  --runner "$PAIR_RUNNER" --reference "$STOCK_PROJECTION_OUTPUT"
+```
+
+Before each calculation the guest poisons the output buffers. For each row
+count it transfers the two normalized inputs, both projected outputs and the
+combined residual into guest RAM with five fenced copy-engine requests. It
+compares every logical byte against the supplied stock capture. A successful
+physical run requires all 16 rank/row reports in order on both boots. The
+CPU-only boots exercised disk access, the firmware boot path and shutdown.
+Physical projection parity is pending.

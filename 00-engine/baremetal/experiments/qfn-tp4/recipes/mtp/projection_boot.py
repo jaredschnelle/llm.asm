@@ -1,0 +1,27 @@
+"""Check each firmware projection report and require an orderly reboot and shutdown."""
+from pexpect import EOF
+
+
+def check_boot(guest):
+    errors = [b"QFN MTP PROJECTION FAILED", b"PAIR FAILED", b"QFN EXPERT DISK FAILED", b"m0> ", EOF]
+    if guest.expect_exact([b"ExitBootServices OK", *errors]) != 0:
+        raise RuntimeError("Projection guest failed before ExitBootServices")
+    report = b"QFN MTP PROJECTION PASS rank="
+    for rank in range(4):
+        for rows in range(1, 5):
+            if guest.expect_exact([report, *errors]) != 0:
+                raise RuntimeError(f"Missing projection result for rank {rank}, rows {rows}")
+            pattern = rb"^([0-9A-F]{16}) rows=([0-9A-F]{16})\r?\n"
+            if guest.expect([pattern, *errors]) != 0:
+                raise RuntimeError("Malformed projection result")
+            observed = tuple(int(v, 16) for v in guest.match.groups())
+            if observed != (rank, rows):
+                raise RuntimeError(f"Expected rank {rank}, rows {rows}; got {observed}")
+    if guest.expect_exact([b"m0> ", report, *errors[:3], EOF]) != 0:
+        raise RuntimeError("Unexpected report after the final projection")
+
+
+def verify_projection(guest):
+    check_boot(guest)
+    guest.send(b"reboot\r")
+    check_boot(guest)
