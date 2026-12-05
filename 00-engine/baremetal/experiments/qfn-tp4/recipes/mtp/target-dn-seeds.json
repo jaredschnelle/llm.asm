@@ -1,0 +1,23 @@
+{
+  "table_sha256": "f2dd61767a489ca673648d4bf958121194540b80a2a20f9b15d3893a3e8689f4",
+  "rank-0": {
+    "l0-r0-history.f32": "c4d9e08034074399afcaff6a1f53255bab5ed8cd8a5fa1109ab93ace9c99dbcf",
+    "l0-r1-history.f32": "54839f62d771552b77994514d77a319cdff6b1fea0413cdb7cd554d44462290c",
+    "l0-r2-history.f32": "4c7f2c45d2db2990203cba5fe41085efe4112057446a62d0dca91a81a31ff4fa",
+    "l0-r3-history.f32": "6b6df02b5133fd0ad8725f62d9763f5320c40d973a66e3f085b3eb3c85fb2ec9",
+    "l0-r0-state.f32": "7d07b13ba8317ec506f6144e3e2281d7e256c470176f3af8648bca4ddc077f49",
+    "l0-r1-state.f32": "6884ef48438f87a3b3613efdcd3faaf81e09bf2ff6a6b30a45a669c7de0ab66e",
+    "l0-r2-state.f32": "690b1d869f6af128702b80b88fe3adda5c51e0bfffcdccbbe271dcb56c7efa16",
+    "l0-r3-state.f32": "411d37c1abe0b30f8008f362b9654f5688b3c1926347a463d2d29c9064fab097"
+  },
+  "rank-1": {
+    "l0-r0-history.f32": "c4d9e08034074399afcaff6a1f53255bab5ed8cd8a5fa1109ab93ace9c99dbcf",
+    "l0-r1-history.f32": "54839f62d771552b77994514d77a319cdff6b1fea0413cdb7cd554d44462290c",
+    "l0-r2-history.f32": "4c7f2c45d2db2990203cba5fe41085efe4112057446a62d0dca91a81a31ff4fa",
+    "l0-r3-history.f32": "6b6df02b5133fd0ad8725f62d9763f5320c40d973a66e3f085b3eb3c85fb2ec9",
+    "l0-r0-state.f32": "32f51c4e04cb7ae979fd914b42a5bbde642edd21fd967a51de85fe3dea62e8d9",
+    "l0-r1-state.f32": "a902969ef3b79565b2f0cd29bbc5d757d800f647aebe51cf22ce9820a6dafe71",
+    "l0-r2-state.f32": "375d148af167e63dbbe9d31024305fa4200c99adb0eb2ca6cfc39564fd0ea20d",
+    "l0-r3-state.f32": "84fe224dc2792684a3928da5e3a5841cb2aeb40e6016e8298f74aa4cc3bc65cb"
+  }
+}

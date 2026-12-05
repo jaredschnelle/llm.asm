@@ -457,6 +457,11 @@ md_run:
     test eax,eax
     jz .failed
 %endif
+%ifdef MD_TARGET_DN
+    call td_run
+    test eax,eax
+    jz .failed
+%endif
     ms_phase ht_control
 %ifdef MD_TARGET_HEAD
     call th_head
@@ -553,7 +558,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_TARGET_INPUTS
+%ifdef MD_TARGET_DN
+md_ok: db "QFN MTP TARGET DELTANET PASS call=",0
+%elifdef MD_TARGET_INPUTS
 md_ok: db "QFN MTP TARGET INPUTS PASS call=",0
 %elifdef MD_TARGET_HEAD
 md_ok: db "QFN MTP TARGET HEAD PASS call=",0
@@ -668,4 +675,8 @@ section .text
 
 %ifdef MD_TARGET_INPUTS
 %include "target_input_guest.inc"
+%endif
+
+%ifdef MD_TARGET_DN
+%include "target_dn_guest.inc"
 %endif

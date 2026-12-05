@@ -120,6 +120,31 @@ void Worker::spec_body(int k,bool lookup,int kd) {
     ++t.step; active=nullptr;
 }
 
+#ifdef QFN_TARGET_DN
+void Worker::gdn(Layer& layer, int li, int pos, int rows) {
+    using Fn = void(*)(Worker*,Layer&,int,int,int);
+    static auto stock = original<Fn>("_ZN5flash6Worker3gdnERNS_5LayerEiii");
+    if (!active || li != 0 || &layer != &L_[0]) {
+        stock(this,layer,li,pos,rows);
+        return;
+    }
+    if (active->call != 0 || rows != 4 || pf_ || p_.v1-p_.v0 != 12 || p_.k1-p_.k0 != 4)
+        std::abort();
+    if (active->step == 0) {
+        save("dn0-history-in",layer.conv_hist,3*2560*sizeof(float),st_);
+        save("dn0-state-in",layer.S,12*128*128*sizeof(float),st_);
+    }
+    stock(this,layer,li,pos,rows);
+    save("dn0-partial",part_,rows*H*sizeof(float),st_);
+    save("dn0-conv-pending",layer.conv_pend,rows*2560*sizeof(float),st_);
+    unsigned step = 0;
+    CUDA_CHECK(cudaMemcpyAsync(&step,stepc_,sizeof(step),cudaMemcpyDeviceToHost,st_));
+    CUDA_CHECK(cudaStreamSynchronize(st_));
+    constexpr size_t row_words = 12*258;
+    save("dn0-rec-pending",layer.rec_pend+(step&1u)*MAXP*row_words,rows*row_words*sizeof(float),st_);
+}
+#endif
+
 void Worker::mtp_core(int m,bool chain,const int* toks,int* out,const int* selector) {
     using Fn=void(*)(Worker*,int,bool,const int*,int*,const int*);
     static auto stock=original<Fn>("_ZN5flash6Worker8mtp_coreEibPKiPiS2_");

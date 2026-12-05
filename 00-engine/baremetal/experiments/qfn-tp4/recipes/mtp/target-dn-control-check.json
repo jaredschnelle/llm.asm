@@ -1,0 +1,9 @@
+{
+  "execution": "native staged x86 with instrumented GPU launches",
+  "openings": 4,
+  "rank_calls": 16,
+  "checked_postprefill_seeds": 16,
+  "checked_deltanet_launches": 80,
+  "checked_result_transfers": 48,
+  "rejected_faults": 12
+}

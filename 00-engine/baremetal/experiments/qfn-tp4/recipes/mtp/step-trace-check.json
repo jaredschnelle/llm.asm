@@ -55,5 +55,6 @@
   "matched_dn32_launch_sha256": "74009644af7f5f46a8736f34fd6d8ade9d3e88a274ed83fb1caa228203f2fa35",
   "compatible_expert_trace_sha256": [
     "7bd7bc93404561442a5964c8e521d61ab199741d1b0eb75340d23acdd879c682"
-  ]
+  ],
+  "target_dn_trace_sha256": "080280a5b1c24867ac75eced5487b53222809947d62f9632f74bfa28f83e89fc"
 }
