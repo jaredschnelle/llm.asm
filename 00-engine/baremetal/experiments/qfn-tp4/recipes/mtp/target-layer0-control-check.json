@@ -1,0 +1,13 @@
+{
+  "execution": "native assembled x86 with instrumented GPU and disk",
+  "openings": 4,
+  "rank_calls": 16,
+  "router_and_expert_launches": 48,
+  "job_counts": [
+    0,
+    1,
+    2,
+    205
+  ],
+  "negative_cases": 15
+}

@@ -187,6 +187,12 @@ td_run:
     jz .failed
     call tr_dn_descriptors
     ms_phase td_rank
+%ifdef MD_TARGET_LAYER0
+    lea rdi,[fm_desc]
+    call tm_layer
+    test eax,eax
+    jz .failed
+%endif
     mov eax,1
     jmp .done
 .failed:

@@ -48,6 +48,17 @@ HEAD={
 }
 
 
+LAYER0={
+    "target_expert_groups":("BJ_GROUPS","BJ_GROUPS+BJ_MAX_GROUPS*VB_GROUP_BYTES"),
+    "target_router_output":("RT_PART","RT_NJ+4"),
+    "target_router_map":("RT_MAP","RT_MAP+VB_GROUPS*4"),
+    "target_attention_and_expert_exchange":("EXIT_WORK","EXIT_WORK+4*SUM_STRIDE"),
+    "target_ffn_accumulator":("FFN_SAVED_Y","FFN_SAVED_Y+SUM_STRIDE"),
+    "target_expert_activation":("XP_ACT","XP_ACT+205*32*128*2"),
+    "target_expert_partial":("XP_Y","XP_Y+SUM_STRIDE"),
+}
+
+
 def extent_fields(intervals):
     return {key+suffix:expr for key,pair in intervals.items() for suffix,expr in zip(("_lo","_hi"),pair)}
 
@@ -123,9 +134,16 @@ if __name__=="__main__":
     intervals=dict(DRAFT)
     if (a.draft/"firmware/target_head_guest.inc").is_file():
         intervals.update(HEAD)
+    if (a.draft/"firmware/target_layer0_guest.inc").is_file():
+        intervals.update(LAYER0)
     ranges=image_symbols(a.draft.resolve(),extent_fields(intervals))
     result=compare(target,draft)
     result["protected_target_ranges"]=list(PROTECTED)
     result["draft_ranges"]=list(intervals)
     result["range_pairs_checked"]=check_extents(target,ranges,intervals)
+    if intervals.keys() >= LAYER0.keys():
+        for name in LAYER0:
+            if max(ranges[name+"_lo"],draft["saved_res"]) < min(ranges[name+"_hi"],draft["end"]):
+                raise ValueError("Target layer-zero overlaps persistent draft handoff at "+name)
+        result["layer0_handoff_pairs_checked"]=len(LAYER0)
     print(json.dumps(result,indent=2))

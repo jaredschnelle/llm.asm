@@ -56,5 +56,6 @@
   "compatible_expert_trace_sha256": [
     "7bd7bc93404561442a5964c8e521d61ab199741d1b0eb75340d23acdd879c682"
   ],
-  "target_dn_trace_sha256": "080280a5b1c24867ac75eced5487b53222809947d62f9632f74bfa28f83e89fc"
+  "target_dn_trace_sha256": "080280a5b1c24867ac75eced5487b53222809947d62f9632f74bfa28f83e89fc",
+  "target_layer0_trace_sha256": "11d8f5b052fe419f713f15aa92738d20b6b0a063b11f66ec55646db6b05ebf18"
 }

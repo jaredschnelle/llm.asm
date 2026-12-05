@@ -145,6 +145,33 @@ void Worker::gdn(Layer& layer, int li, int pos, int rows) {
 }
 #endif
 
+#ifdef QFN_TARGET_LAYER0
+namespace { thread_local bool observing_ple_flush = false; }
+void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
+    using Fn=void(*)(Worker*,Layer&,int,int,const bf16*);
+    static auto stock=original<Fn>("_ZN5flash6Worker3pleERNS_5LayerEiiPK13__nv_bfloat16");
+    if (active && &layer==&L_[1]) {
+        if (m!=4 || pf_ || active->call!=0 || observing_ple_flush) std::abort();
+        observing_ple_flush=true;
+        stock(this,layer,pos,m,rows);
+        if (observing_ple_flush) std::abort();
+        return;
+    }
+    stock(this,layer,pos,m,rows);
+}
+
+void Worker::flush_y(int m) {
+    using Fn=void(*)(Worker*,int);
+    static auto stock=original<Fn>("_ZN5flash6Worker7flush_yEi");
+    stock(this,m);
+    if (observing_ple_flush) {
+        if (!active || ypend_ || m!=4) std::abort();
+        save("layer0-exit",R_,size_t(m)*RW*sizeof(float),st_);
+        observing_ple_flush=false;
+    }
+}
+#endif
+
 void Worker::mtp_core(int m,bool chain,const int* toks,int* out,const int* selector) {
     using Fn=void(*)(Worker*,int,bool,const int*,int*,const int*);
     static auto stock=original<Fn>("_ZN5flash6Worker8mtp_coreEibPKiPiS2_");
@@ -201,6 +228,13 @@ void Worker::moe(Layer& layer,int m) {
     using Fn=void(*)(Worker*,Layer&,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3moeERNS_5LayerEi");
     stock(this,layer,m);
+#ifdef QFN_TARGET_LAYER0
+    if (active && &layer==&L_[0]) {
+        if (m!=4 || pf_ || active->call!=0) std::abort();
+        save("layer0-route",gsel_,size_t(m)*TOPK*sizeof(int),st_);
+        save("layer0-partial",part_,size_t(m)*H*sizeof(float),st_);
+    }
+#endif
     if (active && &layer==&mtp_) {
         save(phase()+"expert-part",part_,size_t(m)*H*sizeof(float),st_);
         save(phase()+"route-logits",rlog_,size_t(m)*528*sizeof(float),st_);
