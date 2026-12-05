@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from pack_attention import Tensors, write
+from pack_router import router_matrix
 
 
 WIDTH = 2560
@@ -39,11 +40,7 @@ def pack(a):
         prefix=f"model.language_model.layers.{layer}.mlp."
         gate=ts.array(prefix+"gate.weight","BF16")
         shared=ts.array(prefix+"shared_expert_gate.weight","BF16")
-        if gate.shape!=(512,WIDTH) or shared.shape!=(1,WIDTH):
-            raise ValueError(f"unexpected router {layer}")
-        padded=np.zeros((528,WIDTH),dtype="<u2")
-        padded[:512]=gate
-        padded[512]=shared[0]
+        padded=router_matrix(gate,shared)
         file=dest/(tag+"-router.bin")
         files[file.name]=write(file,[padded],WIDTH,"W8",inv)
         with file.open("rb") as data:

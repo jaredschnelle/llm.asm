@@ -1,5 +1,6 @@
 // Compare the offline files against Chevron's actual SM86 quantizer and W16 repacker.
 #include "reference_io.cuh"
+#include <algorithm>
 #include <iomanip>
 #include <optional>
 #include <sstream>
@@ -123,6 +124,23 @@ void verify_attention_layer(const SafeTensors& st, const std::string& pre, const
 }
 
 int main(int argc,char** argv) try {
+    if (argc == 5 && std::string(argv[1]) == "--mtp-router") {
+        const fs::path model = argv[2], packed = argv[3];
+        int device;
+        ck(cudaDeviceGetByPCIBusId(&device, argv[4]));
+        ck(cudaSetDevice(device));
+        SafeTensors st;
+        st.open((model/"mtp.safetensors").string());
+        st.open((model/"mtp-int4.safetensors").string());
+        const auto* gate = weight(st, "mtp.layers.0.mlp.gate.weight", flash::NE, hidden);
+        const auto* shared = weight(st, "mtp.layers.0.mlp.shared_expert_gate.weight", 1, hidden);
+        std::vector<bf16> matrix(size_t(528) * hidden, __float2bfloat16(0.f));
+        std::copy_n(gate, size_t(flash::NE) * hidden, matrix.begin());
+        std::copy_n(shared, hidden, matrix.begin() + size_t(flash::NE) * hidden);
+        verify_w8(packed/"MTP-router.bin", matrix, 528, hidden);
+        std::cout << "PASS stock W8 draft router including shared gate and padding on " << argv[4] << '\n';
+        return 0;
+    }
     if (argc == 5 && std::string(argv[1]) == "--mtp-inputs") {
         verify_mtp_inputs(argv[2], argv[3], argv[4]);
         return 0;

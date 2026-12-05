@@ -62,3 +62,22 @@ builds reproduced the [balanced-head hashes](balanced-head-weights.json).
 A 67-token control exercised padding and rejected changes to a padded
 token ID, a packed weight and a scale. Draft scoring and token acceptance
 have their own execution checks.
+
+## Draft expert router
+
+The replicated W8 router scores 512 experts and one shared gate for each draft
+row. Chevron packs these into a 528 × 2,560 matrix, with 15 zero rows after the
+shared gate. The trimmed checkpoint supplies both BF16 source tensors when it
+contains the same names as the dense draft checkpoint.
+
+```sh
+python3 reference/pack_router.py MODEL NEW_OUTPUT sm86-rcp.f32
+./check-attention --mtp-router MODEL NEW_OUTPUT HEADLESS_PCI_ADDRESS
+```
+
+Two CPU builds reproduced the [source and output hashes](router-weights.json).
+A row-wise CPU check covered all 1,372,800 weight and scale bytes using the
+stock CUDA fragment address equations and calibrated SM86 reciprocal table.
+The same packing code reproduced the saved Chevron GPU traces for all 48 trunk
+routers. The second command compares the draft matrix with the stock quantizer
+on a selected device. Its physical check is pending.

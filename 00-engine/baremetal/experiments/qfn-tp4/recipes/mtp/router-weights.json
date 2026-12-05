@@ -1,0 +1,21 @@
+{
+  "files": {
+    "MTP-router.bin": {
+      "bytes": 1372800,
+      "columns": 2560,
+      "format": "W8",
+      "rows": 528,
+      "sha256": "66125ce6b9b3aa5fd48160b150179abf2ec5f148dcaac0de4445c15b8056e8f5"
+    }
+  },
+  "sources": {
+    "mtp.layers.0.mlp.gate.weight": {
+      "file": "mtp-int4.safetensors",
+      "sha256": "f0d35fa41b360a08bc0c5b1e5766aa42df960291716ee189208b5d2599462c20"
+    },
+    "mtp.layers.0.mlp.shared_expert_gate.weight": {
+      "file": "mtp-int4.safetensors",
+      "sha256": "acdd306d9996d356e4667a16ff63af6fef086fc7f570f1bc00bbe882a2a93f6e"
+    }
+  }
+}
