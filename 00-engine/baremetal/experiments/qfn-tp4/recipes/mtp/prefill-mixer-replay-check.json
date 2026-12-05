@@ -1,0 +1,53 @@
+{
+  "execution": "Assembled guest x86 dispatch with fenced DMA and GPU submission represented by checked CPU callbacks",
+  "cases_per_length": 2,
+  "controls": [
+    {
+      "prompt_rows": 1094,
+      "events": {
+        "weights": 48,
+        "clear-down": 24,
+        "clear-squares": 16,
+        "down": 16,
+        "fx": 16,
+        "mid": 16,
+        "up": 16
+      },
+      "failure_kinds": 7,
+      "physical_mixer_parity": "pending",
+      "efi_sha256": "736cad89a48e574c18254f05ca6d78554d4432d500807b4506e0635f3763054c",
+      "absent_gpu_boots": 2
+    },
+    {
+      "prompt_rows": 64,
+      "events": {
+        "weights": 24,
+        "clear-down": 8,
+        "clear-squares": 8,
+        "down": 8,
+        "fx": 8,
+        "mid": 8,
+        "up": 8
+      },
+      "failure_kinds": 7,
+      "physical_mixer_parity": "pending",
+      "efi_sha256": "561434177c4f2a9913db60ef263bf9fe35b206b5a044cf98989858fb0d309623",
+      "absent_gpu_boots": 2
+    }
+  ],
+  "failed_staging_cases": [
+    "failed stock receipt",
+    "changed stock sample receipt",
+    "short weight pack",
+    "wrong weight content",
+    "changed bp_down.sass",
+    "changed bp_fx_cb2.bin",
+    "changed bp_up.sass",
+    "unimplemented stock kernel despite well-formed trace"
+  ],
+  "reproducible_EFI": true,
+  "fc_only_EFI_preserved": true,
+  "draft_attention_weight_bytes": 6894080,
+  "draft_attention_weight_sha256": "b477b9e60203f6b395978e5773dfcb64c62a171ecac05ab33c344965ed683d9d",
+  "numerical_comparison_against_physical_Chevron": "pending"
+}

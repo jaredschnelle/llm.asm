@@ -13,7 +13,7 @@ FIELDS = (
 )
 
 
-def pack(capture, fw, refs, length, replay_library=None):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -54,6 +54,9 @@ def pack(capture, fw, refs, length, replay_library=None):
     if replay_library:
         from projection_replay import install
         install(fw/"build",replay_library,reports)
+    if mixer_weights:
+        from prefill_mixer_replay import install as install_mixer
+        install_mixer(fw/"build",mixer_weights,capture,stock,reports)
     # Firmware visits window, rank, then ascending absolute token position.
     ordered=sorted(samples,key=lambda k:(k[0],k[2]//512,k[1],k[2]))
     plan="".join(f"    dd {case},{rank},{pos}\n" for case,rank,pos in ordered)

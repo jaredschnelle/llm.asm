@@ -836,3 +836,13 @@ stock kernel, the FP32 injection coefficients and packed FP16 activation.
 The validator checks the two activation encodings and compares replicated
 tiles across ranks. The manifest records the fixed-point or floating-point
 PF2 dispatch when observed. [CPU sampler controls](prefill-mixer-trace-check.json)
+
+For guest replay, pass the resulting capture directory to
+`--mtp-projection-reference` and the matched library to
+`--mtp-replay-library`. Add `--mtp-prefill-mixer PATH/mtp-attn.bin` to
+`stage_full_prompt_state.py` with the existing draft FC options. The
+guest runs the captured PF2 mixer on each rank’s combined rows. It uses
+the observed tile length, accumulator type and output buffers. The CPU
+controls cover launch arguments, DMA payloads and error propagation for
+64- and 1,094-token inputs. Hardware output parity is pending.
+[Guest mixer checks](prefill-mixer-replay-check.json)

@@ -97,6 +97,11 @@ pc_window:
     test eax,eax
     jz .failed
 %endif
+%ifdef PM_REPLAY_MIXER
+    call pm_window
+    test eax,eax
+    jz .failed
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
@@ -124,4 +129,8 @@ pc_weights: incbin "build/pw_fc_weights.bin"
 
 %ifdef PC_SAMPLE_FC
 %include "drivers/nvidia_ga10x/mtp_prefill_samples.inc"
+%endif
+
+%ifdef PM_REPLAY_MIXER
+%include "drivers/nvidia_ga10x/mtp_prefill_mixer.inc"
 %endif
