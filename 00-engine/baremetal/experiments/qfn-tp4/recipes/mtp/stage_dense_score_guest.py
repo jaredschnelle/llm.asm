@@ -12,6 +12,7 @@ from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
 from stage_projection_guest import install_window
 sys.path.insert(0,str(HERE.parents[1]/"reference"))
 from verify_mtp_full_scores import GEMV, phases, verify_trace_binary
+from verify_mtp_full_projection import inputs as projection_inputs
 from verify_mtp_dense_scores import tile_bounds
 from trace_mtp_steps import LIMIT, validate
 from full_residual_references import pack_full_residual
@@ -71,8 +72,9 @@ def pack_calls(build,schedule,proof=None):
                 fixture_bytes=len(payload),cases=shapes)
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False):
     feedback=feedback_kernels is not None
+    if input_projection and not feedback:raise ValueError("Live projection requires feedback kernels")
     draft_output=draft_output or feedback
     hw=trace is not None
     experts=experts or draft_output
@@ -92,6 +94,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
         if feedback:skip.add("full_feedback_guest.inc")
+        if input_projection:skip.add("full_input_guest.inc")
         if ffn:skip.add("residual_guest.inc")
         if router:skip.add("router_guest.inc")
         if experts:skip.add("expert_guest.inc")
@@ -105,6 +108,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         generated.update(("md_route_refs.inc","md_expert_refs.bin","md_output_calls.bin","md_output_blob.bin"))
         generated.update(p.name for p in (parent/"firmware/build").glob("md_route_*.bin"))
         if feedback:generated.update(("mv-next.sass","md_feedback.bin"))
+        if input_projection:generated.add("mi_opening.bin")
         overlay(parent/"firmware/build",build,generated)
         gemv=json.loads((HERE/"attention-guest-check.json").read_bytes())["verified_stock_kernel_sha256"]["mp-gemv.bin"]
         if sha((build/"mp-gemv.bin").read_bytes())!=gemv:raise ValueError("Mismatched W8 projection kernel")
@@ -152,6 +156,16 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if feedback:
             record["feedback"]=pack_feedback(build,trace if hw else fixture,meta["cases"] if hw else cases)
             shutil.copyfile(HERE/"full_feedback_guest.inc",fw/"full_feedback_guest.inc")
+        if input_projection:
+            pins=json.loads((HERE/"projection-guest-check.json").read_bytes())["kernels"]
+            for name,digest in pins.items():
+                if sha((build/f"mp-{name}.bin").read_bytes())!=digest:raise ValueError("Wrong input projection kernel "+name)
+            calls=projection_inputs(trace if hw else fixture,meta["cases"] if hw else cases)
+            opening=b"".join(res for _,ids,res,_ in calls if len(ids)==4)
+            if len(opening)!=4*4*40960:raise ValueError("Expected four opening target residual batches")
+            (build/"mi_opening.bin").write_bytes(opening)
+            record["input_projection"]=dict(opening_batches=4,chained_calls=8,opening_sha256=sha(opening))
+            shutil.copyfile(HERE/"full_input_guest.inc",fw/"full_input_guest.inc")
         shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
@@ -181,6 +195,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             for name in ("final_mixer_guest.inc","draft_head_guest.inc"):shutil.copyfile(HERE/name,fw/name)
             s="%define MD_FULL_OUTPUT 1\n"+s
         if feedback:s="%define MD_FULL_FEEDBACK 1\n"+s
+        if input_projection:s="%define MD_INPUT_PROJECTION 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
         after_embed='        raise RuntimeError("Resident embedding verification failed")'
@@ -189,7 +204,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -213,6 +228,7 @@ if __name__=="__main__":
     p.add_argument("--experts",action="store_true",help="Run the selected expert groups and compare their activations and DN32 output")
     p.add_argument("--draft-output",action="store_true",help="Check the selected residual, final mixer, rank winners and distributed draft token IDs")
     p.add_argument("--feedback-kernels",type=Path,help="Verify two consecutive acceptance and proposal updates using the pinned stock next.sass")
+    p.add_argument("--input-projection",action="store_true",help="Compute opening and chained projections from live token IDs and selected carries")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

@@ -348,11 +348,15 @@ md_res_reference:
     ret
 
 md_apply_residual:
+%ifdef MD_INPUT_PROJECTION
+    call mi_check
+%else
     xor eax,eax
     call md_res_reference
     mov rdi,MP_COMBINED
     imul edx,[mp_rows],MP_RW*4
     call mp_upload
+%endif
     test eax,eax
     jz .failed
     mov eax,1
@@ -391,6 +395,9 @@ md_run:
     push r13
     push r14
     push r15
+%ifdef MD_INPUT_PROJECTION
+    ms_phase mi_load
+%endif
     ms_phase ms_load_weights
 %ifdef MD_FULL_RESIDUAL
     ms_phase mr_load_weights
@@ -493,7 +500,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_FULL_FEEDBACK
+%ifdef MD_INPUT_PROJECTION
+md_ok: db "QFN MTP FULL CACHE INPUT PROJECTION PASS call=",0
+%elifdef MD_FULL_FEEDBACK
 md_ok: db "QFN MTP FULL CACHE FEEDBACK PASS call=",0
 %elifdef MD_FULL_OUTPUT
 md_ok: db "QFN MTP FULL CACHE DRAFT OUTPUT PASS call=",0
@@ -549,4 +558,10 @@ md_output_blob: incbin "build/md_output_blob.bin"
 section .text
 %endif
 %include "full_feedback_guest.inc"
+%ifdef MD_INPUT_PROJECTION
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "full_input_guest.inc"
+%endif
 %endif

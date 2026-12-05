@@ -73,6 +73,9 @@ mb_begin:
     mov eax,[rsi+rax]
     cmp [vf_buffer+MV_MPOS-MV_STATE],eax
     jne .failed
+%ifdef MD_INPUT_PROJECTION
+    jmp mi_project
+%endif
     mov eax,1
     ret
 .failed:

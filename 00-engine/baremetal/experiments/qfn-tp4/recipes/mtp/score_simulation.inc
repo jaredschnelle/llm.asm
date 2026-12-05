@@ -83,9 +83,13 @@ red_select:
     mov edx,edi
     mov edi,1
     jmp dispatch
+%ifdef MD_INPUT_PROJECTION
+%include "mi_simulation.inc"
+%else
 mp_run_rows:
     mov edi,2
     jmp dispatch
+%endif
 ma_run_rows:
     mov edi,3
     jmp dispatch

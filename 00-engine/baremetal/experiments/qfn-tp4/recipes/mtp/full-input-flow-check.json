@@ -1,0 +1,18 @@
+{
+  "execution": "native guest x86 with real checkpoint lookup, stock scalar feedback and tagged model arithmetic",
+  "rank_calls": 48,
+  "projection_descriptors": 208,
+  "live_chained_carry_copies": 32,
+  "opening_trunk_uploads": 16,
+  "reference_uploads_to_combined": 0,
+  "rejected_faults": [
+    "wrong opening input",
+    "wrong token embedding",
+    "packed hidden branch",
+    "failed carry transfer",
+    "stale carry",
+    "overwritten inactive row",
+    "failed projection readback"
+  ],
+  "physical_validation": "pending"
+}

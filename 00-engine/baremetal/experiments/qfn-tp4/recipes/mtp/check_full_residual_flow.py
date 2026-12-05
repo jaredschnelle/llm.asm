@@ -15,8 +15,8 @@ from full_residual_references import FIELDS,pack_full_residual
 OUT=10240
 
 
-def expected(m,key,ranks):
-    before=tagged(4*m*OUT,"combined",key)
+def expected(m,key,ranks,before=None):
+    if before is None:before=tagged(4*m*OUT,"combined",key)
     gate=tagged(16*m,"attention gates",key)
     sum_=tagged(m*OUT,"reduce",*(r["output"] for r in ranks))
     residual=tagged(4*m*OUT,"exit",before,gate,sum_)
@@ -24,7 +24,7 @@ def expected(m,key,ranks):
             tagged(m*5120,"bf16",residual),tagged(m*5120,"fp16",residual))
 
 
-def references(build,root,schedule):
+def references(build,root,schedule,projection=None):
     cases={}
     proof={}
     for case,phases in schedule.items():
@@ -34,7 +34,8 @@ def references(build,root,schedule):
             step,j=divmod(phase,3)
             if j==0:steps.append(dict(draft_positions=[]))
             steps[-1]["draft_positions"].append(pos)
-            values=expected(m,f"{case}:{phase}".encode(),ranks)
+            before=projection[case,phase] if projection is not None else None
+            values=expected(m,f"{case}:{phase}".encode(),ranks,before)
             fields={}
             for (field,_),raw in zip(FIELDS,values,strict=True):
                 fields[field]=hashlib.sha256(raw).hexdigest()

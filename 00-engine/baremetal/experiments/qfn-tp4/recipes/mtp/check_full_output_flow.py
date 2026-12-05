@@ -139,13 +139,13 @@ class OutputFlow(ExpertFlow):
         return ok
 
 
-def setup_output(fw,root,build,receipts,layer0,schedule):
+def setup_output(fw,root,build,receipts,layer0,schedule,projection=None):
     flags=expert_setup(fw,root,build,receipts,layer0)
     for name in ("mx_copy.sass","mx_refs.inc","mf_refs.inc","mh_refs.inc","head_local.sass","head_final.sass"):
         (build/name).symlink_to((fw/"build"/name).resolve(strict=True))
     for name in ("final_mixer_guest.inc","draft_head_guest.inc"):
         (root/name).symlink_to((fw/name).resolve(strict=True))
-    cases=references(build,root,schedule)
+    cases=references(build,root,schedule,projection)
     counts=write_routes(build,root,schedule,cases)
     expert_fixture(build,root,cases,counts,schedule)
     outputs=output_fixture(build,root,schedule)

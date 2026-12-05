@@ -112,17 +112,21 @@ class FeedbackFlow(OutputFlow):
         self.events.append((phase,rank,c))
 
 
+def setup_feedback(fw,root,build,receipts,layer0,schedule,projection=None):
+    flags,outputs=setup_output(fw,root,build,receipts,layer0,schedule,projection)
+    feedback_fixture(build,schedule,outputs)
+    for name in ("feedback_guest.inc","full_feedback_guest.inc"):(root/name).symlink_to(fw/name)
+    for name in ("mv-accept.sass","mv-draft0.sass","mv-setpos.sass","mv-next.sass","mv-cases.bin","mv-offsets.bin"):
+        (build/name).symlink_to(fw/"build"/name)
+    return flags+"\n%define MP_FEEDBACK 1\n%define MD_FULL_FEEDBACK 1"
+
+
 def check(guest,layer0,extent,runtime,nasm):
     positions=((1094,1095,1096,1095,1098,1099),(1094,1096,1097,1096,1100,1101))
     schedule=fixture((4,1,1,4,1,1),positions)
     calls=[call for phases in schedule.values() for call in phases]
     def extend(fw,root,build,receipts):
-        flags,outputs=setup_output(fw,root,build,receipts,layer0,schedule)
-        feedback_fixture(build,schedule,outputs)
-        for name in ("feedback_guest.inc","full_feedback_guest.inc"):(root/name).symlink_to(fw/name)
-        for name in ("mv-accept.sass","mv-draft0.sass","mv-setpos.sass","mv-next.sass","mv-cases.bin","mv-offsets.bin"):
-            (build/name).symlink_to(fw/"build"/name)
-        return flags+"\n%define MP_FEEDBACK 1\n%define MD_FULL_FEEDBACK 1"
+        return setup_feedback(fw,root,build,receipts,layer0,schedule)
     with TemporaryDirectory() as tmp,extent.open("rb") as stream:
         root=Path(tmp);stock=host_kernel_lib(runtime/"src/flash/flash_kernels.cuh",root)
         lib,build=setup(guest,root,nasm,schedule,extend)
