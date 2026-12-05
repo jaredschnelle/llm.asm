@@ -25,7 +25,10 @@ def control(parent,out):
     ret
     field pair_count,[ga102_count]"""))
     p=drv/"verify_dma.inc"
-    s=once(p.read_text(),"    call m2_dma_copy","    mov eax,1 ; TCG control publishes a deterministic CPU buffer")
+    s=once(p.read_text(),"    call m2_dma_copy","""    lea rdi,[vf_buffer]
+    mov dword [rdi],0
+    mov dword [rdi+rbx-4],0
+    mov eax,1 ; only the no-GPU control uses this CPU producer""")
     write(p,s+"""
 vf_protocol_control:
     call vf_begin

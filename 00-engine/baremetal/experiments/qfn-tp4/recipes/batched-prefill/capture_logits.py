@@ -51,7 +51,8 @@ def capture(args):
         with logfile.open("x") as log:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144","--ids","@"+str(prompt),
                             "--k","0","--gen",str(args.outputs)],cwd=folder,env=dict(env,LD_PRELOAD=":".join(str(p) for p in (args.tracer,args.geometry) if p),
-                            QFN_VERIFY_CAPTURE=str(folder),QFN_VERIFY_LENGTH=str(args.length),QFN_VERIFY_FINGERPRINTS="1"),
+                            QFN_VERIFY_CAPTURE=str(folder),QFN_VERIFY_LENGTH=str(args.length),QFN_VERIFY_OUTPUTS=str(args.outputs),
+                            QFN_VERIFY_FINGERPRINTS="1"),
                            stdout=log,stderr=subprocess.STDOUT,check=True)
         outputs=re.findall(r"^generated: ([\d ]+)$",logfile.read_text(),re.M)
         if len(outputs)!=1: raise ValueError(f"{folder}: missing stock token stream")

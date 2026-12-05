@@ -2,6 +2,12 @@
 ; All four copy engines map it, but only one rank may use it until the host ACK.
 ; vf_emit(rsi=source,edx=bytes,ecx=rank,r8d=layer,r9d=position,r10d=rows)
 vf_begin:
+    ; Fault in the arena outside the measured forward pass.
+    lea rdi,[vf_buffer]
+    mov eax,0x7fc0cafe
+    mov ecx,512*5120/4
+    rep stosd
+    sfence
     call edge_calibrate
     test eax,eax
     jz .bad
@@ -63,6 +69,12 @@ vf_emit:
     call edge_tsc
     sub rax,[vf_started]
     add [vf_forward],rax
+    ; A short or missing transfer cannot inherit a previous valid tail.
+    ; Only the first and last words are poisoned in this cacheable RAM.
+    lea rdi,[vf_buffer]
+    mov dword [rdi],0x7fc0cafe
+    mov dword [rdi+rbx-4],0x7fc0cafe
+    sfence
     mov rsi,r12
     mov edx,ebx
     mov rdi,0x1100000000

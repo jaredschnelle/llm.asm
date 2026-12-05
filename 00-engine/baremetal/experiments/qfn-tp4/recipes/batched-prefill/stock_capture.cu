@@ -1,5 +1,6 @@
 // Trace the pinned stock worker. The host receives logits and optional row checksums.
 #include "flash.h"
+#include <algorithm>
 #include <cstdlib>
 #include <cstdio>
 #include <dlfcn.h>
@@ -12,6 +13,20 @@ namespace flash {
 namespace {
 thread_local int start = -1;
 thread_local int rows = 0;
+
+bool matches_prompt(const int* tokens,int pos,int count) {
+    static const std::vector<int> expected=[] {
+        auto path=std::filesystem::path(std::getenv("QFN_VERIFY_CAPTURE"))/"prompt.ids";
+        std::ifstream in(path);
+        std::vector<int> ids;
+        std::string id;
+        while (std::getline(in,id,',')) ids.push_back(std::stoi(id));
+        if (int(ids.size())!=std::atoi(std::getenv("QFN_VERIFY_LENGTH"))) std::abort();
+        return ids;
+    }();
+    return pos>=0 && count>0 && size_t(pos)+size_t(count)<=expected.size() &&
+           std::equal(tokens,tokens+count,expected.begin()+pos);
+}
 
 template<class T> T next(const char* name) {
     auto p = dlsym(RTLD_NEXT, name);
@@ -59,17 +74,20 @@ void fingerprint(int rank,int layer,const void* x,int m,cudaStream_t stream) {
 void Worker::prefill(const int* t,int pos,int m,const bf16* ple,int* out,const int* mt,int* draft) {
     using F=void(*)(Worker*,const int*,int,int,const bf16*,int*,const int*,int*);
     static auto real=next<F>("_ZN5flash6Worker7prefillEPKiiiPK13__nv_bfloat16PiS2_S6_");
-    start=pos; rows=m; real(this,t,pos,m,ple,out,mt,draft); start=-1;
+    start=matches_prompt(t,pos,m) ? pos : -1; rows=m; real(this,t,pos,m,ple,out,mt,draft); start=-1;
 }
 void Worker::prefill_batch(const int* t,int pos,int n,const bf16* ple,int* out,const int* mt,bool last,int* draft) {
     using F=void(*)(Worker*,const int*,int,int,const bf16*,int*,const int*,bool,int*);
     static auto real=next<F>("_ZN5flash6Worker13prefill_batchEPKiiiPK13__nv_bfloat16PiS2_bS6_");
-    start=pos; rows=n; real(this,t,pos,n,ple,out,mt,last,draft); start=-1;
+    start=matches_prompt(t,pos,n) ? pos : -1; rows=n; real(this,t,pos,n,ple,out,mt,last,draft); start=-1;
 }
 void Worker::forward(const int* t,int pos,int m,const bf16* ple,int* out,float* logits,int commit) {
     using F=void(*)(Worker*,const int*,int,int,const bf16*,int*,float*,int);
     static auto real=next<F>("_ZN5flash6Worker7forwardEPKiiiPK13__nv_bfloat16PiPfi");
-    start=pos; rows=m; real(this,t,pos,m,ple,out,logits,commit); start=-1;
+    const int length=std::atoi(std::getenv("QFN_VERIFY_LENGTH"));
+    const int outputs=std::atoi(std::getenv("QFN_VERIFY_OUTPUTS"));
+    start=(m==1 && pos>=length && pos<length+outputs-1) ? pos : -1;
+    rows=m; real(this,t,pos,m,ple,out,logits,commit); start=-1;
 }
 void Worker::gdn(Layer& l,int li,int pos,int m) {
     using F=void(*)(Worker*,Layer&,int,int,int);
