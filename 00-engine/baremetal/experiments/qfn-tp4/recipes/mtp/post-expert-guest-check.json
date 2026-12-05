@@ -1,0 +1,72 @@
+{
+  "row_counts": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "rank_count": 4,
+  "post_expert_reductions": 16,
+  "residual_launches": 16,
+  "checked_rank_slots": 64,
+  "total_checked_launch_descriptors": 160,
+  "checked_active_partial_bytes": 1638400,
+  "rejected_live_tail_and_guard_faults": [
+    [
+      6,
+      "live"
+    ],
+    [
+      6,
+      "tail"
+    ],
+    [
+      6,
+      "guard"
+    ],
+    [
+      7,
+      "live"
+    ],
+    [
+      7,
+      "tail"
+    ],
+    [
+      7,
+      "guard"
+    ],
+    [
+      5,
+      "live"
+    ],
+    [
+      5,
+      "tail"
+    ],
+    [
+      5,
+      "guard"
+    ]
+  ],
+  "rejected_references": [
+    "experts.json",
+    "residual.json",
+    "sum.f32",
+    "residual.f32",
+    "wrong carried row with valid hash"
+  ],
+  "device_kernel_results": "fixture injection",
+  "physical_uefi": "pending",
+  "two_no_device_boots": "PASS two boots: absent-pair control",
+  "malformed_phase_reports_rejected": [
+    "missing",
+    "wrong rows",
+    "early",
+    "duplicate"
+  ],
+  "prior_guest_regressions": [
+    "residual",
+    "experts"
+  ]
+}

@@ -11,7 +11,7 @@ mr_load_weights:
     lea r14,[mr_extent+16]
     jmp mp_load_extents
 
-; Immediately after ms_check, vf_buffer contains the producer's actual bytes.
+; The producer leaves its validated four-row output in vf_buffer.
 mr_save_output:
     imul eax,r15d,MR_STRIDE
     lea rdi,[mr_projections]
@@ -53,9 +53,19 @@ mr_check:
     imul ecx,[mp_rows]
     cmp ebp,5
     je .cleared
+%ifdef MP_POST_EXPERT
+    cmp ebp,6
+    jb .attention_ref
+    imul eax,[mp_rows],2
+    lea eax,[rax+rbp-8]
+    lea rsi,[mx_refs]
+    jmp .reference
+.attention_ref:
+%endif
     imul eax,[mp_rows],5
     lea eax,[rax+rbp-5]
     lea rsi,[mr_refs]
+.reference:
     movsxd rax,dword [rsi+rax*4]
     test rax,rax
     jle .failed
@@ -85,7 +95,7 @@ mr_check:
     xor eax,eax
     ret
 
-mr_apply:
+mr_reduce:
     mov rdi,MS_ALL
     lea rsi,[mr_projections]
     mov edx,4*MR_STRIDE
@@ -108,13 +118,12 @@ mr_apply:
     mov rsi,MS_ALL
     mov edx,MR_STRIDE
     mov rcx,MR_SUM
-    call red_dispatch_at
-    test eax,eax
-    jz .failed
-    xor ebp,ebp
-    call mr_check
-    test eax,eax
-    jz .failed
+    jmp red_dispatch_at
+.failed:
+    xor eax,eax
+    ret
+
+mr_write:
     ; Preserve all live residual rows. Only their unused capacity is poisoned.
     imul ecx,[mp_rows],MP_RW*4
     mov rdi,MP_COMBINED
@@ -133,6 +142,23 @@ mr_apply:
     rec_ptr 0x168,MA_INJ
     rec_ptr 0x170,MR_SUM
     qs_submit
+    mov eax,1
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+mr_apply:
+    call mr_reduce
+    test eax,eax
+    jz .failed
+    xor ebp,ebp
+    call mr_check
+    test eax,eax
+    jz .failed
+    call mr_write
+    test eax,eax
+    jz .failed
     mov ebp,1
     call mr_check
     test eax,eax
@@ -180,6 +206,12 @@ mr_fields:
     dd 2560*2,16
     dq MR_SUM
     dd MS_OUT_ROW,16
+%ifdef MP_POST_EXPERT
+    dq MR_SUM
+    dd MS_OUT_ROW,16
+    dq MP_COMBINED
+    dd MP_RW*4,16
+%endif
 mr_pass_rows: db "QFN MTP FOUR-RANK RESIDUAL AND MIXER PASS rows=",0
 mr_bad_field: db "QFN MTP residual or mixer mismatch field=",0
 %include "build/mr_refs.inc"

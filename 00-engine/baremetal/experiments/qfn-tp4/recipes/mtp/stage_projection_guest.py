@@ -10,7 +10,7 @@ import subprocess
 
 from build_projection_kernels import section_data
 from cache_references import pack_cache
-from expert_references import pack_experts
+from expert_references import pack_experts, pack_post_expert
 from router_references import pack_router
 from score_references import pack_residual, pack_scores
 from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
@@ -125,7 +125,7 @@ def attention_references(receipt, projection, build):
     return hashes
 
 
-def install_runner(source, output, hardware, attention=False, cache=False, scores=False, residual=False, router=False, experts=False):
+def install_runner(source, output, hardware, attention=False, cache=False, scores=False, residual=False, router=False, experts=False, post_expert=False):
     runner = source.read_text()
     # Keep the established QEMU/VFIO arguments and restore checks in the calling service.
     runner = once(runner, "from hold_guest import", f"import sys\nsys.path.append({str(source.resolve().parent)!r})\nfrom hold_guest import")
@@ -137,6 +137,8 @@ def install_runner(source, output, hardware, attention=False, cache=False, score
         extra += ", router=True"
     if experts:
         extra += ", experts=True"
+    if post_expert:
+        extra += ", post_expert=True"
     runner = once(runner, start, f"                from projection_boot import verify_projection\n                verify_projection(guest, attention={attention}, cache={cache}{extra})")
     if not hardware:
         runner = once(runner, "    devices = []", '    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n    devices = []')
@@ -164,7 +166,7 @@ def install_window(output, media, receipt):
     shutil.copyfile(HERE/"projection-window.sh", output/"pair-window.sh")
 
 
-def stage(parent, runtime, native, inputs, output, reference, runner, media=None, attention=False, attention_receipt=None, cache=False, cache_receipt=None, scores=False, output_receipt=None, residual=False, residual_receipt=None, router=False, router_receipt=None, experts=False, expert_receipt=None):
+def stage(parent, runtime, native, inputs, output, reference, runner, media=None, attention=False, attention_receipt=None, cache=False, cache_receipt=None, scores=False, output_receipt=None, residual=False, residual_receipt=None, router=False, router_receipt=None, experts=False, expert_receipt=None, post_expert=False, post_receipt=None):
     output.mkdir()
     fw = output / "firmware"
     overlay(parent/"firmware", fw, {"drivers","build"})
@@ -230,6 +232,11 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
         expert_info=pack_experts(build,expert_receipt,router_receipt,residual_receipt)
         shutil.copyfile(HERE/"expert_guest.inc",fw/"expert_guest.inc")
         src="%define MP_EXPERTS 1\n"+src
+    if post_expert:
+        if not experts or (reference is None)!=(post_receipt is None):
+            raise ValueError("Post-expert reduction requires matching expert and residual captures")
+        post_info=pack_post_expert(build,post_receipt,expert_receipt,residual_receipt)
+        src="%define MP_POST_EXPERT 1\n"+src
     if reference is not None:
         src = once(src, "    say mtp_probe_no_gpu", "    say mp_wrong_devices")
         src = once(src, "    cmp dword [ga102_count],0\n    je .no_gpu", """    cmp dword [ga102_count],GA10X_RANKS
@@ -237,7 +244,7 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
     cmp dword [ga102_count],0
     je .no_gpu""")
     write(pair,src+'\n%include "projection_guest.inc"\n')
-    install_runner(runner, output, reference is not None, attention, cache, scores, residual, router, experts)
+    install_runner(runner, output, reference is not None, attention, cache, scores, residual, router, experts, post_expert)
     assemble(fw,output/"draft-projection.iso")
     record = dict(kernels=hashes, hardware_compare=reference is not None)
     if attention:
@@ -252,6 +259,8 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
         record["router"]=router_info
     if experts:
         record["experts"]=expert_info
+    if post_expert:
+        record["post_expert"]=post_info
     if media is not None:
         if not record["hardware_compare"]:
             raise ValueError("The physical window requires a stock GPU capture")
@@ -276,6 +285,8 @@ if __name__ == "__main__":
     mode.add_argument("--residual-control",action="store_true",help="CPU-only build including the four-rank residual and MLP mixer")
     mode.add_argument("--router-control",action="store_true",help="CPU-only build including the native four-rank expert router")
     mode.add_argument("--expert-control",action="store_true",help="CPU-only build with live draft expert dispatch")
+    mode.add_argument("--post-expert-control",action="store_true",help="CPU-only build including the post-expert reduction")
+    parser.add_argument("--post-expert-receipt",type=Path,help="Post-expert residual receipt from the four stock partials")
     parser.add_argument("--expert-receipt",type=Path,help="Stock draft experts.json")
     parser.add_argument("--router-receipt",type=Path,help="Stock draft router.json")
     parser.add_argument("--residual-receipt",type=Path,help="Stock residual.json from the draft FFN mixer capture")
@@ -308,7 +319,10 @@ if __name__ == "__main__":
         parser.error("--attention-control is a CPU-only build")
     if a.media and not a.reference:
         parser.error("--media requires --reference")
-    experts=a.expert_control or bool(a.expert_receipt)
+    post_expert=a.post_expert_control or bool(a.post_expert_receipt)
+    if (a.post_expert_control and a.reference) or (a.post_expert_receipt and not a.expert_receipt):
+        parser.error("Use post-expert control alone or supply both stock expert receipts")
+    experts=post_expert or a.expert_control or bool(a.expert_receipt)
     router=experts or a.router_control or bool(a.router_receipt)
     residual=router or a.residual_control or bool(a.residual_receipt)
     scores=residual or a.score_control or bool(a.output_receipt)
@@ -316,4 +330,4 @@ if __name__ == "__main__":
     attention=cache or a.attention_control or bool(a.attention_receipt)
     stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),
           a.reference,a.runner,a.media,attention,a.attention_receipt,cache,a.cache_receipt,
-          scores,a.output_receipt,residual,a.residual_receipt,router,a.router_receipt,experts,a.expert_receipt)
+          scores,a.output_receipt,residual,a.residual_receipt,router,a.router_receipt,experts,a.expert_receipt,post_expert,a.post_expert_receipt)

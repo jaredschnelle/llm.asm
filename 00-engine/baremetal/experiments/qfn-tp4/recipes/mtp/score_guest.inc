@@ -255,6 +255,11 @@ ms_run:
     ms_phase me_run
     show32 me_pass_rows,[mp_rows]
     call nl
+%ifdef MP_POST_EXPERT
+    ms_phase mx_apply
+    show32 mx_pass_rows,[mp_rows]
+    call nl
+%endif
 %endif
     inc dword [mp_rows]
     cmp dword [mp_rows],4

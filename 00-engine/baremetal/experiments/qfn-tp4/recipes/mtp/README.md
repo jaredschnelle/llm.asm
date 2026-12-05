@@ -603,3 +603,25 @@ case checks the stock row-copy kernel, compares the separate prefill launch
 with the last decode row, and saves both activation formats for the head.
 The stock GPU capture and the physical UEFI comparison are pending.
 [Final mixer controls](final-mixer-check.json)
+
+### Four-rank UEFI reduction after the experts
+
+Each rank saves its live DN32 partial immediately after its copy-engine
+readback. After all four producers finish, each GPU receives the four
+rank-ordered partials through guest RAM. It runs the same BF16 reduction
+kernel as the trunk, then applies its local MLP injection gates to the
+FP32 residual. The guest checks the sum, updated residual, cleared
+accumulator, unused rows and guards against the post-expert receipt.
+
+Add `--post-expert-receipt EXPERT_RESIDUAL_JSON` to the physical expert
+guest build or use `--post-expert-control` for the no-device build.
+The x86 replay checks the submitted descriptors and moves distinct
+fixture bytes through all four producer slots for one through four rows.
+
+```sh
+python3 check_post_expert_guest.py GUEST LAYER0_EXPERT_PLACEMENT DRAFT_MEDIA_DIR
+```
+
+The assembled guest passed its x86 replay and two no-device boots. The
+stock comparison on four physical GPUs is pending.
+[Post-expert guest controls](post-expert-guest-check.json)

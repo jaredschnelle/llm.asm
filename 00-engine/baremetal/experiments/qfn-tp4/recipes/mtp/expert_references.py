@@ -50,3 +50,38 @@ def pack_experts(build, receipt, router, residual):
         raise ValueError("Unexpected draft expert output fields")
     (build/"me_refs.inc").write_text("\n".join(entries+bodies)+"\n")
     return dict(hardware_references=True,checked_fields=len(fields),receipt_sha256=sha(receipt.read_bytes()))
+
+
+def pack_post_expert(build, receipt, experts, residual):
+    header = ["align 8, db 0", "mx_refs:"]
+    if receipt is None:
+        (build/"mx_refs.inc").write_text("\n".join(header+["    times 8 dd 0"])+"\n")
+        return dict(hardware_references=False)
+    record = json.loads(receipt.read_bytes())
+    if (record["experts_sha256"] != sha(experts.read_bytes())
+            or record["residual_sha256"] != sha(residual.read_bytes())
+            or record["chain_input"] != "default last row"):
+        raise ValueError("Post-expert references come from a different capture")
+    hashes = record["output_sha256"]
+    labels, fields = [], set()
+    for m in range(1,5):
+        def field(tag, size):
+            key = f"rows-{m}/{tag}.f32"
+            raw = (receipt.parent/key).read_bytes()
+            if len(raw) != size or sha(raw) != hashes[key]:
+                raise ValueError(f"Invalid post-expert reference {key}")
+            fields.add(key)
+            return raw
+        summed = field("sum", m*10240)
+        updated = field("residual", m*40960)
+        if field("chain-last", 40960) != updated[-40960:]:
+            raise ValueError("Carried draft row differs from the last residual row")
+        for name, data in (("sum",summed),("residual",updated)):
+            label = f"mx_{name}_{m}"
+            header.append(f"    dd {label}-mx_refs")
+            labels.append(f'{label}: incbin "build/{label}.bin"')
+            (build/(label+".bin")).write_bytes(data)
+    if fields != set(hashes):
+        raise ValueError("Unexpected post-expert reference fields")
+    (build/"mx_refs.inc").write_text("\n".join(header+labels)+"\n")
+    return dict(hardware_references=True,fields=len(fields),receipt_sha256=sha(receipt.read_bytes()))

@@ -217,8 +217,12 @@ me_run:
     mov al,0xa5
     repe scasb
     jne .bad_dn
+%ifdef MP_POST_EXPERT
+    jmp mr_save_output
+%else
     mov eax,1
     ret
+%endif
 .bad_gu:
     show32 me_bad_gu,r15d
     call nl
@@ -229,6 +233,33 @@ me_run:
 .failed:
     xor eax,eax
     ret
+
+%ifdef MP_POST_EXPERT
+; All four rank slots now contain expert partials. The local MP_COMBINED
+; and MA_INJ still hold the residual and MLP gates from mr_apply.
+mx_apply:
+    call mr_reduce
+    test eax,eax
+    jz .failed
+    mov ebp,6
+    call mr_check
+    test eax,eax
+    jz .failed
+    call mr_write
+    test eax,eax
+    jz .failed
+    mov ebp,7
+    call mr_check
+    test eax,eax
+    jz .failed
+    mov ebp,5
+    jmp mr_check
+.failed:
+    xor eax,eax
+    ret
+mx_pass_rows: db "QFN MTP FOUR-RANK EXPERT RESIDUAL PASS rows=",0
+%include "build/mx_refs.inc"
+%endif
 
 me_pass_rows: db "QFN MTP FOUR-RANK EXPERTS PASS rows=",0
 me_bad_gu: db "QFN MTP gate/up mismatch rank=",0
