@@ -155,10 +155,17 @@ def weights_for(packed):
     return result
 
 
-def verify_trace_binary(trace,meta,require_ffn=False):
+def verify_trace_binary(trace,meta,require_ffn=False,require_routes=False,require_experts=False):
     pins=json.loads((RECIPES/"mtp/step-trace-check.json").read_bytes())
-    allowed=[pins["trace_library_sha256"],*pins.get("compatible_ffn_trace_sha256",[])]
-    if not require_ffn:allowed+=pins.get("compatible_score_trace_sha256",[])
+    allowed=[pins["trace_library_sha256"]]
+    if require_experts:
+        if meta.get("launch_sha256")!=pins["matched_dn32_launch_sha256"]:
+            raise ValueError("Expert trace requires the matched November DN32 launch")
+    else:
+        allowed.extend(pins.get("compatible_route_trace_sha256",[]))
+        if not require_routes:
+            allowed.extend(pins.get("compatible_ffn_trace_sha256",[]))
+            if not require_ffn:allowed.extend(pins.get("compatible_score_trace_sha256",[]))
     if meta["trace_sha256"] not in allowed or sha(trace/"capture.so")!=meta["trace_sha256"]:
         raise ValueError("Unmatched MTP3 trace binary")
 

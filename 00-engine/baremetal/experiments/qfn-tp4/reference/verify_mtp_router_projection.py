@@ -22,7 +22,7 @@ def compare(weights,x,logits,ids,gates,shared):
 
 def capture(trace,packed):
     path=trace/"manifest.json";digest=sha(path);meta=json.loads(path.read_bytes())
-    verify_trace_binary(trace,meta,require_ffn=True)
+    verify_trace_binary(trace,meta,require_routes=True)
     if (meta["environment"]!="stock Linux eager MTP3" or set(meta["cases"])!={"rank-0","rank-1"} or
             [u[-4:] for u in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
             meta["library_sha256"]!="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae"):

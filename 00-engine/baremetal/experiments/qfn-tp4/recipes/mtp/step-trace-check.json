@@ -2,18 +2,18 @@
   "execution": "directed CPU file fixtures with archived prompts",
   "cases": {
     "rank-0": {
-      "files": 956,
+      "files": 980,
       "steps": 2,
-      "rejected_faults": 28
+      "rejected_faults": 29
     },
     "rank-1": {
-      "files": 956,
+      "files": 980,
       "steps": 2,
-      "rejected_faults": 28
+      "rejected_faults": 29
     }
   },
   "physical_stock_trace": "pending",
-  "trace_library_sha256": "56d7129ebf5203642ae30e4f3aa039dd457d22f10e42ab41db96cc85a93c528f",
+  "trace_library_sha256": "7bd7bc93404561442a5964c8e521d61ab199741d1b0eb75340d23acdd879c682",
   "stable_rebuild": true,
   "verified_stock_call_sites": [
     "spec_launch to spec_body",
@@ -23,6 +23,7 @@
   "legacy_step_fixtures_revalidated": 2,
   "requested_prompt_rows": 1094,
   "compatible_files_per_prompt": [
+    956,
     812,
     644,
     596,
@@ -46,5 +47,9 @@
     "wrong_ffn_input_rejected": true,
     "full_trace_fixture_calls": 12,
     "hardware_draft_router_comparison": "pending"
-  }
+  },
+  "compatible_route_trace_sha256": [
+    "56d7129ebf5203642ae30e4f3aa039dd457d22f10e42ab41db96cc85a93c528f"
+  ],
+  "matched_dn32_launch_sha256": "74009644af7f5f46a8736f34fd6d8ade9d3e88a274ed83fb1caa228203f2fa35"
 }

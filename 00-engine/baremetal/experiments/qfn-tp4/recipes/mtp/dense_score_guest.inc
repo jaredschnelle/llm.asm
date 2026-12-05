@@ -409,6 +409,9 @@ md_run:
 %ifdef MD_FULL_ROUTE
     ms_phase mt_route
 %endif
+%ifdef MD_FULL_EXPERT
+    ms_phase me_run
+%endif
     show32 md_ok,[md_case]
     call nl
     inc dword [md_case]
@@ -443,7 +446,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_FULL_ROUTE
+%ifdef MD_FULL_EXPERT
+md_ok: db "QFN MTP FULL CACHE EXPERTS PASS call=",0
+%elifdef MD_FULL_ROUTE
 md_ok: db "QFN MTP FULL CACHE ROUTER PASS call=",0
 %elifdef MD_FULL_RESIDUAL
 md_ok: db "QFN MTP FULL CACHE FFN PASS call=",0
@@ -474,4 +479,9 @@ md_res_blob: incbin "build/md_res_blob.bin"
 
 %ifdef MD_FULL_ROUTE
 %include "build/md_route_refs.inc"
+%endif
+
+%ifdef MD_FULL_EXPERT
+align 8,db 0
+md_expert_refs: incbin "build/md_expert_refs.bin"
 %endif

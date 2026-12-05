@@ -34,6 +34,13 @@ void save(const std::string& name, const void* device, size_t bytes, cudaStream_
     }
     write(name,host.data(),bytes);
 }
+void save_job_rows(const std::string& name,const void* src,size_t row_bytes,int m,int jobs,cudaStream_t stream) {
+    const size_t live=m*row_bytes;
+    std::vector<unsigned char> host(size_t(jobs)*live);
+    CUDA_CHECK(cudaMemcpy2DAsync(host.data(),live,src,MAXM*row_bytes,live,jobs,cudaMemcpyDeviceToHost,stream));
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    write(name,host.data(),host.size());
+}
 int scalar(const int* ptr, cudaStream_t st) {
     int value;
     CUDA_CHECK(cudaMemcpyAsync(&value,ptr,sizeof(value),cudaMemcpyDefault,st));
@@ -177,12 +184,8 @@ void Worker::moe(Layer& layer,int m) {
         const int jobs=scalar(njobs_,st_);
         if (jobs<1 || jobs>std::min(maxjob_,NGRP*(m*TOPK+1))) std::abort();
         write(phase()+"job-count",&jobs,sizeof(jobs));
-        // Only the first m weights per job are live. CUDA keeps a MAXM stride.
-        std::vector<float> weights(size_t(jobs)*m);
-        CUDA_CHECK(cudaMemcpy2DAsync(weights.data(),m*sizeof(float),jw_,MAXM*sizeof(float),
-                                     m*sizeof(float),jobs,cudaMemcpyDeviceToHost,st_));
-        CUDA_CHECK(cudaStreamSynchronize(st_));
-        write(phase()+"job-weights",weights.data(),weights.size()*sizeof(float));
+        save_job_rows(phase()+"job-weights",jw_,sizeof(float),m,jobs,st_);
+        save_job_rows(phase()+"expert-act",acth_,GRP*sizeof(__half),m,jobs,st_);
     }
 }
 

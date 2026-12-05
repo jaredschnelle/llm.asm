@@ -1,0 +1,17 @@
+{
+  "execution": "native x86 guest with real disk groups and simulated GPU kernels",
+  "rank_calls": 48,
+  "weight_group_uploads": 1215,
+  "weight_bytes": 615859200,
+  "expert_launches": 96,
+  "rejected_failures": [
+    "failed weight read",
+    "GU live",
+    "GU inactive row",
+    "GU guard",
+    "DN32 live",
+    "DN32 inactive row",
+    "DN32 guard"
+  ],
+  "physical_expert_parity": "pending"
+}

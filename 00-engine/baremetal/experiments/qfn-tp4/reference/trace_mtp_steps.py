@@ -172,7 +172,7 @@ def check_ffn(record,label,m):
             raise ValueError(f"Nonfinite MTP3 tensor {label}{name}")
 
 
-def check_routes(record,label,m,rank):
+def check_routes(record,label,m,rank,activations):
     import numpy as np
     from verify_mtp_router import job_rows, routing
     logits=record.bytes(label+"route-logits",m*528*4)
@@ -185,10 +185,16 @@ def check_routes(record,label,m,rank):
     same(count,len(keys),"rank-local expert job count")
     raw=record.bytes(label+"job-weights",count*m*4,common=False)
     same(raw,expected.tobytes(),"rank-local expert job weights")
+    if activations:
+        data=record.bytes(label+"expert-act",count*m*256,common=False)
+        act=np.frombuffer(data,"<f2").reshape(count,m,128)
+        if not np.isfinite(act).all() or act[expected==0].any():
+            raise ValueError("Invalid live or inactive expert activation")
 
 
-def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False,require_routes=False):
-    route_fields=require_routes or (folder/"s0-r0-p0-route-ids").is_file()
+def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False,require_routes=False,require_experts=False):
+    expert_fields=require_experts or (folder/"s0-r0-p0-expert-act").is_file()
+    route_fields=expert_fields or require_routes or (folder/"s0-r0-p0-route-ids").is_file()
     ffn_fields=route_fields or require_ffn or (folder/"s0-r0-p0-ffn-residual").is_file()
     score_fields=ffn_fields or require_partials or (folder/"s0-r0-p0-score-layout").is_file()
     history_fields=score_fields or require_history or (folder/"s0-r0-prefix-k").is_file()
@@ -250,7 +256,7 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 if ffn_fields:
                     check_ffn(record,label,m)
                 if route_fields:
-                    check_routes(record,label,m,rank)
+                    check_routes(record,label,m,rank,expert_fields)
                 if score_fields:
                     check_partials(record,label,plan,rank,p,m)
                 high,cache=check_cache(record,label,plan,p,m,high,cache,history_fields)
@@ -263,7 +269,7 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
     if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(LIMIT)):
         raise ValueError("Incomplete or overlapping KV ownership")
     same(set(record.hashes),{p.name for p in folder.iterdir()},"trace file set")
-    return dict(full_prompt_cache=history_fields,score_partials=score_fields,ffn_fields=ffn_fields,route_fields=route_fields,steps=results,generated_tokens=len(generated),layouts=plans,
+    return dict(full_prompt_cache=history_fields,score_partials=score_fields,ffn_fields=ffn_fields,route_fields=route_fields,expert_fields=expert_fields,steps=results,generated_tokens=len(generated),layouts=plans,
                 kv_observation=["mapped host mirror" if p[3] else "rank-local KV allocation" for p in plans],
                 file_sha256=record.hashes)
 
@@ -314,7 +320,7 @@ def capture(args):
                            env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
-        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True)
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True,require_experts=True)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)

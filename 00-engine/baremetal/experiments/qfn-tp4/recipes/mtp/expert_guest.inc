@@ -73,9 +73,15 @@ me_save_jobs:
 
 ; Return rsi pointing to compact stock GU then DN32 bytes, and ebp=job count.
 me_reference:
+%ifdef MD_FULL_EXPERT
+    mov eax,[md_case]
+    lea eax,[r15+rax*4]
+    lea rsi,[md_expert_refs]
+%else
     mov eax,[mp_rows]
     lea eax,[r15+rax*4-4]
     lea rsi,[me_refs]
+%endif
     mov ebp,[rsi+rax*8+4]
     movsxd rax,dword [rsi+rax*8]
     test rax,rax

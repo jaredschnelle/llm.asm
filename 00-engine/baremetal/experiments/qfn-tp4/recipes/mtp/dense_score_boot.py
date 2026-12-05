@@ -5,13 +5,14 @@ BOUND = b"QFN MTP FULL CACHE BOUNDS PASS 48 rank calls"
 PASS = b"QFN MTP FULL CACHE SCORES PASS call="
 FFN_PASS = b"QFN MTP FULL CACHE FFN PASS call="
 ROUTE_PASS = b"QFN MTP FULL CACHE ROUTER PASS call="
+EXPERT_PASS = b"QFN MTP FULL CACHE EXPERTS PASS call="
 ERRORS = [b"QFN MTP FULL CACHE BOUNDS FAILED", b"QFN MTP FULL CACHE SCORES FAILED",
           b"PAIR FAILED", b"QFN MTP EMBEDDINGS FAILED"]
 
 
-def check(guest,ffn=False,router=False):
-    marker=ROUTE_PASS if router else FFN_PASS if ffn else PASS
-    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS) if item!=marker]
+def check(guest,ffn=False,router=False,experts=False):
+    marker=EXPERT_PASS if experts else ROUTE_PASS if router else FFN_PASS if ffn else PASS
+    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS,EXPERT_PASS) if item!=marker]
     failures=[*ERRORS,*wrong,b"m0> ",EOF]
     def expect(item):
         if guest.expect_exact([item,*failures])!=0:
@@ -30,7 +31,7 @@ def check(guest,ffn=False,router=False):
         raise RuntimeError("Unexpected full-cache verification result")
 
 
-def verify_projection(guest,ffn=False,router=False):
-    check(guest,ffn,router)
+def verify_projection(guest,ffn=False,router=False,experts=False):
+    check(guest,ffn,router,experts)
     guest.send(b"reboot\r")
-    check(guest,ffn,router)
+    check(guest,ffn,router,experts)

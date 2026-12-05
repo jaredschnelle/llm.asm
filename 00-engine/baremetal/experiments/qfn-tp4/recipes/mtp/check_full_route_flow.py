@@ -67,7 +67,7 @@ def write_routes(build,root,schedule,cases):
         except ValueError:pass
         else:raise AssertionError("Accepted corrupted route "+name)
         file.write_bytes(old);hashes[key]=hashlib.sha256(old).hexdigest()
-    pack_routes(build,root,cases)
+    return pack_routes(build,root,cases)["jobs"]
 
 
 class RouteFlow(MixerFlow):

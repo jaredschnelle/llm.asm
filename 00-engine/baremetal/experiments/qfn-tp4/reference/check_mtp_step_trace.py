@@ -12,7 +12,7 @@ def ints(*items):
     return struct.pack(f"<{len(items)}i",*items)
 
 
-def write_case(out, archive, prompt, *, ffn=False,routes=False):
+def write_case(out, archive, prompt, *, ffn=False,routes=False,experts=False):
     pos=PROMPT
     bad=lambda x:(x+1)%248320
     v=[archive[0],archive[1],bad(archive[2]),archive[3]]
@@ -65,6 +65,9 @@ def write_case(out, archive, prompt, *, ffn=False,routes=False):
                     keys,_,values=job_rows(rank,ids.tobytes(),fields[k+"route-weights"],fields[k+"route-shared"])
                     per[rank][k+"job-count"]=ints(len(keys))
                     per[rank][k+"job-weights"]=values.tobytes()
+                    if experts:
+                        active=(values!=0).astype("<f2")*(rank+1)
+                        per[rank][k+"expert-act"]=np.repeat(active[:,:,None],128,axis=2).tobytes()
             if ffn:
                 # Each rank contributes a distinct exact integer. The two collective
                 # updates cancel, so the existing expected final carry stays valid.
@@ -123,13 +126,15 @@ def check(reference):
     fail.extend([("s1-r2-p1-ffn-residual",1),("s0-r0-p1-attention-sum",0),
                  ("s1-r0-p2-ffn-xh",0),("s0-r0-p0-head-x",0)])
     fail.extend([("s0-r2-p0-route-ids",0),("s1-r3-p0-route-shared",2),("s0-r1-p0-job-count",0),("s1-r2-p1-job-weights",0)])
+    # Flip an inactive row of the first selected group to a nonzero subnormal.
+    fail.append(("s0-r0-p0-expert-act",256))
     coverage={}
     for case in ("rank-0","rank-1"):
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
         prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
         log="generated: "+" ".join(map(str,ids[:9]))+"\n"
         with TemporaryDirectory() as tmp:
-            folder=Path(tmp);write_case(folder,ids,prompt,ffn=True,routes=True)
+            folder=Path(tmp);write_case(folder,ids,prompt,ffn=True,routes=True,experts=True)
             good=validate(folder,log,ids,prompt)
             for name,offset in fail:
                 p=folder/name;raw=p.read_bytes();changed=bytearray(raw);changed[offset]^=1
