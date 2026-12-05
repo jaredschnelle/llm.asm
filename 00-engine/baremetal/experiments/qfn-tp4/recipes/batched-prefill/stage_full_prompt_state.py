@@ -6,6 +6,38 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from tempfile import TemporaryDirectory
+
+
+NOVEMBER_LIBRARY = Path("/home/jafa/llm/experiments/rank-order-20261103/runtime/build/libqflash.so")
+
+
+def install_decode_down_projection(ops, library, build):
+    # November used both STARGATE_MOE_DN32=1 and FLASH_MOE_DN_1W=1.
+    # A single warp accumulates the expert jobs in a different FP32 order.
+    if hashlib.sha256(library.read_bytes()).hexdigest() != "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae":
+        raise ValueError("expected the archived Chevron library")
+    symbol = "_ZN5flash11k_moe_dn_32ILi1EEEvPKNS_6MoeJobEPKiPK6__halfPfi"
+    with TemporaryDirectory() as tmp:
+        subprocess.run(["/usr/local/cuda/bin/cuobjdump","-xelf","flash.sm_86.cubin",library.resolve()],
+                       cwd=tmp,check=True,stdout=subprocess.DEVNULL)
+        subprocess.run(["objcopy","-I","elf64-little","--dump-section",f".text.{symbol}=dn32.sass",
+                        "flash.sm_86.cubin","copy.elf"],cwd=tmp,check=True,capture_output=True)
+        code = (Path(tmp)/"dn32.sass").read_bytes()
+    if hashlib.sha256(code).hexdigest() != "38e581f54b72f10957ccf9585b90e9670fc8916e795f700a5bdc97c564b1fdc4":
+        raise ValueError("unexpected one-warp expert down-projection kernel")
+    (build/"decode_dn32.sass").write_bytes(code)
+    old = "    hc_launch xp_dn,xp_dn_end,48,5120,160,1,256,0x455802"
+    ops = replace(ops, old, """    cmp dword [seq_position],1094
+    jb .fixture_down
+    hc_launch bp_dn32,bp_dn32_end,69,1024,160,1,32,0x455802
+    jmp .down_args
+.fixture_down:
+"""+old)
+    args = "    rec_ptr 0x168,RT_NJ\n    rec_ptr 0x170,XP_ACT\n    rec_ptr 0x178,XP_Y"
+    start = "    rec_ptr 0x160,RT_JOBS\n"+args
+    ops = replace(ops, start, ".down_args:\n"+start)
+    return ops+'\nalign 128, db 0\nbp_dn32: incbin "build/decode_dn32.sass"\nbp_dn32_end:\n'
 
 
 def overlay(source, destination, skip):
@@ -21,7 +53,8 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def stage(parent, capture, output, decode_prefix=False, decode_row=False, output_tokens=2, archive=None, details=False):
+def stage(parent, capture, output, decode_prefix=False, decode_row=False, output_tokens=2, archive=None, details=False,
+          decode_library=NOVEMBER_LIBRARY):
     if details and not decode_row:
         raise ValueError("intermediate comparisons require --decode-row")
     streams = None
@@ -40,7 +73,7 @@ def stage(parent, capture, output, decode_prefix=False, decode_row=False, output
     overlay(prior, fw, {"drivers", "build"})
     overlay(prior/"drivers", fw/"drivers", {"nvidia_ga10x"})
     changed_drivers = {"ga10x_batch_sparse_attention.inc"}
-    if decode_row:
+    if decode_row or decode_prefix:
         changed_drivers.add("ga10x_continuation_ops.inc")
     overlay(prior/driver, fw/driver, changed_drivers)
     overlay(prior/"build", fw/"build", {"BOOTX64_BATCH.EFI","dc_constants.inc"})
@@ -52,15 +85,16 @@ def stage(parent, capture, output, decode_prefix=False, decode_row=False, output
         name = "ga10x_full_decode_row.inc" if decode_row else "ga10x_full_decode_prefix.inc"
         (fw/driver/name).write_bytes(Path(__file__).with_name(name).read_bytes())
         attn += f'\n%include "drivers/nvidia_ga10x/{name}"\n'
-    if decode_row:
         ops_name = "ga10x_continuation_ops.inc"
-        ops = (prior/driver/ops_name).read_text()
+        ops = install_decode_down_projection((prior/driver/ops_name).read_text(), decode_library, fw/"build")
+    if decode_row:
         hook_moe = "    mov r13d,[rbx]\n    mov rsi,OD_PART"
         ops = replace(ops, hook_moe, "    mov r13d,[rbx]\n    cmp byte [bp_row_checking],0\n    je .reduce\n    call bp_verify_decode_mixer\n    test eax,eax\n    jz .failed\n.reduce:\n    mov rsi,OD_PART")
         if details:
             for callee, probe in (("ct_ffn", "bp_check_moe_inputs"), ("ct_expert", "bp_check_moe_output")):
                 anchor = f"    call {callee}\n    test eax,eax\n    jz .failed\n"
                 ops = replace(ops, anchor, anchor+f"    call {probe}\n")
+    if decode_row or decode_prefix:
         (fw/driver/ops_name).write_text(ops)
     attn = replace(attn, hook, hook+"".join(f"    call {fn}\n    test eax,eax\n    jz .failed\n" for fn in checks))
     (fw/driver/"ga10x_batch_sparse_attention.inc").write_text(attn+'\n%include "drivers/nvidia_ga10x/ga10x_full_prompt_state.inc"\n')
@@ -190,7 +224,8 @@ if __name__ == "__main__":
     parser.add_argument("--output-tokens", type=int, default=2, help="total greedy output IDs per prompt, including the prefill prediction")
     parser.add_argument("--archive", type=Path, help="verified November fixtures for 3–512 outputs")
     parser.add_argument("--compare-intermediates", action="store_true", help="compare FP32 residuals, rank partials and mixer inputs in layers 0–6")
+    parser.add_argument("--decode-library", type=Path, default=NOVEMBER_LIBRARY, help="archived Chevron library containing the SM86 one-warp expert down-projection")
     for field in ("parent","capture","output"):
         parser.add_argument(field,type=lambda value: Path(value).resolve())
     args = parser.parse_args()
-    stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row,args.output_tokens,args.archive,args.compare_intermediates)
+    stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row,args.output_tokens,args.archive,args.compare_intermediates,args.decode_library)

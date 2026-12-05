@@ -674,3 +674,15 @@ and pass it to `check_decode_prefix.py`. The serial SHA-256 is
 `328cd2d2d545f316b0057271585ef09877e3617c9e5753258a638bb1d0a34ddb`.
 The [restoration record](recipes/batched-prefill/evidence/decode-prefix-restoration.txt)
 lists all five GPUs after the test.
+
+The first all-layer attempt matched the attention inputs through layer five
+of prompt A. Its first BF16 mismatch was at layer six. A comparison of eight
+intermediate buffers located an earlier FP32 discrepancy in layer zero's
+rank-local mixture-of-experts output. Disabling the one-warp down projection
+in the November Linux runtime reproduced all 24 recorded first differing
+expert words across layers zero through five. The original archive enables
+both `FLASH_MOE_DN_1W` and `STARGATE_MOE_DN32`. The full-prompt decode
+recipe now launches the archived one-warp SM86 kernel for these rows.
+The physical two-boot result for that change is tracked separately.
+[Intermediate comparisons](recipes/batched-prefill/evidence/decode-expert-legacy.serial.gz)
+and [Linux control receipt](recipes/batched-prefill/evidence/decode-expert-control.txt).
