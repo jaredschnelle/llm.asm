@@ -1,0 +1,97 @@
+{
+  "rows": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "ranks": 4,
+  "decode_dispatches": 48,
+  "prefill_dispatches": 48,
+  "total_checked_descriptors": 272,
+  "stock_weight_extent_bytes_per_rank": 6894080,
+  "head_input_bytes_compared": 573440,
+  "injected_outputs": "archived layer 47 feed-forward inputs",
+  "faults_detected": [
+    [
+      "decode",
+      "x",
+      "live"
+    ],
+    [
+      "decode",
+      "x",
+      "guard"
+    ],
+    [
+      "decode",
+      "x",
+      "inactive"
+    ],
+    [
+      "decode",
+      "xh",
+      "live"
+    ],
+    [
+      "decode",
+      "xh",
+      "guard"
+    ],
+    [
+      "decode",
+      "xh",
+      "inactive"
+    ],
+    [
+      "prefill",
+      "x",
+      "live"
+    ],
+    [
+      "prefill",
+      "x",
+      "guard"
+    ],
+    [
+      "prefill",
+      "x",
+      "wrong row"
+    ],
+    [
+      "prefill",
+      "xh",
+      "live"
+    ],
+    [
+      "prefill",
+      "xh",
+      "guard"
+    ],
+    [
+      "prefill",
+      "xh",
+      "wrong row"
+    ]
+  ],
+  "rejected_references": [
+    "expert-residual.json",
+    "x.bf16",
+    "xh.f16",
+    "prefill-xh.f16",
+    "wrong prefill row with valid hash"
+  ],
+  "physical_final_draft_parity": "pending",
+  "no_device_boots": "PASS two boots: absent-pair control",
+  "earlier_guests_checked": [
+    "attention",
+    "residual",
+    "post-expert"
+  ],
+  "malformed_phase_reports_rejected": [
+    "missing",
+    "wrong rows",
+    "early",
+    "duplicate"
+  ]
+}

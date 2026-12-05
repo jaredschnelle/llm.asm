@@ -628,3 +628,23 @@ python3 check_post_expert_guest.py GUEST LAYER0_EXPERT_PLACEMENT DRAFT_MEDIA_DIR
 The assembled guest passed its x86 replay and two no-device boots. The
 stock comparison on four physical GPUs is pending.
 [Post-expert guest controls](post-expert-guest-check.json)
+
+### Four-rank UEFI final draft mixer
+
+The guest keeps final mixer weights resident on each GPU. After the expert
+residual update, it mixes every active row for decode. A second launch reads
+the carried row for prefill. Both calls disable injection and keep their BF16
+and packed FP16 head inputs in separate buffers. One fenced copy per rank
+checks the four outputs, inactive capacity and padding.
+
+Add `--final-mixer-receipt FINAL_MIXER_JSON` to the build with post-expert
+references. Use `--final-mixer-control` for the no-device build.
+
+```sh
+python3 check_final_mixer_guest.py GUEST LAYER0_EXPERT_PLACEMENT DRAFT_MEDIA_DIR TRUNK_TRACE
+```
+
+The x86 check injects archived layer 47 activations into the output buffers.
+It verifies the 96 final mixer dispatches, including the pointer for the
+single prefill row and both output formats. The physical comparison against
+stock draft activations is pending. [Guest controls](final-mixer-guest-check.json)

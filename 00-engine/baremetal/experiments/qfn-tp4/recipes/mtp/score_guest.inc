@@ -259,6 +259,11 @@ ms_run:
     ms_phase mx_apply
     show32 mx_pass_rows,[mp_rows]
     call nl
+%ifdef MP_FINAL_MIXER
+    ms_phase mf_run
+    show32 mf_pass_rows,[mp_rows]
+    call nl
+%endif
 %endif
 %endif
     inc dword [mp_rows]

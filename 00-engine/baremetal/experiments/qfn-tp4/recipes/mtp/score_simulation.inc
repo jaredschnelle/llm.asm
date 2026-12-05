@@ -38,6 +38,11 @@ run_score_check:
     test eax,eax
     jz .done
 %endif
+%ifdef MP_FINAL_MIXER
+    call mf_load
+    test eax,eax
+    jz .done
+%endif
 %ifdef MP_ROUTER
     call mt_load
     test eax,eax
@@ -226,4 +231,13 @@ mx_carry_va: dq MX_CARRY
 %endif
 section .bss
 me_disk_buffer: resb VB_GROUP_BYTES
+%endif
+
+
+%ifdef MP_FINAL_MIXER
+section .text
+%include "final_mixer_guest.inc"
+section .data.rel.ro
+global mf_symbols
+mf_symbols: dq MF_W,MF_X,MF_XH,MF_PREF_X,MF_PREF_XH,MF_END,DRAFT_MTP_FINAL_BIN_LBA
 %endif
