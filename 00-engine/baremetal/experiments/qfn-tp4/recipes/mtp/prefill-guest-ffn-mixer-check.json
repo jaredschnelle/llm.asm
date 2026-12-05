@@ -1,0 +1,71 @@
+{
+  "stock_observer_commit": "3041f76",
+  "execution": "CPU dispatch and protocol controls with synthetic stock observations and GPU-absent OVMF boots",
+  "transfer": "rank-local copy engine from each updated residual span to persistent local VRAM",
+  "ffn_weight_sha256": "8aabf5563d8540f3c1dac6e0a48d0186fcce1cba6bbc1a7631dbf745696ae569",
+  "cases": {
+    "64": {
+      "guest_sha256": "de3370a746a69047a7d5db5d6b8d047b94ff199ed6b9687d84cdfbbcddec5080",
+      "absent_gpu_boots": 2,
+      "ffn_endpoint_tensors": 40,
+      "residency": {
+        "rows": 512,
+        "local_copies": 8,
+        "completed_ranks": 8,
+        "injected_failures": 4
+      },
+      "dispatch": {
+        "weights": 24,
+        "clear-down": 8,
+        "clear-squares": 8,
+        "down": 8,
+        "fx": 8,
+        "mid": 8,
+        "up": 8
+      }
+    },
+    "1094": {
+      "guest_sha256": "9ec20f26e8f90177aca9595614dabe2cdb709d9c799f1dfb513e3e397091995d",
+      "absent_gpu_boots": 2,
+      "ffn_endpoint_tensors": 88,
+      "residency": {
+        "rows": 2608,
+        "local_copies": 16,
+        "completed_ranks": 8,
+        "injected_failures": 8
+      },
+      "dispatch": {
+        "weights": 24,
+        "clear-down": 20,
+        "clear-squares": 16,
+        "down": 16,
+        "fx": 16,
+        "mid": 16,
+        "up": 16
+      }
+    }
+  },
+  "joined_1094_row_call_per_rank": {
+    "residency": {
+      "rows": 8752,
+      "local_copies": 40,
+      "completed_ranks": 8,
+      "injected_failures": 8
+    },
+    "dispatch": {
+      "prompt_rows": 1094,
+      "events": {
+        "weights": 24,
+        "clear-down": 40,
+        "clear-squares": 8,
+        "down": 8,
+        "fx": 16,
+        "mid": 8,
+        "up": 8
+      },
+      "failure_kinds": 7,
+      "physical_mixer_parity": "pending"
+    }
+  },
+  "physical_four_card_result": "pending"
+}

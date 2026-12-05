@@ -57,7 +57,11 @@ run:
     mov r15d,edx
     mov [on_copy],rcx
     mov [on_kernel],r8
+%ifdef PF_VERIFY_FFN
+    call pf_dispatch
+%else
     call pm_window
+%endif
     pop r15
     ret
 %macro callback 2
@@ -73,6 +77,16 @@ run:
 callback kernel,on_kernel
 callback m2_dma_copy,on_copy
 %include "drivers/nvidia_ga10x/mtp_prefill_mixer.inc"
+%ifdef PF_VERIFY_FFN
+%include "drivers/nvidia_ga10x/mtp_prefill_ffn.inc"
+red_select:
+vf_emit:
+    ret
+pr_plan:
+pr_plan_end:
+    db 0
+vf_depth: dd 49
+%endif
 bp_down: incbin "build/bp_down.sass"
 bp_down_end:
 bp_fx: incbin "build/bp_fx.sass"
@@ -98,26 +112,26 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def expected(tiles, weights):
+def expected(tiles, weights, base=BASE, full_prompt=False):
     def copies(dst, data, name):
         for off in range(0,len(data),DMA):
             chunk=data[off:off+DMA]
             yield (name,dst+off,len(chunk),hashlib.sha256(chunk).digest())
-    w=BASE["PC_EMBED_WEIGHT"]
+    w=base["PC_EMBED_WEIGHT"]
     if tiles:
         yield from copies(w,weights,"weights")
     for tile in tiles:
-        n,off=tile["rows"],tile["position"]%512
+        n,off=tile["rows"],tile["position"] if full_prompt else tile["position"]%512
         fixed=tile["family"]=="pf2-fixed-point"
         fields=tile["fields"]
-        fx,fs,u,ss,hh,rinv=(BASE[k] for k in NAMES[2:8])
+        fx,fs,u,ss,hh,rinv=(base[k] for k in NAMES[2:8])
         stride=8 if fixed else 4
         yield from copies(fx if fixed else u, bytes(n*1344*stride),"clear-down")
         yield from copies(fs if fixed else ss, bytes(n*4*stride),"clear-squares")
-        rows=BASE["PC_COMBINED"]+40960*off
-        inj=BASE["BP_INJ"]+16*off if "inj" in fields else 0
-        x=BASE["BP_X"]+5120*off
-        xh=BASE["BP_XH"]+5120*off if "xh" in fields else 0
+        rows=base["PC_COMBINED"]+40960*off
+        inj=base["BP_INJ"]+16*off if "inj" in fields else 0
+        x=base["BP_X"]+5120*off
+        xh=base["BP_XH"]+5120*off if "xh" in fields else 0
         convert=[(fx,u,n*1344),(fs,ss,n*4)]
         for op in tile["launches"]:
             symbol=op["kernel"]
@@ -134,16 +148,32 @@ def expected(tiles, weights):
             yield label,op,fmt,args
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,ffn=False):
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     config=json.loads((image/"reload/verification.json").read_bytes())
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     blobs={name:(fw/"build"/f"bp_{name}.sass").read_bytes() for name in ("down","fx","mid","up")}
     literal=(fw/"build/bp_fx_cb2.bin").read_bytes()
-    weights=(fw/"build/pm_weights.bin").read_bytes()
-    assert config["mtp_prefill_mixer"] and hashlib.sha256(weights).hexdigest()==WEIGHT_HASH
+    prefix="pf" if ffn else "pm"
+    weights=(fw/"build"/(prefix+"_weights.bin")).read_bytes()
+    expected_hash=WEIGHT_HASH
+    layout=BASE.copy()
     src="".join(f"%define {k} {v}\n" for k,v in BASE.items())
+    if ffn:
+        from prefill_ffn_replay import WEIGHT_HASH as expected_hash
+        assert "ffn_mixer_file" in config["projection_samples"]
+        length=config["length"]
+        arena=0x2000000000
+        cache_end=arena+952*1024**2
+        src+=f"%define PF_VERIFY_FFN 1\n%define M2_VA_SMOKE_VRAM {arena}\n%define HT_END {cache_end}\n%define PW_LENGTH {length}\n%define PF_ARENA_MIB 1024\n"
+        cursor=cache_end
+        for key,stride in (("PC_COMBINED",40960),("BP_INJ",16),("BP_X",5120),("BP_XH",5120),
+                           ("BP_FX",10752),("BP_FSS",32),("BP_U",5376),("BP_SS",16),
+                           ("BP_HH",640),("BP_RINV",16)):
+            layout[key]=cursor
+            cursor=(cursor+stride*length+255)&~255
+    assert config["mtp_prefill_mixer"] and hashlib.sha256(weights).hexdigest()==expected_hash
     for sym in ("rec_ptr","rec_launch_shape"):
         src+=macro(driver/"ga10x_dn_rec.inc",sym)
     src+=macro(driver/"ga10x_batch_mixer.inc","bp_large_shared")
@@ -206,9 +236,15 @@ def check(image,capture,nasm):
         for case,v in enumerate(cases[name] for name in sorted(cases)):
             for pos in range(0,config["length"],512):
                 for rank in range(4):
-                    tiles=[t for t in v["prefill_mixer"]["tiles"] if t["rank"]==rank and t["position"]//512==pos//512]
+                    if ffn:
+                        tiles=[dict(t,fields=["inj","x"]+(["xh"] if t["packed"] else []))
+                               for t in v["prefill_ffn_mixer"]["calls"]
+                               if t["rank"]==rank and pos==(config["length"]-1)//512*512]
+                    else:
+                        tiles=[t for t in v["prefill_mixer"]["tiles"]
+                               if t["rank"]==rank and t["position"]//512==pos//512]
                     key=(case,pos,rank)
-                    events=list(expected(tiles,weights))
+                    events=list(expected(tiles,weights,layout,ffn))
                     jobs[key]=events
                     labels=invoke(key,events)
                     counts.update(labels)
@@ -224,5 +260,6 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ("image","capture","nasm"):
         parser.add_argument(key,type=Path)
+    parser.add_argument("--ffn",action="store_true",help="exercise post-attention FFN mixer dispatch")
     opts=parser.parse_args()
-    print(json.dumps(check(opts.image.resolve(),opts.capture.resolve(),opts.nasm),indent=2))
+    print(json.dumps(check(opts.image.resolve(),opts.capture.resolve(),opts.nasm,opts.ffn),indent=2))

@@ -32,7 +32,14 @@ pm_upload:
     test eax,eax
     jz .done
     add r12,rbx
+%ifdef PF_VERIFY_FFN
+    ; A full-prompt FFN accumulator can exceed the resident zero template.
+    lea rax,[bp_zeros]
+    cmp r13,rax
+    je .advance
+%endif
     add r13,rbx
+.advance:
     sub r14d,ebx
     jnz .next
     mov eax,1
@@ -64,18 +71,19 @@ pm_upload:
     qs_submit
 %endmacro
 
-; Each entry carries the stock tile extent, destinations inside this 512-row
-; window and the observed accumulator mode. Scratch arrays start at row zero.
-pm_window:
+; Each entry carries the stock call extent, input/output addresses, and
+; accumulator mode. Attention and FFN use distinct rank-local scratch layouts.
+%macro pm_replay 10
+%1:
     push rbp
     push rbx
     push r12
     push r13
     push r14
     xor r14d,r14d
-    lea rbp,[pm_plan]
+    lea rbp,[%2]
 .next:
-    lea rax,[pm_plan_end]
+    lea rax,[%3]
     cmp rbp,rax
     jae .success
     mov eax,[bp_prompt_no]
@@ -89,7 +97,7 @@ pm_window:
     test r14d,r14d
     jnz .ready
     mov rdi,PM_WEIGHT
-    lea rsi,[pm_weights]
+    lea rsi,[%4]
     mov edx,6894080
     call pm_upload
     test eax,eax
@@ -97,22 +105,22 @@ pm_window:
     mov r14d,1
 .ready:
     mov r13d,[rbp+12]
-    mov rdi,BP_FX
+    mov rdi,%5
     imul edx,r13d,4*336*8
     test byte [rbp+16],1
     jnz .clear_down
-    mov rdi,BP_U
+    mov rdi,%7
     shr edx,1
 .clear_down:
     lea rsi,[bp_zeros]
     call pm_upload
     test eax,eax
     jz .failed
-    mov rdi,BP_FSS
+    mov rdi,%6
     imul edx,r13d,4*8
     test byte [rbp+16],1
     jnz .clear_squares
-    mov rdi,BP_SS
+    mov rdi,%8
     shr edx,1
 .clear_squares:
     lea rsi,[bp_zeros]
@@ -128,27 +136,27 @@ pm_window:
     rec_ptr 0x160,PM_WEIGHT+20480
     rec_ptr 0x168,PM_WEIGHT+3461120
     rec_ptr 0x170,[rbp+24]
-    rec_ptr 0x178,BP_U
+    rec_ptr 0x178,%7
     mov [rdi+0x180],r13d
-    rec_ptr 0x188,BP_SS
+    rec_ptr 0x188,%8
     test byte [rbp+16],1
     jz .submit_down
-    rec_ptr 0x190,BP_FX
-    rec_ptr 0x198,BP_FSS
+    rec_ptr 0x190,%5
+    rec_ptr 0x198,%6
 .submit_down:
     qs_submit
     test byte [rbp+16],1
     jz .mid
-    pm_convert BP_FX,BP_U,4*336,256
-    pm_convert BP_FSS,BP_SS,4,64
+    pm_convert %5,%7,4*336,256
+    pm_convert %6,%8,4,64
 .mid:
     hc_launch bp_mid,bp_mid_end,BP_MID_REGS,0,1,1,352,0x504d03
     mov [rbx+12*4],r13d
     mov [rdi+0x0c],r13d
-    rec_ptr 0x160,BP_U
-    rec_ptr 0x168,BP_SS
-    rec_ptr 0x170,BP_HH
-    rec_ptr 0x178,BP_RINV
+    rec_ptr 0x160,%7
+    rec_ptr 0x168,%8
+    rec_ptr 0x170,%9
+    rec_ptr 0x178,%10
     test byte [rbp+16],2
     jz .submit_mid
     rec_ptr 0x180,[rbp+32]
@@ -161,8 +169,8 @@ pm_window:
     bp_large_shared
     rec_ptr 0x160,PM_WEIGHT+3514880
     rec_ptr 0x168,PM_WEIGHT+6791680
-    rec_ptr 0x170,BP_HH
-    rec_ptr 0x178,BP_RINV
+    rec_ptr 0x170,%9
+    rec_ptr 0x178,%10
     rec_ptr 0x180,[rbp+24]
     rec_ptr 0x188,PM_WEIGHT
     rec_ptr 0x190,[rbp+40]
@@ -187,6 +195,9 @@ pm_window:
     pop rbx
     pop rbp
     ret
+
+%endmacro
+pm_replay pm_window,pm_plan,pm_plan_end,pm_weights,BP_FX,BP_FSS,BP_U,BP_SS,BP_HH,BP_RINV
 
 align 8,db 0
 pm_plan:

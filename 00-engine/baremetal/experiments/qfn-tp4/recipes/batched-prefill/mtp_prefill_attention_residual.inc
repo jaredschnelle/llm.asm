@@ -102,3 +102,6 @@ pr_window:
 align 4,db 0
 pr_plan: incbin "build/pr_plan.bin"
 pr_plan_end:
+%ifdef PF_VERIFY_FFN
+%include "drivers/nvidia_ga10x/mtp_prefill_ffn.inc"
+%endif

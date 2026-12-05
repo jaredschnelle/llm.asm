@@ -176,6 +176,11 @@ pc_window:
     call pr_read_window
     test eax,eax
     jz .failed
+%ifdef PF_VERIFY_FFN
+    call pf_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

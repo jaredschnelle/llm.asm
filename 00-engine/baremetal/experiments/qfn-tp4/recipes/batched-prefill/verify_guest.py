@@ -15,7 +15,7 @@ import zlib
 CAPACITY=512*5120
 SHARD=62080
 SAMPLE_STAGE = {**dict.fromkeys(range(50,55),"projection"), **dict.fromkeys(range(55,58),"mixer"),
-                58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index", 62:"prepared_heads", 63:"prepared_heads", 64:"prefill_cache", **dict.fromkeys(range(65,69),"query_receive"),69:"attention_partial",70:"attention_combine",71:"attention_projection",72:"attention_residual"}
+                58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index", 62:"prepared_heads", 63:"prepared_heads", 64:"prefill_cache", **dict.fromkeys(range(65,69),"query_receive"),69:"attention_partial",70:"attention_combine",71:"attention_projection",72:"attention_residual", **dict.fromkeys(range(73,76),"ffn_mixer")}
 HEX=rb"([0-9a-fA-F]{16})"
 READY=rb"VERIFY READY gpa="+HEX
 CAL=rb"FOUR calibration cycles="+HEX+rb" pm_ticks="+HEX
@@ -171,6 +171,9 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     done=set()
     watch_inputs = config.get("mtp_prefill_inputs", False) and depth==49
     input_cursor = [0, 0]
+    def sample_window(pos, depth):
+        last = config["length"]-1 if SAMPLE_STAGE.get(depth)=="ffn_mixer" else pos
+        return last//512*512
     marker = PREFILL_FC if config.get("mtp_prefill_fc") else PREFILL_INPUTS
     if config.get("mtp_replay_fc"):
         marker=PREFILL_REPLAY
@@ -182,7 +185,7 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
             if (case!=len(done) or case not in (0,1) or pos!=input_cursor[case] or
                 pos>=config["length"] or rows!=min(512, config["length"]-pos)):
                 raise ValueError("Missing, duplicated or out-of-order MTP prefill window")
-            if sample is not None and sample[0][0]==case and sample[0][1]<pos+rows:
+            if sample is not None and sample[0][0]==case and sample_window(sample[0][1],sample[0][2])<pos+rows:
                 raise ValueError(f"Missing {sample[1]} sample {sample[0]}")
             input_cursor[case]+=rows
             totals[case]["mtp_prepared_rows"]=input_cursor[case]
@@ -211,7 +214,7 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
             stage = SAMPLE_STAGE[actual_depth]
             header=(case,pos,actual_depth,rank,rows,size)
             if (sample is None or sample[0]!=header or case!=len(done) or case not in (0,1)
-                    or (watch_inputs and pos//512*512 != input_cursor[case])):
+                    or (watch_inputs and sample_window(pos,actual_depth)!=input_cursor[case])):
                 raise ValueError(f"Unexpected {stage} sample {header}")
             _,field,item,reference=sample
             begin=time.perf_counter_ns()
