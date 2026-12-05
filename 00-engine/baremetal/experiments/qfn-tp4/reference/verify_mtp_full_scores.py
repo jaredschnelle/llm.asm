@@ -189,7 +189,10 @@ def capture(args):
     manifest=args.trace/"manifest.json"
     digest=sha(manifest);meta=json.loads(manifest.read_bytes())
     pinned=json.loads((RECIPES/"mtp/score-check.json").read_bytes())["kernels"]["stock"]
-    verify_trace_binary(args.trace,meta)
+    target_scores=args.target_scores
+    if target_scores and not args.guest_kernels:
+        raise ValueError("Target scores require the guest dense kernels")
+    verify_trace_binary(args.trace,meta,require_target_index=target_scores)
     if (meta["library_sha256"]!="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae" or
             meta["environment"]!="stock Linux eager MTP3" or set(meta["cases"])!={"rank-0","rank-1"} or
             [v[-4:] for v in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
@@ -199,6 +202,9 @@ def capture(args):
     weights=weights_for(args.weights)
     # Validate the complete input before requesting the reference GPU.
     work={case:list(phases(args.trace/case,meta["cases"][case])) for case in meta["cases"]}
+    if target_scores:
+        from target_sparse_references import score_inputs,replay_scores
+        target_inputs=list(score_inputs(args.trace,meta["cases"]))
     idle();call("cuInit",0);device=Device("0000:81:00.0")
     device.load(args.stock,{"decode":"k_qsa_decE","merge":"k_attn_mergeE","combine":"k_qsa_comb2E"})
     device.load(args.gemv,{"oproject":"14gemv_w8_kernelE"})
@@ -216,12 +222,14 @@ def capture(args):
                 dense.run_phase(pos,m,ranks)
             results[case].append(dict(label=tag,position=pos,rows=m,splits=[v["splits"] for v in ranks],
                                       owned_rows=[len(v["positions"]) for v in ranks]))
-    if sha(manifest)!=digest:raise ValueError("Trace manifest changed")
     record=dict(execution="stock CUDA replay on 8c4c",trace_sha256=digest,stock_sha256=pinned,
                 gemv_sha256=GEMV,cases=results,physical_uefi_comparison="pending")
     if dense is not None:
         record["guest_kernel_comparison"]=dict(execution="CUDA on 8c4c",dense_sha256=sha(args.guest_kernels[0]),
                                                combine_sha256=sha(args.guest_kernels[1]),compared=["partials","masked causal rows","BF16 combine","FP32 output"])
+    if target_scores:
+        record["target_score_comparison"]=replay_scores(dense,target_inputs)
+    if sha(manifest)!=digest:raise ValueError("Trace manifest changed during score replay")
     with TemporaryDirectory(dir=args.output.parent) as tmp:
         path=Path(tmp)/"scores.json";path.write_text(json.dumps(record,indent=2)+"\n");path.rename(args.output)
 
@@ -229,5 +237,6 @@ def capture(args):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("trace","weights","stock","gemv","output"):p.add_argument(key,type=Path)
+    p.add_argument("--target-scores",action="store_true",help="Replay gathered target queries with all four causal rows and masked future keys")
     p.add_argument("--guest-kernels",nargs=2,type=Path,metavar=("DENSE_CUBIN","COMBINE_CUBIN"))
     capture(p.parse_args())

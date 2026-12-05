@@ -1,0 +1,38 @@
+{
+  "execution": "assembled guest with instrumented GPU and DMA",
+  "split_counts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "rank_openings": 32,
+  "logical_transfers": 384,
+  "staged_chunks": 768,
+  "kernel_descriptors": 92,
+  "exact_partial_readbacks": 32,
+  "negative_cases": 11,
+  "stock_format_fixtures": {
+    "reference": "constructed stock-format fixtures",
+    "shape_bytes": 8448,
+    "partial_bytes": 1585408,
+    "local_capacity": 516,
+    "replay_fixture": {
+      "execution": "stock-format fixture with instrumented score replay",
+      "layer": 3,
+      "rank_openings": 16,
+      "masked_rows": 64,
+      "local_capacity": 516
+    },
+    "rank_openings": 16,
+    "table_entries": 512,
+    "negative_cases": 4
+  },
+  "overlap_checks": 7,
+  "no_device_boots": 2,
+  "physical_target_score_parity": "pending"
+}

@@ -100,3 +100,87 @@ def install(fw,seed_path,trace,cases):
     (build/"tq_positions.bin").write_bytes(struct.pack("<4I",*positions))
     return dict(reference="matched stock MTP3" if trace else "absent-device control",reference_bytes=len(refs),
                 seed_sha256=hashlib.sha256(seeds).hexdigest(),reference_sha256=hashlib.sha256(refs).hexdigest())
+
+
+def score_record(trace, case, meta, step, rank):
+    from verify_mtp_scores import PART
+
+    prefix = f"s{step}-r{rank}-qsa3-"
+    def read(field, size):
+        return source(trace / case, meta["file_sha256"], prefix + field, size)
+
+    position, = struct.unpack("<i", read("position", 4))
+    if position != meta["steps"][step]["position"] or not PROMPT <= position <= LIMIT-4:
+        raise ValueError("Target score position differs from the accepted stream")
+    if struct.unpack("<4i", read("layout", 16))[:3] != (2048, rank*512, 512):
+        raise ValueError("Unexpected target score stripe")
+    lo, hi, splits, *flags = struct.unpack("<7i", read("p0-score-layout", 28))
+    if (lo, hi) != (rank*6, rank*6+6) or flags != [0, 0, 1, 0] or not 1 <= splits <= 8:
+        raise ValueError("Unexpected target score layout")
+    return position, splits, read("p0-softmax-part", 4*PART)
+
+
+def install_scores(build, trace, cases):
+    from verify_mtp_dense_scores import tile_bounds
+    from verify_mtp_scores import PART
+
+    shapes = bytearray()
+    partials = bytearray()
+    for case in CASE_NAMES:
+        for step in (0, 1):
+            for rank in range(4):
+                stripe = (2048, rank * 512, 512)
+                if trace is None:
+                    position, splits = PROMPT + 2 * step, 1
+                    partial = bytes(4 * PART)
+                else:
+                    position, splits, partial = score_record(trace, case, cases[case], step, rank)
+                shapes.extend(struct.pack("<4i", splits, *stripe))
+                shapes.extend(tile_bounds(stripe, position, 4, splits, ROWS))
+                partials.extend(partial)
+                partials.extend(bytes([0xa5]) * 16)
+    (build / "ts_shapes.bin").write_bytes(shapes)
+    (build / "ts_partials.bin").write_bytes(partials)
+    return dict(reference="matched stock MTP3" if trace else "absent-device control",
+                shape_bytes=len(shapes), partial_bytes=len(partials), local_capacity=ROWS)
+
+
+def score_inputs(trace, cases):
+    packed, positions = pack(captured_seeds(trace, cases), trace, cases)
+    for prompt, case in enumerate(CASE_NAMES):
+        for step in (0, 1):
+            op = 2 * prompt + step
+            records = [memoryview(packed)[(op*4+r)*RECORD_BYTES:(op*4+r+1)*RECORD_BYTES] for r in range(4)]
+            for rank, record in enumerate(records):
+                position, splits, partial = score_record(trace, case, cases[case], step, rank)
+                if position != positions[op]:
+                    raise ValueError("Score opening differs from the packed KV cache")
+                query = bytearray()
+                for t in range(4):
+                    row = t * 10 * 1024
+                    for producer in records:
+                        query.extend(producer[row:row+6144])
+                    query.extend(record[row+6144:row+10240])
+                yield position,rank,splits,bytes(query),bytes(record[-CACHE:]),partial
+
+
+def replay_scores(dense, inputs):
+    from verify_mtp_full_scores import poison_future
+    from verify_mtp_scores import PART, QB
+    from verify_mtp_cache import equal
+
+    count = 0
+    for pos,rank,splits,query,cache,expected in inputs:
+        stripe = (2048, rank*512, 512)
+        # Include all 516 physical slots. The last four map into the next period.
+        addresses = [(i//512)*2048 + rank*512 + i%512 for i in range(ROWS)]
+        full = dense.partial(query,cache,stripe,pos,4,splits)
+        equal(full,expected,f"target layer 3 rank {rank} at {pos}")
+        for row in range(4):
+            masked = poison_future(cache,addresses,pos+row)
+            single = dense.partial(query[row*QB:(row+1)*QB],masked,stripe,pos+row,1,splits)
+            equal(single,expected[row*PART:(row+1)*PART],f"masked target rank {rank} at {pos+row}")
+        count += 1
+    if count != 16:
+        raise ValueError("Incomplete target layer-three replay")
+    return dict(layer=3,rank_openings=count,masked_rows=4*count,local_capacity=ROWS)

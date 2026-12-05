@@ -157,6 +157,10 @@ if __name__=="__main__":
     if sparse:intervals.update(QSA_WORK)
     indexed=(a.draft/"firmware/target_index_guest.inc").is_file()
     if indexed:intervals["sparse_index_queries"]=("QS_IQ","QS_IQ+4*512*4")
+    scores=(a.draft/"firmware/target_score_guest.inc").is_file()
+    if scores:
+        intervals["score_partial"]=("MS_PART","MS_PART+4*MS_PART_ROW+16")
+        intervals["score_queries"]=("QS_QB","QS_QB+4*MS_QROW")
     fields=extent_fields(intervals)
     if ple:fields.update(ple_state_lo="LP_HIST",ple_state_hi="LP_COMMIT+4")
     if sparse:fields.update(sparse_cache="CT_CACHE",sparse_end="CT_CACHE+TQ_CACHE_BYTES",sparse_tail="CT_CACHE+CT_TAIL")
@@ -178,6 +182,16 @@ if __name__=="__main__":
             if max(ranges[name+"_lo"],draft["saved_res"]) < min(ranges[name+"_hi"],draft["end"]):
                 raise ValueError("PLE scratch overlaps the saved draft handoff")
         result["ple_handoff_pairs_checked"]=len(PLE_WORK)
+    if scores:
+        # Score kernels overwrite the warp/split arena and their rank partial.
+        # Queries and the original projection are still needed for later ranks and the gate.
+        writers=("dense_scores","score_partial")
+        readers=("score_queries","sparse_qkv_output","persistent_handoff")
+        pairs=[(writer,reader) for writer in writers for reader in readers]+[writers]
+        for a_name,b_name in pairs:
+            if max(ranges[a_name+"_lo"],ranges[b_name+"_lo"])<min(ranges[a_name+"_hi"],ranges[b_name+"_hi"]):
+                raise ValueError(f"Target score buffers overlap: {a_name} and {b_name}")
+        result["score_scratch_pairs_checked"]=len(pairs)
     if indexed and not ranges["sparse_tail"]<ranges["index_end"]<=ranges["index_limit"]<=target["decode_kv_hi"]:
         raise ValueError("Index state overlaps a neighboring layer")
     if indexed and max(ranges["sparse_index_queries_lo"],draft["saved_res"])<min(ranges["sparse_index_queries_hi"],draft["end"]):

@@ -1,0 +1,161 @@
+ts_run:
+    mov eax,[md_case]
+    xor edx,edx
+    mov ecx,3
+    div ecx
+    mov [ts_opening],eax
+    ms_phase ts_publish
+    ms_phase ts_score_rank
+    mov eax,1
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+; Each producer owns six heads per row. Publish all four producers before
+; any rank reads the gathered queries or starts a causal attention dispatch.
+ts_publish:
+    push rbp
+    push r12
+    push r13
+    push r14
+    mov r13d,r15d
+    imul eax,r13d,MS_OWN
+    mov r14,QS_QB
+    add r14,rax
+    mov ebp,MS_OWN
+    mov r12d,4
+.row:
+    call qs_share
+    test eax,eax
+    jz .done
+    add r14,MS_QROW
+    dec r12d
+    jnz .row
+.done:
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    ret
+
+; One fenced read verifies all 24 queries and the four untouched local KV
+; heads in each row. The reference for a query comes from its original owner.
+ts_queries:
+    mov rdi,0x1100000000
+    mov rsi,QS_QB
+    mov edx,4*MS_QROW
+    call m2_dma_copy
+    test eax,eax
+    jz .done
+    mfence
+    imul eax,[ts_opening],4*TQ_REF_BYTES
+    lea r8,[tq_refs]
+    add r8,rax
+    lea rdi,[vf_buffer]
+    mov r9d,4
+.row:
+    mov r10,r8
+    mov r11d,4
+.owner:
+    mov rsi,r10
+    mov ecx,MS_OWN/8
+    repe cmpsq
+    jne .bad
+    add r10,TQ_REF_BYTES
+    dec r11d
+    jnz .owner
+    imul eax,r15d,TQ_REF_BYTES
+    lea rsi,[r8+rax+MS_OWN]
+    mov ecx,4*1024/8
+    repe cmpsq
+    jne .bad
+    add r8,MS_OWN+4*1024
+    dec r9d
+    jnz .row
+    mov eax,1
+.done:
+    ret
+.bad:
+    xor eax,eax
+    ret
+
+ts_bounds:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    mov eax,[ts_opening]
+    lea eax,[r15+rax*4]
+    imul eax,TS_SHAPE_BYTES
+    lea r12,[ts_shapes]
+    add r12,rax
+    mov r10d,[r12]
+    cmp r10d,1
+    jb .bad
+    cmp r10d,8
+    ja .bad
+    add r12,4
+    cmp dword [r12],2048
+    jne .bad
+    imul eax,r15d,512
+    cmp [r12+4],eax
+    jne .bad
+    cmp dword [r12+8],512
+    jne .bad
+    mov [md_splits],r10d
+    lea eax,[r10*4]
+    mov [md_warp_count],eax
+    mov r11d,516
+    mov [md_slots],r11d
+    mov eax,[tw_position]
+    mov [ts_window],eax
+    lea rbx,[ts_window]
+    jmp md_make_bounds.for_window
+.bad:
+    jmp md_make_bounds.bad
+
+ts_score_rank:
+    call ts_queries
+    test eax,eax
+    jz .done
+    call ts_bounds
+    test eax,eax
+    jz .done
+    lea rsi,[md_bounds_cpu]
+    mov rdi,MD_BOUNDS
+    mov edx,512
+    call red_upload
+    test eax,eax
+    jz .done
+    md_poison MS_PART,MS_PART_ROW
+    call ts_dispatch
+    test eax,eax
+    jz .done
+    mov eax,[ts_opening]
+    lea eax,[r15+rax*4]
+    imul eax,TS_RESULT_BYTES
+    lea r12,[ts_partials]
+    add r12,rax
+    mov rsi,MS_PART
+    mov edx,TS_RESULT_BYTES
+    call td_compare
+.done:
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+ts_dispatch:
+    md_score_dispatch QS_QB,CT_CACHE,4
+
+align 8,db 0
+TS_RESULT_BYTES equ 4*MS_PART_ROW+16
+TS_SHAPE_BYTES equ 4*4+512
+ts_opening: dd 0
+ts_window: dd 0,4
+ts_shapes: incbin "build/ts_shapes.bin"
+times -(($-ts_shapes)!=16*TS_SHAPE_BYTES) db 0
+ts_partials: incbin "build/ts_partials.bin"
+times -(($-ts_partials)!=16*TS_RESULT_BYTES) db 0

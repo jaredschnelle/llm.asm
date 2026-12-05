@@ -108,7 +108,8 @@ def pack_attention(build,fields):
     return dict(calls=12,rows=24,offsets_sha256=sha(offsets),payload_sha256=sha(payload))
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False,target_head=False,target_inputs=None,ple_reference=None,target_dn=None,target_layer0=None,target_ple=False,target_prefix=None,target_sparse=None,target_index=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False,target_head=False,target_inputs=None,ple_reference=None,target_dn=None,target_layer0=None,target_ple=False,target_prefix=None,target_sparse=None,target_index=False,target_scores=False):
+    if target_scores and not target_index:raise ValueError("Layer-three scores require the target index and prepared queries")
     if target_index and not target_sparse:raise ValueError("Target index requires the four-row projections and KV cache")
     if target_sparse and not target_prefix:raise ValueError("Layer-three attention requires the preceding target layers")
     target_ple=target_ple or target_prefix is not None
@@ -145,6 +146,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
+        if target_scores:skip.add("target_score_guest.inc")
         if target_index:skip.add("target_index_guest.inc")
         if target_sparse:skip.update(("target_sparse_guest.inc","target_sparse_forward.inc"))
         if target_prefix:skip.add("target_prefix_guest.inc")
@@ -171,6 +173,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                    "md_res_calls.bin","md_res_blob.bin",*(name+".sass" for name in pin["kernels"])}
         generated.update(("md_route_refs.inc","md_expert_refs.bin","md_output_calls.bin","md_output_blob.bin"))
         generated.update(p.name for p in (parent/"firmware/build").glob("md_route_*.bin"))
+        if target_scores:generated.update(("ts_shapes.bin","ts_partials.bin"))
         if target_index:generated.update(("ti_seeds.bin","ti_refs.bin"))
         if target_sparse:generated.update(("tq_seeds.bin","tq_refs.bin","tq_positions.bin"))
         if target_prefix:generated.update(("tz_seeds.bin","tz_exits.bin"))
@@ -201,6 +204,8 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if hw:
             raw=(trace/"manifest.json").read_bytes();meta=json.loads(raw);replay=json.loads(score.read_bytes())
             verify_trace_binary(trace,meta,require_ffn=ffn,require_routes=router,require_experts=experts,require_output=draft_output,require_target_dn=bool(target_dn),require_target_layer0=bool(target_layer0),require_target_ple=target_ple,require_target_prefix=bool(target_prefix),require_target_sparse=bool(target_sparse),require_target_index=target_index)
+            if target_scores and replay.get("target_score_comparison")!=dict(layer=3,rank_openings=16,masked_rows=64,local_capacity=516):
+                raise ValueError("Missing numerical replay of the four-row target scores")
             guest=replay["guest_kernel_comparison"]
             if (meta["environment"]!="stock Linux eager MTP3" or
                     [u[-4:] for u in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
@@ -340,6 +345,11 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             record["target_index"]=install_index(fw,trace,meta["cases"] if hw else None)
             shutil.copyfile(HERE/"target_index_guest.inc",fw/"target_index_guest.inc")
             s="%define MD_TARGET_INDEX 1\n"+s
+        if target_scores:
+            from target_sparse_references import install_scores
+            record["target_scores"]=install_scores(build,trace,meta["cases"] if hw else None)
+            shutil.copyfile(HERE/"target_score_guest.inc",fw/"target_score_guest.inc")
+            s="%define MD_TARGET_SCORES 1\n"+s
         if live_cache:s="%define MD_LIVE_CACHE 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
@@ -349,7 +359,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",target_index=True" if target_index else ",target_sparse=True" if target_sparse else ",target_prefix=True" if target_prefix else ",target_ple=True" if target_ple else ",target_layer0=True" if target_layer0 else ",target_dn=True" if target_dn else ",target_inputs=True" if target_inputs else ",target_head=True" if target_head else ",target_handoff=True" if target_handoff else ",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",target_scores=True" if target_scores else ",target_index=True" if target_index else ",target_sparse=True" if target_sparse else ",target_prefix=True" if target_prefix else ",target_ple=True" if target_ple else ",target_layer0=True" if target_layer0 else ",target_dn=True" if target_dn else ",target_inputs=True" if target_inputs else ",target_head=True" if target_head else ",target_handoff=True" if target_handoff else ",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -382,11 +392,12 @@ if __name__=="__main__":
     p.add_argument("--target-inputs",type=Path,metavar="MODEL",help="Prepare four target embedding and n-gram rows from live proposals and history")
     p.add_argument("--ple-reference",type=Path,help="Matched stock host n-gram gather executable")
     p.add_argument("--target-dn",type=Path,metavar="DISK",help="Run four-row target layer zero using the committed prefill state on the model disk")
+    p.add_argument("--target-scores",action="store_true",help="Exchange live target queries and compare four causal partials per rank")
     p.add_argument("--target-index",action="store_true",help="Run all four sparse index updates and compare the full ring and pool")
     p.add_argument("--target-sparse",type=Path,metavar="CACHE",help="Run layer-three mixer, projections and live KV update for four target rows")
     p.add_argument("--target-prefix",type=Path,metavar="MANIFEST",help="Run target layers 1 and 2 after PLE using matched post-prefill seeds")
     p.add_argument("--target-ple",action="store_true",help="Apply layer-one PLE to the live target residual and retain its pending and committed rows")
     p.add_argument("--target-layer0",type=Path,metavar="DISK",help="Run and check the complete four-row target layer zero before the captured trunk handoff")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control,target_head=a.target_head,target_inputs=a.target_inputs,ple_reference=a.ple_reference,target_dn=a.target_dn,target_layer0=a.target_layer0,target_ple=a.target_ple,target_prefix=a.target_prefix,target_sparse=a.target_sparse,target_index=a.target_index)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control,target_head=a.target_head,target_inputs=a.target_inputs,ple_reference=a.ple_reference,target_dn=a.target_dn,target_layer0=a.target_layer0,target_ple=a.target_ple,target_prefix=a.target_prefix,target_sparse=a.target_sparse,target_index=a.target_index,target_scores=a.target_scores)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

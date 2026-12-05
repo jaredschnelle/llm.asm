@@ -52,18 +52,18 @@ md_record:
     mov [rdi+0x14],eax
 %endmacro
 
-md_dispatch:
+%macro md_score_dispatch 3
     hc_launch md_warp,md_warp_end,MTP_DENSE_WARPS_REGS,MTP_DENSE_WARPS_SHARED,2,1,32,0x4d4401
-    md_grid [md_warp_count],[mp_rows]
-    rec_ptr 0x160,MS_Q
-    rec_ptr 0x168,MD_KV
+    md_grid [md_warp_count],%3
+    rec_ptr 0x160,%1
+    rec_ptr 0x168,%2
     rec_ptr 0x170,MD_WARP
     mov eax,[md_slots]
     mov [rdi+0x178],eax
     rec_ptr 0x180,MD_BOUNDS
     qs_submit
     hc_launch md_merge_w,md_merge_w_end,MTP_DENSE_MERGE_WARPS_REGS,MTP_DENSE_MERGE_WARPS_SHARED,24,1,256,0x4d4402
-    md_grid [md_splits],[mp_rows]
+    md_grid [md_splits],%3
     rec_ptr 0x160,MD_WARP
     mov rax,MS_PART
     cmp dword [md_splits],1
@@ -75,7 +75,7 @@ md_dispatch:
     cmp dword [md_splits],1
     je .done
     hc_launch md_merge_s,md_merge_s_end,MTP_DENSE_MERGE_SPLITS_REGS,MTP_DENSE_MERGE_SPLITS_SHARED,24,1,256,0x4d4403
-    md_grid [mp_rows],1
+    md_grid %3,1
     rec_ptr 0x160,MD_SPLIT
     rec_ptr 0x168,MS_PART
     mov eax,[md_splits]
@@ -87,6 +87,11 @@ md_dispatch:
 .failed:
     xor eax,eax
     ret
+
+%endmacro
+
+md_dispatch:
+    md_score_dispatch MS_Q,MD_KV,[mp_rows]
 
 ; Compare all live rows, inactive rows and a trailing guard in one fenced read.
 ; On success vf_buffer still contains the producer output.
@@ -155,6 +160,7 @@ md_make_bounds:
     imul eax,[md_case],MD_CALL
     lea rbx,[md_calls]
     add rbx,rax
+.for_window:
     mov ebp,[rbx+4]
     cmp ebp,1
     jb .bad
@@ -571,7 +577,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_TARGET_INDEX
+%ifdef MD_TARGET_SCORES
+md_ok: db "QFN MTP TARGET LAYER THREE SCORES PASS call=",0
+%elifdef MD_TARGET_INDEX
 md_ok: db "QFN MTP TARGET LAYER THREE INDEX PASS call=",0
 %elifdef MD_TARGET_SPARSE
 md_ok: db "QFN MTP TARGET LAYER THREE KV PASS call=",0

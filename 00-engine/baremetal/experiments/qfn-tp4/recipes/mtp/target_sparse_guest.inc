@@ -123,6 +123,11 @@ tq_run:
     test eax,eax
     jz .failed
     ms_phase tq_rank
+%ifdef MD_TARGET_SCORES
+    call ts_run
+    test eax,eax
+    jz .failed
+%endif
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
@@ -150,4 +155,8 @@ times -(($-tq_refs)!=16*TQ_REF_BYTES) db 0
 
 %ifdef MD_TARGET_INDEX
 %include "target_index_guest.inc"
+%endif
+
+%ifdef MD_TARGET_SCORES
+%include "target_score_guest.inc"
 %endif
