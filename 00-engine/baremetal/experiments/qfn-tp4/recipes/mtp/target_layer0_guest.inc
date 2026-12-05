@@ -108,8 +108,10 @@ tm_verify:
     cmp r13d,3
     je .checked_layer
 %endif
+%ifndef MD_STREAM_TARGET_INPUTS
     test r13d,r13d
     jz .checked_layer
+%endif
     mov eax,1
     ret
 .checked_layer:

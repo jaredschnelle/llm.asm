@@ -4,6 +4,17 @@ tp_rank:
     push r12
     push r13
     lea r13,[tp_epochs]
+%ifdef MD_STREAM_TARGET_INPUTS
+    lea rdi,[tp_epochs]
+    lea rdi,[rdi+r15*4]
+    call tw_begin_layer
+    test eax,eax
+    jz .failed
+    cmp dword [rs_opening],0
+    jne .forward
+    mov ecx,[rs_request]
+    lea ecx,[r15+rcx*4]
+%else
     mov eax,[md_case]
     test eax,eax
     jz .seed
@@ -24,6 +35,7 @@ tp_rank:
     cmp eax,6
     sete cl
     lea ecx,[r15+rcx*4]
+%endif
     lea r12,[tp_sectors]
     lea r12,[r12+rcx*8]
     mov rdi,LP_HIST
@@ -41,6 +53,7 @@ tp_rank:
     call tp_forward
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_TARGET_INPUTS
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
@@ -64,6 +77,9 @@ tp_rank:
     test eax,eax
     jz .failed
     mov eax,[md_case]
+%else
+    mov eax,[rs_epoch]
+%endif
     mov [r13+r15*4],eax
     mov eax,1
     jmp .done

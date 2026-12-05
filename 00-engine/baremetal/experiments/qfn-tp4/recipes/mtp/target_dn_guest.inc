@@ -89,6 +89,17 @@ td_rank:
     push r12
     push r13
     push r14
+%ifdef MD_STREAM_TARGET_INPUTS
+    lea rdi,[td_epoch]
+    lea rdi,[rdi+r15*4]
+    call tw_begin_layer
+    test eax,eax
+    jz .failed
+    cmp dword [rs_opening],0
+    jne .forward
+    mov ecx,[rs_request]
+    lea ecx,[r15+rcx*4]
+%else
     mov eax,[md_case]
     test eax,eax
     jz .seed
@@ -105,6 +116,7 @@ td_rank:
     cmp eax,6
     sete cl
     lea ecx,[r15+rcx*4]
+%endif
     shl ecx,4
     lea r14,[td_sectors]
     add r14,rcx
@@ -135,6 +147,7 @@ td_rank:
     call td_forward
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_TARGET_INPUTS
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
@@ -164,6 +177,10 @@ td_rank:
     jz .failed
     lea rdi,[td_epoch]
     mov eax,[md_case]
+%else
+    lea rdi,[td_epoch]
+    mov eax,[rs_epoch]
+%endif
     mov [rdi+r15*4],eax
     mov eax,1
     jmp .done

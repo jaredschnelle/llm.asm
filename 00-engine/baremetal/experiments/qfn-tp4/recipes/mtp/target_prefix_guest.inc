@@ -8,6 +8,13 @@ tz_rank:
     lea r14,[od_desc]
     add r14,rax
     mov r13,[r14+24]
+%ifdef MD_STREAM_TARGET_INPUTS
+    cmp dword [rs_opening],0
+    jne .forward
+    mov ecx,[rs_request]
+    cmp ecx,1
+    ja .failed
+%else
     mov eax,[md_case]
     test eax,eax
     jz .seed
@@ -17,6 +24,7 @@ tz_rank:
     xor ecx,ecx
     cmp eax,6
     sete cl
+%endif
     lea ecx,[r15+rcx*4]
     imul ecx,36
     mov eax,[fm_desc]
@@ -84,6 +92,12 @@ tz_verify:
 tz_run:
     mov eax,[fm_desc]
     push rax
+%ifdef MD_STREAM_TARGET_INPUTS
+    lea rdi,[tz_epoch]
+    call tw_begin_layer
+    test eax,eax
+    jz .failed
+%else
     mov eax,[md_case]
     test eax,eax
     jz .reset
@@ -105,6 +119,7 @@ tz_run:
 .reset:
     cmp dword [tw_commit],0
     jne .failed
+%endif
 .start:
     mov dword [tz_epoch],-1
     mov dword [fm_desc],1
@@ -122,8 +137,12 @@ tz_run:
     inc dword [fm_desc]
     cmp dword [fm_desc],3
     jb .layer
+%ifdef MD_STREAM_TARGET_INPUTS
+    mov eax,[rs_epoch]
+%else
     ms_phase tz_verify
     mov eax,[md_case]
+%endif
     mov [tz_epoch],eax
     mov eax,1
     jmp .done

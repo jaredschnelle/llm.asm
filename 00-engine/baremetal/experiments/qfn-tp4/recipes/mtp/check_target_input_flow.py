@@ -52,6 +52,10 @@ mp_upload:
     mov eax,1
     ret
 mv_read_state:
+%ifdef MD_STREAM_TARGET_INPUTS
+    cmp r15d,[fail_state_rank]
+    je bad
+%endif
     lea rsi,[devices]
     mov eax,r15d
     shl eax,7
@@ -79,7 +83,7 @@ ck_lookup:
 ck_range:
     ud2
 global tw_step,tw_commit,tw_epoch,tw_position,tw_tokens,tw_state,tw_reference
-global tw_residual,md_case,devices,reads,seeds,ck_emb_chunks,first_sector,disk_bytes,disk_ptr
+global tw_ple,tw_residual,md_case,devices,reads,seeds,ck_emb_chunks,first_sector,disk_bytes,disk_ptr
 %include "build/ple_meta.inc"
 dc_shards:
 %include "build/dc_shards.inc"
@@ -96,6 +100,15 @@ md_case: resd 1
 global rs_opening,rs_epoch
 rs_opening: resd 1
 rs_epoch: resd 1
+%ifdef MD_STREAM_TARGET_INPUTS
+global rs_request,as_steps,as_length,as_position,as_output,fail_state_rank,tw_begin_layer
+rs_request: resd 1
+as_steps: resd 1
+as_length: resd 1
+as_position: resd 1
+as_output: resd AS_CAPACITY
+fail_state_rank: resd 1
+%endif
 reads: resd 1
 seeds: resd 1
 disk_bytes: resq 1
@@ -120,6 +133,9 @@ def build_lib(fw, tmp):
     harness = HARNESS.replace('%include "target_input_guest.inc"',window + "\nsection .text")
     if (fw/"request_schedule_guest.inc").exists() and "%define MD_TARGET_TRUNK 1" in (fw/"drivers/nvidia_ga10x/ga10x_pair.inc").read_text():
         harness = "%define MD_TARGET_TRUNK 1\n" + harness
+    pair = (fw/"drivers/nvidia_ga10x/ga10x_pair.inc").read_text()
+    if "%define MD_STREAM_TARGET_INPUTS 1" in pair:
+        harness = "%define MD_STREAM_TARGET_INPUTS 1\n%define HD_ROWS 62080\n%define AS_CAPACITY 512\n" + harness
     code = harness + embedding.split("qfn_load_embeddings:")[0] + embedding[embedding.index("qfn_text_embedding:"):]
     code += gather[gather.index("ple_token:"):gather.index("qfn_ple_test:")]
     code += disk[disk.index("dc_row:"):disk.index("dc_input_check:")]
@@ -203,6 +219,9 @@ def check(guest, model, descriptor, runtime, gather):
             chunks[:] = [start + i * 1024 * 5120 for i in range(243)]
             ct.c_uint64.in_dll(lib,"disk_ptr").value = ct.addressof(ct.c_char.from_buffer(disk))
             ct.c_uint64.in_dll(lib,"disk_bytes").value = len(disk)
+            if "live_target_inputs" in json.loads((guest/"projection-build.json").read_text()):
+                from check_live_target_inputs import check_windows
+                return check_windows(lib, fw, model, runtime, gather, Path(tmp), start)
             full = (fw / "build/tw_inputs.bin").read_bytes()
             per_opening = len(full) // 4
             windows = []

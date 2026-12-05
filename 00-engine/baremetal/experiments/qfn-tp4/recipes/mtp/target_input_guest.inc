@@ -11,15 +11,29 @@ tw_snapshot:
     jne .read
 %endif
 .seed:
+%ifdef MD_STREAM_TARGET_INPUTS
+    ; Until prefill supplies these buffers, seed only the request's opening.
+    mov eax,[rs_request]
+    cmp eax,1
+    ja .failed
+    imul eax,6*3*MV_BYTES
+    lea rsi,[mb_refs]
+    add rsi,rax
+%else
     call mb_refs_at
+%endif
     mov rdi,MV_STATE
     mov edx,MV_BYTES
     call mp_upload
     test eax,eax
     jz .failed
 .read:
+%ifdef MD_STREAM_TARGET_INPUTS
+    call mv_read_state
+%else
     xor ebp,ebp
     call mb_compare
+%endif
     test eax,eax
     jz .failed
     lea rsi,[vf_buffer]
@@ -41,6 +55,23 @@ tw_snapshot:
 
 tw_prepare:
     push rbx
+%ifdef MD_STREAM_TARGET_INPUTS
+    ; Cross-check the replica snapshot against the host's committed stream.
+    mov eax,[as_steps]
+    cmp eax,[rs_opening]
+    jne .failed
+    mov eax,[as_position]
+    cmp eax,[tw_state+MV_POS-MV_STATE]
+    jne .failed
+    mov eax,[as_length]
+    dec eax
+    cmp eax,AS_CAPACITY-1
+    ja .failed
+    lea rcx,[as_output]
+    mov eax,[rcx+rax*4]
+    cmp eax,[tw_state]
+    jne .failed
+%endif
 %ifdef MD_TARGET_TRUNK
     cmp dword [rs_opening],0
     je .reset
@@ -62,6 +93,9 @@ tw_prepare:
     ja .failed
     mov eax,[tw_position]
     add eax,edx
+%ifdef MD_STREAM_TARGET_INPUTS
+    jo .failed
+%endif
     cmp eax,[tw_state+MV_POS-MV_STATE]
     jne .failed
     ; A committed prefix includes the seed. Its last two input tokens form
@@ -73,8 +107,10 @@ tw_prepare:
     inc dword [tw_step]
     jmp .controls
 .reset:
+%ifndef MD_STREAM_TARGET_INPUTS
     cmp dword [tw_state+MV_POS-MV_STATE],1094
     jne .failed
+%endif
     mov dword [tw_step],1
     xor edx,edx                      ; prefill has already committed its 70-row tail
 .controls:
@@ -85,6 +121,15 @@ tw_prepare:
     mov [tw_tokens],rax
     movdqu xmm0,[tw_state]
     movdqu [tw_tokens+8],xmm0
+%ifdef MD_STREAM_TARGET_INPUTS
+    lea rsi,[tw_tokens]
+    mov ecx,6
+.valid_token:
+    lodsd
+    cmp eax,4*HD_ROWS
+    jae .failed
+    loop .valid_token
+%endif
     xor ebx,ebx
 .row:
     lea rsi,[tw_tokens]
@@ -108,6 +153,7 @@ tw_prepare:
     inc ebx
     cmp ebx,4
     jb .row
+%ifndef MD_STREAM_TARGET_INPUTS
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
@@ -119,6 +165,7 @@ tw_prepare:
     mov ecx,TW_ROW_BYTES/8
     repe cmpsq
     jne .failed
+%endif
 %ifdef MD_TARGET_TRUNK
     mov eax,[rs_epoch]
 %else
@@ -133,6 +180,38 @@ tw_prepare:
 .done:
     pop rbx
     ret
+
+%ifdef MD_STREAM_TARGET_INPUTS
+; RDI points at the stage's epoch. Invalidate it until the stage succeeds.
+; Return one for a valid reset or continuation from the preceding opening.
+tw_begin_layer:
+    mov ecx,[rdi]
+    mov dword [rdi],-1
+    cmp dword [rs_request],1
+    ja .bad
+    mov eax,[rs_epoch]
+    cmp eax,[tw_epoch]
+    jne .bad
+    cmp dword [rs_opening],0
+    jne .next
+    cmp dword [tw_commit],0
+    jne .bad
+    jmp .ok
+.next:
+    dec eax
+    cmp eax,ecx
+    jne .bad
+    mov eax,[tw_commit]
+    dec eax
+    cmp eax,3
+    ja .bad
+.ok:
+    mov eax,1
+    ret
+.bad:
+    xor eax,eax
+    ret
+%endif
 
 align 8,db 0
 tw_epoch: dd -1

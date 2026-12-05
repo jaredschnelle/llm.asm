@@ -1,0 +1,34 @@
+{
+  "control_inputs": "two archived seeds followed by generated draft IDs and acceptance cases",
+  "execution": "assembled x86 target input and checkpoint reads; stock scalar accept/next and n-gram reference",
+  "requests": 2,
+  "output_budget": 512,
+  "openings": 410,
+  "checkpoint_rows": 1640,
+  "stock_ngram_rows": 92,
+  "commit_widths": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "rejected_faults": 21,
+  "target_recurrence": {
+    "execution": "assembled target layer schedulers and simulated GPU/disk boundaries",
+    "openings": 24,
+    "delta_rank_forwards": 3456,
+    "verified_reset_extents": 584,
+    "layers_per_opening": 36,
+    "ple_rank_forwards": 96,
+    "stale_epochs_rejected": 5,
+    "failed_forwards": 3
+  },
+  "control_efi_sha256": "0d3e3ee057766b20d59931991b10565ef85cef7674d7a4b2b4cea5b7cd46e5b3",
+  "no_device_boots": 2,
+  "transcript_mode_combinations": 16,
+  "draft_ffn_rank_windows": 200,
+  "attention_rank_windows": 192,
+  "draft_cache_rank_windows": 8232,
+  "seed_source": "first archived prefill per request",
+  "device_numerical_parity": "pending"
+}
