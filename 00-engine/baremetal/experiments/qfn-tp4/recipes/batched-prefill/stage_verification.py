@@ -237,6 +237,13 @@ def build(parent, out, refs, length, outputs, atol, rtol):
     end=s.index("%ifdef QFN_STREAM_OUTPUTS\n.advance:",start)
     write(p,s[:start]+s[end:])
     if length==64:
+        # Chevron's hcsp_ok() disables sequence-parallel HC for a single
+        # prefill chunk. Its consumers use the BF16 HC output directly.
+        # The long-prompt path reconstructs that input from gathered FP16.
+        for path in driver.glob("ga10x_batch*.inc"):
+            s=path.read_text()
+            hook="    call bf_recast\n    test eax,eax\n    jz .failed\n"
+            if hook in s: write(path,s.replace(hook,""))
         for path in driver.glob("ga10x_batch*.inc"):
             s=path.read_text()
             s=re.sub(r"\b70\b","64",s)

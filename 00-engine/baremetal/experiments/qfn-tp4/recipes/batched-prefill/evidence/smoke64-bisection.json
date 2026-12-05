@@ -1,0 +1,346 @@
+{
+  "status": "failed",
+  "length": 64,
+  "outputs": 1,
+  "atol": 1e-05,
+  "rtol": 1e-05,
+  "boots": [
+    {
+      "boot": 1,
+      "prompts": [
+        {
+          "dma_s": 0.000628154025140886,
+          "reference_load_s": 0.002773561,
+          "host_view_s": 6.3702e-05,
+          "host_compare_s": 0.137343473,
+          "dma_submissions": 4,
+          "dma_bytes": 993280,
+          "max_logit_abs_error": 0.567011833190918,
+          "bit_identical_shards": 0,
+          "forward_s": 243.04249617282943
+        },
+        {
+          "dma_s": 0.0006269136077670376,
+          "reference_load_s": 0.0019043279999999998,
+          "host_view_s": 2.5612e-05,
+          "host_compare_s": 0.148500953,
+          "dma_submissions": 4,
+          "dma_bytes": 993280,
+          "max_logit_abs_error": 0.554901123046875,
+          "bit_identical_shards": 0,
+          "forward_s": 248.0606002851652
+        }
+      ],
+      "shards": 8,
+      "failures": [
+        {
+          "case": 0,
+          "pos": 63,
+          "rank": 0,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62066,
+          "max_abs": 0.567011833190918,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 10.803971290588379,
+            "expected": 11.064414978027344
+          }
+        },
+        {
+          "case": 0,
+          "pos": 63,
+          "rank": 1,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62058,
+          "max_abs": 0.45859912037849426,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 0.9508888125419617,
+            "expected": 0.8867892622947693
+          }
+        },
+        {
+          "case": 0,
+          "pos": 63,
+          "rank": 2,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62049,
+          "max_abs": 0.37206554412841797,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 1.9588348865509033,
+            "expected": 1.9804681539535522
+          }
+        },
+        {
+          "case": 0,
+          "pos": 63,
+          "rank": 3,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62059,
+          "max_abs": 0.5615921020507812,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 3.0766942501068115,
+            "expected": 2.9701733589172363
+          }
+        },
+        {
+          "case": 1,
+          "pos": 63,
+          "rank": 0,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62061,
+          "max_abs": 0.3549485206604004,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 10.918031692504883,
+            "expected": 11.084260940551758
+          }
+        },
+        {
+          "case": 1,
+          "pos": 63,
+          "rank": 1,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62065,
+          "max_abs": 0.33089160919189453,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 1.131958246231079,
+            "expected": 1.080345630645752
+          }
+        },
+        {
+          "case": 1,
+          "pos": 63,
+          "rank": 2,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62062,
+          "max_abs": 0.30524663627147675,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 1.9917062520980835,
+            "expected": 2.055237054824829
+          }
+        },
+        {
+          "case": 1,
+          "pos": 63,
+          "rank": 3,
+          "rows": 1,
+          "depth": 49,
+          "mismatches": 62057,
+          "max_abs": 0.554901123046875,
+          "bit_identical": false,
+          "first": {
+            "index": 0,
+            "actual": 2.966107130050659,
+            "expected": 2.990140199661255
+          }
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "depth": 0,
+      "first": [],
+      "timings": [
+        {
+          "dma_s": 0.00012136606754799461,
+          "reference_load_s": 0.000513618,
+          "host_view_s": 2.408e-05,
+          "host_compare_s": 0.001039458,
+          "dma_submissions": 4,
+          "dma_bytes": 1310720,
+          "forward_s": 0.27305550125100286
+        }
+      ]
+    },
+    {
+      "depth": 48,
+      "first": [
+        {
+          "case": 0,
+          "pos": 63,
+          "rank": 0,
+          "rows": 1,
+          "depth": 48,
+          "mismatches": 1,
+          "first": 0
+        }
+      ],
+      "timings": [
+        {
+          "dma_s": 1.4130610889609011e-05,
+          "reference_load_s": 0.000171006,
+          "host_view_s": 7.161e-06,
+          "host_compare_s": 1.9611e-05,
+          "dma_submissions": 1,
+          "dma_bytes": 5120,
+          "forward_s": 250.87708381439035
+        }
+      ]
+    },
+    {
+      "depth": 24,
+      "first": [
+        {
+          "case": 0,
+          "pos": 0,
+          "rank": 0,
+          "rows": 64,
+          "depth": 24,
+          "mismatches": 64,
+          "first": 0
+        }
+      ],
+      "timings": [
+        {
+          "dma_s": 0.00020327009449796435,
+          "reference_load_s": 0.000170896,
+          "host_view_s": 7.16e-06,
+          "host_compare_s": 0.000258039,
+          "dma_submissions": 1,
+          "dma_bytes": 327680,
+          "forward_s": 122.13495270488364
+        }
+      ]
+    },
+    {
+      "depth": 12,
+      "first": [
+        {
+          "case": 0,
+          "pos": 0,
+          "rank": 0,
+          "rows": 64,
+          "depth": 12,
+          "mismatches": 64,
+          "first": 0
+        }
+      ],
+      "timings": [
+        {
+          "dma_s": 0.0002031200899145105,
+          "reference_load_s": 0.000184146,
+          "host_view_s": 7.24e-06,
+          "host_compare_s": 0.00025607,
+          "dma_submissions": 1,
+          "dma_bytes": 327680,
+          "forward_s": 59.87280515246124
+        }
+      ]
+    },
+    {
+      "depth": 6,
+      "first": [
+        {
+          "case": 0,
+          "pos": 0,
+          "rank": 0,
+          "rows": 64,
+          "depth": 6,
+          "mismatches": 64,
+          "first": 0
+        }
+      ],
+      "timings": [
+        {
+          "dma_s": 0.0002031910552646424,
+          "reference_load_s": 0.000186706,
+          "host_view_s": 7.011e-06,
+          "host_compare_s": 0.000256049,
+          "dma_submissions": 1,
+          "dma_bytes": 327680,
+          "forward_s": 27.606218915544176
+        }
+      ]
+    },
+    {
+      "depth": 3,
+      "first": [
+        {
+          "case": 0,
+          "pos": 0,
+          "rank": 0,
+          "rows": 64,
+          "depth": 3,
+          "mismatches": 64,
+          "first": 0
+        }
+      ],
+      "timings": [
+        {
+          "dma_s": 0.00020315120332554961,
+          "reference_load_s": 0.000198917,
+          "host_view_s": 7.66e-06,
+          "host_compare_s": 0.00025862,
+          "dma_submissions": 1,
+          "dma_bytes": 327680,
+          "forward_s": 11.750590598272685
+        }
+      ]
+    },
+    {
+      "depth": 1,
+      "first": [],
+      "timings": [
+        {
+          "dma_s": 0.0001956314948699779,
+          "reference_load_s": 0.000368233,
+          "host_view_s": 1.6031e-05,
+          "host_compare_s": 0.000690863,
+          "dma_submissions": 4,
+          "dma_bytes": 1310720,
+          "forward_s": 3.0521026504288464
+        }
+      ]
+    },
+    {
+      "depth": 2,
+      "first": [
+        {
+          "case": 0,
+          "pos": 0,
+          "rank": 0,
+          "rows": 64,
+          "depth": 2,
+          "mismatches": 64,
+          "first": 0
+        }
+      ],
+      "timings": [
+        {
+          "dma_s": 0.00020327230571495235,
+          "reference_load_s": 0.000184116,
+          "host_view_s": 7.431e-06,
+          "host_compare_s": 0.000256159,
+          "dma_submissions": 1,
+          "dma_bytes": 327680,
+          "forward_s": 6.398610749429189
+        }
+      ]
+    }
+  ],
+  "divergence_interval": {
+    "last_matching_boundary": 1,
+    "first_bad_boundary": 2
+  },
+  "error": "Final logits differ on prompt 0, position 63, rank 0"
+}

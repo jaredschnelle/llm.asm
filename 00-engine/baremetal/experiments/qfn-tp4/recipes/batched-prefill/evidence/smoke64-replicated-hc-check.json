@@ -1,0 +1,53 @@
+{
+  "depth": 2,
+  "timing": [
+    {
+      "dma_s": 0.0005409686214045906,
+      "reference_load_s": 0.00028223100000000003,
+      "host_view_s": 3.9571e-05,
+      "host_compare_s": 0.000515249,
+      "dma_submissions": 4,
+      "dma_bytes": 1310720,
+      "forward_s": 6.530840767364863
+    }
+  ],
+  "observations": [
+    {
+      "case": 0,
+      "pos": 0,
+      "rank": 0,
+      "rows": 64,
+      "depth": 2,
+      "mismatches": 0,
+      "first": null
+    },
+    {
+      "case": 0,
+      "pos": 0,
+      "rank": 1,
+      "rows": 64,
+      "depth": 2,
+      "mismatches": 0,
+      "first": null
+    },
+    {
+      "case": 0,
+      "pos": 0,
+      "rank": 2,
+      "rows": 64,
+      "depth": 2,
+      "mismatches": 0,
+      "first": null
+    },
+    {
+      "case": 0,
+      "pos": 0,
+      "rank": 3,
+      "rows": 64,
+      "depth": 2,
+      "mismatches": 0,
+      "first": null
+    }
+  ],
+  "passed": true
+}
