@@ -51,6 +51,30 @@
     qs_submit
 %endmacro
 
+%macro ma_project_heads 5
+    hc_launch mp_gemv,mp_gemv_end,40,4096,256,1,160,%5+4
+    rec_ptr 0x160,MA_QW
+    rec_ptr 0x168,MA_QW+4096*2560
+    mov dword [rdi+0x170],2560
+    rec_ptr 0x178,%1
+    mov dword [rdi+0x180],2560
+    rec_ptr 0x188,%2
+    mov dword [rdi+0x190],4096
+    mov eax,%4
+    mov [rdi+0x194],eax
+    qs_submit
+    hc_launch gate_sass,gate_sass_end,44,4096,40,1,256,%5+5
+    rec_ptr 0x160,MA_IW
+    mov dword [rdi+0x168],2560
+    rec_ptr 0x170,%1
+    mov dword [rdi+0x178],2560
+    rec_ptr 0x180,%3
+    mov dword [rdi+0x188],640
+    mov eax,%4
+    mov [rdi+0x18c],eax
+    qs_submit
+%endmacro
+
 ma_load_weights:
     lea r12,[ma_common]
     lea r14,[ma_ranks]
@@ -78,27 +102,7 @@ ma_run_rows:
     test eax,eax
     jz .failed
     ma_mixer MA_MIX,0x4d4100
-    hc_launch mp_gemv,mp_gemv_end,40,4096,256,1,160,0x4d4104
-    rec_ptr 0x160,MA_QW
-    rec_ptr 0x168,MA_QW+4096*2560
-    mov dword [rdi+0x170],2560
-    rec_ptr 0x178,MA_X
-    mov dword [rdi+0x180],2560
-    rec_ptr 0x188,MA_QY
-    mov dword [rdi+0x190],4096
-    mov eax,[mp_rows]
-    mov [rdi+0x194],eax
-    qs_submit
-    hc_launch gate_sass,gate_sass_end,44,4096,40,1,256,0x4d4105
-    rec_ptr 0x160,MA_IW
-    mov dword [rdi+0x168],2560
-    rec_ptr 0x170,MA_X
-    mov dword [rdi+0x178],2560
-    rec_ptr 0x180,MA_IY
-    mov dword [rdi+0x188],640
-    mov eax,[mp_rows]
-    mov [rdi+0x18c],eax
-    qs_submit
+    ma_project_heads MA_X,MA_QY,MA_IY,[mp_rows],0x4d4100
     mov eax,1
     ret
 .failed:

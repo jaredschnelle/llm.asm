@@ -161,6 +161,11 @@ mv_check_cases:
     call dv_check
     test eax,eax
     jz .failed
+%ifdef MP_CHAIN_ATTN
+    call da_run_case
+    test eax,eax
+    jz .failed
+%endif
 %endif
     add dword [mv_offset],2*MV_BYTES
     lea rsi,[mv_offsets]

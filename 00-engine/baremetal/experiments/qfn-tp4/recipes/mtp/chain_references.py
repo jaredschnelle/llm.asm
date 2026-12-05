@@ -53,3 +53,53 @@ def write_fields(build, directory, meta):
         raise ValueError("Unexpected chained projection cases or fields")
     (build/"dv_refs.inc").write_text("\n".join(lines+contents)+"\n")
     return len(keys)
+
+
+def pack_chain_attention(build, receipt, projection):
+    table = ["align 4, db 0","da_refs:"]
+    if receipt is None:
+        (build/"da_refs.inc").write_text("\n".join(table+["    times 200 dd 0"])+"\n")
+        return dict(hardware_references=False)
+    meta = json.loads(receipt.read_bytes())
+    if (meta["execution"] != "stock CUDA" or meta["logical_ranks"] != 4 or
+            meta["projection_sha256"] != sha(projection.read_bytes()) or
+            meta["stock_cubin_sha256"] != json.loads(projection.read_bytes())["stock_cubin_sha256"]):
+        raise ValueError("Unmatched stock chained attention capture")
+    count = write_attention_fields(build,receipt.parent,meta)
+    return dict(hardware_references=True, fields=count, receipt_sha256=sha(receipt.read_bytes()))
+
+
+def write_attention_fields(build, directory, meta):
+    table = ["align 4, db 0","da_refs:"]
+    bodies = {}
+    expected = set()
+    for m in range(1,5):
+        for row in range(m):
+            case = f"rows-{m}/selected-{row}"
+            replicas = {}
+            for rank in range(4):
+                fields = (("mixed","x.bf16",5120),("mixed","xh.f16",5120),
+                          ("attention",f"MTP-r{rank}-qkv.f32",16384),
+                          ("attention",f"MTP-r{rank}-index.f32",2560),("mixed","inject.f32",16))
+                for idx,(group,name,width) in enumerate(fields):
+                    shared = group=="mixed"
+                    label = f"da_{m}_{row}_{'shared' if shared else rank}_{idx}"
+                    table.append(f"    dd {label}-da_refs")
+                    if label in bodies:
+                        continue
+                    key = f"{case}/{group}/{name}"
+                    data = (directory/case/group/"rows-1"/name).read_bytes()
+                    if len(data)!=width or sha(data)!=meta["output_sha256"][key]:
+                        raise ValueError(f"Invalid chained attention output {key}")
+                    if group=="attention":
+                        # The first 3,072 QKV floats are rank-local Q/gate. K/V and index are replicated.
+                        replicated = data[3072*4:] if idx==2 else data
+                        if replicas.setdefault(idx,replicated)!=replicated:
+                            raise ValueError(f"Replicated chained attention values differ at {key}")
+                    expected.add(key)
+                    (build/(label+".bin")).write_bytes(data)
+                    bodies[label] = f'{label}: incbin "build/{label}.bin"'
+    if expected!=set(meta["output_sha256"]):
+        raise ValueError("Unexpected chained attention fields")
+    (build/"da_refs.inc").write_text("\n".join(table+list(bodies.values()))+"\n")
+    return len(expected)

@@ -82,8 +82,14 @@ dv_check:
     imul eax,5*4
     lea r12,[dv_refs]
     lea r14,[r12+rax]
-    lea rdi,[vf_buffer]
     lea r13,[dv_sizes]
+    jmp dv_compare_fields
+.failed:
+    xor eax,eax
+    ret
+
+dv_compare_fields:
+    lea rdi,[vf_buffer]
     xor ebp,ebp
 .field:
     movsxd rax,dword [r14+rbp*4]

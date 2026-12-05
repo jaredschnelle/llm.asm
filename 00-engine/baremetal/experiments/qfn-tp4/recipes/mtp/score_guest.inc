@@ -285,6 +285,10 @@ ms_run:
 %ifdef MP_CHAIN
     show32 dv_ok,[mp_rows]
     call nl
+%ifdef MP_CHAIN_ATTN
+    show32 da_ok,[mp_rows]
+    call nl
+%endif
 %endif
 %endif
 %endif

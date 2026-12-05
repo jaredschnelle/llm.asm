@@ -284,6 +284,16 @@ section .bss
 global dv_chunks
 dv_chunks:
 ck_emb_chunks: resq CK_EMB_CHUNKS
+%ifdef MP_CHAIN_ATTN
+section .text
+%include "chain_attention_guest.inc"
+section .rodata
+gate_sass: incbin "build/gate.sass"
+gate_sass_end:
+section .data.rel.ro
+global da_symbols
+da_symbols: dq DA_X,DA_XH,DA_QY,DA_IY,DA_INJ,DA_END,MA_MIX,MA_QW,MA_IW
+%endif
 %endif
 %endif
 %endif

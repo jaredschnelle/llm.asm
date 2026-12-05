@@ -401,6 +401,9 @@ mp_target: incbin "build/mp-target.f32"
 %include "feedback_guest.inc"
 %ifdef MP_CHAIN
 %include "chain_projection_guest.inc"
+%ifdef MP_CHAIN_ATTN
+%include "chain_attention_guest.inc"
+%endif
 %endif
 %endif
 %endif

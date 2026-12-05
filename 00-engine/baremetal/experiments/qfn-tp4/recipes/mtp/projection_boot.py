@@ -2,7 +2,7 @@
 from pexpect import EOF
 
 
-def check_boot(guest, attention=False, cache=False, scores=False, residual=False, router=False, experts=False, post_expert=False, final_mixer=False, head=False, chain=False):
+def check_boot(guest, attention=False, cache=False, scores=False, residual=False, router=False, experts=False, post_expert=False, final_mixer=False, head=False, chain=False, chain_attention=False):
     errors = [b"QFN MTP PROJECTION FAILED", b"PAIR FAILED", b"QFN EXPERT DISK FAILED", b"m0> ", EOF]
     if guest.expect_exact([b"ExitBootServices OK", *errors]) != 0:
         raise RuntimeError("Projection guest failed before ExitBootServices")
@@ -28,7 +28,8 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
     head_report=b"QFN MTP FOUR-RANK DRAFT HEAD PASS rows="
     feedback_report=b"QFN MTP FOUR-RANK ACCEPT AND CARRY PASS rows="
     chain_report=b"QFN MTP FOUR-RANK CHAINED PROJECTION PASS rows="
-    all_phases=(chain_report,feedback_report,score_report,residual_report,router_report,expert_report,post_report,final_report,head_report)
+    chain_attention_report=b"QFN MTP FOUR-RANK CHAINED ATTENTION INPUTS PASS rows="
+    all_phases=(chain_attention_report,chain_report,feedback_report,score_report,residual_report,router_report,expert_report,post_report,final_report,head_report)
     for rank in range(4):
         for rows in range(1, 5):
             if guest.expect_exact([report, *all_phases, *errors]) != 0:
@@ -54,6 +55,8 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
                 markers.extend((head_report,feedback_report))
             if chain:
                 markers.append(chain_report)
+            if chain_attention:
+                markers.append(chain_attention_report)
             for expected in markers:
                 others=[marker for marker in all_phases if marker!=expected]
                 if guest.expect_exact([expected, *others, report, *errors])!=0:
@@ -64,7 +67,7 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
         raise RuntimeError("Unexpected report after the final projection")
 
 
-def verify_projection(guest, attention=False, cache=False, scores=False, residual=False, router=False, experts=False, post_expert=False, final_mixer=False, head=False, chain=False):
-    check_boot(guest, attention, cache, scores, residual, router, experts, post_expert, final_mixer, head, chain)
+def verify_projection(guest, attention=False, cache=False, scores=False, residual=False, router=False, experts=False, post_expert=False, final_mixer=False, head=False, chain=False, chain_attention=False):
+    check_boot(guest, attention, cache, scores, residual, router, experts, post_expert, final_mixer, head, chain, chain_attention)
     guest.send(b"reboot\r")
-    check_boot(guest, attention, cache, scores, residual, router, experts, post_expert, final_mixer, head, chain)
+    check_boot(guest, attention, cache, scores, residual, router, experts, post_expert, final_mixer, head, chain, chain_attention)

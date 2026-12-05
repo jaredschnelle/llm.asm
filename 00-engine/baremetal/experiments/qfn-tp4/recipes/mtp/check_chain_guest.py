@@ -210,7 +210,7 @@ class ChainReplay(FeedbackReplay):
         return events
 
 
-def check(guest,layer0,media,trace,runtime,model_dir,nasm):
+def check(guest,layer0,media,trace,runtime,model_dir,nasm,*,replay_type=ChainReplay,prepare=setup,extra_faults=()):
     activations=archived(trace);values=samples(media,activations[0])
     tokens=struct.unpack("<4i",global_ids([p for _,p,_ in values]))
     checkpoint=Tensors(model_dir/"base.safetensors")
@@ -223,7 +223,7 @@ def check(guest,layer0,media,trace,runtime,model_dir,nasm):
     with TemporaryDirectory() as tmp, (media/"mtp.bin").open("rb") as extent:
         root=Path(tmp)
         stock=host_kernel_lib(runtime/"src/flash/flash_kernels.cuh",root)
-        lib,build,_=compile_check(guest,root,nasm,lambda *args:setup(*args,layer0,activations,values,embedding,model))
+        lib,build,_=compile_check(guest,root,nasm,lambda *args:prepare(*args,layer0,activations,values,embedding,model))
         chunks=(ct.c_uint64*243).in_dll(lib,"dv_chunks")
         pages={}
         for token,data in embedding.items():
@@ -232,14 +232,14 @@ def check(guest,layer0,media,trace,runtime,model_dir,nasm):
                 pages[chunk]=ct.create_string_buffer(5120*1024);chunks[chunk]=ct.addressof(pages[chunk])
             ct.memmove(chunks[chunk]+offset*5120,data,5120)
         def replay(fault=None):
-            return ChainReplay(model,embedding,fault,stock,None,lib,build,layer0,extent,activations,values,layout)
+            return replay_type(model,embedding,fault,stock,None,lib,build,layer0,extent,activations,values,layout)
         good=replay();descriptors=good.run()
         assert good.rows_checked==4*sum(SIZES)
         faults=[(i,guard) for i in range(5) for guard in (False,True)]
         assert len(good.positions)==good.rows_checked
         assert set(good.positions)=={(m,r,i,1095+i) for m in range(1,5) for r in range(4) for i in range(m)}
         pos_faults=["old position","wrong offset","position guard","source position"]
-        for fault in [*faults,*pos_faults,"dma","position dma"]:
+        for fault in [*faults,*pos_faults,"dma","position dma",*extra_faults]:
             trial=replay(fault);trial.run(expect_mismatch=True);assert trial.injected
     return dict(ranks=4,directed_cases_per_rank=sum(SIZES),complete_projections=good.rows_checked,
                 output_tensors_checked=good.rows_checked*5,checked_descriptors=descriptors,
@@ -249,9 +249,13 @@ def check(guest,layer0,media,trace,runtime,model_dir,nasm):
                 physical_stock_and_guest_comparison="pending",chained_attention_and_cache="pending")
 
 
-if __name__=="__main__":
-    p=argparse.ArgumentParser(description=__doc__)
+def arguments(description):
+    p=argparse.ArgumentParser(description=description)
     for name in ("guest","layer0","media","trace","runtime","model_dir"):
         p.add_argument(name,type=Path)
     p.add_argument("--nasm",default=shutil.which("nasm") or "/home/jafa/llm/experiments/dhd-uefi-3090/sysroot/usr/bin/nasm")
-    a=p.parse_args();print(json.dumps(check(a.guest,a.layer0,a.media,a.trace,a.runtime,a.model_dir,a.nasm),indent=2))
+    return vars(p.parse_args())
+
+
+if __name__=="__main__":
+    print(json.dumps(check(**arguments(__doc__)),indent=2))
