@@ -1,0 +1,6 @@
+STOCK GEOMETRY _ZN39_GLOBAL__N__bee49b27_7_gemm_cu_369e95c815gemm_i8v_kernelILi1ELi64ELi64ELi2ELi1ELi3ELi12289EEEvPK5uint4PK13__nv_bfloat16iiPKaPK6float4iPfibPiSC_iiiPaSC_b grid=48,1,1 block=256,1,1 smem=36048 N=4096 K=2560 T=64 full=0 parts=3 group=8
+STOCK GEOMETRY _ZN39_GLOBAL__N__bee49b27_7_gemm_cu_369e95c815gemm_i8v_kernelILi1ELi32ELi64ELi2ELi1ELi3ELi12289EEEvPK5uint4PK13__nv_bfloat16iiPKaPK6float4iPfibPiSC_iiiPaSC_b grid=20,1,1 block=256,1,1 smem=19152 N=2560 K=1536 T=64 full=20 parts=1 group=8
+STOCK GEOMETRY _ZN39_GLOBAL__N__bee49b27_7_gemm_cu_369e95c815gemm_i8v_kernelILi1ELi32ELi64ELi2ELi1ELi3ELi12289EEEvPK5uint4PK13__nv_bfloat16iiPKaPK6float4iPfibPiSC_iiiPaSC_b grid=80,1,1 block=256,1,1 smem=19152 N=10240 K=2560 T=64 full=80 parts=1 group=8
+STOCK GEOMETRY _ZN39_GLOBAL__N__bee49b27_7_gemm_cu_369e95c815gemm_i8v_kernelILi1ELi32ELi64ELi2ELi1ELi3ELi12289EEEvPK5uint4PK13__nv_bfloat16iiPKaPK6float4iPfibPiSC_iiiPaSC_b grid=60,1,1 block=256,1,1 smem=19152 N=2560 K=2560 T=64 full=0 parts=3 group=8
+rank-0/run.log:generated: 248046
+rank-1/run.log:generated: 248046

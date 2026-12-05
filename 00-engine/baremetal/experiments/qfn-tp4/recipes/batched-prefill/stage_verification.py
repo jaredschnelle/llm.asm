@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 DRIVER = Path("drivers/nvidia_ga10x")
@@ -35,6 +36,42 @@ def patch(path, old, new):
 
 def empty_macro(source, name):
     return re.sub(r"(?ms)^(%macro "+name+r" [^\n]+\n).*?^%endmacro",r"\1%endmacro",source,count=1)
+
+def install_smoke_projection(fw,driver):
+    lib=Path("/home/jafa/llm/experiments/rank-order-20261103/runtime/build/libqflash.so")
+    symbol="_ZN39_GLOBAL__N__bee49b27_7_gemm_cu_369e95c815gemm_i8v_kernelILi1ELi64ELi64ELi2ELi1ELi3ELi12289EEEvPK5uint4PK13__nv_bfloat16iiPKaPK6float4iPfibPiSC_iiiPaSC_b"
+    with TemporaryDirectory() as tmp:
+        subprocess.run(["/usr/local/cuda/bin/cuobjdump","-xelf","gemm.sm_86.cubin",lib],cwd=tmp,check=True,capture_output=True)
+        subprocess.run(["objcopy","-I","elf64-little","--dump-section",".text."+symbol+"=wide.sass","gemm.sm_86.cubin","copy.elf"],cwd=tmp,check=True,capture_output=True)
+        code=(Path(tmp)/"wide.sass").read_bytes()
+    if hashlib.sha256(code).hexdigest()!="7cce3e769152c34a71281c8dea119bb1d8e5768f1ee71d5a893c8c6385662899":
+        raise ValueError("Unexpected stock 64-row projection kernel")
+    (fw/"build/verify_wide.sass").write_bytes(code)
+    shutil.copyfile(HERE/"smoke_projection.inc",driver/"smoke_projection.inc")
+    p=driver/"ga10x_batch_mixer.inc"
+    s='%include "drivers/nvidia_ga10x/smoke_projection.inc"\n'+p.read_text()
+    s=once(s,"    xor ebx,ebx\n.embed:","    qs_upload VF_WIDE_VA,[vf_wide],vf_wide_end-vf_wide\n    xor ebx,ebx\n.embed:")
+    s=once(s,"    bg_tail_launch 48,0x425006","    vf_wide_launch")
+    s=once(s,"],246,48", "],246,0")
+    s=once(s,"],4,1\n    mov dword [rdi+0x1b8]","],4,3\n    mov dword [rdi+0x1b8]")
+    s=once(s,"    jne .matrix_done\n%endif","    je .full_reduce\n    vf_split_reduce BG_OUTPUT,4096,64,16,0x425007\n    jmp .matrix_done\n.full_reduce:\n%endif")
+    s=once(s,"%define BG_TEMP (10*4*128*64*4)","%define BG_TEMP (16*3*256*64*4)")
+    write(p,s+'\nalign 128, db 0\nvf_wide: incbin "build/verify_wide.sass"\nvf_wide_end:\n%if VF_WIDE_VA < BJ_GU_CODE+131072 || VF_WIDE_VA+67584 > LP_KQ\n%error "64-row executable overlaps live weights"\n%endif\n')
+    p=driver/"ga10x_batch_ple_gpu.inc"
+    s=p.read_text()
+    start=s.index(".short_key:\n")
+    end=s.index("    hc_launch lp_gate",start)
+    s=s[:start]+""".short_key:
+    bg_tail_launch 80,0x424c01
+.key_args:
+    bl_gemm_args LP_KQ,LP_KS,LP_RW,BL_KEY,640,80,1,1
+    bq_quantize_input
+    bg_tail_launch 60,0x424c02
+    bl_gemm_args LP_VQ,LP_VS,LP_H,BL_VALUE,160,0,2,3
+    vf_split_reduce BL_VALUE,2560,32,20,0x424c05
+"""+s[end:]
+    s=once(s,"%macro bl_gemm_args 7","%macro bl_gemm_args 8")
+    write(p,once(s,"    mov dword [rdi+0x1b4],1","    mov dword [rdi+0x1b4],%8"))
 
 def emit(depth, rank, source="BP_X", prefill=True):
     position="[bp_position]" if prefill else "[seq_position]"
@@ -139,6 +176,8 @@ def build(parent, out, refs, length, outputs, atol, rtol):
     start=s.index(".matrix_done:\n")
     s=s[:start]+".matrix_done:\n"+s[s.index("    mov eax,1\n    jmp .done",start):]
     s=once(s,'bg_refs: incbin "build/bg_refs.bin"\n',"")
+    start=s.index("%assign bg_chunk 0")
+    s=s[:start]+s[s.index("    ; Ampere reserves",start):]
     s=once(s,"    inc r13d\n    cmp r13d,BP_WINDOWS","    cmp byte [bp_short],0\n    je .advance_window\n    call vf_finish\n.advance_window:\n    add r13d,"+str(3 if length==64 else 1)+"\n    cmp r13d,BP_WINDOWS")
     s=once(s,".failed:\n    show32 bp_fail,r13d",".failed:\n    cmp byte [vf_cancel],0\n    je .runtime_failure\n    mov eax,1\n    jmp .done\n.runtime_failure:\n    show32 bp_fail,r13d")
     write(p,once(s,"    say bp_complete","    say vf_complete_label")+'\nvf_complete_label: db "VERIFY COMPLETE",13,10,0\n%include "drivers/nvidia_ga10x/verify_dma.inc"\n')
@@ -206,16 +245,9 @@ def build(parent, out, refs, length, outputs, atol, rtol):
                 s=s.replace("bp_tail_grid "+old,"bp_tail_grid "+new)
             s=s.replace("],8,2\n","],8,1\n").replace(",80*640",",64*640")
             write(path,s)
-        # These existing kernels place one CTA per output tile. For 64 input
-        # rows the 32-row tiles use two groups and the 64-row tiles use one.
-        for name, replacements in {
-            "batch_mixer":[("bg_tail_launch 48,","bg_tail_launch 32,"),("],246,48","],246,32")],
-            "batch_deltanet":[("bg_tail_launch 30,","bg_tail_launch 20,"),("],160,30","],160,20")],
-            "batch_ple_gpu":[("),160,1,256,0x424c01","),80,1,256,0x424c01"),
-                             ("BL_KEY,640,160,1","BL_KEY,640,80,1"),
-                             ("bp_tail_grid 40,1,1","bp_tail_grid 20,1,1"),("BL_VALUE,160,40,2","BL_VALUE,160,20,2")]
-        }.items():
-            for old,new in replacements: patch(file(name),old,new)
+        install_smoke_projection(fw,driver)
+        patch(file("batch_deltanet"),"bg_tail_launch 30,","bg_tail_launch 20,")
+        patch(file("batch_deltanet"),"],160,30","],160,20")
     opts="GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV".split()
     opts.append(f"VF_TAIL={64 if length==64 else 70}")
     if outputs>2: opts.append(f"QFN_STREAM_OUTPUTS={outputs}")
