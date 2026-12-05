@@ -1,0 +1,29 @@
+{
+  "scope": "First completed prompt on guest boot 2 of the two-boot physical stream verifier",
+  "invocation": "ad0831d5dbbd49e796b82b9e081546c7",
+  "run": "pair-vfio-73MJzD",
+  "prompt": "rank-0",
+  "input_tokens": 1094,
+  "input_i32_sha256": "6af690ff79ec2ad90bd3bf9062ec8769b8c566ea5ecefa42d0a6cf75891a1b4c",
+  "output_tokens": 512,
+  "output_i32_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+  "greedy_ids_checked_per_rank": [
+    512,
+    512,
+    512,
+    512
+  ],
+  "final_logits": "Bit-identical to Chevron on all four rank shards at every output position",
+  "verifier_measurements": {
+    "case": 0,
+    "dma_s": 0.3213228401981142,
+    "reference_load_s": 1.0612654620000006,
+    "host_view_s": 0.011687158000000012,
+    "host_compare_s": 6.158586064999995,
+    "dma_submissions": 2048,
+    "dma_bytes": 508559360,
+    "max_logit_abs_error": 0,
+    "bit_identical_shards": 2048,
+    "forward_s": 19161.46932223646
+  }
+}
