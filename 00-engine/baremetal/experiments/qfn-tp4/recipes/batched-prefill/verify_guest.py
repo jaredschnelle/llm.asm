@@ -129,7 +129,7 @@ class References:
 def fields(guest):
     return tuple(int(v,16) for v in guest.match.groups())
 
-def run_boot(guest,ram,config,refs,depth,events,target=None):
+def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None):
     need=expected_keys(config["length"],config["outputs"],depth)
     if (depth!=49)!=(target is not None):
         raise ValueError("A diagnostic replay requires the failing prompt and position")
@@ -162,6 +162,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None):
                 raise ValueError("Premature or duplicate prompt completion")
             done.add(case)
             totals[case]["forward_s"]=ticks/hz
+            if on_prompt is not None:
+                on_prompt(case,dict(totals[case]))
             continue
         case,pos,actual_depth,rank,rows,size,ticks=fields(guest)
         key=case,pos,rank,rows
@@ -228,9 +230,17 @@ def verify(guest,directory,serial,configuration):
         for boot in (1,2):
             if boot==2: guest.send(b"reboot\r")
             events=[]
-            timing=run_boot(guest,ram,cfg,refs,49,events)
-            failures=[e for e in events if e["mismatches"]]
-            result["boots"].append(dict(boot=boot,prompts=timing,shards=len(events),failures=failures))
+            current=dict(boot=boot,status="running",prompts=[],shards=0,failures=[])
+            result["boots"].append(current)
+            save()
+            def completed_prompt(case,timing):
+                current["prompts"].append(dict(case=case,**timing))
+                current["shards"]=len(events)
+                current["failures"]=[e for e in events if e["mismatches"]]
+                save()
+            run_boot(guest,ram,cfg,refs,49,events,on_prompt=completed_prompt)
+            failures=current["failures"]
+            current["status"]="failed" if failures else "pass"
             save()
             if failures:
                 first=min(failures,key=lambda e:(e["case"],e["pos"],e["rank"]))
@@ -247,6 +257,8 @@ def verify(guest,directory,serial,configuration):
         result["status"]="pass"
         print("PASS full-vocabulary logits on both guest boots",flush=True)
     except BaseException as exc:
+        if result["boots"] and result["boots"][-1]["status"]=="running":
+            result["boots"][-1]["status"]="interrupted"
         result.update(status="failed",error=str(exc))
         raise
     finally:

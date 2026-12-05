@@ -1,9 +1,12 @@
 """Regression controls for numerical tolerances, checkpoint search, and two-boot coverage."""
 import re
+import json
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 import zlib
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import verify_guest as v
 
 def record(template,*values):
@@ -74,6 +77,24 @@ class VerificationTest(unittest.TestCase):
         self.assertEqual(len(records),8)
     def test_smoke_protocol(self):
         self.boot(smoke_lines())
+    def test_completed_prompt_survives_guest_interruption(self):
+        guest=Transcript(list(smoke_lines())[:7])
+        with tempfile.TemporaryDirectory() as temp, patch.object(v,"GuestMemory") as ram, patch.object(v,"References") as ref:
+            directory=Path(temp)
+            config=directory/"verification.json"
+            config.write_text(json.dumps(dict(length=64,outputs=1,atol=0,rtol=0)))
+            tensor=bytes(v.SHARD*4)
+            ref.return_value.read.return_value=tensor
+            ram.return_value.tensor.return_value=tensor
+            with self.assertRaises(StopIteration):
+                v.verify(guest,directory,directory/"boot.serial",config)
+            report=json.loads((directory/"boot.verification.json").read_text())
+            boot,=report["boots"]
+            self.assertEqual((report["status"],boot["status"],boot["shards"]),("failed","interrupted",4))
+            prompt,=boot["prompts"]
+            self.assertEqual((prompt["case"],prompt["dma_bytes"]),(0,4*v.SHARD*4))
+            for name in ("forward_s","dma_s","host_compare_s"):
+                self.assertGreater(prompt[name],0)
     def test_incomplete_duplicate_and_bad_depth(self):
         lines=list(smoke_lines())
         with self.assertRaises(ValueError): self.boot(lines[:4]+lines[5:])
