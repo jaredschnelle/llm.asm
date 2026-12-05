@@ -1,0 +1,9 @@
+{
+  "execution": "CPU control with archived layer 47 inputs and constructed cache values",
+  "selected_updates": 40,
+  "speculative_overwrites": 24,
+  "appends": 16,
+  "rejected_erased_rings": 40,
+  "independent_opening_anchors_scheduled": 4,
+  "stock_capture": "pending"
+}

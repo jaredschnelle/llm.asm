@@ -202,7 +202,7 @@ def kernel_receipt(stock, native, guest):
     return result
 
 
-def compare_case(d, rank, pos, m, proj, index):
+def compare_case(d, rank, pos, m, proj, index, before=None):
     from verify_sparse_attention import plan
     from verify_boundary import U
 
@@ -210,7 +210,9 @@ def compare_case(d, rank, pos, m, proj, index):
         d.put(key,data)
     def at(key,offset):
         return U(d.mem[key]+offset)
-    seed=initial(pos)
+    seed=initial(pos) if before is None else {key:before[key] for key in ("kv","tail","pool")}
+    if [len(seed[key]) for key in ("kv","tail","pool")] != [KV,TAIL,POOL]:
+        raise ValueError("Invalid carried draft cache")
     output=dict(seed,qb=b"\xff"*(m*QB),iq=b"\xff"*(m*IQ))
     def launch(candidate):
         for key,data in output.items():
@@ -240,9 +242,22 @@ def compare_case(d, rank, pos, m, proj, index):
     return stock
 
 
-def capture(args):
+def open_device(args,norm):
     from verify_boundary import Device, call
 
+    idle()
+    call("cuInit",0)
+    d=Device("0000:81:00.0")
+    d.load(args.stock,{"stock-prep":"k_qsa_prepE","stock-index":"k_idx_prepE"})
+    d.load(args.cubin,{"native-prep":"bs_prep","native-index":"bs_index"})
+    d.put("norm",norm)
+    for key,size in (("proj",4*16384),("index",4*2560),("pos",4),("qb",4*QB),("iq",4*IQ),
+                     ("tail",TAIL),("pool",POOL),("kv",KV)):
+        d.alloc(key,size+len(GUARD))
+    return d
+
+
+def capture(args):
     kernels=kernel_receipt(args.stock,args.cubin,args.guest)
     norm=norms(args.model,args.media)
     receipt=json.loads(args.attention_receipt.read_bytes())
@@ -259,15 +274,7 @@ def capture(args):
                 if len(raw)!=m*width or hashlib.sha256(raw).hexdigest()!=receipt["output_sha256"][key]:
                     raise ValueError(f"Changed stock projection {key}")
                 inputs[rank,m,name]=raw
-    idle()
-    call("cuInit",0)
-    d=Device("0000:81:00.0")
-    d.load(args.stock,{"stock-prep":"k_qsa_prepE","stock-index":"k_idx_prepE"})
-    d.load(args.cubin,{"native-prep":"bs_prep","native-index":"bs_index"})
-    d.put("norm",norm)
-    for key,size in (("proj",4*16384),("index",4*2560),("pos",4),("qb",4*QB),("iq",4*IQ),
-                     ("tail",TAIL),("pool",POOL),("kv",KV)):
-        d.alloc(key,size+len(GUARD))
+    d=open_device(args,norm)
     fields={}
     with TemporaryDirectory(dir=args.output.parent) as tmp:
         out=Path(tmp)/"capture"; out.mkdir()
