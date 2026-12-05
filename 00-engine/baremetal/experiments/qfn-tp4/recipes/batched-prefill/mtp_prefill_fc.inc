@@ -17,14 +17,14 @@
 %error "Draft FC scratch overlaps live state or exceeds its workspace"
 %endif
 
-; Source BF16 rows, W8 data and scales, FP32 output, step base. r13d counts rows.
-%macro pc_w8a8 5-6 PC_WIDTH
-    hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,1,1,160,%5
+; BF16 input, W8 data and scales, FP32 output, step, output width, input width. r13d counts rows.
+%macro pc_w8a8 5-7 PC_WIDTH,PC_WIDTH
+    hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,1,1,(%7/16),%5
     mov [rbx+12*4],r13d
     mov [rdi+0x0c],r13d
     rec_ptr 0x160,%1
-    mov dword [rdi+0x168],PC_WIDTH
-    mov dword [rdi+0x16c],PC_WIDTH
+    mov dword [rdi+0x168],%7
+    mov dword [rdi+0x16c],%7
     rec_ptr 0x170,PC_PACK
     rec_ptr 0x178,PC_SCALES
     qs_submit
@@ -36,7 +36,7 @@
     bd_max_shared
     rec_ptr 0x160,%2
     rec_ptr 0x168,%3
-    mov dword [rdi+0x170],PC_WIDTH
+    mov dword [rdi+0x170],%7
     mov dword [rdi+0x174],%6
     rec_ptr 0x178,PC_PACK
     rec_ptr 0x180,PC_SCALES
@@ -162,6 +162,14 @@ pc_window:
     call px_read_window
     test eax,eax
     jz .failed
+%ifdef PO_VERIFY_PROJECTION
+    call po_window
+    test eax,eax
+    jz .failed
+    call po_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

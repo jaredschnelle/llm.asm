@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -182,6 +182,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
             if combine_programs:
                 from prefill_attention_combine import install as install_combine
                 extra["attention_combine_file"],extra["attention_combine_sha256"] = install_combine(fw/"build",combine_programs,capture,stock,length)
+            if verify_attention_projection:
+                from prefill_attention_combine import install_projection
+                extra["attention_projection_file"],extra["attention_projection_sha256"] = install_projection(fw/"build",qkv_weights,capture,stock)
             if verify_cache:
                 from prefill_cache_reference import pack_cache
                 from verify_mtp_live_cache import reply_horizon
@@ -239,6 +242,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "attention_projection_file" in config and "attention_combine_file" not in config:
+        raise ValueError("Attention projection requires combined attention")
     if "attention_combine_file" in config and "partial_file" not in config:
         raise ValueError("Combined attention requires score partials")
     if "partial_file" in config and "query_file" not in config:
@@ -262,7 +267,7 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,rank,depth>=55,pos,depth)
+        return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
     if "qsa_file" in config:
@@ -285,6 +290,9 @@ def references(config):
     if "attention_combine_file" in config:
         from prefill_attention_combine import references as combine_references
         streams.append(combine_references(config))
+    if "attention_projection_file" in config:
+        from prefill_attention_combine import projection_references
+        streams.append(projection_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

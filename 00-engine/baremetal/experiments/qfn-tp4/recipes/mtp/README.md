@@ -1090,3 +1090,17 @@ projection. Two controlled prompt lengths exercised all routes, both
 wire formats and the split transfer for a full FP32 window. Physical
 four-card numerical parity and the output projection remain pending.
 [Guest combine controls](prefill-guest-attention-combine-check.json)
+
+Add `--mtp-verify-attention-projection` to a guest combine build to
+compare each rank's output with the stock capture before the all-reduce.
+The guest reads 1,536 BF16 values per row and applies the rank's
+`MTP-r*-out.bin` checkpoint shard. It replays the captured quantization
+and W8A8 matrix launches, or the stock 32-row BF16-input GEMM. Staging
+checks the program names, launch geometry and row coverage. It reports
+unsupported kernels with their rank and token position.
+
+Each sampled row contains 2,560 FP32 values (10,240 bytes). The verifier
+compares all bits and reports the first differing element. In CPU
+controls, the 64-token fixture checked 16 rows and the 1,094-token
+fixture checked 80. Four-card numerical parity awaits the physical
+capture and guest run. [Guest projection controls](prefill-guest-attention-projection-check.json)

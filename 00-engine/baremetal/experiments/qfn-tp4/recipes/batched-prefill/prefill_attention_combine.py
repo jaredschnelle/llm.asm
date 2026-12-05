@@ -61,21 +61,7 @@ def install(build, programs, capture, stock, length):
         if checked != report.get("prefill_attention_output"):
             raise ValueError(f"Stock draft attention outputs changed for {name}")
         plan.extend(exchange_plan(checked["tiles"], case, length))
-        samples = []
-        for tile in checked["tiles"]:
-            rank, pos, rows = (tile[k] for k in ("rank", "position", "rows"))
-            field = f"r{rank}-p{pos}-combined"
-            data = (folder / field).read_bytes()
-            if hashlib.sha256(data).hexdigest() != checked["file_sha256"][field]:
-                raise ValueError(f"Changed BF16 endpoints at {name}/{field}")
-            for i, token in enumerate(sorted({pos, pos + rows - 1})):
-                window = pos // 512 * 512
-                samples.append(((case, window, rank, token, 70, ROW, (token-window)*ROW),
-                                data[i*ROW:(i+1)*ROW]))
-        for descriptor, data in sorted(samples):
-            _, _, rank, token, depth, size, _ = descriptor
-            reads.extend(struct.pack("<7I", *descriptor))
-            refs.extend(HEADER.pack(case, token, depth, rank, 1, size) + data)
+        pack_endpoints(case,folder,checked,"combined",70,ROW,reads,refs)
     (build / "px_kernel.inc").write_text("\n".join(macros) + "\n")
     (build / "px_plan.bin").write_bytes(plan)
     (build / "px_reads.bin").write_bytes(reads)
@@ -84,16 +70,96 @@ def install(build, programs, capture, stock, length):
     return str(path.resolve()), hashlib.sha256(refs).hexdigest()
 
 
-def references(config):
-    raw = Path(config["attention_combine_file"]).read_bytes()
-    step = HEADER.size + ROW
+def pack_endpoints(case, folder, checked, field, depth, row_size, reads, refs):
+    samples = []
+    for tile in checked["tiles"]:
+        rank, pos, rows = (tile[k] for k in ("rank", "position", "rows"))
+        name = f"r{rank}-p{pos}-{field}"
+        data = (folder / name).read_bytes()
+        if len(data) != 2*row_size or hashlib.sha256(data).hexdigest() != checked["file_sha256"][name]:
+            raise ValueError(f"Changed attention endpoint {folder.name}/{name}")
+        for i, token in enumerate(sorted({pos, pos + rows - 1})):
+            window = pos // 512 * 512
+            descriptor = (case, window, rank, token, depth, row_size, (token-window)*row_size)
+            samples.append((descriptor, data[i*row_size:(i+1)*row_size]))
+    for descriptor, data in sorted(samples):
+        _, _, rank, token, _, _, _ = descriptor
+        reads.extend(struct.pack("<7I", *descriptor))
+        refs.extend(HEADER.pack(case, token, depth, rank, 1, row_size) + data)
+
+
+def projection_plan(case, tile):
+    from projection_replay import GEMM, QUANT, ROWS_Q, geometry
+
+    rank, pos, n = (tile[key] for key in ("rank","position","rows"))
+    window = pos // 512 * 512
+    cursor, prepare = 0, None
+    lines = []
+    for op in tile["launches"]:
+        first, rows = op["first_row"], op["rows"]
+        if first == -1:
+            if prepare is not None or rows != 0 or op["kernel"] != QUANT:
+                raise ValueError(f"Unsupported W8 preparation on rank {rank} at {pos}")
+            prepare = op
+            continue
+        if first != cursor or not 1 <= rows <= n-cursor or pos-window+n > 512:
+            raise ValueError(f"Invalid attention projection rows on rank {rank} at {pos}")
+        if prepare is None and geometry(op, GEMM, [40,(rows+31)//32,1],128):
+            kind = 1
+        elif (rows >= 64 and prepare is not None and geometry(prepare,QUANT,[rows,1,1],96)
+              and geometry(op,ROWS_Q,[(rows+127)//128,20,1],256,101376)):
+            kind = 2
+        else:
+            raise ValueError(f"Unsupported attention projection {op['kernel']} on rank {rank} at {pos+first}")
+        off = pos-window+first
+        lines.append(f"    dd {case},{window},{rank},{rows},{kind},0\n"
+                     f"    dq BP_X+{off*3072},PO_OUTPUT+{off*10240}\n")
+        cursor += rows
+        prepare = None
+    if cursor != n or prepare is not None:
+        raise ValueError("Incomplete attention projection trace")
+    return "".join(lines)
+
+
+def install_projection(build, weights, capture, stock):
+    from verify_mtp_full_scores import weights_for
+
+    # The combine stage has just authenticated both endpoints and the four-rank chunk layout.
+    shards = weights_for(weights)
+    lines, reads, refs = [], bytearray(), bytearray()
+    for case in range(2):
+        name = f"rank-{case}"
+        checked = stock["cases"][name]["prefill_attention_output"]
+        folder = capture / (name + "-prefill-attention-output")
+        for tile in checked["tiles"]:
+            lines.append(projection_plan(case,tile))
+        pack_endpoints(case,folder,checked,"projected",71,10240,reads,refs)
+    (build / "po_weights.bin").write_bytes(b"".join(shards))
+    (build / "po_plan.inc").write_text("".join(lines))
+    (build / "po_reads.bin").write_bytes(reads)
+    path = build / "po_samples.ref"
+    path.write_bytes(refs)
+    return str(path.resolve()), hashlib.sha256(refs).hexdigest()
+
+
+def _references(config, key, expected_depth, row_size, label, item):
+    raw = Path(config[key+"_file"]).read_bytes()
+    step = HEADER.size + row_size
     if (not raw or len(raw) % step or
-            hashlib.sha256(raw).hexdigest() != config["attention_combine_sha256"]):
-        raise ValueError("Invalid draft attention combine reference")
+            hashlib.sha256(raw).hexdigest() != config[key+"_sha256"]):
+        raise ValueError(f"Invalid {label} reference")
     view = memoryview(raw)
     for start in range(0, len(raw), step):
         header = HEADER.unpack_from(view, start)
         case, token, depth, rank, rows, size = header
-        if case >= 2 or depth != 70 or rank >= 4 or rows != 1 or size != ROW:
-            raise ValueError("Invalid BF16 attention endpoint geometry")
-        yield header, "combined attention", 2, view[start+HEADER.size:start+step]
+        if case >= 2 or depth != expected_depth or rank >= 4 or rows != 1 or size != row_size:
+            raise ValueError(f"Invalid {label} endpoint geometry")
+        yield header, label, item, view[start+HEADER.size:start+step]
+
+
+def references(config):
+    yield from _references(config, "attention_combine", 70, ROW, "combined attention", 2)
+
+
+def projection_references(config):
+    yield from _references(config, "attention_projection", 71, 10240, "attention output projection", 4)

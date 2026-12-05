@@ -7,6 +7,24 @@
 %error "Packed FP16 prefill inputs exceed the quantization workspace"
 %endif
 %endif
+; BF16 input rows, W8 weights and scales, FP32 output, input width, step.
+%macro pc_gemm_rows 6
+    hc_launch pc_w8_gemm,pc_w8_gemm_end,93,17408+1024,40,1,128,%6
+    lea eax,[r13+31]
+    shr eax,5
+    mov word [rbx+13*4],ax
+    mov [rdi+0x10],eax
+    rec_ptr 0x160,%2
+    rec_ptr 0x168,%3
+    mov dword [rdi+0x170],%5
+    mov dword [rdi+0x174],PC_WIDTH
+    rec_ptr 0x178,%1
+    mov dword [rdi+0x180],%5
+    rec_ptr 0x188,%4
+    mov dword [rdi+0x190],PC_WIDTH
+    mov [rdi+0x194],r13d
+    qs_submit
+%endmacro
 pc_replay:
     push rbp
     lea rbp,[pc_replay_plan]
@@ -39,21 +57,7 @@ pc_replay:
     jne .failed
     ; k_rows_gemm<true,32>. The stock SM86 cubin uses 93 registers,
     ; 17 KiB static shared memory, and a 0x198-byte constant buffer.
-    hc_launch pc_w8_gemm,pc_w8_gemm_end,93,17408+1024,40,1,128,0x504311
-    lea eax,[r13+31]
-    shr eax,5
-    mov word [rbx+13*4],ax
-    mov [rdi+0x10],eax
-    rec_ptr 0x160,[rbp+32]
-    rec_ptr 0x168,[rbp+40]
-    mov dword [rdi+0x170],PC_WIDTH
-    mov dword [rdi+0x174],PC_WIDTH
-    rec_ptr 0x178,[rbp+24]
-    mov dword [rdi+0x180],PC_WIDTH
-    rec_ptr 0x188,[rbp+48]
-    mov dword [rdi+0x190],PC_WIDTH
-    mov [rdi+0x194],r13d
-    qs_submit
+    pc_gemm_rows [rbp+24],[rbp+32],[rbp+40],[rbp+48],PC_WIDTH,0x504311
     jmp .skip
 .w8a8:
     pc_w8a8 [rbp+24],[rbp+32],[rbp+40],[rbp+48],0x504312

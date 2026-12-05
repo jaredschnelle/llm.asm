@@ -50,3 +50,6 @@ read_endpoint_window pa_read_window,PA_OUTPUT,"build/pa_reads.bin"
 %ifdef PX_VERIFY_COMBINE
 read_endpoint_window px_read_window,BP_X,"build/px_reads.bin"
 %endif
+%ifdef PO_VERIFY_PROJECTION
+read_endpoint_window po_read_window,PO_OUTPUT,"build/po_reads.bin"
+%endif

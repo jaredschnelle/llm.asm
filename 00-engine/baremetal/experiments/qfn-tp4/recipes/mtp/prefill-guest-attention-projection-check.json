@@ -1,0 +1,77 @@
+{
+  "execution": "Assembled guest controls for rank selection, weight bytes, kernel selection, launch configuration and FP32 endpoint readbacks. Projection references in these tests are fixtures.",
+  "physical_execution": false,
+  "tests": [
+    {
+      "dispatch": {
+        "prompt_tokens": 64,
+        "weight_transfers": 16,
+        "quantizations": 5,
+        "quantized_products": 5,
+        "bf16_products": 3,
+        "successful_retries": 4,
+        "physical_execution": false
+      },
+      "endpoint_rows": 16,
+      "endpoint_bytes": 163840,
+      "rejected_protocol_faults": 64,
+      "efi_sha256": "47d05282c483840fcc2c99b57ba319071e22ed12b3041c34dade5938012fab99",
+      "repeat_build_identical": true,
+      "previous_combine_efi_identical": true,
+      "gpu_absent_boots": 2
+    },
+    {
+      "dispatch": {
+        "prompt_tokens": 1094,
+        "weight_transfers": 48,
+        "quantizations": 26,
+        "quantized_products": 26,
+        "bf16_products": 24,
+        "successful_retries": 4,
+        "physical_execution": false
+      },
+      "endpoint_rows": 80,
+      "endpoint_bytes": 819200,
+      "rejected_protocol_faults": 65,
+      "efi_sha256": "ce3178fddc71ca60592b454e3310d165372be5c16fd0f009c4eadcfb18add2af",
+      "repeat_build_identical": true,
+      "previous_combine_efi_identical": true,
+      "gpu_absent_boots": 2
+    }
+  ],
+  "invalid_inputs": [
+    "different quantizer",
+    "wrong input width",
+    "wrong quantized row count",
+    "wrong GEMM width",
+    "insufficient dynamic shared memory",
+    "changed product threads",
+    "different BF16 program",
+    "wrong BF16 row tile",
+    "overlap",
+    "gap",
+    "output overruns chunk",
+    "short output",
+    "duplicate quantizer",
+    "missing quantizer",
+    "missing product",
+    "unsupported microkernel",
+    "crossed 512-token boundary",
+    "corrupt rank 0 weights",
+    "corrupt rank 1 weights",
+    "corrupt rank 2 weights",
+    "corrupt rank 3 weights",
+    "changed projected endpoint",
+    "empty",
+    "truncated",
+    "trailing bytes",
+    "stale digest",
+    "invalid output header 0",
+    "invalid output header 2",
+    "invalid output header 3",
+    "invalid output header 4",
+    "invalid output header 5",
+    "missing combine prerequisite"
+  ],
+  "verifier_unit_tests": 10
+}
