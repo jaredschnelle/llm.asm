@@ -25,6 +25,7 @@ mb_compare:
     ret
 
 mb_begin:
+%ifndef MD_TARGET_INPUTS
     cmp dword [md_case],0
     je .seed
     cmp dword [md_case],6
@@ -37,6 +38,7 @@ mb_begin:
     test eax,eax
     jz .failed
 .entry:
+%endif
     xor ebp,ebp
     call mb_compare
     test eax,eax

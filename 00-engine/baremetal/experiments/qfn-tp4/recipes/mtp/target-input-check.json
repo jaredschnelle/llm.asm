@@ -1,0 +1,35 @@
+{
+  "execution": "native guest x86 with mapped checkpoint and disk extent",
+  "windows": [
+    {
+      "position": 1094,
+      "commit": 0,
+      "step": 1
+    },
+    {
+      "position": 1096,
+      "commit": 2,
+      "step": 2
+    },
+    {
+      "position": 1094,
+      "commit": 0,
+      "step": 1
+    },
+    {
+      "position": 1096,
+      "commit": 2,
+      "step": 2
+    }
+  ],
+  "target_rows": 16,
+  "ngram_rows": 256,
+  "stock_commit_spans": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "checked_bytes": 737280,
+  "invalid_cases_rejected": 9
+}
