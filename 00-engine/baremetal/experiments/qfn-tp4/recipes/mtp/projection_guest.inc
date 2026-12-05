@@ -361,3 +361,7 @@ mp_target: incbin "build/mp-target.f32"
 %ifdef MP_ROUTER
 %include "router_guest.inc"
 %endif
+
+%ifdef MP_EXPERTS
+%include "expert_guest.inc"
+%endif

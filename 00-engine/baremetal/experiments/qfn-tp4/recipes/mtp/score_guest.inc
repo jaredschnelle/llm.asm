@@ -251,6 +251,11 @@ ms_run:
     show32 mt_pass_rows,[mp_rows]
     call nl
 %endif
+%ifdef MP_EXPERTS
+    ms_phase me_run
+    show32 me_pass_rows,[mp_rows]
+    call nl
+%endif
     inc dword [mp_rows]
     cmp dword [mp_rows],4
     jbe .rows

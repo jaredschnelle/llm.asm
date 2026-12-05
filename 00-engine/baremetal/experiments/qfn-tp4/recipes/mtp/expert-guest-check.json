@@ -1,0 +1,40 @@
+{
+  "row_rank_cases": 16,
+  "expert_launches": 32,
+  "descriptor_checks_including_prior_stages": 144,
+  "additional_router_launches": 16,
+  "additional_reductions": 16,
+  "selected_group_reads": 515,
+  "unique_draft_expert_groups": 200,
+  "verified_upload_bytes": 261043200,
+  "rejected_bad_job_lists": 13,
+  "detected_output_and_io_faults": [
+    "GU live",
+    "GU row tail",
+    "GU unused job",
+    "GU guard",
+    "DN live",
+    "DN tail",
+    "DN guard",
+    "disk",
+    "upload"
+  ],
+  "rejected_reference_changes": [
+    "router.json",
+    "residual.json",
+    "jobs.json",
+    "rank-1-act.f16",
+    "rank-2-down.f32",
+    "rank-3-down-eight.f32",
+    "matched_ordered_general_kernel",
+    "kernel_variant"
+  ],
+  "numeric_outputs": "fixture injection on CPU",
+  "physical_uefi": "pending",
+  "no_gpu_tcg_boots": 2,
+  "efi_sha256": "2414f1674df2b9539fd9e19bb7b76fb064a7509c9172f0fdbda80dc0f6be1cfe",
+  "reproducible_expert_efi": true,
+  "prior_router_efi_reproduced": true,
+  "rejected_invalid_report_sequences": 5,
+  "post_kexec_peer_dma": "unverified"
+}

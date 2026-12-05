@@ -108,8 +108,12 @@ mt_route:
     xor eax,eax
     ret
 .ok:
+%ifdef MP_EXPERTS
+    jmp me_save_jobs
+%else
     mov eax,1
     ret
+%endif
 
 align 8,db 0
 mt_extent:

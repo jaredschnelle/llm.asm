@@ -2,7 +2,7 @@
 from pexpect import EOF
 
 
-def check_boot(guest, attention=False, cache=False, scores=False, residual=False, router=False):
+def check_boot(guest, attention=False, cache=False, scores=False, residual=False, router=False, experts=False):
     errors = [b"QFN MTP PROJECTION FAILED", b"PAIR FAILED", b"QFN EXPERT DISK FAILED", b"m0> ", EOF]
     if guest.expect_exact([b"ExitBootServices OK", *errors]) != 0:
         raise RuntimeError("Projection guest failed before ExitBootServices")
@@ -20,7 +20,8 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
     score_report=b"QFN MTP FOUR-RANK ATTENTION PASS rows="
     residual_report=b"QFN MTP FOUR-RANK RESIDUAL AND MIXER PASS rows="
     router_report=b"QFN MTP FOUR-RANK ROUTER PASS rows="
-    all_phases=(score_report,residual_report,router_report)
+    expert_report=b"QFN MTP FOUR-RANK EXPERTS PASS rows="
+    all_phases=(score_report,residual_report,router_report,expert_report)
     for rank in range(4):
         for rows in range(1, 5):
             if guest.expect_exact([report, *all_phases, *errors]) != 0:
@@ -36,6 +37,8 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
             markers=[score_report,residual_report] if residual else [score_report]
             if router:
                 markers.append(router_report)
+            if experts:
+                markers.append(expert_report)
             for expected in markers:
                 others=[marker for marker in all_phases if marker!=expected]
                 if guest.expect_exact([expected, *others, report, *errors])!=0:
@@ -46,7 +49,7 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
         raise RuntimeError("Unexpected report after the final projection")
 
 
-def verify_projection(guest, attention=False, cache=False, scores=False, residual=False, router=False):
-    check_boot(guest, attention, cache, scores, residual, router)
+def verify_projection(guest, attention=False, cache=False, scores=False, residual=False, router=False, experts=False):
+    check_boot(guest, attention, cache, scores, residual, router, experts)
     guest.send(b"reboot\r")
-    check_boot(guest, attention, cache, scores, residual, router)
+    check_boot(guest, attention, cache, scores, residual, router, experts)

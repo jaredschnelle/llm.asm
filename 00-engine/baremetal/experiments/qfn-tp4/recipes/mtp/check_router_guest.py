@@ -128,15 +128,19 @@ class RouterReplay(ResidualReplay):
                 ([e for e in previous if e[0]==m]+[(m,r,8,0x4d5401) for r in range(4)])]
 
 
+def setup_router(fw,root,build,receipts,layer0):
+    text=setup_residual(fw,root,build,receipts)
+    (root/"router_guest.inc").symlink_to((fw/"router_guest.inc").resolve(strict=True))
+    (build/"expert_router.sass").symlink_to((fw/"build/expert_router.sass").resolve(strict=True))
+    fixture(root,layer0,build)
+    return text+f"\n%define MP_ROUTER 1\n%define BJ_GROUPS {BASE-0x4000000+0x28000000}\n"
+
+
 def check(guest,layer0,nasm):
     with TemporaryDirectory() as tmp:
         root=Path(tmp)
         def setup(fw,root,build,receipts):
-            text=setup_residual(fw,root,build,receipts)
-            (root/"router_guest.inc").symlink_to((fw/"router_guest.inc").resolve(strict=True))
-            (build/"expert_router.sass").symlink_to((fw/"build/expert_router.sass").resolve(strict=True))
-            fixture(root,layer0,build)
-            return text+f"\n%define MP_ROUTER 1\n%define BJ_GROUPS {BASE-0x4000000+0x28000000}\n"
+            return setup_router(fw,root,build,receipts,layer0)
         lib,build,_=compile_check(guest,root,nasm,setup)
         replay=RouterReplay(lib,build,layer0)
         earlier=replay.run()

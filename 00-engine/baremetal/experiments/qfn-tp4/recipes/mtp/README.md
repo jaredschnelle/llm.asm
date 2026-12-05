@@ -535,3 +535,31 @@ and model group bytes. The receipt records gate/up activations, both
 FP32 partials, their CPU comparison errors and input hashes. The four-card
 guest comparison uses `rank-R-down.f32` for the November setting. Stock
 draft capture, guest parity and throughput measurements are pending.
+
+### Four-rank UEFI draft experts
+
+The staged guest saves each rank's selected jobs directly from the
+router readback. It validates all four pointers per job and uses the
+original local slot to find the corresponding group on the model disk.
+Only selected groups are loaded. The GPU keeps its job list, row weights
+and FP16 mixer activations across the disk reads. The guest then launches
+the stock gate/up kernel and the November 32-thread down projection. Each
+output gets one fenced copy into coherent RAM for comparison with Chevron.
+
+Add `--expert-receipt EXPERTS_JSON` to the router build for the physical
+test. The no-device build uses `--expert-control`. Each physical boot
+must report attention, residual, routing and expert results in order for
+each of the four row counts. The expert check covers the live FP16
+activations, FP32 partials, inactive capacity and guards.
+
+```sh
+python3 check_expert_guest.py GUEST LAYER0_EXPERT_PLACEMENT DRAFT_MEDIA_DIR
+```
+
+The x86 replay used archived routes to exercise 515 actual draft-file reads
+across 16 rank and row-count cases. It verified 261,043,200 bytes at their
+expected simulated upload addresses and checked the 32 emitted expert
+launch descriptors. Simulated kernel outputs tested the byte comparisons.
+The EFI booted twice without GPUs. Physical draft expert parity, peer DMA
+and four-card throughput still require hardware results.
+[Guest checks](expert-guest-check.json)

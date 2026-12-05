@@ -107,6 +107,13 @@ launch:
     mov edi,8
     jmp dispatch
 mp_load_extents:
+%ifdef MP_EXPERTS
+    cmp dword [r12],MTP_EXPERT_LBA
+    jb .fixture
+    cmp dword [r12],MTP_EXPERT_LBA+2565*(VB_GROUP_BYTES/512)
+    jb me_load_test
+.fixture:
+%endif
     mov rdx,r12
     mov rcx,r14
     mov edi,9
@@ -179,4 +186,40 @@ global mt_symbols
 mt_symbols:
     dq MT_Q,MT_S,MT_MAP,MT_PART,MT_RESULT,MT_COUNTER,MT_LOG,MT_IDS,MT_WEIGHTS,MT_SHARED
     dq MT_JOBS,MT_JW,MT_NJ,MT_BYTES,BJ_GROUPS,DRAFT_MTP_ROUTER_BIN_LBA
+%endif
+
+%ifdef MP_EXPERTS
+section .text
+%include "expert_guest.inc"
+section .text
+%include "me_extents_sim.inc"
+%include "draft_read.inc"
+vb_read:
+    mov ecx,edx
+    mov edx,eax
+    lea r8,[me_disk_buffer]
+    mov edi,11
+    call dispatch
+    test eax,eax
+    jz .done
+    lea rax,[me_disk_buffer]
+.done:
+    ret
+global test_job_list
+test_job_list:
+    push r15
+    mov r15d,edi
+    call me_save_jobs
+    pop r15
+    ret
+section .rodata
+xp_gu: incbin "build/experts_gu.sass"
+xp_gu_end:
+bp_dn32: incbin "build/decode_dn32.sass"
+bp_dn32_end:
+section .data.rel.ro
+global me_symbols
+me_symbols: dq XP_ACT,XP_Y,ME_ACT_BYTES,ME_OUT_BYTES,MTP_EXPERT_LBA
+section .bss
+me_disk_buffer: resb VB_GROUP_BYTES
 %endif
