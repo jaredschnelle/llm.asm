@@ -62,21 +62,23 @@ def source(path):
     return text[:text.index("constexpr int HD=")]+"constexpr int HD=256, NQ=24, NKV=2;\n"+helpers+attn+"\n"+mw+"\n"+ms+"\n"
 
 
-def cache_source(path):
+def cache_source(path, prepared_heads=False):
     text=checked_boundary(path)
     signature='extern "C" __global__ void bs_prep('
     prep=function(text,signature)
     # Retain the matched normalization, rotary and FP8 operations. The dense
     # score kernel accepts four planes with a common rank-local slot capacity.
+    name="mtp_prefill_prepare" if prepared_heads else "mtp_cache_update"
     changes={
-        "void bs_prep(":"void mtp_cache_update(",
+        "void bs_prep(":f"void {name}(",
         "int rank,int pos0)":"int rank,int pos0,int period,int first,int width,int slots)",
         "2048,rank*512,512};":"period,first,width};",
         "516*512":"slots*512",
         "ks+516*2":"ks+slots*2",
-        "    qb[":"    if (h < NQ) qb[",
         "if (row < 0) return;":"if (row < 0 || row >= slots) return;",
     }
+    if not prepared_heads:
+        changes["    qb["]="    if (h < NQ) qb["
     for old,new in changes.items():
         if prep.count(old)!=(2 if old=="516*512" else 1):
             raise ValueError("Unexpected cache preparation source: "+old)
@@ -84,13 +86,18 @@ def cache_source(path):
     return text[:text.index(signature)]+prep+"\n"
 
 
-def build(boundary, output, cache_update=False):
-    stem="cache" if cache_update else "dense"
-    kernels={"mtp_cache_update":([8,8,8,8,4,4,4,4,4,4],256)} if cache_update else KERNELS
+def build(boundary, output, cache_update=False, prepared_heads=False):
+    if cache_update or prepared_heads:
+        stem,name=("prefill_prepare","mtp_prefill_prepare") if prepared_heads else ("cache","mtp_cache_update")
+        kernels={name:([8,8,8,8,4,4,4,4,4,4],256)}
+        kernel_source=cache_source(boundary,prepared_heads)
+    else:
+        stem,kernels="dense",KERNELS
+        kernel_source=source(boundary)
     with TemporaryDirectory(dir=output.parent) as tmp:
         work=Path(tmp)/"kernels";work.mkdir()
         cu=work/(stem+".cu")
-        cu.write_text(cache_source(boundary) if cache_update else source(boundary))
+        cu.write_text(kernel_source)
         cubin=work/(stem+".sm_86.cubin")
         subprocess.run([TOOLS/"nvcc","-arch=sm_86","--use_fast_math","-O3","--cubin",cu.name,"-o",cubin],cwd=work,check=True)
         elf=subprocess.check_output([TOOLS/"cuobjdump","-elf",cubin],text=True)
@@ -143,6 +150,8 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("boundary_source",type=Path)
     p.add_argument("output",type=Path)
-    p.add_argument("--cache-update",action="store_true",help="Build the rank-local Q and persistent KV update kernel")
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--prefill-prepare",action="store_true",help="Build the prefill kernel that retains prepared Q/K/V and updates owner KV slots")
+    mode.add_argument("--cache-update",action="store_true",help="Build the rank-local Q and persistent KV update kernel")
     a=p.parse_args()
-    print(json.dumps(build(a.boundary_source,a.output.resolve(),a.cache_update),indent=2))
+    print(json.dumps(build(a.boundary_source,a.output.resolve(),a.cache_update,a.prefill_prepare),indent=2))

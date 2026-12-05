@@ -936,3 +936,12 @@ checks each sampled V against the original projection bit for bit and
 compares prepared K/V across ranks that started from identical K/V at the
 same position. The rank-local query samples provide the reference for a
 guest comparison. [Prepared head observer controls](prefill-prepared-trace-check.json)
+
+Build the SM86 guest kernel for that comparison with
+`build_full_score_kernels.py BOUNDARY_CU OUTPUT --prefill-prepare`. It
+writes the six owned query heads and four prepared K/V heads into a
+28-head row. It also encodes the tokens assigned to the rank into four
+FP8 data and scale planes using the request’s cache capacity. The kernel
+accepts the same argument layout as the draft decode cache update.
+Guest integration and hardware comparison are pending.
+[Prefill preparation kernel receipt](prefill-prepare-kernel.json)
