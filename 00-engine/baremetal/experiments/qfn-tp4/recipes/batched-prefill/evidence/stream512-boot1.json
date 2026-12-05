@@ -1,0 +1,46 @@
+{
+  "run": "pair-vfio-73MJzD",
+  "invocation": "ad0831d5dbbd49e796b82b9e081546c7",
+  "boot": 1,
+  "mode": "greedy UEFI verification",
+  "ranks": [
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+  ],
+  "prompt_tokens": 1094,
+  "output_tokens_per_request": 512,
+  "verified_greedy_words_per_rank": 1024,
+  "verified_f32_logits": 254279680,
+  "prompts": [
+    {
+      "prompt_ids_sha256": "6af690ff79ec2ad90bd3bf9062ec8769b8c566ea5ecefa42d0a6cf75891a1b4c",
+      "output_ids_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+      "case": 0,
+      "dma_s": 0.3232045847295174,
+      "reference_load_s": 13.705194060000036,
+      "host_view_s": 0.012490948999999994,
+      "host_compare_s": 6.1239844500000125,
+      "dma_submissions": 2048,
+      "dma_bytes": 508559360,
+      "max_logit_abs_error": 0,
+      "bit_identical_shards": 2048,
+      "forward_s": 19349.252421425987
+    },
+    {
+      "prompt_ids_sha256": "bebc39e569a6ed2db7abf3cd466d2529fae835f04620122adc7469b809c60396",
+      "output_ids_sha256": "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84",
+      "case": 1,
+      "dma_s": 0.3231365536648996,
+      "reference_load_s": 13.719693285999982,
+      "host_view_s": 0.011665680999999994,
+      "host_compare_s": 5.723556706999998,
+      "dma_submissions": 2048,
+      "dma_bytes": 508559360,
+      "max_logit_abs_error": 0,
+      "bit_identical_shards": 2048,
+      "forward_s": 19123.713471961768
+    }
+  ]
+}
