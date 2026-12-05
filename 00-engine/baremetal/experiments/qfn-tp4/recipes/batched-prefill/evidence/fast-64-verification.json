@@ -1,0 +1,68 @@
+{
+  "status": "pass",
+  "length": 64,
+  "outputs": 1,
+  "atol": 1e-05,
+  "rtol": 1e-05,
+  "boots": [
+    {
+      "boot": 1,
+      "prompts": [
+        {
+          "dma_s": 0.0006278214014076786,
+          "reference_load_s": 0.001575505,
+          "host_view_s": 3.9452e-05,
+          "host_compare_s": 0.006795631999999999,
+          "dma_submissions": 4,
+          "dma_bytes": 993280,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 4,
+          "forward_s": 241.95203898651584
+        },
+        {
+          "dma_s": 0.0006277013953718661,
+          "reference_load_s": 0.002127436,
+          "host_view_s": 3.002e-05,
+          "host_compare_s": 0.014511666,
+          "dma_submissions": 4,
+          "dma_bytes": 993280,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 4,
+          "forward_s": 245.8340515667334
+        }
+      ],
+      "shards": 8,
+      "failures": []
+    },
+    {
+      "boot": 2,
+      "prompts": [
+        {
+          "dma_s": 0.0006281034271521985,
+          "reference_load_s": 0.001220962,
+          "host_view_s": 1.4741000000000002e-05,
+          "host_compare_s": 0.006731029,
+          "dma_submissions": 4,
+          "dma_bytes": 993280,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 4,
+          "forward_s": 247.59690864843694
+        },
+        {
+          "dma_s": 0.0006277434080928364,
+          "reference_load_s": 0.002047673,
+          "host_view_s": 2.823e-05,
+          "host_compare_s": 0.014592955999999999,
+          "dma_submissions": 4,
+          "dma_bytes": 993280,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 4,
+          "forward_s": 253.57547740291247
+        }
+      ],
+      "shards": 8,
+      "failures": []
+    }
+  ],
+  "diagnostics": []
+}
