@@ -1015,3 +1015,25 @@ and untouched slot regions. A 512-row FP32 fixture exercised a payload
 larger than the coherent buffer and retries after partial writes. Physical
 query exchange, direct peer DMA and four-card timing still require
 separate measurements. [Guest query exchange controls](prefill-guest-query-check.json)
+
+The stock collector accepts `--prefill-attention-partials` to capture the
+first and last TC2 output row of each draft prefill chunk. Each sampled row
+contains 24 heads. Each head contributes 256 weighted-value accumulators,
+a local score maximum and a softmax sum. The observer matches the kernel's
+output pointer to the selected worker buffer and to the partial exchange on
+the same stream. It handles immediate and deferred FP16 combines and the
+immediate FP32 combine. It copies 49,536 bytes per rank and chunk before
+the next chunk can reuse that buffer.
+
+The reference checker uses the cache stripe recorded in the same stock run
+to count visible keys separately for each rank and endpoint. With zero
+visible keys it expects zero accumulators, negative infinity for the
+maximum, and a zero sum. Each populated head must have a finite maximum,
+finite accumulators and a sum between one and the visible key count within
+rounding tolerance.
+
+The staged SM86 builder accepts `--query-precision fp32` for full-precision
+peer queries. Its default FP16 build produces the same guest instructions
+as before. Both variants were built on DHD. The first four-card comparison
+against physical stock partials is pending.
+[CPU fixture and kernel build results](prefill-attention-partials-check.json)

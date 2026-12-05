@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 static cudaStream_t expected_stream=nullptr;
@@ -175,6 +176,76 @@ void emit_preparation(int rank,int owner,int rows,cudaStream_t stream,const void
 }
 #endif
 
+#ifdef QFN_PREFILL_QKV
+void check_partial_dispatch() {
+    constexpr int rank=2;
+    int rows=64;
+    float output=0, other=0;
+    auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(1));
+    for (int api=0;api<4;++api) {
+        for (const std::string fault : {"ok","defer","no producer","other destination","second split",
+                "other source","different rows","wrong stripe","wrong send stream","wrong send grid",
+                "wrong combine grid","no send","duplicate send","combine first","missing combine",
+                "duplicate combine","wrong combine width","deferred full precision","deferred with combine",
+                "unsupported scorer","duplicate scorer","wrong rank","no args"}) {
+            const bool deferred=fault=="defer" || fault.starts_with("deferred");
+            const bool half=deferred && fault!="deferred full precision";
+            batch=rows; qkv.rows=rows; qkv.stream=stream; heads.rank=rank; receiver.consumers=1;
+            partial={"test",&output};
+            flash::Plan plan{};
+            plan.rank=rank; plan.ngpu=4; plan.q0=rank*6; plan.q1=plan.q0+6;
+            plan.period=64; plan.own0=32; plan.own=16;
+            std::array<float*,8> dst{fault=="other destination"?&other:&output};
+            if (fault=="second split") dst[1]=&other;
+            void* score[]={nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,dst.data(),&plan};
+            const float* source=fault=="other source"?&other:&output;
+            int count=fault=="different rows"?rows+1:rows;
+            void* send[]={&source,&count,nullptr,&plan};
+            void* combine[]={&source,&count,nullptr,nullptr,nullptr,nullptr,nullptr,&plan};
+            auto produce=[&]{emit(fault=="unsupported scorer"?"unknown":tc2_float,12,2,128,score,api,stream,1,50688);};
+            auto ship=[&]{emit(half?send_part16:send_part,3,fault=="wrong send grid"?15:16,256,
+                               fault=="no args"?nullptr:send,api,fault=="wrong send stream"?nullptr:stream);};
+            auto merge=[&]{emit(half || fault=="wrong combine width"?combine_part16:combine_part,
+                                6,rows,fault=="wrong combine grid"?128:256,combine,api,stream);};
+            if (fault!="no producer") produce();
+            if (fault=="duplicate scorer") produce();
+            if (fault=="wrong stripe") ++plan.own0;
+            if (fault=="wrong rank") ++plan.rank;
+            if (fault=="combine first") merge();
+            if (fault!="no send") ship();
+            if (fault=="duplicate send") ship();
+            if ((!deferred && fault!="missing combine") || fault=="deferred with combine") merge();
+            if (fault=="duplicate combine") merge();
+            assert(partial.complete(deferred)==(fault=="ok" || fault=="defer"));
+            end();
+        }
+    }
+}
+
+void mock_partial_exchange(int rank,int pos,int rows,cudaStream_t stream,flash::Plan& plan,float* data) {
+    const bool half=pos!=1024;
+    const float* src=data;
+    QueryExchangeArgs exchange{};
+    void* send[]={&src,&rows,&exchange,&plan};
+    emit(half?send_part16:send_part,3,std::min(16,(rows+3)/4),256,send,rank,stream);
+    if (pos!=512) {
+        void* combine[]={&src,&rows,nullptr,nullptr,nullptr,nullptr,&exchange,&plan};
+        emit(half?combine_part16:combine_part,6,rows,256,combine,rank,stream);
+    }
+    for (int off : {0,rows-1}) {
+        const int length=pos+off+1;
+        const int keys=(length/plan.period)*plan.own+
+                       std::clamp(length%plan.period-plan.own0,0,plan.own);
+        for (int h=0;h<24;++h) {
+            float* head=data+(off*24+h)*258;
+            for (int j=0;j<256;++j) head[j]=keys?float((pos+off)*8+rank+h+j):0.f;
+            head[256]=keys?float(-7+h):-std::numeric_limits<float>::infinity();
+            head[257]=float(keys);
+        }
+    }
+}
+#endif
+
 void observe_attention(int rank) {
     auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(1+rank));
     expected_stream=stream;
@@ -201,6 +272,9 @@ void observe_attention(int rank) {
             unsigned seq=pos==0?6:pos==512?17:0xffffffffu;
             std::array<unsigned,4> flags{};
             if (capture_slots) bind_query_receiver(ring.data(),flags.data(),&seq);
+            const bool capture_part=std::getenv("QFN_PREFILL_ATTENTION_PARTIALS")!=nullptr;
+            std::vector<float> scores(capture_part?rows*24*258:0,-993.f);
+            bind_attention_partials(scores.data());
             bind_index(weight,index.data(),640,flash::H);
             assert(!begin_qkv(xh.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
             assert(!begin_qkv(x.data(),output.data(),rows-1,stream,6*rank,6*(rank+1)));
@@ -248,9 +322,12 @@ void observe_attention(int rank) {
                     plan.rank=rank;plan.ngpu=4;plan.q0=rank*6;plan.q1=rank*6+6;
                     const int* where=&pos;const void* none=nullptr;
                     void* producer[]={&source,&rows,&exchange,&plan};
-                    void* reader[]={&source,&none,&none,&none,&none,&where,&none,&plan,&exchange,&rows,&none,&none};
+                    plan.period=768; plan.own=192; plan.own0=rank*plan.own;
+                    std::array<float*,8> outputs{scores.data()};
+                    void* reader[]={&source,&none,&none,&none,&none,&where,outputs.data(),&plan,&exchange,&rows,&none,&none};
                     emit(mode==1?send_query:mode==2?send_half:local_half,3,std::min(16,(rows+3)/4),256,producer,rank,stream);
                     emit(mode==1?tc2_float:tc2_half,12,(rows+31)/32,128,reader,rank,stream,1,50688);
+                    if (capture_part) mock_partial_exchange(rank,pos,rows,stream,plan,scores.data());
                     ++seq;
                     for (int owner=0;owner<4;++owner) {
                         if (owner!=rank) flags[owner]=seq;
@@ -273,7 +350,7 @@ void observe_attention(int rank) {
                     for (int col=0;col<640;col++) index[row*640+col]=float((pos+row)*640+col);
             }
             std::fill(output.begin(),output.end(),-998.f);
-            end_qsa();
+            end_qsa(pos==512);
             assert(!begin_qkv(x.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
         }
 #endif
@@ -361,6 +438,7 @@ int main(int argc,char** argv) {
 #ifdef QFN_PREFILL_QKV
     prefill_trace::check_index_split();
     prefill_trace::check_query_dispatch();
+    prefill_trace::check_partial_dispatch();
 #endif
     std::ifstream input(argv[1]);
     std::vector<int> ids; std::string field;

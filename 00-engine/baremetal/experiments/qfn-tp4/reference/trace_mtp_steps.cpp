@@ -226,6 +226,7 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
         const bool staged=xqrecvd_ && xstage_ && xout_ && m>8;
         prefill_trace::bind_query_receiver(staged?xqrecvd_:xqpr_[p_.rank],
                 staged && xqflagd_?xqflagd_:xqpf_[p_.rank],xqseq_);
+        prefill_trace::bind_attention_partials(qsa_split_ && qsa_buf_ ? attnB_ : attn_x_);
 #endif
     }
 #endif
@@ -293,7 +294,7 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     }
     stock(this,layer,li,pos,m);
 #ifdef QFN_PREFILL_QKV
-    if (pf_ && li==-1 && &layer==&mtp_) prefill_trace::end_qsa();
+    if (pf_ && li==-1 && &layer==&mtp_) prefill_trace::end_qsa(qsa_deferred_);
 #endif
     if (record) {
         const int ql=p_.q1-p_.q0, ld=layer.qkv.n;

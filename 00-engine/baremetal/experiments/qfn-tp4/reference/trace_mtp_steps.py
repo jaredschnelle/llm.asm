@@ -439,6 +439,7 @@ def capture(args):
     index_errors = {}
     prepared_errors = {}
     receive_errors = {}
+    partial_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
         folder=root/case;folder.mkdir()
@@ -477,6 +478,10 @@ def capture(args):
                                 received=root/(case+"-prefill-query-receive")
                                 received.mkdir()
                                 capture_env["QFN_PREFILL_QUERY_RECEIVE"]=str(received)
+                                if args.prefill_attention_partials:
+                                    partials=root/(case+"-prefill-attention-partials")
+                                    partials.mkdir()
+                                    capture_env["QFN_PREFILL_ATTENTION_PARTIALS"]=str(partials)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -533,12 +538,21 @@ def capture(args):
                                         received,prepared,cases[case]["prefill_prepared"])
                                 except (OSError,ValueError) as error:
                                     receive_errors[case]=str(error)
+                                if args.prefill_attention_partials and case not in receive_errors:
+                                    from check_prefill_attention_partials import validate_partials
+                                    try:
+                                        cases[case]["prefill_attention_partials"]=validate_partials(
+                                            partials,cases[case]["prefill_query_receive"],cases[case]["layouts"])
+                                    except (OSError,ValueError) as error:
+                                        partial_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if partial_errors:
+        report["prefill_attention_partial_errors"]=partial_errors
     if receive_errors:
         report["prefill_query_receive_errors"]=receive_errors
     if prepared_errors:
@@ -570,6 +584,8 @@ def capture(args):
         raise ValueError(f"Prepared draft attention heads failed verification: {prepared_errors}")
     if receive_errors:
         raise ValueError(f"Draft query receive verification failed: {receive_errors}")
+    if partial_errors:
+        raise ValueError(f"Draft TC2 partial verification failed: {partial_errors}")
 
 
 if __name__=="__main__":
@@ -577,6 +593,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-attention-partials",action="store_true",help="capture the first and last rank-local TC2 softmax partials of each draft prefill chunk")
         sub.add_argument("--prefill-query-receive",action="store_true",help="compare stock four-rank TC2 query receive slots with prepared owner heads")
         sub.add_argument("--prefill-prepared",action="store_true",help="also sample the prepared owner query and key/value heads of each draft prefill chunk")
         sub.add_argument("--prefill-index",action="store_true",help="capture replicated draft W16 index projections and their stock dispatch")
@@ -595,6 +612,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_query_receive |= a.prefill_attention_partials
     a.prefill_prepared |= a.prefill_query_receive
     a.prefill_index |= a.prefill_prepared
     a.prefill_qkv |= a.prefill_index

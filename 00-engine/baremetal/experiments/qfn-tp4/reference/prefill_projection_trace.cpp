@@ -84,6 +84,7 @@ thread_local PreparedHeads heads;
 constexpr char prep_kernel[]="_ZN5flash10k_qsa_prepEPKfiPK13__nv_bfloat16S4_PKiPfPhS8_S7_S7_NS_4PlanEiiS6_S6_S6_NS_5KvMapE";
 
 #include "prefill_query_receive.inc"
+#include "prefill_attention_partials.inc"
 
 void prepared_launch(const char* name,std::array<unsigned,7> geometry,void** args,cudaStream_t stream) {
     if (heads.prefix.empty() || stream!=qkv.stream || std::strcmp(name,prep_kernel)!=0) return;
@@ -183,6 +184,7 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args, cuda
     index_launch(name,geometry,args,stream);
     prepared_launch(name,geometry,args,stream);
     observe_query_exchange(name,geometry,args,stream);
+    observe_partial(name,geometry,args,stream);
     if (qkv.output) {
         if (stream==qkv.stream) qkv.launches.push_back(decode_launch(name,geometry,args));
         return;
@@ -265,6 +267,7 @@ void end() {
     idx=IndexTrace{};
     heads=PreparedHeads{};
     receiver=QueryReceiver{};
+    partial=PartialTrace{};
 #endif
 }
 
@@ -441,7 +444,25 @@ void finish_query_receiver() {
     receiver=QueryReceiver{};
 }
 
-void end_qsa() {
+void bind_attention_partials(const float* output) {
+    const char* folder=std::getenv("QFN_PREFILL_ATTENTION_PARTIALS");
+    if (!folder || receiver.prefix.empty()) return;
+    partial={std::string(folder)+receiver.prefix.substr(receiver.prefix.rfind('/')),output};
+    partial.valid=output!=nullptr;
+}
+
+void end_qsa(bool deferred) {
+    if (!partial.prefix.empty()) {
+        // The combine reads the partials and writes ab_. The output projection
+        // then reads ab_ and writes part_. In deferred mode we are still inside
+        // the producer chunk, before qsa_back or another QSA can reuse its slot.
+        const bool valid=partial.complete(deferred);
+        const int32_t layout[]={valid,partial.period,partial.first,partial.owned,partial.send_width,deferred};
+        write_file(partial.prefix+"layout",layout,sizeof(layout));
+        if (valid) snapshot(partial.prefix+"partials",partial.output,flash::NQ*(flash::HD+2)*sizeof(float),
+                            qkv.rows,qkv.stream);
+        partial=PartialTrace{};
+    }
     finish_query_receiver();
     if (!heads.prefix.empty()) {
         const bool complete=heads.valid && heads.primary==1 && qkv.calls==1 && qkv.q0==6*heads.rank &&

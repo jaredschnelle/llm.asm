@@ -1,0 +1,55 @@
+{
+  "execution": "Stock launch observer with CPU-backed endpoint fixtures",
+  "physical_execution": false,
+  "cases": [
+    {
+      "prompt": 0,
+      "prompt_rows": 1094,
+      "rank_chunks": 12,
+      "endpoint_rows": 24,
+      "empty_rows": 5,
+      "bytes_compared": 594432,
+      "rejected_invalid_observations": 70
+    },
+    {
+      "prompt": 1,
+      "prompt_rows": 1094,
+      "rank_chunks": 12,
+      "endpoint_rows": 24,
+      "empty_rows": 5,
+      "bytes_compared": 594432,
+      "rejected_invalid_observations": 70
+    }
+  ],
+  "stock_observer_sha256": "c6a9af0997c2fd0c2927dfdcbaa62470860588922375246d487fbdc6690f4984",
+  "repeat_build_identical": true,
+  "checked_cupti_apis": 4,
+  "rejected_launch_faults_per_api": 21,
+  "earlier_capture_outputs_byte_identical": true,
+  "verified_device_symbols": [
+    "_ZN5flash11k_qsa_comb2EPKfiS1_iP13__nv_bfloat16iNS_4XchgENS_4PlanEi",
+    "_ZN5flash12k_qsa_comb16EPKfiS1_iP13__nv_bfloat16iNS_4XchgENS_4PlanEi",
+    "_ZN5flash7k_xsendEPKfiNS_4XchgENS_4PlanE",
+    "_ZN5flash9k_xsend16EPKfiNS_4XchgENS_4PlanEi"
+  ],
+  "staged_sm86_kernels": {
+    "fp16": {
+      "symbol": "bsa_staged_tc2",
+      "code_bytes": 31872,
+      "sass_sha256": "89b2b12ebd334bd91bc0ca29948422ecb8e1b0853d10cb921041a31ee52bceca",
+      "registers": 255,
+      "static_shared_bytes": 0,
+      "dispatch_dynamic_shared_bytes": 50688
+    },
+    "fp32": {
+      "symbol": "bsa_staged_tc2_f32",
+      "code_bytes": 29568,
+      "sass_sha256": "0f8afa04eb55c47e15c892011b95e870d636593d9c8574dbd25c4c0ab65597a2",
+      "registers": 255,
+      "static_shared_bytes": 0,
+      "dispatch_dynamic_shared_bytes": 50688
+    }
+  },
+  "fp16_matches_prior_guest_code": true,
+  "repeat_cubin_difference": "NVCC temporary symbol name only"
+}
