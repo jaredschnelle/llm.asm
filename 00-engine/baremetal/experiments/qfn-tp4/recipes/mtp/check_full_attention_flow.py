@@ -135,6 +135,6 @@ class AttentionFlow(InputFlow):
 
     def verify_attention(self):
         assert self.attention_events == [(p,r,k) for p in range(12) for r in range(4) for k in range(1,6)]
-        assert self.attention_loads == [(r,table) for r in range(4) for table in (self.shared_table,self.rank_table+16*r)]
+        assert self.attention_loads == [(r,table) for r in range(4) for table in (self.shared_table,self.rank_table+16*r)]*self.load_batches
         return dict(attention_launches=len(self.attention_events), qkv_and_gate_reference_uploads=0,
                     attention_checked_fields=48*4)

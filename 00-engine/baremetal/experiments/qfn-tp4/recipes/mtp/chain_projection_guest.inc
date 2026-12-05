@@ -1,6 +1,11 @@
 ; One chained row gets private output and embedding buffers. The source batch,
 ; the accepted carry, and the original target inputs remain usable by later cases.
+%ifdef MD_TARGET_HANDOFF
+; The independent chain diagnostics still use their scratch after the draft head.
+%define DV_EM ((((MH_END+255)&~255)+MV_BYTES+255)&~255)
+%else
 %define DV_EM ((MV_STATE+MV_BYTES+255)&~255)
+%endif
 %define DV_PAD 256
 %define DV_EN (DV_EM+MP_H*2)
 %define DV_HN (DV_EN+MP_H*2+DV_PAD)

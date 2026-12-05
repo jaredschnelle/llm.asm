@@ -1,6 +1,10 @@
 ; Dedicated rank-local control state. Each directed case starts with known target
 ; IDs and proposals. The next draft ID and residual always come from the live head.
+%ifdef MD_TARGET_HANDOFF
+%define MV_STATE HT_STATE
+%else
 %define MV_STATE ((MH_END+255)&~255)
+%endif
 %define MV_TARGET (MV_STATE+16)
 %define MV_POS (MV_STATE+32)
 %define MV_MPOS (MV_STATE+44)
@@ -9,8 +13,10 @@
 %define MV_EM (MV_STATE+76)
 %define MV_DR (MV_STATE+100)
 %define MV_BYTES 128
+%ifndef MD_TARGET_HANDOFF
 %if MV_STATE+MV_BYTES > BJ_GROUPS
 %error "Draft feedback state overlaps expert weights"
+%endif
 %endif
 
 mv_accept:

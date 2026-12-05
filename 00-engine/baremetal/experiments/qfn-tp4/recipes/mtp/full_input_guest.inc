@@ -32,6 +32,9 @@ mi_project:
     mov rdi,MP_R
     cmp dword [mb_phase],0
     jne .carry
+%ifdef MD_TARGET_HANDOFF
+    call ht_residual
+%else
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
@@ -41,6 +44,7 @@ mi_project:
     add rsi,rax
     mov edx,4*MP_RW*4
     call mp_upload
+%endif
     jmp .project
 .carry:
     mov rsi,MX_CARRY

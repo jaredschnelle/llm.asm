@@ -93,6 +93,6 @@ class QueryFlow(AttentionFlow):
         self.prepared.append((p,rank))
 
     def verify_queries(self):
-        assert self.norm_loads == list(range(4))
+        assert self.norm_loads == list(range(4))*self.load_batches
         assert self.prepared == [(p,r) for p in range(12) for r in range(4)]
         return dict(query_prep_launches=len(self.prepared),query_exchange="shared guest RAM")

@@ -43,11 +43,15 @@ mb_begin:
     jz .failed
     cmp dword [mp_rows],4
     jne .chain
+%ifdef MD_TARGET_HANDOFF
+    call ht_targets
+%else
     call mb_refs_at
     add rsi,MV_BYTES+MV_TARGET-MV_STATE
     mov rdi,MV_TARGET
     mov edx,16
     call mp_upload
+%endif
     test eax,eax
     jz .failed
     call mv_accept

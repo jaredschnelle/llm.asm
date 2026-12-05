@@ -67,7 +67,7 @@ class ExpertFlow(RouteFlow):
             if target and self.fault=="failed weight read":
                 self.injected=True;self.stop=(phase,rank);return False
             data=self.read_group(key);self.disk=key,data;ct.memmove(c,data,len(data));return
-        if tag==6 and a>=self.groups and b==HOST:
+        if tag==6 and self.groups<=a<self.groups+642*GROUP_BYTES and b==HOST:
             key,data=self.disk
             assert c==GROUP_BYTES and a==self.groups+(key//4)*GROUP_BYTES and ct.string_at(self.host,c)==data
             self.uploaded.setdefault((phase,rank),[]).append(key);self.disk=None;return

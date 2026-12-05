@@ -96,12 +96,14 @@ section .text
 
 
 class InputFlow(FeedbackFlow):
+    load_batches=1
+
     def __init__(self,expected_inputs,*args):
         super().__init__(*args)
         self.inputs=list(expected_inputs.values())
         (self.ew,self.hw_in,self.we,self.wh,self.em,self.tr,self.en,self.hn,self.fe,self.fh,
          self.combined,self.pack,self.indices)=(ct.c_uint64*13).in_dll(self.lib,"mi_layout")
-        self.extents=ct.c_uint64.in_dll(self.lib,"mi_extents").value
+        self.projection_extents=ct.c_uint64.in_dll(self.lib,"mi_extents").value
         for mem in self.extra:
             del mem[self.res]
             mem[self.em]=bytearray(self.indices+16-self.em)
@@ -115,7 +117,7 @@ class InputFlow(FeedbackFlow):
             if self.fault==label and rank==BAD_RANK and phase==p:
                 self.injected=True;self.stop=(phase,rank);return True
             return False
-        if tag==9 and a==self.extents:
+        if tag==9 and a==self.projection_extents:
             dims=(H*H+H*H//64,H*H+H*H//64,5120,20480)
             assert b-a==64 and [(size,ptr) for _,size,ptr in struct.iter_unpack("<IIQ",ct.string_at(a,64))]==list(zip(dims,(self.ew,self.hw_in,self.we,self.wh)))
             self.loads.append(rank);return
@@ -176,7 +178,8 @@ class InputFlow(FeedbackFlow):
         self.kernel_events.append((phase,rank,op))
 
 
-def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prepare_queries=False,live_cache=False):
+def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False):
+    live_cache=live_cache or target_handoff
     prepare_queries=prepare_queries or live_cache
     attention_projection=attention_projection or prepare_queries
     flow=InputFlow
@@ -197,6 +200,9 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prep
         cache_fixture=CacheFixture(schedule)
         flow=CacheFlow
         refresh=cache_fixture.refresh
+    if target_handoff:
+        from check_target_handoff_flow import HandoffFlow, setup_handoff
+        flow=HandoffFlow
     ck=Tensors(model/"base.safetensors");table=ck.array("model.language_model.embed_tokens.weight","BF16")
     try:
         refs,combined,opening=goldens(schedule,table,refresh)
@@ -206,6 +212,7 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prep
             if attention_projection:flags+="\n"+setup_attention(fw,root,build,schedule)
             if prepare_queries:flags+="\n"+setup_queries(fw,root,build)
             if live_cache:flags+="\n"+cache_fixture.setup(fw,root,build)
+            if target_handoff:flags+="\n"+setup_handoff(fw,root)
             return flags+"\n%define MD_INPUT_PROJECTION 1"
         with TemporaryDirectory() as tmp,extent.open("rb") as stream:
             root=Path(tmp);stock=host_kernel_lib(runtime/"src/flash/flash_kernels.cuh",root)
@@ -220,8 +227,8 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prep
             good=run();good.run()
             assert good.kernel_events==[(p,r,k) for p in range(12) for r in range(4)
                                         for k in ((1,2,4,5,6) if p%3==0 else (1,2,3,6))]
-            assert good.opening_uploads==[(p,r) for p in (0,3,6,9) for r in range(4)]
-            assert good.loads==list(range(4)) and good.carry_copies==32
+            assert good.opening_uploads==([] if target_handoff else [(p,r) for p in (0,3,6,9) for r in range(4)])
+            assert good.loads==list(range(4))*good.load_batches and good.carry_copies==32
             faults={"wrong opening input":0,"wrong token embedding":0,"packed hidden branch":0,
                     "failed carry transfer":1,"stale carry":1,"overwritten inactive row":1,"failed projection readback":1}
             extra={}
@@ -234,6 +241,9 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prep
             if live_cache:
                 extra.update(good.verify_cache())
                 faults.update(good.cache_faults)
+            if target_handoff:
+                extra.update(good.verify_handoff())
+                faults.update(good.handoff_faults)
             for fault,p in faults.items():run(fault).run(failure_at=(p,BAD_RANK))
             return dict(execution="native guest x86 with real checkpoint lookup, stock scalar feedback and tagged model arithmetic",
                         rank_calls=48,projection_descriptors=len(good.kernel_events),live_chained_carry_copies=good.carry_copies,
@@ -251,4 +261,5 @@ if __name__=="__main__":
     p.add_argument("--attention-projection",action="store_true")
     p.add_argument("--prepare-queries",action="store_true")
     p.add_argument("--live-cache",action="store_true")
-    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm,a.attention_projection,a.prepare_queries,a.live_cache),indent=2))
+    p.add_argument("--target-handoff-control",action="store_true")
+    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm,a.attention_projection,a.prepare_queries,a.live_cache,a.target_handoff_control),indent=2))

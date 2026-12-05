@@ -1,7 +1,12 @@
 ; Replay two captured MTP3 steps per prompt using actual four-rank producer partials.
 %include "build/mtp_dense_launch.inc"
-%define MD_KV (M2_VA_SMOKE_VRAM+0x26000000)
-%define MD_BOUNDS (MD_KV+0x120000)
+%define MD_SCORE_BASE (M2_VA_SMOKE_VRAM+0x26000000)
+%ifdef MD_TARGET_HANDOFF
+%define MD_KV HT_CACHE
+%else
+%define MD_KV MD_SCORE_BASE
+%endif
+%define MD_BOUNDS (MD_SCORE_BASE+0x120000)
 %define MD_WARP (MD_BOUNDS+1024)
 %define MD_SPLIT (MD_WARP+4*8*4*MS_PART_ROW+256)
 %if MD_SPLIT+4*8*MS_PART_ROW+16 > BJ_GROUPS
@@ -398,14 +403,7 @@ md_output_ref:
     ret
 %endif
 
-md_run:
-    push rbx
-    push rbp
-    push r12
-    push r13
-    push r14
-    push r15
-    mov dword [md_case],0
+%macro md_load_rank_weights 0
 %ifdef MD_INPUT_PROJECTION
     ms_phase mi_load
 %endif
@@ -426,6 +424,19 @@ md_run:
     ms_phase mf_load
     ms_phase mh_load
 %endif
+%endmacro
+
+md_run:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    mov dword [md_case],0
+%ifndef MD_TARGET_HANDOFF
+    md_load_rank_weights
+%endif
 .call:
     lea rsi,[md_calls]
     imul eax,[md_case],MD_CALL
@@ -437,6 +448,13 @@ md_run:
     mov ecx,3
     div ecx
     mov [mb_phase],edx
+%ifdef MD_TARGET_HANDOFF
+    test edx,edx
+    jnz .draft_ready
+    ms_phase ht_control
+    md_load_rank_weights
+.draft_ready:
+%endif
     ms_phase mb_begin
 %endif
 %ifdef MD_ATTENTION_PROJECTION
@@ -523,7 +541,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_LIVE_CACHE
+%ifdef MD_TARGET_HANDOFF
+md_ok: db "QFN MTP TARGET HANDOFF CONTROL PASS call=",0
+%elifdef MD_LIVE_CACHE
 md_ok: db "QFN MTP FULL CACHE LIVE KV PASS call=",0
 %elifdef MD_QUERY_PREP
 md_ok: db "QFN MTP FULL CACHE QUERY PREPARATION PASS call=",0
@@ -614,4 +634,11 @@ section .text
 section .text
 %endif
 %include "full_cache_guest.inc"
+%endif
+
+%ifdef MD_TARGET_HANDOFF
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "target_handoff_guest.inc"
 %endif
