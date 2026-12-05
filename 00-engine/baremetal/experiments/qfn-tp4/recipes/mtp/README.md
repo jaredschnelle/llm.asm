@@ -582,3 +582,24 @@ The draft command takes each rank's matched DN32 output, saves the four-rank
 sum, updated residual, and default last-row chain input for each batch size.
 These are CPU references for the next guest comparison.
 [Residual checks](expert-residual-check.json)
+
+### Final mixer and last-row draft input
+
+Chevron applies its final draft mixer with the injection output disabled.
+Decode sends all active rows to the draft head. Prefill sends the last row.
+The next draft step also receives a copy of the selected FP32 residual row.
+
+```sh
+python3 reference/verify_mtp_final.py audit FLASH_CUBIN PACKED_HYPER DRAFT_MEDIA TRACED_HEAD
+python3 reference/verify_mtp_final.py capture FLASH_CUBIN PACKED_HYPER DRAFT_MEDIA TRACED_HEAD EXPERT_RESIDUAL_JSON NEW_OUTPUT
+```
+
+The offline check reads the final weights from the guest disk and checks the
+FP16 scale and column permutation against 491,520 archived BF16/FP16 value
+pairs. On an idle reference GPU, the capture first replays the trunk mixer
+against all four archived head inputs. It then runs the draft weights on
+the authenticated post-expert residuals for one through four rows. Each
+case checks the stock row-copy kernel, compares the separate prefill launch
+with the last decode row, and saves both activation formats for the head.
+The stock GPU capture and the physical UEFI comparison are pending.
+[Final mixer controls](final-mixer-check.json)

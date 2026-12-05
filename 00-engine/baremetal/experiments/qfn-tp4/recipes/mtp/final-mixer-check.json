@@ -1,0 +1,23 @@
+{
+  "archive_rows": 4,
+  "archive_ranks": 4,
+  "distinct_head_input_words": 10240,
+  "archived_dual_precision_values": 491520,
+  "trunk_residual_sha256": "d681c01d4cda8acab335d02646db966db39f030f2a4ae93c8b30b3e1315521a0",
+  "trunk_head_input_sha256": "c7048f09730fcc27fb1ba1c1094596c0bd0b969835cc629e9a905a0890e5f49b",
+  "trunk_mixer_sha256": "d2c481365568f71fbabb5ed64a789afc3cb253b5057b10f749906ae71b4ab2ee",
+  "draft_disk_mixer_sha256": "6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa",
+  "stock_cubin_sha256": "221759a4708a8acf34cba3fdcd93ac0b6ea440d93cabab6abbfdb397d69ce603",
+  "rejected_controls": [
+    "truncated FP16",
+    "column rotation",
+    "infinite FP16",
+    "FP16 sign bit",
+    "wrong carried row with valid hash",
+    "modified multirow residual",
+    "truncated multirow residual"
+  ],
+  "rounding_boundary_controls": 10,
+  "stock_cuda_draft_comparison": "awaiting capture",
+  "four_card_uefi_draft_comparison": "pending"
+}
