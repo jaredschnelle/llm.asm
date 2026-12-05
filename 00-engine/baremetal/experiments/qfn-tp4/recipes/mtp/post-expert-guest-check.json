@@ -9,7 +9,7 @@
   "post_expert_reductions": 16,
   "residual_launches": 16,
   "checked_rank_slots": 64,
-  "total_checked_launch_descriptors": 160,
+  "total_checked_launch_descriptors": 176,
   "checked_active_partial_bytes": 1638400,
   "rejected_live_tail_and_guard_faults": [
     [
@@ -47,6 +47,14 @@
     [
       5,
       "guard"
+    ],
+    [
+      "carry",
+      "row"
+    ],
+    [
+      "carry",
+      "guard"
     ]
   ],
   "rejected_references": [
@@ -68,5 +76,7 @@
   "prior_guest_regressions": [
     "residual",
     "experts"
-  ]
+  ],
+  "carry_launches": 16,
+  "carry_kernel_sha256": "52773662f25d971c8afccd0451f1cec9d376861f8b0d3323a2f8c61853b333d3"
 }

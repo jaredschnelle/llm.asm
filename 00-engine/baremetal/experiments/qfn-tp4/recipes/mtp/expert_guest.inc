@@ -235,6 +235,10 @@ me_run:
     ret
 
 %ifdef MP_POST_EXPERT
+%define MX_CARRY ((MP_IDS+16+255)&~255)
+%if MX_CARRY+MP_RW*4+16 > BP_FX
+%error "Draft chain row overlaps attention weights"
+%endif
 ; All four rank slots now contain expert partials. The local MP_COMBINED
 ; and MA_INJ still hold the residual and MLP gates from mr_apply.
 mx_apply:
@@ -253,10 +257,60 @@ mx_apply:
     test eax,eax
     jz .failed
     mov ebp,5
-    jmp mr_check
+    call mr_check
+    test eax,eax
+    jz .failed
+    ; Keep the next chain input outside the projection and attention scratch.
+    mov rdi,MX_CARRY
+    mov edx,MP_RW*4+16
+    mov al,0xa5
+    call mr_fill
+    test eax,eax
+    jz .failed
+    hc_launch mx_copy,mx_copy_end,10,0,20,1,512,0x4d5801
+    rec_ptr 0x160,MX_CARRY
+    rec_ptr 0x168,MP_COMBINED
+    ; The null selector takes defrow, the last active row.
+    mov eax,[mp_rows]
+    dec eax
+    mov [rdi+0x178],eax
+    qs_submit
+    mov rdi,0x1100000000
+    mov rsi,MX_CARRY
+    mov edx,MP_RW*4+16
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    mfence
+    lea rsi,[mx_refs]
+    mov ecx,[mp_rows]
+    dec ecx
+    movsxd rax,dword [rsi+rcx*8+4]
+    test rax,rax
+    jle .failed
+    add rsi,rax
+    imul eax,ecx,MP_RW*4
+    add rsi,rax
+    lea rdi,[vf_buffer]
+    mov ecx,MP_RW*4
+    repe cmpsb
+    jne .bad_carry
+    mov ecx,16
+    mov al,0xa5
+    repe scasb
+    jne .bad_carry
+    mov eax,1
+    ret
+.bad_carry:
+    show32 mx_bad_carry,r15d
+    call nl
 .failed:
     xor eax,eax
     ret
+align 16, db 0
+mx_copy: incbin "build/mx_copy.sass"
+mx_copy_end:
+mx_bad_carry: db "QFN MTP carried row mismatch rank=",0
 mx_pass_rows: db "QFN MTP FOUR-RANK EXPERT RESIDUAL PASS rows=",0
 %include "build/mx_refs.inc"
 %endif

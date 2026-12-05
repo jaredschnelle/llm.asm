@@ -220,6 +220,10 @@ bp_dn32_end:
 section .data.rel.ro
 global me_symbols
 me_symbols: dq XP_ACT,XP_Y,ME_ACT_BYTES,ME_OUT_BYTES,MTP_EXPERT_LBA
+%ifdef MP_POST_EXPERT
+global mx_carry_va
+mx_carry_va: dq MX_CARRY
+%endif
 section .bss
 me_disk_buffer: resb VB_GROUP_BYTES
 %endif

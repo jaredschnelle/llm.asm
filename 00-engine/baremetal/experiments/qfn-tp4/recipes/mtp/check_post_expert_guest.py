@@ -24,6 +24,7 @@ def expected(m, name):
 
 def setup(fw,root,build,receipts,layer0):
     defines = expert_setup(fw,root,build,receipts,layer0)
+    (build/"mx_copy.sass").symlink_to((fw/"build/mx_copy.sass").resolve(strict=True))
     experts, residual = root/"experts/experts.json", root/"residual/residual.json"
     out = root/"post-expert"
     out.mkdir()
@@ -48,6 +49,15 @@ class PostExpertReplay(ExpertReplay):
         self.post_fault = fault
         self.completed_experts = set()
         self.reduced = set()
+        self.carry=ct.c_uint64.in_dll(lib,"mx_carry_va").value
+        self.carry_rows=[bytearray(STRIDE+16) for _ in range(4)]
+        self.carried=set()
+
+    def region(self,rank,va,n):
+        if self.carry<=va and va+n<=self.carry+STRIDE+16 and n>0:
+            start=va-self.carry
+            return memoryview(self.carry_rows[rank])[start:start+n]
+        return super().region(rank,va,n)
 
     def damage_post(self,rank,m,index,addr,width):
         if self.post_fault is None or (rank,m)!=(1,2) or index!=self.post_fault[0]:
@@ -92,6 +102,24 @@ class PostExpertReplay(ExpertReplay):
             self.damage_post(rank,m,5,self.sum,10240)
             self.events.append((m,rank,8,c))
             return
+        if tag==8 and c==0x4d5801:
+            assert key in self.reduced and self.rank==rank
+            out=self.region(rank,self.carry,STRIDE+16)
+            assert out==b"\xa5"*(STRIDE+16)
+            params=(self.carry,self.res,0,m-1)
+            self.records.append((m,c,"mx_copy.sass",10,0,(20,1,512),"3Qi",params))
+            self.packets.extend(struct.pack("<II",m,c)+ct.string_at(a,1024)+ct.string_at(b,0x9000))
+            # Read the row selected by the actual submitted constant buffer.
+            dst,src,selector,row=struct.unpack_from("<3Qi",ct.string_at(a,1024),0x260)
+            assert (dst,src,selector,row)==params
+            out[:STRIDE]=self.region(rank,src+row*STRIDE,STRIDE)
+            if key==(2,1) and self.post_fault==("carry","row"):
+                out[:STRIDE]=self.region(rank,src,STRIDE)
+            if key==(2,1) and self.post_fault==("carry","guard"):
+                out[-1]^=1
+            self.carried.add(key)
+            self.events.append((m,rank,8,c))
+            return
         super().handle(tag,rank,a,b,c)
         if tag==8 and c==0x4d4502:
             self.completed_experts.add(key)
@@ -99,7 +127,7 @@ class PostExpertReplay(ExpertReplay):
     def expected_events(self):
         prior=super().expected_events()
         return [event for m in range(1,5) for event in ([e for e in prior if e[0]==m]+
-                [(m,r,tag,code) for r in range(4) for tag,code in ((10,1),(8,0x4d5204))])]
+                [(m,r,tag,code) for r in range(4) for tag,code in ((10,1),(8,0x4d5204),(8,0x4d5801))])]
 
 
 def check(guest,layer0,media,nasm):
@@ -108,7 +136,7 @@ def check(guest,layer0,media,nasm):
         lib,build,_=compile_check(guest,root,nasm,lambda *args: setup(*args,layer0))
         replay=PostExpertReplay(lib,build,layer0,extent)
         descriptors=replay.run()
-        assert len(replay.reduced)==16
+        assert replay.carried==replay.reduced and len(replay.reduced)==16
         faults=[]
         for index in (6,7,5):
             for zone in ("live","tail","guard"):
@@ -116,6 +144,11 @@ def check(guest,layer0,media,nasm):
                 trial.run(expect_mismatch=True)
                 assert ct.c_int.in_dll(lib,"mr_failed_field").value==index
                 faults.append([index,zone])
+        for zone in ("row","guard"):
+            trial=PostExpertReplay(lib,build,layer0,extent,("carry",zone))
+            trial.run(expect_mismatch=True)
+            assert (2,1) in trial.carried
+            faults.append(["carry",zone])
         path=root/"post-expert/expert-residual.json"
         experts=root/"experts/experts.json"
         residual=root/"residual/residual.json"
@@ -139,7 +172,7 @@ def check(guest,layer0,media,nasm):
         path.write_text(json.dumps({**original,"output_sha256":{**original["output_sha256"],key:sha(raw)}}))
         reject("wrong carried row with valid hash")
         return dict(row_counts=[1,2,3,4],rank_count=4,post_expert_reductions=16,residual_launches=16,
-                    checked_rank_slots=64,total_checked_launch_descriptors=descriptors,
+                    checked_rank_slots=64,carry_launches=16,total_checked_launch_descriptors=descriptors,
                     checked_active_partial_bytes=4*4*sum(range(1,5))*10240,
                     rejected_live_tail_and_guard_faults=faults,rejected_references=changes,
                     device_kernel_results="fixture injection",physical_uefi="pending")

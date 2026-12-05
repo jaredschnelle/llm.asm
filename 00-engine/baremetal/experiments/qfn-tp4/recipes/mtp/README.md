@@ -612,6 +612,9 @@ rank-ordered partials through guest RAM. It runs the same BF16 reduction
 kernel as the trunk, then applies its local MLP injection gates to the
 FP32 residual. The guest checks the sum, updated residual, cleared
 accumulator, unused rows and guards against the post-expert receipt.
+Chevron's stock row-copy kernel then saves the last active 40,960-byte
+residual row in a separate rank-local VRAM buffer. The guest compares the
+copied row to the stock-derived reference and checks its trailing guard.
 
 Add `--post-expert-receipt EXPERT_RESIDUAL_JSON` to the physical expert
 guest build or use `--post-expert-control` for the no-device build.

@@ -4,6 +4,7 @@ import ctypes
 import hashlib
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import re
 import shutil
 import subprocess
@@ -236,6 +237,15 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
         if not experts or (reference is None)!=(post_receipt is None):
             raise ValueError("Post-expert reduction requires matching expert and residual captures")
         post_info=pack_post_expert(build,post_receipt,expert_receipt,residual_receipt)
+        with TemporaryDirectory(dir=output) as tmp:
+            cubin=Path(tmp)/"flash.sm_86.cubin"
+            subprocess.run(["/usr/local/cuda/bin/cuobjdump","-xelf",cubin.name,runtime/"build/libqflash.so"],
+                           cwd=tmp,check=True,capture_output=True)
+            code=section_data(cubin,"_ZN5flash10k_copy_rowEPfPKfPKii")
+        hashes["carry"]=digest(code)
+        if hashes["carry"]!="52773662f25d971c8afccd0451f1cec9d376861f8b0d3323a2f8c61853b333d3":
+            raise ValueError("Unexpected stock draft carry kernel")
+        (build/"mx_copy.sass").write_bytes(code)
         src="%define MP_POST_EXPERT 1\n"+src
     if reference is not None:
         src = once(src, "    say mtp_probe_no_gpu", "    say mp_wrong_devices")
