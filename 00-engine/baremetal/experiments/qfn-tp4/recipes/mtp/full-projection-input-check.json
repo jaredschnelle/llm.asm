@@ -1,0 +1,75 @@
+{
+  "execution": "directed CPU trace controls with stock checkpoint loader",
+  "calls": 12,
+  "rows": 24,
+  "rank_replicas": 4,
+  "rejected_rehashed_fields": [
+    "chained token",
+    "chained residual",
+    "carry selection",
+    "token outside vocabulary"
+  ],
+  "input_hashes": {
+    "rank-0/s0-p0": {
+      "tokens.i32": "bb835353094b990737ec7976552ebd77d43644c353aa8281943bde8a18e79fd1",
+      "embedding.bf16": "c8d839321ec56ae794443577c33c825cb53497a39a8c347c4acd3fe04357d2d8",
+      "target-residual.f32": "6cdd259c8ecbe61fbc369f3293c1961541386954a223b17a37899d7fd9ad42da"
+    },
+    "rank-0/s0-p1": {
+      "tokens.i32": "d23cc200a95f2ee5eb6e9802bc0f4e96b21bf5c328135d5aa3703b7c8d9b62c2",
+      "embedding.bf16": "8bf8bc0ff92f020f2d97ff108a10805b0a1b1bb2153c9e1ba96c6796f09364d0",
+      "target-residual.f32": "7a70e882915dedfcb56ce6667745659f47e4603b278d9a00ade31a8e222cc582"
+    },
+    "rank-0/s0-p2": {
+      "tokens.i32": "51525844d3da2a4a742a91b5c0bf89d3e6026487a83a3bfe8abd1e677a3938f9",
+      "embedding.bf16": "125aaf11cbb6767acd84d16d0319e577f89946b8ce238bbc017c6bd97e4b24b4",
+      "target-residual.f32": "a9d1528d1f40d045e85b60d68255ce9bc3c72fe8ffcf7c5d5101070f1d431452"
+    },
+    "rank-0/s1-p0": {
+      "tokens.i32": "4f54527ea931daf99eea6dbab7398ae30c2af574a7b37c0dda25bd6c4f8b9445",
+      "embedding.bf16": "a78363536b48c90edee189981e41e9256fcd299be668a8398b5b7ccb25c799aa",
+      "target-residual.f32": "6cdd259c8ecbe61fbc369f3293c1961541386954a223b17a37899d7fd9ad42da"
+    },
+    "rank-0/s1-p1": {
+      "tokens.i32": "6f49e9d66043bb983e5a0ea131b52266fc07fda4f2ff886e896f0bd81367b758",
+      "embedding.bf16": "f50e697174bd785fd772f48ccca02fbf6cdcf3b85cc34e4a89642949c81dc769",
+      "target-residual.f32": "f1505173c8eb2d63256c3d4fea17fee552d95bea427b24f715c9bc7e640e279f"
+    },
+    "rank-0/s1-p2": {
+      "tokens.i32": "fbe242e5695db6daaf67d25e69358cbeb8d7b8f60aac3585d9a3090369f8ab4d",
+      "embedding.bf16": "9c443428ff7802140e92637b4ee387f7f0e350a48605cecb306c0364ec782558",
+      "target-residual.f32": "c213d2163f741e2daef88d607e904bcba45e7f8855a0baf961844bb8651d1415"
+    },
+    "rank-1/s0-p0": {
+      "tokens.i32": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf",
+      "embedding.bf16": "60ed118f379babebdda523d8820013a590691904db7a640acecaf5e8deba7a29",
+      "target-residual.f32": "6cdd259c8ecbe61fbc369f3293c1961541386954a223b17a37899d7fd9ad42da"
+    },
+    "rank-1/s0-p1": {
+      "tokens.i32": "fbe242e5695db6daaf67d25e69358cbeb8d7b8f60aac3585d9a3090369f8ab4d",
+      "embedding.bf16": "9c443428ff7802140e92637b4ee387f7f0e350a48605cecb306c0364ec782558",
+      "target-residual.f32": "7a70e882915dedfcb56ce6667745659f47e4603b278d9a00ade31a8e222cc582"
+    },
+    "rank-1/s0-p2": {
+      "tokens.i32": "4090841ad66ec3b1ac01029de8e040ed3f7e1e9e13b6d3db18865341eae161ec",
+      "embedding.bf16": "1debd391d056664893a5c557f4b4ecb784e1643cb1ff789ff5f062e60d5031e5",
+      "target-residual.f32": "a9d1528d1f40d045e85b60d68255ce9bc3c72fe8ffcf7c5d5101070f1d431452"
+    },
+    "rank-1/s1-p0": {
+      "tokens.i32": "6c8549f671b6899953bf2f889fd78ba711876e9ad2b9a8139f6dc5376f63c1ee",
+      "embedding.bf16": "0298091353a8bf365cb5c75353a712c317a5bf1da485b0a23b73cfdb25b2d448",
+      "target-residual.f32": "6cdd259c8ecbe61fbc369f3293c1961541386954a223b17a37899d7fd9ad42da"
+    },
+    "rank-1/s1-p1": {
+      "tokens.i32": "44a1d526fd15b99a55b01bbf79de222857ca8f8a62bf6ab9586bcb536b819490",
+      "embedding.bf16": "83b08d3a3cfb115407a35d94bf549aea7b3dd1e5f938ca11be1592d98749f0f9",
+      "target-residual.f32": "f1505173c8eb2d63256c3d4fea17fee552d95bea427b24f715c9bc7e640e279f"
+    },
+    "rank-1/s1-p2": {
+      "tokens.i32": "cf2cfb3dce9f2132964948d2871b759b364097dbe6af82283dea132cb7d68f91",
+      "embedding.bf16": "913867f45bb06e73efe68149398305a56f8dcf51c1b739c7c466ea22d00461d1",
+      "target-residual.f32": "c213d2163f741e2daef88d607e904bcba45e7f8855a0baf961844bb8651d1415"
+    }
+  },
+  "matched_stock_cuda": "pending"
+}
