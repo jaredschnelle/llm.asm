@@ -178,6 +178,9 @@ bp_verify_decode_mixer:
 .rank:
     mov edi,ebp
     call red_select
+%ifdef QFN_ROW_DETAILS
+    call bp_check_attention_outputs
+%endif
     imul eax,[bp_prompt_no],4
     add eax,ebp
     imul eax,48
@@ -220,3 +223,6 @@ bp_second_ids:
 %include "build/full_decode_ids.inc"
 bp_full_sectors:
 %include "build/full_prefix_sectors.inc"
+%ifdef QFN_ROW_DETAILS
+%include "drivers/nvidia_ga10x/ga10x_decode_intermediates.inc"
+%endif

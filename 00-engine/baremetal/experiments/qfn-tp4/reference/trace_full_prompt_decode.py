@@ -11,7 +11,7 @@ import subprocess
 from prompt_schedule_reference import idle, sha
 
 
-def validate(case, folder, log, reference):
+def validate(case, folder, log, reference, details=False):
     expected = struct.unpack_from("<2i", (reference / f"{case}-output.i32").read_bytes())
     returns = re.findall(r"^SELF-FED rank=(\d+) position=1094 input=(\d+) output=(\d+)$", log, re.M)
     if sorted(tuple(map(int, row)) for row in returns) != [(i, *expected) for i in range(4)]:
@@ -21,6 +21,10 @@ def validate(case, folder, log, reference):
     files = {}
     for li in range(48):
         fields = {"input.bf16": 5120}
+        if details and li <= 6:
+            fields.update({"att-residual.f32":40960, "att-inject.f32":16, "att-input.f16":5120,
+                           "att-part.f32":10240, "moe-residual.f32":40960, "moe-inject.f32":16,
+                           "moe-input.bf16":5120, "moe-part.f32":10240})
         if li % 4 != 3:
             fields.update({"history.f32": 3*2560*4, "state.f32": 12*128*128*4})
         if li == 0:
@@ -67,6 +71,8 @@ def run(args):
     env.update({k:v for k,v in launch["env"].items() if k.startswith(("FLASH_","CUDA_","STARGATE_"))})
     env.update(CUDA_VISIBLE_DEVICES=",".join(cards), LD_LIBRARY_PATH=str(library.parent),
                FLASH_GRAPH="0", FLASH_COMM="auto", FLASH_PREFIX_GB="0", FLASH_MTP_K="0", FLASH_PFREP="1")
+    if args.details:
+        env["QFN_DECODE_DETAIL"] = "1"
     if f"libqflash.so => {library} " not in subprocess.check_output(["ldd",cli],env=env,text=True):
         raise ValueError("capture CLI resolved a different library")
     src = root / "src/flash"
@@ -89,13 +95,14 @@ def run(args):
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144","--ids","@"+str(prompt),
                             "--k","0","--gen","2"],env=dict(env,LD_PRELOAD=str(trace),QFN_DECODE_CAPTURE=str(folder)),
                            cwd=output,stdout=log,stderr=subprocess.STDOUT,check=True)
-        cases[case] = validate(case, folder, logfile.read_text(), ref)
+        cases[case] = validate(case, folder, logfile.read_text(), ref, args.details)
         print(case, "verified", len(cases[case]["sha256"]), "tensors", flush=True)
     (output/"manifest.json").write_text(json.dumps(dict(library_sha256=sha(library),ranks=cards,position=1094,cases=cases),indent=2)+"\n")
 
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--details", action="store_true", help="also capture attention and expert intermediates in layers 0–6")
     for field in ("runtime","launch","reference","baseline","model","output"):
         parser.add_argument(field,type=lambda value: Path(value).resolve())
     run(parser.parse_args())

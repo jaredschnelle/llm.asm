@@ -9,6 +9,7 @@
 namespace flash {
 namespace {
 thread_local bool capture_row = false;
+thread_local int detail_layer = -1;
 
 template<class T>
 T stock(const char* name) {
@@ -36,12 +37,19 @@ void Worker::forward(const int* tokens, int pos, int m, const bf16* ple, int* ou
     if (capture_row)
         std::fprintf(stderr, "SELF-FED rank=%d position=%d input=%d output=%d\n", p_.rank, pos, tokens[0], out[0]);
     capture_row = false;
+    detail_layer = -1;
 }
 
 void Worker::gdn(Layer& layer, int li, int pos, int m) {
     using Fn = void (*)(Worker*, Layer&, int, int, int);
     static auto original = stock<Fn>("_ZN5flash6Worker3gdnERNS_5LayerEiii");
     if (capture_row) {
+        detail_layer = li <= 6 && std::getenv("QFN_DECODE_DETAIL") ? li : -1;
+        if (detail_layer >= 0) {
+            save(li, p_.rank, "att-residual.f32", R_, RW*sizeof(float), st_);
+            save(li, p_.rank, "att-inject.f32", inj_, 4*sizeof(float), st_);
+            save(li, p_.rank, "att-input.f16", xh_, H*sizeof(__half), st_);
+        }
         const int vl = p_.v1 - p_.v0, kl = p_.k1 - p_.k0;
         save(li, p_.rank, "input.bf16", x_, H * sizeof(bf16), st_);
         save(li, p_.rank, "history.f32", layer.conv_hist, 3 * (2*kl*DK + vl*DV) * sizeof(float), st_);
@@ -52,13 +60,38 @@ void Worker::gdn(Layer& layer, int li, int pos, int m) {
         }
     }
     original(this, layer, li, pos, m);
+    if (capture_row && detail_layer >= 0)
+        save(li, p_.rank, "att-part.f32", part_, H*sizeof(float), st_);
 }
 
 void Worker::qsa(Layer& layer, int li, int pos, int m) {
     using Fn = void (*)(Worker*, Layer&, int, int, int);
     static auto original = stock<Fn>("_ZN5flash6Worker3qsaERNS_5LayerEiii");
-    if (capture_row) save(li, p_.rank, "input.bf16", x_, H * sizeof(bf16), st_);
+    if (capture_row) {
+        detail_layer = li <= 6 && std::getenv("QFN_DECODE_DETAIL") ? li : -1;
+        save(li, p_.rank, "input.bf16", x_, H * sizeof(bf16), st_);
+        if (detail_layer >= 0) {
+            save(li, p_.rank, "att-residual.f32", R_, RW*sizeof(float), st_);
+            save(li, p_.rank, "att-inject.f32", inj_, 4*sizeof(float), st_);
+            save(li, p_.rank, "att-input.f16", xh_, H*sizeof(__half), st_);
+        }
+    }
     original(this, layer, li, pos, m);
+    if (capture_row && detail_layer >= 0)
+        save(li, p_.rank, "att-part.f32", part_, H*sizeof(float), st_);
+}
+
+void Worker::moe(Layer& layer, int m) {
+    using Fn = void (*)(Worker*, Layer&, int);
+    static auto original = stock<Fn>("_ZN5flash6Worker3moeERNS_5LayerEi");
+    if (capture_row && detail_layer >= 0) {
+        save(detail_layer, p_.rank, "moe-residual.f32", R_, RW*sizeof(float), st_);
+        save(detail_layer, p_.rank, "moe-inject.f32", inj_, 4*sizeof(float), st_);
+        save(detail_layer, p_.rank, "moe-input.bf16", x_, H*sizeof(bf16), st_);
+    }
+    original(this, layer, m);
+    if (capture_row && detail_layer >= 0)
+        save(detail_layer, p_.rank, "moe-part.f32", part_, H*sizeof(float), st_);
 }
 
 void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
