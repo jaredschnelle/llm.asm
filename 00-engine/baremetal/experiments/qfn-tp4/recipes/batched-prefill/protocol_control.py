@@ -123,6 +123,10 @@ vf_protocol_control:
         res=json.loads((folder/"boot.verification.json").read_text())
         if bad:
             assert ret.returncode and res.get("divergence_interval")==dict(first_bad_boundary=37,last_matching_boundary=36),res
+            if cfg.get("stop_on_logit_mismatch"):
+                boot,=res["boots"]
+                assert boot["shards"]==7 and len(boot["prompts"])==1,res
+                assert boot["partial_prompt"]["dma_submissions"]==3,res
         else: assert not ret.returncode and res["status"]=="pass" and len(res["boots"])==2,res
         print("PASS TCG protocol",folder.name,flush=True)
 

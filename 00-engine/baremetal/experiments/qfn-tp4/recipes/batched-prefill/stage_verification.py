@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -276,7 +277,7 @@ def build(parent, out, refs, length, outputs, atol, rtol):
         raise ValueError("Unexpected parent prompt layout")
     prompts=[hashlib.sha256(tokens[start:start+length*4]).hexdigest() for start in (0,3*512*4)]
     (reload/"verification.json").write_text(json.dumps(dict(reference=str(refs),length=length,outputs=outputs,
-                    atol=atol,rtol=rtol,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
+                    atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()
     # Map QEMU and the verifier onto the same tmpfs pages. Opening a host
     # view after the copy fence does not copy the data or touch BAR1.
@@ -303,6 +304,12 @@ def build(parent, out, refs, length, outputs, atol, rtol):
     write(reload/"pair_3090.py",runner)
     window=(parent/"reload/pair-window.sh").read_text()
     window=re.sub(r'(?m)^    if \[\[ \$last == 0 \]\]; then python3 "\$control/check_decode_.*?\n',"",window)
+    if outputs>2:
+        write(reload/"check_decode_stream.py",(HERE/"check_decode_stream.py").read_text())
+        marker="    printf '%s\\n' \"$last\" > \"$session/attempt-$attempt.exit\""
+        manifest=shlex.quote(str(refs/"manifest.json"))
+        command=f'    if [[ $last == 0 ]]; then python3 "$control/check_decode_stream.py" "$log" --final-logit-reference {manifest} || last=$?; fi\n'
+        window=once(window,marker,command+marker)
     # Preserve the headless rank map, declare 8bb7 first (known-good attach order).
     window=window.replace('pair_3090.py" --reverse-declarations','pair_3090.py"')
     write(reload/"pair-window.sh",window)

@@ -118,4 +118,24 @@ class VerificationTest(unittest.TestCase):
         self.assertEqual(totals[0]["dma_submissions"],1)
         self.assertEqual(events[0]["mismatches"],64)
 
+    def test_failed_first_logit_enters_bisection_before_prompt_completes(self):
+        lines=list(smoke_lines())[:3]+[record(v.STOP,0,10000),b"m0> "]
+        guest=Transcript(lines)
+        with tempfile.TemporaryDirectory() as temp, patch.object(v,"GuestMemory") as ram, patch.object(v,"References") as ref, patch.object(v,"bisect_depth",return_value={"first_bad_boundary":2}) as search:
+            directory=Path(temp)
+            config=directory/"config.json"
+            config.write_text(json.dumps(dict(length=64,outputs=1,atol=0,rtol=0,stop_on_logit_mismatch=True)))
+            ref.return_value.read.return_value=bytes(v.SHARD*4)
+            ram.return_value.tensor.return_value=struct.pack("<f",1)+bytes(v.SHARD*4-4)
+            with self.assertRaisesRegex(ValueError,"position 63, rank 0"):
+                v.verify(guest,directory,directory/"boot.serial",config)
+            result=json.loads((directory/"boot.verification.json").read_text())
+            boot,=result["boots"]
+            search.assert_called_once()
+            self.assertEqual(guest.sent,[b"r",b"!"])
+            self.assertEqual((result["status"],boot["status"],boot["shards"]),("failed","failed",1))
+            self.assertEqual(boot["prompts"],[])
+            self.assertEqual(boot["partial_prompt"]["dma_bytes"],v.SHARD*4)
+            self.assertEqual(boot["failures"][0]["first"]["index"],0)
+
 if __name__=="__main__": unittest.main()

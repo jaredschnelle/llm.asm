@@ -100,8 +100,6 @@ vf_emit:
     je .resume
     cmp al,'!'
     jne .bad
-    cmp dword [vf_depth],49
-    je .bad
     mov byte [vf_cancel],1
     show32 vf_stop,[bp_prompt_no]
     show64 vf_ticks,[vf_forward]

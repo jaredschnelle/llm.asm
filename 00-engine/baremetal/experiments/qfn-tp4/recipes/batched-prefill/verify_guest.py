@@ -129,7 +129,7 @@ class References:
 def fields(guest):
     return tuple(int(v,16) for v in guest.match.groups())
 
-def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None):
+def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_output=None):
     need=expected_keys(config["length"],config["outputs"],depth)
     if (depth!=49)!=(target is not None):
         raise ValueError("A diagnostic replay requires the failing prompt and position")
@@ -191,8 +191,12 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None):
         if depth==49:
             t["max_logit_abs_error"]=max(t["max_logit_abs_error"],diff["max_abs"])
             t["bit_identical_shards"]+=int(diff["bit_identical"])
-        elif diff["mismatches"] or not need:
-            # End this replay as soon as the selected checkpoint decides this branch.
+            if on_output is not None and all((case,pos,r,1) not in need for r in range(4)):
+                on_output(case,pos,t["bit_identical_shards"])
+            stop=diff["mismatches"] and config.get("stop_on_logit_mismatch",False)
+        else:
+            stop=diff["mismatches"] or not need
+        if stop:
             guest.send(b"!")
             if guest.expect([STOP,FAIL],timeout=15)!=0: raise RuntimeError("Guest failed to stop the diagnostic")
             stopped,cycles=fields(guest)
@@ -238,8 +242,15 @@ def verify(guest,directory,serial,configuration):
                 current["shards"]=len(events)
                 current["failures"]=[e for e in events if e["mismatches"]]
                 save()
-            run_boot(guest,ram,cfg,refs,49,events,on_prompt=completed_prompt)
-            failures=current["failures"]
+            def completed_output(case,pos,identical):
+                current["last_output"]=dict(case=case,pos=pos,prompt_bit_identical_shards=identical)
+                current["shards"]=len(events)
+                save()
+            timing=run_boot(guest,ram,cfg,refs,49,events,on_prompt=completed_prompt,on_output=completed_output)
+            failures=[event for event in events if event["mismatches"]]
+            current.update(shards=len(events),failures=failures)
+            if failures and len(current["prompts"])<2:
+                current["partial_prompt"]=dict(case=events[-1]["case"],**timing[-1])
             current["status"]="failed" if failures else "pass"
             save()
             if failures:

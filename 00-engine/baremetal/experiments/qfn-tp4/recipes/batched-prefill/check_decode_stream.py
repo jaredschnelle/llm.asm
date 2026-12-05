@@ -37,14 +37,18 @@ def reference_streams(directory, prompt_file, capture_manifest, count):
 
 def verify_stream(data, streams):
     verify_row(data)
+    check_tokens(data.split(BOOT)[1:], streams, 1093)
+
+
+def check_tokens(boots, streams, first_position):
     expected = [
-        (1093 + offset, rank, token)
+        (first_position + offset, rank, token)
         for tokens in streams
         for offset, token in enumerate(tokens)
         for rank in range(4)
     ]
     pattern = re.compile(rb"QFN GREEDY position=([0-9A-F]{16}) rank=([0-9A-F]{16}) next token=([0-9A-F]{16})")
-    for boot_id, boot in enumerate(data.split(BOOT)[1:], 1):
+    for boot_id, boot in enumerate(boots, 1):
         observed = []
         for line in boot.splitlines():
             if line.startswith(b"QFN GREEDY position="):
@@ -52,13 +56,35 @@ def verify_stream(data, streams):
                 if not match:
                     raise ValueError(f"boot {boot_id}: malformed token line {line!r}")
                 pos, rank, token = (int(item, 16) for item in match.groups())
-                if pos >= 1093:
+                if pos >= first_position:
                     observed.append((pos, rank, token))
         if len(observed) != len(expected):
             raise ValueError(f"boot {boot_id}: expected {len(expected)} outputs across ranks, saw {len(observed)}")
         for got, want in zip(observed, expected):
             if got != want:
                 raise ValueError(f"boot {boot_id}: expected position, rank and token {want}, saw {got}")
+
+
+def verify_fast_stream(data, report, manifest):
+    if report["status"] != "pass" or len(report["boots"]) != 2:
+        raise ValueError("A passing two-boot final-logit report is required")
+    streams = [p["tokens"] for p in manifest["prompts"]]
+    count = report["outputs"]
+    if (manifest["length"] != report["length"] or manifest["outputs"] != count or
+            len(streams) != 2 or any(len(s) != count for s in streams)):
+        raise ValueError("Reference and guest stream lengths differ")
+    boots = []
+    for segment in data.split(b"VERIFY READY gpa=")[1:]:
+        boot, complete, _ = segment.partition(b"VERIFY COMPLETE")
+        if not complete:
+            if b"VERIFY DIAGNOSTIC STOP" in boot and b"depth=0000000000000031" not in boot:
+                continue
+            raise ValueError("An output verification boot did not complete")
+        boots.append(boot)
+    if len(boots) != 2:
+        raise ValueError(f"Expected two output verification boots, saw {len(boots)}")
+    check_tokens(boots, streams, report["length"]-1)
+    return count
 
 
 def expect_continuation(guest, marker, failures):
@@ -81,7 +107,14 @@ def expect_continuation(guest, marker, failures):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial", type=Path)
+    parser.add_argument("--final-logit-reference", type=Path, help="stock capture manifest for a fast verification run")
     args = parser.parse_args()
-    streams = json.loads(Path(__file__).with_name("stream-expected.json").read_text())
-    verify_stream(args.serial.read_bytes(), streams)
-    print(f"PASS {len(streams[0])} outputs per prompt on every rank of both boots")
+    data = args.serial.read_bytes()
+    if args.final_logit_reference:
+        report = json.loads(args.serial.with_suffix(".verification.json").read_text())
+        count = verify_fast_stream(data, report, json.loads(args.final_logit_reference.read_text()))
+    else:
+        streams = json.loads(Path(__file__).with_name("stream-expected.json").read_text())
+        verify_stream(data, streams)
+        count = len(streams[0])
+    print(f"PASS {count} outputs per prompt on every rank of both boots")
