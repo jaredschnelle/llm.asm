@@ -6,3 +6,12 @@ All other launch options, physical rank order, model and prompts were held const
 4c791c9a27736d71a127a2cf695d6ab3bbf133f7aceb59d50d729e2ec80a41e7  capture/manifest.json
 9ec7ca5858ebe04b6fe44af7c8f142b05b515855d1853ca16ad7bbc83042b9f0  legacy-control/manifest.json
 38e581f54b72f10957ccf9585b90e9670fc8916e795f700a5bdc97c564b1fdc4  dn32-row/firmware/build/decode_dn32.sass
+
+Physical verification of the corrected one-warp kernel on prompt A, first boot.
+Service 10430258388e4064ad67f326f80ee8e6, run pair-vfio-Od6jlY.
+ISO SHA-256 da0830b0d7c25eb8c186344cc0110c1845126aa37b2d5bab2f8fe2bc64f95512.
+All 224 intermediate buffers in layers 0 through 6 matched the archived Linux capture.
+All 192 rank/layer BF16 comparisons passed across 48 layers.
+All four ranks agreed on second token 12305, matching both stock references.
+Serial prefix SHA-256 through the first QFN SECOND line including its terminator:
+357304ff9e76aece188a605c2e4b262187b56b4cb51245984bc4aeb13440f45d
