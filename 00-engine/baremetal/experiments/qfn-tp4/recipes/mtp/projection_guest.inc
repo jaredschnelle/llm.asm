@@ -403,6 +403,9 @@ mp_target: incbin "build/mp-target.f32"
 %include "chain_projection_guest.inc"
 %ifdef MP_CHAIN_ATTN
 %include "chain_attention_guest.inc"
+%ifdef MP_CHAIN_CACHE
+%include "chain_cache_guest.inc"
+%endif
 %endif
 %endif
 %endif

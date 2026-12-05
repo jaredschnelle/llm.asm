@@ -10,7 +10,7 @@ import shutil
 import subprocess
 
 from build_projection_kernels import section_data
-from cache_references import pack_cache
+from cache_references import pack_cache, pack_chain_cache
 from expert_references import pack_experts, pack_post_expert
 from final_mixer_references import pack_final_mixer
 from draft_head_references import pack_draft_head
@@ -130,7 +130,7 @@ def attention_references(receipt, projection, build):
     return hashes
 
 
-def install_runner(source, output, hardware, attention=False, cache=False, scores=False, residual=False, router=False, experts=False, post_expert=False, final_mixer=False, head=False, chain=False, chain_attention=False):
+def install_runner(source, output, hardware, attention=False, cache=False, scores=False, residual=False, router=False, experts=False, post_expert=False, final_mixer=False, head=False, chain=False, chain_attention=False, chain_cache=False):
     runner = source.read_text()
     # Keep the established QEMU/VFIO arguments and restore checks in the calling service.
     runner = once(runner, "from hold_guest import", f"import sys\nsys.path.append({str(source.resolve().parent)!r})\nfrom hold_guest import")
@@ -152,6 +152,8 @@ def install_runner(source, output, hardware, attention=False, cache=False, score
         extra += ", chain=True"
     if chain_attention:
         extra += ", chain_attention=True"
+    if chain_cache:
+        extra += ", chain_cache=True"
     runner = once(runner, start, f"                from projection_boot import verify_projection\n                verify_projection(guest, attention={attention}, cache={cache}{extra})")
     if not hardware:
         runner = once(runner, "    devices = []", '    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n    devices = []')
@@ -182,7 +184,7 @@ def install_window(output, media, receipt):
     shutil.copyfile(HERE/"projection-window.sh", output/"pair-window.sh")
 
 
-def stage(parent, runtime, native, inputs, output, reference, runner, media=None, attention=False, attention_receipt=None, cache=False, cache_receipt=None, scores=False, output_receipt=None, residual=False, residual_receipt=None, router=False, router_receipt=None, experts=False, expert_receipt=None, post_expert=False, post_receipt=None, final_mixer=False, final_receipt=None, head=False, head_receipt=None, chain=False, chain_receipt=None, chain_attention=False, chain_attention_receipt=None):
+def stage(parent, runtime, native, inputs, output, reference, runner, media=None, attention=False, attention_receipt=None, cache=False, cache_receipt=None, scores=False, output_receipt=None, residual=False, residual_receipt=None, router=False, router_receipt=None, experts=False, expert_receipt=None, post_expert=False, post_receipt=None, final_mixer=False, final_receipt=None, head=False, head_receipt=None, chain=False, chain_receipt=None, chain_attention=False, chain_attention_receipt=None, chain_cache=False, chain_cache_receipt=None):
     output.mkdir()
     fw = output / "firmware"
     overlay(parent/"firmware", fw, {"drivers","build"})
@@ -307,6 +309,12 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
         chain_attention_info = pack_chain_attention(build,chain_attention_receipt,chain_receipt)
         shutil.copyfile(HERE/"chain_attention_guest.inc",fw/"chain_attention_guest.inc")
         src = "%define MP_CHAIN_ATTN 1\n"+src
+    if chain_cache:
+        if not chain_attention or (reference is None)!=(chain_cache_receipt is None):
+            raise ValueError("Chained cache requires the matching selected-row attention receipt")
+        chain_cache_info=pack_chain_cache(build,chain_cache_receipt,attention_receipt,chain_attention_receipt,chain_receipt,cache_receipt)
+        shutil.copyfile(HERE/"chain_cache_guest.inc",fw/"chain_cache_guest.inc")
+        src="%define MP_CHAIN_CACHE 1\n"+src
     if reference is not None:
         src = once(src, "    say mtp_probe_no_gpu", "    say mp_wrong_devices")
         src = once(src, "    cmp dword [ga102_count],0\n    je .no_gpu", """    cmp dword [ga102_count],GA10X_RANKS
@@ -314,7 +322,7 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
     cmp dword [ga102_count],0
     je .no_gpu""")
     write(pair,src+'\n%include "projection_guest.inc"\n')
-    install_runner(runner, output, reference is not None, attention, cache, scores, residual, router, experts, post_expert, final_mixer, head, chain, chain_attention)
+    install_runner(runner, output, reference is not None, attention, cache, scores, residual, router, experts, post_expert, final_mixer, head, chain, chain_attention, chain_cache)
     assemble(fw,output/"draft-projection.iso")
     record = dict(kernels=hashes, hardware_compare=reference is not None)
     if attention:
@@ -339,6 +347,8 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
         record["chained_projection"]=chain_info
     if chain_attention:
         record["chained_attention"]=chain_attention_info
+    if chain_cache:
+        record["chained_cache"]=chain_cache_info
     if media is not None:
         if not record["hardware_compare"]:
             raise ValueError("The physical window requires a stock GPU capture")
@@ -368,6 +378,8 @@ if __name__ == "__main__":
     mode.add_argument("--draft-head-control",action="store_true",help="CPU-only build including the balanced four-rank head")
     mode.add_argument("--chain-control",action="store_true",help="CPU-only build including the selected one-row projection")
     mode.add_argument("--chain-attention-control",action="store_true",help="Build the guest with one-row chained attention checks")
+    mode.add_argument("--chain-cache-control",action="store_true",help="Test the opening and selected one-row cache transitions")
+    parser.add_argument("--chain-cache-receipt",type=Path,help="Stock chain-cache.json from the matching projection and opening cache")
     parser.add_argument("--chain-attention-receipt",type=Path,help="Stock chain-attention.json for the selected projection")
     parser.add_argument("--chain-receipt",type=Path,help="Stock chain-projection.json linked to the selected carry and head")
     parser.add_argument("--draft-head-receipt",type=Path,help="Stock draft-head.json for the verified final mixer")
@@ -405,7 +417,10 @@ if __name__ == "__main__":
         parser.error("--attention-control is a CPU-only build")
     if a.media and not a.reference:
         parser.error("--media requires --reference")
-    chain_attention=a.chain_attention_control or bool(a.chain_attention_receipt)
+    chain_cache=a.chain_cache_control or bool(a.chain_cache_receipt)
+    if (a.chain_cache_control and a.reference) or (a.chain_cache_receipt and not a.chain_attention_receipt):
+        parser.error("Use chained cache control alone or supply the matching chained attention receipt")
+    chain_attention=chain_cache or a.chain_attention_control or bool(a.chain_attention_receipt)
     if (a.chain_attention_control and a.reference) or (a.chain_attention_receipt and not a.chain_receipt):
         parser.error("Use chained attention control alone or supply the matching projection receipt")
     chain=chain_attention or a.chain_control or bool(a.chain_receipt)
@@ -428,4 +443,4 @@ if __name__ == "__main__":
     attention=cache or a.attention_control or bool(a.attention_receipt)
     stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),
           a.reference,a.runner,a.media,attention,a.attention_receipt,cache,a.cache_receipt,
-          scores,a.output_receipt,residual,a.residual_receipt,router,a.router_receipt,experts,a.expert_receipt,post_expert,a.post_expert_receipt,final_mixer,a.final_mixer_receipt,head,a.draft_head_receipt,chain,a.chain_receipt,chain_attention,a.chain_attention_receipt)
+          scores,a.output_receipt,residual,a.residual_receipt,router,a.router_receipt,experts,a.expert_receipt,post_expert,a.post_expert_receipt,final_mixer,a.final_mixer_receipt,head,a.draft_head_receipt,chain,a.chain_receipt,chain_attention,a.chain_attention_receipt,chain_cache,a.chain_cache_receipt)

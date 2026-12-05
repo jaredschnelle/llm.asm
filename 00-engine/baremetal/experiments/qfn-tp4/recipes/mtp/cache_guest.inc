@@ -10,6 +10,34 @@
 %error "Draft cache check exceeds its local allocation or coherent verification buffer"
 %endif
 
+%macro mc_row_pointer 3
+    imul eax,r13d,%3
+    mov rdx,%2
+    add rax,rdx
+    mov [rdi+%1],rax
+%endmacro
+%macro mc_row_kernels 3
+    hc_launch bs_prep,bs_prep_end,BS_PREP_REGS,BS_PREP_SHARED,10,1,256,%3+1
+    mc_row_pointer 0x160,%1,4096*4
+    rec_ptr 0x168,MC_NORM
+    mc_row_pointer 0x170,MC_Q,28*256*4
+    rec_ptr 0x178,MC_KV
+    mov [rdi+0x180],r15d
+    lea eax,[rbp+r13]
+    mov [rdi+0x184],eax
+    qs_submit
+    hc_launch bs_index,bs_index_end,BS_INDEX_REGS,BS_INDEX_SHARED,1,1,128,%3+2
+    mc_row_pointer 0x160,%2,640*4
+    rec_ptr 0x168,MC_NORM+1024
+    mc_row_pointer 0x170,MC_IQ,512*4
+    rec_ptr 0x178,MC_TAIL
+    rec_ptr 0x180,MC_POOL
+    mov [rdi+0x188],r15d
+    lea eax,[rbp+r13]
+    mov [rdi+0x18c],eax
+    qs_submit
+%endmacro
+
 mc_load_norm:
     lea r12,[mc_extent]
     lea r14,[mc_extent+16]
@@ -48,32 +76,8 @@ mc_seed:
     mov edx,MC_BYTES
     jmp m2_dma_copy
 
-%macro mc_row_pointer 3
-    imul eax,r13d,%3
-    mov rdx,%2
-    add rax,rdx
-    mov [rdi+%1],rax
-%endmacro
 mc_compute_row:
-    hc_launch bs_prep,bs_prep_end,BS_PREP_REGS,BS_PREP_SHARED,10,1,256,0x4d4301
-    mc_row_pointer 0x160,MA_QY,4096*4
-    rec_ptr 0x168,MC_NORM
-    mc_row_pointer 0x170,MC_Q,28*256*4
-    rec_ptr 0x178,MC_KV
-    mov [rdi+0x180],r15d
-    lea eax,[rbp+r13]
-    mov [rdi+0x184],eax
-    qs_submit
-    hc_launch bs_index,bs_index_end,BS_INDEX_REGS,BS_INDEX_SHARED,1,1,128,0x4d4302
-    mc_row_pointer 0x160,MA_IY,640*4
-    rec_ptr 0x168,MC_NORM+1024
-    mc_row_pointer 0x170,MC_IQ,512*4
-    rec_ptr 0x178,MC_TAIL
-    rec_ptr 0x180,MC_POOL
-    mov [rdi+0x188],r15d
-    lea eax,[rbp+r13]
-    mov [rdi+0x18c],eax
-    qs_submit
+    mc_row_kernels MA_QY,MA_IY,0x4d4300
     mov eax,1
     ret
 .failed:
@@ -99,13 +103,20 @@ mc_check:
     imul eax,(MC_BYTES/4096)*4
     lea r8,[mc_pages]
     add r8,rax
+    lea r10,[mc_literals]
+    jmp mc_compare_pages
+.failed:
+    xor eax,eax
+    ret
+
+mc_compare_pages:
     lea rdi,[vf_buffer]
     xor r9d,r9d
 .page:
     mov eax,[r8+r9*4]
     test eax,eax
     js .failed
-    lea rsi,[mc_literals]
+    mov rsi,r10
     add rsi,rax
     mov ecx,4096
     repe cmpsb

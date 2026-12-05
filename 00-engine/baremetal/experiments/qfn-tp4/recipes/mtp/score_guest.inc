@@ -239,6 +239,9 @@ ms_run:
     ms_phase ms_queries
     ms_phase ms_scores
     ms_phase ms_output
+%ifdef MP_CHAIN_CACHE
+    ms_phase dc_opening
+%endif
     show32 ms_pass_rows,[mp_rows]
     call nl
 %ifdef MP_RESIDUAL
@@ -288,6 +291,10 @@ ms_run:
 %ifdef MP_CHAIN_ATTN
     show32 da_ok,[mp_rows]
     call nl
+%ifdef MP_CHAIN_CACHE
+    show32 dc_ok,[mp_rows]
+    call nl
+%endif
 %endif
 %endif
 %endif

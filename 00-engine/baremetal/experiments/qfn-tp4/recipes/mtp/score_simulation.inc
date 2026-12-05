@@ -90,6 +90,10 @@ ma_run_rows:
     mov edi,3
     jmp dispatch
 mc_seed:
+%ifdef MP_CHAIN_CACHE
+    test ebp,ebp
+    jnz dc_seed_real
+%endif
     mov edx,ebp
     mov edi,4
     jmp dispatch
@@ -293,6 +297,20 @@ gate_sass_end:
 section .data.rel.ro
 global da_symbols
 da_symbols: dq DA_X,DA_XH,DA_QY,DA_IY,DA_INJ,DA_END,MA_MIX,MA_QW,MA_IW
+%ifdef MP_CHAIN_CACHE
+section .text
+%include "dc_helpers.inc"
+%include "chain_cache_guest.inc"
+section .rodata
+bs_prep: incbin "build/bs_prep.sass"
+bs_prep_end:
+bs_index: incbin "build/bs_index.sass"
+bs_index_end:
+mc_history: incbin "build/mc-history.bin"
+section .data.rel.ro
+global dc_symbols
+dc_symbols: dq DC_SAVE,MC_BYTES,MA_QY,MA_IY,MC_NORM,MC_KV,MC_TAIL,MC_POOL,MC_Q,MC_IQ
+%endif
 %endif
 %endif
 %endif
