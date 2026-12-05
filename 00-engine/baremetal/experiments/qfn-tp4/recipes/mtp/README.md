@@ -1071,3 +1071,22 @@ For each sampled token, the projection takes 1,536 BF16 values and writes
 sampled bytes on both prompts, both combine widths, and immediate and
 deferred execution. The hardware capture awaits completion of the
 four-card stream check. [Observer controls](prefill-attention-output-check.json)
+
+With the stock output capture available, add
+`--mtp-verify-attention-combine KERNEL_DIR` to the guest partial-score
+build. The directory supplies the pinned SM86 `bp_send16.sass`,
+`bp_send32.sass`, `bp_combine16.sass` and `bp_combine32.sass` programs.
+The guest replays each chunk synchronously using its observed partial
+exchange precision. Each sender packs the six heads owned by each
+destination. The copy engine transfers those records through coherent
+guest RAM into the sender's slot on the destination. FP16 wire records
+occupy 528 bytes per head and FP32 records occupy 1,032 bytes. The slot
+stride stays fixed for both formats.
+
+After all twelve directed transfers complete, each rank applies the stock
+gated combine and stores 1,536 BF16 values per token. The guest compares
+the first and last rows of each chunk with the stock input to the output
+projection. Two controlled prompt lengths exercised all routes, both
+wire formats and the split transfer for a full FP32 window. Physical
+four-card numerical parity and the output projection remain pending.
+[Guest combine controls](prefill-guest-attention-combine-check.json)

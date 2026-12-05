@@ -47,3 +47,6 @@ read_endpoint_window qr_read_window,QR_SLOTS,"build/qr_reads.bin"
 %ifdef PA_VERIFY_PARTIALS
 read_endpoint_window pa_read_window,PA_OUTPUT,"build/pa_reads.bin"
 %endif
+%ifdef PX_VERIFY_COMBINE
+read_endpoint_window px_read_window,BP_X,"build/px_reads.bin"
+%endif

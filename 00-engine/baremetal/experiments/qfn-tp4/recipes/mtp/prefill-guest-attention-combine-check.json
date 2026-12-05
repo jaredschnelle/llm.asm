@@ -1,0 +1,82 @@
+{
+  "execution": "CPU checks of the assembled guest launch, DMA and BF16 endpoint descriptors. Two GPU-absent QEMU boots per image.",
+  "physical_execution": false,
+  "transport": "copy engine through shared guest RAM",
+  "tests": [
+    {
+      "dispatch": {
+        "prompt_tokens": 64,
+        "operations": {
+          "init": 8,
+          "send": 8,
+          "read": 24,
+          "write": 24,
+          "ready": 8,
+          "watchdog": 8,
+          "combine": 8
+        },
+        "edge_retries": 21,
+        "physical_execution": false
+      },
+      "endpoint_rows": 16,
+      "endpoint_bytes": 49152,
+      "rejected_protocol_faults": 58,
+      "efi_sha256": "7d460d394fee385ddefcc99ccbc403dd672a7ccb67f99fb0d01de665a73d3201",
+      "repeat_build_identical": true,
+      "gpu_absent_boots": 2
+    },
+    {
+      "dispatch": {
+        "prompt_tokens": 1094,
+        "operations": {
+          "init": 40,
+          "send": 40,
+          "read": 120,
+          "write": 120,
+          "ready": 40,
+          "watchdog": 40,
+          "combine": 40
+        },
+        "edge_retries": 21,
+        "physical_execution": false
+      },
+      "endpoint_rows": 80,
+      "endpoint_bytes": 245760,
+      "rejected_protocol_faults": 59,
+      "efi_sha256": "b474348b72a1dbc30893f502babb09dee58de5273aa696175b4a48ddd0a1355a",
+      "repeat_build_identical": true,
+      "gpu_absent_boots": 2
+    }
+  ],
+  "invalid_inputs": [
+    "absent rank",
+    "duplicate rank",
+    "empty plan",
+    "discordant partial_exchange",
+    "discordant rank",
+    "discordant rows",
+    "discordant position",
+    "all ranks partial_exchange i8",
+    "all ranks rows 65",
+    "all ranks rows 0",
+    "all ranks rows 63",
+    "all ranks position 1",
+    "empty reference",
+    "short reference",
+    "trailing data",
+    "stale digest",
+    "invalid reference header 0",
+    "invalid reference header 2",
+    "invalid reference header 3",
+    "invalid reference header 4",
+    "invalid reference header 5",
+    "changed combine16 program",
+    "changed combine32 program",
+    "changed send16 program",
+    "changed send32 program",
+    "wrong stock library",
+    "failed stock receipt",
+    "inconsistent stock output report"
+  ],
+  "legacy_smoke_efi_identical": true
+}

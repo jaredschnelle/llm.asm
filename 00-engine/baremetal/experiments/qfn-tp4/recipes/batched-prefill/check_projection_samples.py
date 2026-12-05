@@ -26,6 +26,13 @@ sample_window:
     mov r15d,ecx
     mov [vf_depth],r8d
     mov [sink],r9
+%ifdef PX_VERIFY_COMBINE
+    cmp ecx,11
+    jne .before_combine
+    call px_read_window
+    jmp .done
+.before_combine:
+%endif
 %ifdef PA_VERIFY_PARTIALS
     cmp ecx,10
     jne .before_partial
@@ -177,6 +184,7 @@ def check(image,capture,nasm):
     compare_cache = "cache_file" in cfg["projection_samples"]
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
+    compare_combine = "attention_combine_file" in cfg["projection_samples"]
     query_addresses={}
     expected={}
     for case in range(2):
@@ -234,6 +242,12 @@ def check(image,capture,nasm):
                 raw=(capture/(name+"-prefill-attention-partials")/f"r{rank}-p{pos}-partials").read_bytes()
                 for i,token in enumerate((pos,pos+n-1)):
                     expected[case,token,69,rank]=raw[i*24768:(i+1)*24768]
+        if compare_combine:
+            for tile in receipt["cases"][name]["prefill_attention_output"]["tiles"]:
+                pos,n,rank=(tile[k] for k in ("position","rows","rank"))
+                raw=(capture/(name+"-prefill-attention-output")/f"r{rank}-p{pos}-combined").read_bytes()
+                for i,token in enumerate(sorted({pos,pos+n-1})):
+                    expected[case,token,70,rank]=raw[i*3072:(i+1)*3072]
     trace=[]
     errors=[]
     fail_at=None
@@ -244,7 +258,9 @@ def check(image,capture,nasm):
             key=(case,token,depth,rank)
             assert key in expected and size==len(expected[key]) and rows==1
             slot = depth-50 if depth<58 else depth-52
-            if depth==69:
+            if depth==70:
+                assert addr==0x2600000000+(token-pos)*3072
+            elif depth==69:
                 assert addr==0x2d00000000+(token-pos)*24768
             elif depth>=65:
                 assert addr==query_addresses[key]
@@ -261,7 +277,7 @@ def check(image,capture,nasm):
             return 0
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
-        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+(f"%define PP_VERIFY_CACHE 1\n%define PW_LENGTH {length}\n" if compare_cache else "")+("%define QR_VERIFY_RECEIVE 1\n" if compare_query else "")+("%define PA_VERIFY_PARTIALS 1\n" if compare_partials else "")+WRAPPER)
+        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+(f"%define PP_VERIFY_CACHE 1\n%define PW_LENGTH {length}\n" if compare_cache else "")+("%define QR_VERIFY_RECEIVE 1\n" if compare_query else "")+("%define PA_VERIFY_PARTIALS 1\n" if compare_partials else "")+("%define PX_VERIFY_COMBINE 1\n" if compare_combine else "")+WRAPPER)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",root/"check.asm","-o",root/"check.o"],cwd=image/"firmware",check=True)
         subprocess.run(["cc","-shared",root/"check.o","-o",root/"check.so"],check=True)
         run=ct.CDLL(str(root/"check.so")).sample_window
@@ -285,6 +301,8 @@ def check(image,capture,nasm):
                     assert run(case,pos,n,9,49,emit)==1 and not errors,errors
                 if compare_partials:
                     assert run(case,pos,n,10,49,emit)==1 and not errors,errors
+                if compare_combine:
+                    assert run(case,pos,n,11,49,emit)==1 and not errors,errors
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -304,15 +322,17 @@ def check(image,capture,nasm):
             assert run(case,pos,min(512,length),9,24,emit)==1 and trace==original
         if compare_partials:
             assert run(case,pos,min(512,length),10,24,emit)==1 and trace==original
-        for first_depth in (50,55,58,60,61,62,64,65,69):
+        if compare_combine:
+            assert run(case,pos,min(512,length),11,24,emit)==1 and trace==original
+        for first_depth in (50,55,58,60,61,62,64,65,69,70):
             selected=next((k for k in original if k[2]==first_depth),None)
             if selected is None:
                 continue
             case,token,_,rank=selected
             pos=token//512*512
-            slot = {58:4,60:5,61:6,62:7,64:8,65:9,69:10}.get(first_depth,rank)
+            slot = {58:4,60:5,61:6,62:7,64:8,65:9,69:10,70:11}.get(first_depth,rank)
             job=[k for k in original if k[0]==case and k[1]//512==pos//512
-                 and ((slot==4 and 58<=k[2]<60) or (slot==5 and k[2]==60) or (slot==6 and k[2]==61) or (slot==7 and k[2] in (62,63)) or (slot==8 and k[2]==64) or (slot==9 and 65<=k[2]<=68) or (slot==10 and k[2]==69) or
+                 and ((slot==4 and 58<=k[2]<60) or (slot==5 and k[2]==60) or (slot==6 and k[2]==61) or (slot==7 and k[2] in (62,63)) or (slot==8 and k[2]==64) or (slot==9 and 65<=k[2]<=68) or (slot==10 and k[2]==69) or (slot==11 and k[2]==70) or
                       (slot<4 and k[2]<58 and k[3]==rank))]
             for attempts in (0,1):
                 before=len(trace)
@@ -385,6 +405,10 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if depth==70:
+                assert exc.stage=="attention_combine" and "combined attention, element 1535" in str(exc)
+                assert guest.sent[-1]==b"!"
+                return
             if depth==69:
                 assert exc.stage=="attention_partial" and "TC2 partial, head 23, softmax sum, byte 3" in str(exc)
                 assert guest.sent[-1]==b"!"
@@ -401,7 +425,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -420,7 +444,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
@@ -435,6 +459,8 @@ def check(image,capture,nasm):
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),
                 rejected_attention_reference_faults=(check_masked_reference(cfg["projection_samples"],"qsa",2) if compare_qsa else 0),
+                combined_descriptors=sum(k[2]==70 for k in original),
+                combined_bytes=sum(len(buf) for k,buf in expected.items() if k[2]==70),
                 partial_descriptors=sum(k[2]==69 for k in original),
                 partial_bytes=sum(len(buf) for k,buf in expected.items() if k[2]==69),
                 query_descriptors=len(query_addresses),

@@ -1,0 +1,33 @@
+{
+  "library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "kernels": {
+    "send32": {
+      "sha256": "e5dc49c4fa22ed889c7215298c21601f018b7f3034eed38cb826e08713aa5882",
+      "code_bytes": 2816,
+      "registers": 24,
+      "static_shared_bytes": 0,
+      "stack_bytes": 88
+    },
+    "send16": {
+      "sha256": "5db4f53548a325dc078dda8e5fa9e0b8c5421e401eaba3012404726faafa6504",
+      "code_bytes": 3328,
+      "registers": 39,
+      "static_shared_bytes": 0,
+      "stack_bytes": 88
+    },
+    "combine32": {
+      "sha256": "88370139c15c6e4a25e3bbbfccecfc7a033fda4d8608be0ca1bc293d0b5563b8",
+      "code_bytes": 16000,
+      "registers": 40,
+      "static_shared_bytes": 16,
+      "stack_bytes": 88
+    },
+    "combine16": {
+      "sha256": "152ca6257b6a1f19386c0af03359197a684fe799aca3ff9fab949fb0ebf77939",
+      "code_bytes": 21248,
+      "registers": 44,
+      "static_shared_bytes": 16,
+      "stack_bytes": 88
+    }
+  }
+}

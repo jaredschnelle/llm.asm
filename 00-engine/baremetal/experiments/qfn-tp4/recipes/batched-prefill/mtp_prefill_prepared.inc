@@ -124,6 +124,10 @@ pp_layout: incbin "build/pp_layout.bin"
 %ifdef PA_VERIFY_PARTIALS
 %include "build/pa_kernel.inc"
 %include "drivers/nvidia_ga10x/mtp_prefill_tc2.inc"
+%ifdef PX_VERIFY_COMBINE
+%include "build/px_kernel.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_combine.inc"
+%endif
 %endif
 %include "drivers/nvidia_ga10x/mtp_query_samples.inc"
 %endif

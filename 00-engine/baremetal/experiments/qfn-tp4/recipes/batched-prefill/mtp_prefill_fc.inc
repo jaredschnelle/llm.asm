@@ -155,6 +155,14 @@ pc_window:
     call pa_read_window
     test eax,eax
     jz .failed
+%ifdef PX_VERIFY_COMBINE
+    call px_window
+    test eax,eax
+    jz .failed
+    call px_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

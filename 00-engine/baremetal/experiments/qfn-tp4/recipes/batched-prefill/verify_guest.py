@@ -15,7 +15,7 @@ import zlib
 CAPACITY=512*5120
 SHARD=62080
 SAMPLE_STAGE = {**dict.fromkeys(range(50,55),"projection"), **dict.fromkeys(range(55,58),"mixer"),
-                58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index", 62:"prepared_heads", 63:"prepared_heads", 64:"prefill_cache", **dict.fromkeys(range(65,69),"query_receive"),69:"attention_partial"}
+                58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index", 62:"prepared_heads", 63:"prepared_heads", 64:"prefill_cache", **dict.fromkeys(range(65,69),"query_receive"),69:"attention_partial",70:"attention_combine"}
 HEX=rb"([0-9a-fA-F]{16})"
 READY=rb"VERIFY READY gpa="+HEX
 CAL=rb"FOUR calibration cycles="+HEX+rb" pm_ticks="+HEX
