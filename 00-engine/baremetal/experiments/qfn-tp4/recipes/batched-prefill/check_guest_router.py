@@ -23,11 +23,12 @@ KERNEL=ct.CFUNCTYPE(ct.c_int)
 READ=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,*([ct.c_uint32]*4))
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,on_jobs_read=None):
     fw=image/"firmware";driver=fw/"drivers/nvidia_ga10x"
     config=json.loads((image/"reload/verification.json").read_bytes())
     n=config["length"]
     expert_quant="expert_quant_file" in config["projection_samples"]
+    expert_jobs="expert_jobs_file" in config["projection_samples"]
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     scale=(PACK+n*2560+255)&~255
     log=(scale+n*160+255)&~255
@@ -37,6 +38,11 @@ def check(image,capture,nasm):
     constants=dict(PW_LENGTH=n,PF_X=X,PF_XH=XH,PF_FX=PACK,PF_FSS=PACK+n*10752,
                    PM_WEIGHT=WEIGHT,PC_WEIGHT=6656000,PC_HIDDEN_WEIGHT=WEIGHT+6656000,
                    PC_DMA_BYTES=512*5120,PC_WIDTH=2560,M2_VA_QMD=0x1200000000)
+    count=(PACK+10264+255)&~255
+    descriptors=count+256
+    lists=descriptors+3072*48
+    if expert_jobs:
+        constants.update(FJ_VERIFY_JOBS=1,BJ_GROUPS=0x2028000000)
     src="".join(f"%define {key} {v}\n" for key,v in constants.items())
     for file,name in (("ga10x_dn_rec.inc","rec_ptr"),("ga10x_dn_rec.inc","rec_launch_shape"),
                       ("ga10x_batch_deltanet.inc","bd_max_shared"),("ga10x_batch_deltanet.inc","bd_literal"),
@@ -58,6 +64,11 @@ bt_top_literal: incbin "build/bp_top_cb2.bin"
 %endmacro
 %ifdef FQ_VERIFY_EXPERT_QUANT
 %include "build/bj_kernels.inc"
+%ifdef FJ_VERIFY_JOBS
+bp_jobs: incbin "build/bp_jobs.sass"
+bp_jobs_end:
+bj_jobs_literal: incbin "build/bp_jobs_cb2.bin"
+%endif
 bp_xq: incbin "build/bp_xq.sass"
 bp_xq_end:
 vf_emit:
@@ -123,6 +134,20 @@ vf_depth: dd 49''')
                     for t in tokens:
                         expected.append(("quant-read",rank,(XH+t*5120,2560,82,t)))
                         expected.append(("scale-read",rank,(XH+t*5120+2560,320,83,t)))
+            if expert_jobs:
+                folder=capture/f"rank-{case}-prefill-jobs"
+                for rank in range(4):
+                    expected.append(("group-map",rank,(PACK,RAM,10264)))
+                    for p in info["prefill_jobs"]["partitions"]:
+                        if p["rank"]!=rank: continue
+                        pos,m,nj,slots=(p[k] for k in ("position","rows","jobs","inverse_slots"))
+                        ndev=sum(x>=0 for x, in struct.iter_unpack("<i",(folder/f"r{rank}-p{pos}-map").read_bytes()))
+                        expected.extend([
+                            ("poison-count",rank,(count,RAM,8)),
+                            ("jobs",rank,(pos,m,ndev,slots)),
+                            ("count-read",rank,(count,4,84,pos)),
+                            ("descriptor-read",rank,(descriptors,48*nj,85,pos)),
+                            ("list-read",rank,(lists,m*(128 if slots else 88),86,pos))])
             active=-1
             done=[];errors=[]
             @SELECT
@@ -133,7 +158,11 @@ vf_depth: dd 49''')
             def copy(dst,src,nbytes):
                 try:
                     kind,rank,args=expected[len(done)]
-                    assert kind in ("read-owner","write-peer","weights") and rank==active and args==(dst,src,nbytes)
+                    assert kind in ("read-owner","write-peer","weights","group-map","poison-count") and rank==active and args==(dst,src,nbytes)
+                    if kind=="group-map":
+                        assert ct.string_at(address("vf_buffer"),nbytes)==(folder/f"r{rank}-p0-map").read_bytes()+bytes(4)
+                    if kind=="poison-count":
+                        assert ct.string_at(address("vf_buffer"),nbytes)==bytes([255])*8
                     if kind=="weights":
                         assert hashlib.sha256(ct.string_at(address("vf_buffer"),nbytes)).hexdigest()==WEIGHTS_SHA
                     done.append(kind)
@@ -146,6 +175,8 @@ vf_depth: dd 49''')
                 try:
                     kind,owner,args=expected[len(done)]
                     assert kind.endswith("-read") and rank==owner==active and args==(address,size,depth,token)
+                    if fault is None and depth>=84 and on_jobs_read is not None:
+                        on_jobs_read(case,token,depth,rank)
                     done.append(kind)
                     return int(kind!=fault)
                 except Exception as exc:
@@ -154,7 +185,8 @@ vf_depth: dd 49''')
             @KERNEL
             def kernel():
                 try:
-                    kind,rank,(pos,m)=expected[len(done)]
+                    kind,rank,job=expected[len(done)]
+                    pos,m=job[:2]
                     assert rank==active
                     spec={
                       "recast":((64,1,1),256,"QQQ",(XH+pos*5120,X+pos*5120,m*1280)),
@@ -162,6 +194,11 @@ vf_depth: dd 49''')
                       "r8":((m,1,1),160,"QIIQQ",(X+pos*5120,2560,2560,PACK,scale)),
                       "router":(((m+127)//128,5,1),256,"QQIIQQQII",(WEIGHT,WEIGHT+QUANT_BYTES,2560,528,PACK,scale,log+pos*2112,528,m)),
                       "top":((m,1,1),512,"QI4xQQQQI",(log+pos*2112,1,ids+pos*40,weights+pos*40,shared+pos*4,0,m))}
+                    if kind=="jobs":
+                        ndev,slots=job[2:]
+                        spec[kind]=((1,1,1),512,"I4x4QI4x8Q",(
+                            m,PACK,0x2028000000,0,0,ndev,ids+pos*40,weights+pos*40,shared+pos*4,
+                            descriptors,lists,lists+m*44,count,lists+m*88 if slots else 0))
                     grid,block,fmt,args=spec[kind]
                     d=ct.string_at(address("descriptor"),0x300)
                     assert struct.unpack_from("<6I",d,0x100)==(block,1,1,*grid)
@@ -169,8 +206,11 @@ vf_depth: dd 49''')
                     assert struct.unpack_from("<"+fmt,d,0x260)==args
                     code=ct.c_void_p.in_dll(lib,"code").value
                     size,regs,smem=(ct.c_uint32*3).in_dll(lib,"metadata")
-                    pin=KERNEL_SHA if kind=="xq" else PINS["bp_"+kind+".sass"]
+                    pin={"jobs":"da358d4aa01b8bbce84d574e983a8aeb80a5b87fb8c6dfa4ca8757df269ec109","xq":KERNEL_SHA}.get(kind) or PINS["bp_"+kind+".sass"]
                     assert hashlib.sha256(ct.string_at(code,size)).hexdigest()==pin
+                    if kind=="jobs":
+                        assert (regs,smem)==(64,13568)
+                        assert ct.string_at(address("constant_bank"),8)==(fw/"build/bp_jobs_cb2.bin").read_bytes()
                     if kind=="xq": assert (regs,smem)==(29,0)
                     if kind=="router":
                         assert (regs,smem)==(230,102400) and struct.unpack_from("<I",d,68)[0]>>18&63==26

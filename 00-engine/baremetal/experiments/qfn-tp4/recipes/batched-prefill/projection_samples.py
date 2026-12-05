@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -195,6 +195,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                     if expert_quant:
                         from prefill_expert_quant import install as install_quant
                         extra["expert_quant_file"],extra["expert_quant_sha256"]=install_quant(fw/"build",capture,stock,length)
+                        if expert_jobs:
+                            from prefill_expert_jobs import install as install_jobs
+                            extra.update(install_jobs(fw/"build",capture,stock))
             if verify_attention_projection:
                 from prefill_attention_combine import install_projection
                 extra["attention_projection_file"],extra["attention_projection_sha256"] = install_projection(fw/"build",qkv_weights,capture,stock)
@@ -255,6 +258,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "expert_jobs_file" in config and "expert_quant_file" not in config:
+        raise ValueError("Draft expert jobs require quantized expert inputs")
     if "expert_quant_file" in config and "router_file" not in config:
         raise ValueError("Draft expert quantization requires routing")
     if "router_file" in config and "ffn_mixer_file" not in config:
@@ -289,7 +294,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82),rank,pos,depth)
+            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
@@ -328,6 +333,9 @@ def references(config):
     if "expert_quant_file" in config:
         from prefill_expert_quant import references as quant_references
         streams.append(quant_references(config))
+    if "expert_jobs_file" in config:
+        from prefill_expert_jobs import references as job_references
+        streams.append(job_references(config))
     yield from heapq.merge(*streams,key=order)
 
 
@@ -336,6 +344,8 @@ def difference(actual, expected, item):
         raise ValueError("Verification sample has the wrong size")
     if actual==expected:
         return None
+    if hasattr(item,"compare"):
+        return item.compare(actual,expected)
     byte=next(i for i,(x,y) in enumerate(zip(actual,expected)) if x!=y)
     if not isinstance(item,int):
         return item.describe(byte,actual[byte],expected[byte])

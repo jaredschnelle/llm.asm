@@ -1,0 +1,84 @@
+{
+  "stock_observer_commit": "3f90e6a",
+  "input_quantization_commit": "281819c",
+  "kernel": "k_jobs_pf",
+  "kernel_sha256": "da358d4aa01b8bbce84d574e983a8aeb80a5b87fb8c6dfa4ca8757df269ec109",
+  "execution": "Guest NASM dispatch and host verifier on CPU with synthetic stock captures. OVMF boots with no GPUs attached.",
+  "cases": {
+    "64": {
+      "guest_sha256": "6139558b82be4fb315bea917f25c46984856e4f4870e37aa1f59a6425f965c5e",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_prior_guest_sha256": "dad9979c2cdb9b6a9a73a7c5dd3bcb05ca0f1d3df069d7b902a06aa3c7a44181",
+      "dispatch": {
+        "rows": 64,
+        "events": {
+          "weights": 8,
+          "r8": 8,
+          "router": 8,
+          "top": 8,
+          "router-read": 80,
+          "packed-read": 16,
+          "xq": 8,
+          "quant-read": 16,
+          "scale-read": 16,
+          "group-map": 8,
+          "poison-count": 8,
+          "jobs": 8,
+          "count-read": 8,
+          "descriptor-read": 8,
+          "list-read": 8
+        },
+        "injected_failures": 30,
+        "physical_parity": "pending"
+      },
+      "protocol": {
+        "expert_job_descriptors": 24,
+        "reordered_job_lists": 8,
+        "verified_sample_descriptors": 544,
+        "verified_sample_bytes": 4817664,
+        "rejected_stage_faults": 37,
+        "rejected_protocol_faults": 112
+      }
+    },
+    "1094": {
+      "guest_sha256": "979b2c0c0f9758d5cc87d6b786cac6bd6d5cb8a9dd44d7656297fdb2e15090c1",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_prior_guest_sha256": "421d30aae2149195ed101552dad064b25e3807720cbfa231c875cf22959c4b84",
+      "dispatch": {
+        "rows": 1094,
+        "events": {
+          "read-owner": 8,
+          "write-peer": 24,
+          "recast": 8,
+          "weights": 8,
+          "r8": 12,
+          "router": 12,
+          "top": 12,
+          "router-read": 400,
+          "packed-read": 80,
+          "xq": 12,
+          "quant-read": 80,
+          "scale-read": 80,
+          "group-map": 8,
+          "poison-count": 12,
+          "jobs": 12,
+          "count-read": 12,
+          "descriptor-read": 12,
+          "list-read": 12
+        },
+        "injected_failures": 36,
+        "physical_parity": "pending"
+      },
+      "protocol": {
+        "expert_job_descriptors": 36,
+        "reordered_job_lists": 12,
+        "verified_sample_descriptors": 2012,
+        "verified_sample_bytes": 17450752,
+        "rejected_stage_faults": 37,
+        "rejected_protocol_faults": 113
+      }
+    }
+  }
+}

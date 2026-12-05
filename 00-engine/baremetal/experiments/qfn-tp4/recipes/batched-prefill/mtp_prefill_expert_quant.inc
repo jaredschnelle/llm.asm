@@ -37,6 +37,11 @@ fq_window:
     cmp r15d,4
     jb .rank
     call fq_read_after
+%ifdef FJ_VERIFY_JOBS
+    test eax,eax
+    jz .failed
+    call fj_window
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -53,3 +58,6 @@ fq_plan:
 fq_plan_end:
 final_reads fq_read_before,"build/fq_before.inc"
 final_reads fq_read_after,"build/fq_after.inc"
+%ifdef FJ_VERIFY_JOBS
+%include "drivers/nvidia_ga10x/mtp_prefill_expert_jobs.inc"
+%endif

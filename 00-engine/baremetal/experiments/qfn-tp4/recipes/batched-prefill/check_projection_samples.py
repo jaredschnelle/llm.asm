@@ -230,6 +230,28 @@ def check_masked_reference(config, name, invalid_mask):
     return rejected
 
 
+def reorder_expert_lists(raw, ids, rows, slots):
+    """Reverse atomic insertion order per routed expert and fix inverse slot positions."""
+    from collections import Counter
+    counts = Counter(value for value, in struct.iter_unpack("<i", ids))
+    stride = 11*rows
+    tokens = struct.unpack_from(f"<{stride}i", raw)
+    weights = struct.unpack_from(f"<{stride}I", raw, 4*stride)
+    order = list(range(stride))
+    start = 0
+    for expert in range(512):
+        end = start+counts[expert]
+        order[start:end] = reversed(range(start,end))
+        start = end
+    assert start == 10*rows
+    result = struct.pack(f"<{stride}i", *(tokens[i] for i in order))
+    result += struct.pack(f"<{stride}I", *(weights[i] for i in order))
+    if slots:
+        # Reversing each expert span is its own inverse.
+        result += struct.pack(f"<{10*rows}i", *(order[i] if i>=0 else -1 for i, in struct.iter_unpack("<i", raw[8*stride:])))
+    return result
+
+
 def check(image,capture,nasm):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
     length=cfg["length"]
@@ -243,12 +265,14 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_jobs = "expert_jobs_file" in cfg["projection_samples"]
     compare_expert = "expert_quant_file" in cfg["projection_samples"]
     compare_router = "router_file" in cfg["projection_samples"]
     compare_ffn = "ffn_mixer_file" in cfg["projection_samples"]
     compare_residual = "attention_residual_file" in cfg["projection_samples"]
     compare_output = "attention_projection_file" in cfg["projection_samples"]
     query_addresses={}
+    reordered={}
     expected={}
     for case in range(2):
         name=f"rank-{case}"
@@ -357,6 +381,27 @@ def check(image,capture,nasm):
                         start=row*18240
                         for d,offset,size in ((81,0,5120),(82,5120,2560),(83,7680,320)):
                             expected[case,token,d,rank]=raw[start+offset:start+offset+size]
+        if compare_jobs:
+            folder=capture/(name+"-prefill-jobs")
+            for part in receipt["cases"][name]["prefill_jobs"]["partitions"]:
+                rank,pos=part["rank"],part["position"]
+                def read(field):
+                    return (folder/f"r{rank}-p{pos}-{field}").read_bytes()
+                mapping=struct.unpack("<2565i",read("map"))
+                descriptors=bytearray()
+                for g,off,count,activation,ng in struct.iter_unpack("<5i",read("jobs")):
+                    base=0x2028000000+mapping[g]*506880
+                    descriptors.extend(struct.pack("<4Q4i",base,base+327680,base+337920,
+                                                   base+501760,off,count,activation,ng))
+                expected[case,pos,84,rank]=struct.pack("<I",part["jobs"])
+                expected[case,pos,85,rank]=bytes(descriptors)
+                expected[case,pos,86,rank]=read("tokens")+read("weights")+(read("inverse") if part["inverse_slots"] else b"")
+                key=(case,pos,86,rank)
+                reordered[key]=reorder_expert_lists(expected[key],read("ids"),part["rows"],part["inverse_slots"])
+    job_trace=[[],[]]
+    if compare_jobs:
+        from check_guest_router import check as check_router
+        check_router(image,capture,nasm,lambda c,t,d,r:job_trace[c].append((c,t,d,r)))
     trace=[]
     errors=[]
     fail_at=None
@@ -434,6 +479,7 @@ def check(image,capture,nasm):
                 if compare_expert:
                     for phase in (16,17):
                         assert run(case,pos,n,phase,49,emit)==1 and not errors,errors
+            trace.extend(job_trace[case])
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -477,7 +523,7 @@ def check(image,capture,nasm):
     zeros=bytes(v.SHARD*4)
     class Logits:
         def read(self,*args): return zeros
-    def protocol(fault=None, framing=None, frame_key=None):
+    def protocol(fault=None, framing=None, frame_key=None, use_reordered=False):
         lines=[record(v.CAL,300000000,357954),record(v.READY,0x100000)]
         buffers=[]
         def records():
@@ -486,7 +532,7 @@ def check(image,capture,nasm):
                     for key in original:
                         req,token,depth,rank=key
                         if req==case and (length-1 if depth>=73 else token)//512==pos//512:
-                            buf=expected[key]
+                            buf=reordered.get(key,expected[key]) if use_reordered else expected[key]
                             yield record(v.DATA,case,token,depth,rank,1,len(buf),100),buf,key
                     yield record(v.PREFILL_REPLAY if cfg.get("mtp_replay_fc") else v.PREFILL_FC,case,pos,min(512,length-pos)),None,None
                 for token in range(length-1,length-1+cfg["outputs"]):
@@ -540,6 +586,9 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if depth>=84:
+                assert exc.stage=="expert_jobs" and "draft expert job" in str(exc) and guest.sent[-1]==b"!"
+                return
             if depth>=81:
                 assert exc.stage=="expert_quant" and "draft expert quantization" in str(exc) and guest.sent[-1]==b"!"
                 return
@@ -578,12 +627,14 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
         assert all(t["dma_submissions"]==4*cfg["outputs"] for t in results)
     protocol()
+    if compare_jobs:
+        protocol(use_reordered=True)
     for framing in ("drop","duplicate","wrong rank"):
         protocol(framing=framing)
     mixer_start=next((k for k in original if k[2]>=55),None)
@@ -597,7 +648,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
@@ -614,6 +665,8 @@ def check(image,capture,nasm):
                 rejected_attention_reference_faults=(check_masked_reference(cfg["projection_samples"],"qsa",2) if compare_qsa else 0),
                 ffn_descriptors=sum(73<=k[2]<=75 for k in original),
                 router_descriptors=sum(76<=k[2]<=80 for k in original),
+                reordered_job_lists=sum(expected[k]!=v for k,v in reordered.items()),
+                expert_job_descriptors=sum(84<=k[2]<=86 for k in original),
                 expert_quant_descriptors=sum(81<=k[2]<=83 for k in original),
                 output_descriptors=sum(k[2]==71 for k in original),
                 output_bytes=sum(len(buf) for k,buf in expected.items() if k[2]==71),
