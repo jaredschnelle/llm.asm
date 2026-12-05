@@ -66,6 +66,14 @@ PLE_WORK = {
 }
 
 
+QSA_WORK={
+    "sparse_qkv_output":("QSA_QY","QSA_QY+4*4096*4"),
+    "sparse_index_output":("QSA_IY","QSA_IY+4*640*4"),
+    "sparse_normalization_and_heads":("QS_NORM","QS_QB+4*28*1024"),
+    "sparse_matrix_upload":("HC_W","HC_W+QSA_QBYTES+QSA_SBYTES"),
+}
+
+
 def extent_fields(intervals):
     return {key+suffix:expr for key,pair in intervals.items() for suffix,expr in zip(("_lo","_hi"),pair)}
 
@@ -145,8 +153,11 @@ if __name__=="__main__":
         intervals.update(LAYER0)
     ple=(a.draft/"firmware/target_ple_guest.inc").is_file()
     if ple:intervals.update(PLE_WORK)
+    sparse=(a.draft/"firmware/target_sparse_guest.inc").is_file()
+    if sparse:intervals.update(QSA_WORK)
     fields=extent_fields(intervals)
     if ple:fields.update(ple_state_lo="LP_HIST",ple_state_hi="LP_COMMIT+4")
+    if sparse:fields.update(sparse_cache="CT_CACHE",sparse_end="CT_CACHE+TQ_CACHE_BYTES",sparse_tail="CT_CACHE+CT_TAIL")
     ranges=image_symbols(a.draft.resolve(),fields)
     result=compare(target,draft)
     result["protected_target_ranges"]=list(PROTECTED)
@@ -164,4 +175,11 @@ if __name__=="__main__":
             if max(ranges[name+"_lo"],draft["saved_res"]) < min(ranges[name+"_hi"],draft["end"]):
                 raise ValueError("PLE scratch overlaps the saved draft handoff")
         result["ple_handoff_pairs_checked"]=len(PLE_WORK)
+    if sparse:
+        if not target["decode_kv_lo"]==ranges["sparse_cache"]<ranges["sparse_end"]==ranges["sparse_tail"]<=target["decode_kv_hi"]:
+            raise ValueError("Layer-three KV upload exceeds its four reserved planes")
+        for name in QSA_WORK:
+            if max(ranges[name+"_lo"],draft["saved_res"])<min(ranges[name+"_hi"],draft["end"]):
+                raise ValueError("Sparse temporary overlaps the persistent handoff")
+        result["sparse_handoff_pairs_checked"]=len(QSA_WORK)
     print(json.dumps(result,indent=2))

@@ -470,6 +470,11 @@ md_run:
     test eax,eax
     jz .failed
 %endif
+%ifdef MD_TARGET_SPARSE
+    call tq_run
+    test eax,eax
+    jz .failed
+%endif
     ms_phase ht_control
 %ifdef MD_TARGET_HEAD
     call th_head
@@ -566,7 +571,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_TARGET_PREFIX
+%ifdef MD_TARGET_SPARSE
+md_ok: db "QFN MTP TARGET LAYER THREE KV PASS call=",0
+%elifdef MD_TARGET_PREFIX
 md_ok: db "QFN MTP TARGET LAYERS ZERO TO TWO PASS call=",0
 %elifdef MD_TARGET_PLE
 md_ok: db "QFN MTP TARGET PLE PASS call=",0
@@ -705,4 +712,8 @@ section .text
 
 %ifdef MD_TARGET_PREFIX
 %include "target_prefix_guest.inc"
+%endif
+
+%ifdef MD_TARGET_SPARSE
+%include "target_sparse_guest.inc"
 %endif

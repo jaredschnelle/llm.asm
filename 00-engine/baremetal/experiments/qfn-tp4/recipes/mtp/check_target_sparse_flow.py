@@ -1,0 +1,175 @@
+"""Run the staged layer-three control with instrumented projections and cache writes."""
+import argparse
+import ctypes as ct
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+from tempfile import TemporaryDirectory
+
+from check_target_dn_flow import STUB
+from check_target_layout import ROOT, image_symbols
+
+
+def probe(guest,root):
+    fw=guest/"firmware"
+    body=(fw/"target_sparse_guest.inc").read_text().replace('%include "target_sparse_forward.inc"',(fw/"target_sparse_forward.inc").read_text())
+    prev=(fw/"target_dn_guest.inc").read_text()
+    compare=prev[prev.index("td_compare:"):prev.index("td_rank:")]
+    driver=(fw/"drivers/nvidia_ga10x/ga10x_open_sparse.inc").read_text()
+    macros=""
+    for text,names in ((driver,("qs_upload","qs_submit")),((fw/"score_guest.inc").read_text(),("ms_phase",))):
+        for name in names:
+            macros += text[text.index("%macro "+name+" "):].split("%endmacro",1)[0]+"%endmacro\n"
+    keys=set(re.findall(r"\b(?:CT|QS|QSA|HC|TR|BS|QFN)_[A-Z0-9_]+\b",body))
+    keys.update(("TR_BUFFER_SIZE","TR_ATTN_MIX","TR_QS_NORM"))
+    values=image_symbols(guest,{k:k for k in sorted(keys)})
+    stub=STUB.replace("call td_run","call tq_run").replace("hc_decode_window:","hc_decode_mixer:").replace("    lea rdi,[packet]\n%endmacro", """    lea rdi,[packet]
+    mov dword [rdi],%3
+    mov dword [rdi+4],%4
+    mov dword [rdi+8],%5
+    mov dword [rdi+12],%6
+    mov dword [rdi+16],%7
+%endmacro""")
+    data="""
+section .data
+global callback,md_case,tw_position,rank,fm_desc,tq_positions,tq_refs,tq_seeds,tq_epoch
+callback: dq 0
+rank: dd 0
+md_case: dd 0
+tw_position: dd 0
+fm_desc: dd 0
+hc_step_no: dd 0
+section .bss
+global vf_buffer,tr_slab
+packet: resb 1024
+vf_buffer: resb 516*1040
+tr_slab: resb TR_BUFFER_SIZE
+qs_mixer equ tr_slab+TR_ATTN_MIX
+qs_norms equ tr_slab+TR_QS_NORM
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+    h="".join(f"%define {k} {n}\n" for k,n in values.items())
+    src,obj,lib=(root/name for name in ("control.asm","control.o","control.so"))
+    src.write_text(h+stub+macros+compare+body.replace("align 8,db 0","section .data\nalign 8,db 0")+data)
+    env=dict(os.environ,LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
+    subprocess.run([ROOT/"sysroot/usr/bin/nasm","-Wall","-Werror","-felf64",src,"-o",obj],cwd=fw,env=env,check=True)
+    subprocess.run(["cc","-shared","-Wl,-Bsymbolic",obj,"-o",lib],check=True)
+    return ct.CDLL(str(lib)),values
+
+
+def check(guest):
+    with TemporaryDirectory() as tmp:lib,v=probe(guest,Path(tmp))
+    def addr(name):return ct.addressof(ct.c_ubyte.in_dll(lib,name))
+    def word(name):return ct.c_uint32.in_dll(lib,name)
+    qkv,index,prep=0x515301,0x515302,0x515305
+    width=516*1040; ref_size=4*10*1024+4*640*4+width
+    seeds=(guest/"firmware/build/tq_seeds.bin").read_bytes()
+    assert ct.string_at(addr("tq_seeds"),len(seeds))==seeds
+    positions=(1094,1095,1094,1098)
+    ct.memmove(addr("tq_positions"),struct.pack("<4I",*positions),16)
+    def update(bank,opening,rank):
+        for t in range(4):
+            p=positions[opening]+t
+            if p//512==rank:
+                base=0
+                for j,w in enumerate((512,512,8,8)):
+                    start=base+p%512*w
+                    bank[start:start+w]=bytes([11+4*opening+t+j])*w
+                    base+=516*w
+    def outputs(opening,rank):
+        return [(bytes([opening+2*t+rank+1])*6144,bytes([opening+2*t+rank+23])*4096) for t in range(4)]
+    for r in range(4):
+        for op in range(4):
+            if op%2==0:
+                a=(op//2*4+r)*width
+                expected=bytearray(seeds[a:a+width])
+            update(expected,op,r)
+            ref=b"".join(q+kv for q,kv in outputs(op,r))+bytes([1+r+op])*10240+expected
+            ct.memmove(addr("tq_refs")+(op*4+r)*ref_size,bytes(ref),ref_size)
+    errors=[];calls=[];banks={};fault=None
+    def callback(tag,r,a,b,n):
+        op=word("md_case").value//3
+        try:
+            calls.append((tag,r,a,b,n))
+            if tag==4:
+                assert a==3 and word("fm_desc").value==3
+            elif tag==2:
+                slab=addr("tr_slab")
+                if a==v["CT_CACHE"]:
+                    offset=(op//2*4+r)*width
+                    assert op%2==0 and n==width and b==addr("tq_seeds")+offset
+                    banks[r]=bytearray(ct.string_at(b,n))
+                elif a==v["QS_NORM"]:assert (b,n)==(slab+v["TR_QS_NORM"],1536)
+                else:
+                    assert a==v["HC_W"]
+                    if n==6894080:assert b==slab+v["TR_ATTN_MIX"]
+                    elif n==v["QSA_QBYTES"]+v["QSA_SBYTES"]:assert b==slab+v["TR_QS_QKV"]+r*n
+                    else:assert n==640*2560*2 and b==slab+v["TR_QS_INDEX"]
+            elif tag==3:
+                assert a==0x1100000000
+                if b==v["QS_QB"]:
+                    assert n==4*28*1024
+                    raw=bytearray([222])*n
+                    for t,(query,kv) in enumerate(outputs(op,r)):
+                        start=t*28*1024;off=start+r*6144
+                        raw[off:off+6144]=query;raw[start+24576:start+28672]=kv
+                    if fault=="query":raw[r*6144]^=1
+                    if fault=="prepared KV":raw[24576]^=1
+                elif b==v["QSA_IY"]:
+                    assert n==10240;raw=bytearray([1+r+op])*n
+                    if fault=="index":raw[-1]^=1
+                else:
+                    assert b==v["CT_CACHE"] and n==width;raw=banks[r].copy()
+                    if fault=="cache":raw[-1]^=1
+                ct.memmove(addr("vf_buffer"),bytes(raw),n)
+            elif tag in (qkv,index,prep):
+                def q(off):return ct.c_uint64.from_address(a+off).value
+                def u(off):return ct.c_uint32.from_address(a+off).value
+                geometry=struct.unpack("<5I",ct.string_at(a,20))
+                if tag==qkv:
+                    assert geometry==(40,4096,256,1,160) and (q(0x178),q(0x188),u(0x194))==(v["HC_X"],v["QSA_QY"],4)
+                elif tag==index:
+                    assert geometry==(44,4096,40,1,256) and (q(0x170),q(0x180),u(0x18c))==(v["HC_X"],v["QSA_IY"],4)
+                else:
+                    assert geometry==(26,1152,10,4,256)
+                    assert (q(0x160),q(0x168),q(0x170),q(0x178))==tuple(v[k] for k in ("QSA_QY","QS_NORM","QS_QB","CT_CACHE"))
+                    assert (u(0x180),u(0x184))==(r,positions[op])
+                    update(banks[r],op,r)
+            else:assert tag==5
+            return int(tag!=fault)
+        except Exception as exc:
+            errors.append((tag,r,repr(exc)));return 0
+    cb=ct.CFUNCTYPE(ct.c_uint64,ct.c_int,ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint64)(callback)
+    ct.c_void_p.in_dll(lib,"callback").value=ct.cast(cb,ct.c_void_p).value
+    def run(op):
+        calls.clear();word("fm_desc").value=47
+        word("md_case").value=op*3;word("tw_position").value=positions[op]
+        result=lib.run()
+        assert not errors,errors
+        assert word("fm_desc").value==47
+        return result
+    for op in range(4):
+        assert run(op)==1
+        for r in range(4):
+            assert [x[0] for x in calls if x[1]==r and x[0] in (qkv,index,prep)]==[qkv,index,prep]
+            assert [x[3] for x in calls if x[1]==r and x[0]==3]==[v["QS_QB"],v["QSA_IY"],v["CT_CACHE"]]
+            assert sum(x[0]==2 and x[1]==r and x[2]==v["CT_CACHE"] for x in calls)==int(op%2==0)
+    for fault in (2,3,4,5,qkv,index,prep,"query","prepared KV","index","cache"):
+        assert run(0)==0 and word("tq_epoch").value==0xffffffff
+    fault=None
+    assert run(1)==0 and not calls
+    assert run(0)==1
+    word("md_case").value=3;word("tw_position").value=1096
+    assert lib.run()==0
+    return dict(execution="native assembled target layer-three control with instrumented GPU operations",
+                rank_openings=16,checked_kernel_descriptors=48,checked_device_readbacks=48,
+                checked_seed_uploads=8,negative_cases=13)
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("guest",type=Path)
+    print(json.dumps(check(p.parse_args().guest.resolve()),indent=2))

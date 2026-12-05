@@ -1,0 +1,17 @@
+{
+  "execution": "native assembled target layer-three control with instrumented GPU operations",
+  "rank_openings": 16,
+  "checked_kernel_descriptors": 48,
+  "checked_device_readbacks": 48,
+  "checked_seed_uploads": 8,
+  "negative_cases": 13,
+  "trace_fixture": {
+    "sparse_cache_snapshots": 16,
+    "reference_bytes": 9405440,
+    "physical_trace": "pending",
+    "binary_compatibility_cases": 36,
+    "negative_cases": 5
+  },
+  "no_device_boots": 2,
+  "physical_target_sparse_parity": "pending"
+}

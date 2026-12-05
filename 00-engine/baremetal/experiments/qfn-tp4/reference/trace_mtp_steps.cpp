@@ -206,7 +206,32 @@ void Worker::mtp_core(int m,bool chain,const int* toks,int* out,const int* selec
 void Worker::qsa(Layer& layer,int li,int pos,int m) {
     using Fn=void(*)(Worker*,Layer&,int,int,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3qsaERNS_5LayerEiii");
+#ifdef QFN_TARGET_SPARSE
+    static std::array<int,4> target_high{};
+    const bool target=active && li==3 && &layer==&L_[3];
+    Trace* parent=active;
+    Trace target_trace;
+    int position=0;
+    if (target) {
+        if (m!=4 || pf_ || active->call!=0 || curpos_!=posd_ || (rbcur_ && scalar(rbcur_,st_)!=0))
+            std::abort();
+        position=scalar(posd_,st_);
+        if (position<prompt || position+m>limit) std::abort();
+        target_trace=*active;
+        target_trace.prefix+="qsa3-";
+        target_trace.high=active->step==0 ? prompt : target_high[p_.rank];
+        if (position>target_trace.high) std::abort();
+        active=&target_trace;
+        const auto map=kvmap(layer);
+        const int layout[]={p_.period,p_.own0,p_.own,map.pt ? 1 : 0};
+        write("layout",layout,sizeof(layout));
+        write("position",&position,sizeof(position));
+        cache("in",layer,p_,map,0,st_);
+    }
+    const bool record=target || (active && &layer==&mtp_);
+#else
     const bool record=active && &layer==&mtp_;
+#endif
     if (record) {
         save(phase()+"attention-input",x_,size_t(m)*H*sizeof(bf16),st_);
         save(phase()+"attention-inject",inj_,size_t(m)*HC*sizeof(float),st_);
@@ -231,6 +256,14 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
             save(phase()+"prepared-kv-"+std::to_string(t),qbuf_+(size_t(t)*(NQ+4)+NQ)*HD,
                  4*HD*sizeof(float),st_);
     }
+#ifdef QFN_TARGET_SPARSE
+    if (target) {
+        target_trace.high=std::max(target_trace.high,position+m);
+        cache("out",layer,p_,kvmap(layer),0,st_);
+        target_high[p_.rank]=target_trace.high;
+        active=parent;
+    }
+#endif
 }
 
 void Worker::moe(Layer& layer,int m) {
