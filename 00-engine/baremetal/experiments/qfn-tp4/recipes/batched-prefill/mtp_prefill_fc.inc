@@ -169,6 +169,14 @@ pc_window:
     call po_read_window
     test eax,eax
     jz .failed
+%ifdef PR_VERIFY_RESIDUAL
+    call pr_window
+    test eax,eax
+    jz .failed
+    call pr_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

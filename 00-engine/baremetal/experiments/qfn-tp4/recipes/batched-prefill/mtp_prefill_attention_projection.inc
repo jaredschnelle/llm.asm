@@ -71,3 +71,7 @@ po_plan:
 po_plan_end:
 po_weights: incbin "build/po_weights.bin"
     times -(($-po_weights)!=4*PO_WEIGHT) db 0
+
+%ifdef PR_VERIFY_RESIDUAL
+%include "drivers/nvidia_ga10x/mtp_prefill_attention_residual.inc"
+%endif

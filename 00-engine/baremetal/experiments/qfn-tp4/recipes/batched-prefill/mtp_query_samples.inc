@@ -52,4 +52,7 @@ read_endpoint_window px_read_window,BP_X,"build/px_reads.bin"
 %endif
 %ifdef PO_VERIFY_PROJECTION
 read_endpoint_window po_read_window,PO_OUTPUT,"build/po_reads.bin"
+%ifdef PR_VERIFY_RESIDUAL
+read_endpoint_window pr_read_window,PC_COMBINED,"build/pr_reads.bin"
+%endif
 %endif

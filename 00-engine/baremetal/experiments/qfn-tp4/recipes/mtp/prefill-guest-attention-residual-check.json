@@ -1,0 +1,41 @@
+{
+  "stock_observer_commit": "d5035b0",
+  "execution": "CPU dispatch and verifier controls, synthetic stock captures, GPU-absent guest boots",
+  "transfer": "copy engines via shared guest RAM for nonlocal inputs",
+  "cases": {
+    "64": {
+      "execution": "assembled guest control on CPU",
+      "windows": 2,
+      "owner_rows": 512,
+      "dma_copies": 56,
+      "reduction_dispatches": 8,
+      "checked_failures": 8,
+      "guest_sha256": "d0f7913e70e19c9b4838892b489b917ca7d1d2e75f190b1ea670a6a9a346fe7d",
+      "residual_endpoint_rows": 16,
+      "residual_reference_sha256": "f7d1d44302ac8dd9e4ac5a58fc0b252b859e62166f6ae6786eb4ad69fce9e610",
+      "absent_gpu_boots": 2
+    },
+    "1094": {
+      "execution": "assembled guest control on CPU",
+      "windows": 6,
+      "owner_rows": 2608,
+      "dma_copies": 112,
+      "reduction_dispatches": 16,
+      "checked_failures": 24,
+      "guest_sha256": "21e1f8720de4398ab66c74ffc29f93344ccfb9104a38d0a84629569aa16a2f61",
+      "residual_endpoint_rows": 32,
+      "residual_reference_sha256": "c9ca935dfe778bed2f9b4c9a85ff183fc5fece18ee6ed483595288e2134bc272",
+      "absent_gpu_boots": 2
+    }
+  },
+  "checked_rejections": [
+    "missing injection",
+    "wrong ownership",
+    "missing unit",
+    "duplicate rank",
+    "wrong start position",
+    "residual producer bytes",
+    "injection producer bytes"
+  ],
+  "physical_four_card_result": "pending"
+}
