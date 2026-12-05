@@ -21,7 +21,7 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def stage(parent, capture, output, decode_prefix=False):
+def stage(parent, capture, output, decode_prefix=False, decode_row=False):
     output.mkdir()
     fw = output/"firmware"
     driver = Path("drivers/nvidia_ga10x")
@@ -30,16 +30,25 @@ def stage(parent, capture, output, decode_prefix=False):
     prior = parent/"firmware"
     overlay(prior, fw, {"drivers", "build"})
     overlay(prior/"drivers", fw/"drivers", {"nvidia_ga10x"})
-    overlay(prior/driver, fw/driver, {"ga10x_batch_sparse_attention.inc"})
+    changed_drivers = {"ga10x_batch_sparse_attention.inc"}
+    if decode_row:
+        changed_drivers.add("ga10x_continuation_ops.inc")
+    overlay(prior/driver, fw/driver, changed_drivers)
     overlay(prior/"build", fw/"build", {"BOOTX64_BATCH.EFI","dc_constants.inc"})
     attn = (prior/driver/"ga10x_batch_sparse_attention.inc").read_text()
     hook = "    say bsa_first_pass\n"
     checks = ["bp_check_decode_state"]
-    if decode_prefix:
-        checks.append("bp_decode_prefix")
-        name = "ga10x_full_decode_prefix.inc"
+    if decode_prefix or decode_row:
+        checks.append("bp_decode_row" if decode_row else "bp_decode_prefix")
+        name = "ga10x_full_decode_row.inc" if decode_row else "ga10x_full_decode_prefix.inc"
         (fw/driver/name).write_bytes(Path(__file__).with_name(name).read_bytes())
         attn += f'\n%include "drivers/nvidia_ga10x/{name}"\n'
+    if decode_row:
+        ops_name = "ga10x_continuation_ops.inc"
+        ops = (prior/driver/ops_name).read_text()
+        hook_moe = "    mov r13d,[rbx]\n    mov rsi,OD_PART"
+        ops = replace(ops, hook_moe, "    mov r13d,[rbx]\n    cmp byte [bp_row_checking],0\n    je .reduce\n    call bp_verify_decode_mixer\n    test eax,eax\n    jz .failed\n.reduce:\n    mov rsi,OD_PART")
+        (fw/driver/ops_name).write_text(ops)
     attn = replace(attn, hook, hook+"".join(f"    call {fn}\n    test eax,eax\n    jz .failed\n" for fn in checks))
     (fw/driver/"ga10x_batch_sparse_attention.inc").write_text(attn+'\n%include "drivers/nvidia_ga10x/ga10x_full_prompt_state.inc"\n')
     (fw/driver/"ga10x_full_prompt_state.inc").write_bytes(Path(__file__).with_name("ga10x_full_prompt_state.inc").read_bytes())
@@ -69,8 +78,8 @@ def stage(parent, capture, output, decode_prefix=False):
                     if li%4 != 3:
                         tensors.extend([(li,"history.f32",3*2560*4),(li,"state.f32",12*128*128*4)])
                 state_count = len(tensors)
-                if decode_prefix:
-                    tensors.extend((li, "input.bf16", 5120) for li in range(4))
+                if decode_prefix or decode_row:
+                    tensors.extend((li, "input.bf16", 5120) for li in range(48 if decode_row else 4))
                 sectors = []
                 for li,field,size in tensors:
                     name = f"l{li}-r{rank}-{field}"
@@ -81,10 +90,13 @@ def stage(parent, capture, output, decode_prefix=False):
                     sector += size//512
                     disk.write(data)
                 tables.append("dd "+",".join(map(str,sectors[:state_count])))
-                if decode_prefix:
+                if decode_prefix or decode_row:
                     input_tables.append("dd "+",".join(map(str,sectors[state_count:])))
-    if decode_prefix:
+    if decode_prefix or decode_row:
         (fw/"build/full_prefix_sectors.inc").write_text("\n".join(input_tables)+"\n")
+    if decode_row:
+        ids = [manifest["cases"][case]["next_token"] for case in ("rank-0", "rank-1")]
+        (fw/"build/full_decode_ids.inc").write_text("dd "+",".join(map(str,ids))+"\n")
     (fw/"build/full_prompt_sectors.inc").write_text("\n".join(tables)+"\n")
     (media/"deltanet.vmdk").write_text(replace(descriptor,"ddb.adapterType",f'RW {sector-start} FLAT "decode-state.bin" 0\nddb.adapterType'))
     constants = (prior/"build/dc_constants.inc").read_text()
@@ -105,19 +117,22 @@ def stage(parent, capture, output, decode_prefix=False):
     (reload_dir/"pair_3090.py").write_bytes((parent/"reload/pair_3090.py").read_bytes())
     (reload_dir/"hold_guest.py").write_bytes((parent/"reload/hold_guest.py").read_bytes())
     window = replace((parent/"reload/pair-window.sh").read_text(),str(parent/"media/deltanet.vmdk"),str(media/"deltanet.vmdk"))
-    if decode_prefix:
-        for checker in ("check_batch_mixer.py", "check_full_prompt_state.py", "check_decode_prefix.py"):
+    if decode_prefix or decode_row:
+        row_checker = "check_decode_row.py" if decode_row else "check_decode_prefix.py"
+        for checker in ("check_batch_mixer.py", "check_full_prompt_state.py", row_checker):
             (reload_dir/checker).write_bytes(Path(__file__).with_name(checker).read_bytes())
         result = '    printf \'%s\\n\' "$last" > "$session/attempt-$attempt.exit"'
-        window = replace(window, result, '    if [[ $last == 0 ]]; then python3 "$control/check_decode_prefix.py" "$log" || last=$?; fi\n'+result)
+        window = replace(window, result, f'    if [[ $last == 0 ]]; then python3 "$control/{row_checker}" "$log" || last=$?; fi\n'+result)
     (reload_dir/"pair-window.sh").write_text(window)
     (reload_dir/"pair-window.sh").chmod(0o755)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--decode-prefix", action="store_true", help="execute the first self-fed row through the layer-three mixer")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--decode-prefix", action="store_true", help="execute the first self-fed row through the layer-three mixer")
+    mode.add_argument("--decode-row", action="store_true", help="execute the first self-fed row through the distributed vocabulary head")
     for field in ("parent","capture","output"):
         parser.add_argument(field,type=lambda value: Path(value).resolve())
     args = parser.parse_args()
-    stage(args.parent,args.capture,args.output,args.decode_prefix)
+    stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row)
