@@ -12,6 +12,7 @@ from check_prefill_gather import assemble
 from check_prefill_qkv_replay import WRAPPER
 from check_projection_replay import QMD_CONTROL,macro
 from prefill_router_replay import PINS,WEIGHTS_SHA
+from prefill_expert_quant import KERNEL_SHA
 
 X,XH,WEIGHT,PACK=(i<<32 for i in range(32,36))
 RAM=0x1100000000
@@ -19,11 +20,14 @@ QUANT_BYTES=528*2560
 SELECT=ct.CFUNCTYPE(None,ct.c_uint32)
 COPY=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint32)
 KERNEL=ct.CFUNCTYPE(ct.c_int)
+READ=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,*([ct.c_uint32]*4))
 
 
 def check(image,capture,nasm):
     fw=image/"firmware";driver=fw/"drivers/nvidia_ga10x"
-    n=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    config=json.loads((image/"reload/verification.json").read_bytes())
+    n=config["length"]
+    expert_quant="expert_quant_file" in config["projection_samples"]
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     scale=(PACK+n*2560+255)&~255
     log=(scale+n*160+255)&~255
@@ -40,7 +44,9 @@ def check(image,capture,nasm):
         src+=macro(driver/file,name)
     upload=(driver/"mtp_prefill_mixer.inc").read_text().split("pm_upload:\n",1)[1].split("\n    ret\n",1)[0]
     src+=QMD_CONTROL+"\nsection .text\npm_upload:\n"+upload+"\n    ret\n"
-    src+=WRAPPER.replace('jmp pv_window','jmp fr_window').replace('%include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"','''
+    if expert_quant:
+        src+="%define FQ_VERIFY_EXPERT_QUANT 1\n"+macro(driver/"mtp_ffn_reads.inc","final_reads")
+    src+=WRAPPER.replace('jmp pv_window','mov [sample_sink],r9\n    jmp fr_window').replace('%include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"','''
 %include "build/bl_recast.inc"
 bp_recast: incbin "build/bp_recast.sass"
 bp_recast_end:
@@ -50,19 +56,35 @@ bt_top_literal: incbin "build/bp_top_cb2.bin"
 %macro gpu_addr 2
     lea %1,[constant_bank]
 %endmacro
+%ifdef FQ_VERIFY_EXPERT_QUANT
+%include "build/bj_kernels.inc"
+bp_xq: incbin "build/bp_xq.sass"
+bp_xq_end:
+vf_emit:
+    mov rdi,rsi
+    mov esi,edx
+    mov edx,ecx
+    mov ecx,r8d
+    mov r8d,r9d
+    jmp emit_row
+callback emit_row,sample_sink
+%else
 %macro final_reads 2
 %1:
     mov eax,1
     ret
 %endmacro
+%endif
 %include "drivers/nvidia_ga10x/mtp_prefill_router.inc"
 section .data
 global constant_bank
-constant_bank: dq 0''')
+constant_bank: dq 0
+sample_sink: dq 0
+vf_depth: dd 49''')
     counts=Counter()
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"guest",src,nasm)
-        lib.run.argtypes=[ct.c_uint32,ct.c_uint32,SELECT,COPY,KERNEL]
+        lib.run.argtypes=[ct.c_uint32,ct.c_uint32,SELECT,COPY,KERNEL,READ]
         def address(name):
             return ct.addressof(ct.c_char.in_dll(lib,name))
         def exercise(case,fault=None):
@@ -84,6 +106,23 @@ constant_bank: dq 0''')
                 for p in info["prefill_router"]["partitions"]:
                     for op in ("r8","router","top"):
                         expected.append((op,rank,(p["position"],p["rows"])))
+            if expert_quant:
+                parts=info["prefill_router"]["partitions"]
+                tokens=[t for part in parts for t in part["tokens"]]
+                for rank in range(4):
+                    for t in tokens:
+                        for depth,(base,size) in enumerate(((X,5120),(log,2112),(ids,40),(weights,40),(shared,4)),76):
+                            expected.append(("router-read",rank,(base+t*size,size,depth,t)))
+                for rank in range(4):
+                    for t in tokens:
+                        expected.append(("packed-read",rank,(XH+t*5120,5120,81,t)))
+                for rank in range(4):
+                    for part in parts:
+                        expected.append(("xq",rank,(part["position"],part["rows"])))
+                for rank in range(4):
+                    for t in tokens:
+                        expected.append(("quant-read",rank,(XH+t*5120,2560,82,t)))
+                        expected.append(("scale-read",rank,(XH+t*5120+2560,320,83,t)))
             active=-1
             done=[];errors=[]
             @SELECT
@@ -102,6 +141,16 @@ constant_bank: dq 0''')
                 except Exception as exc:
                     errors.append(repr(exc))
                     return 0
+            @READ
+            def read(address,size,rank,depth,token):
+                try:
+                    kind,owner,args=expected[len(done)]
+                    assert kind.endswith("-read") and rank==owner==active and args==(address,size,depth,token)
+                    done.append(kind)
+                    return int(kind!=fault)
+                except Exception as exc:
+                    errors.append(repr(exc))
+                    return 0
             @KERNEL
             def kernel():
                 try:
@@ -109,6 +158,7 @@ constant_bank: dq 0''')
                     assert rank==active
                     spec={
                       "recast":((64,1,1),256,"QQQ",(XH+pos*5120,X+pos*5120,m*1280)),
+                      "xq":((m,1,1),160,"QQQ",(XH+pos*5120,XH+pos*5120,XH+pos*5120+2560)),
                       "r8":((m,1,1),160,"QIIQQ",(X+pos*5120,2560,2560,PACK,scale)),
                       "router":(((m+127)//128,5,1),256,"QQIIQQQII",(WEIGHT,WEIGHT+QUANT_BYTES,2560,528,PACK,scale,log+pos*2112,528,m)),
                       "top":((m,1,1),512,"QI4xQQQQI",(log+pos*2112,1,ids+pos*40,weights+pos*40,shared+pos*4,0,m))}
@@ -119,7 +169,9 @@ constant_bank: dq 0''')
                     assert struct.unpack_from("<"+fmt,d,0x260)==args
                     code=ct.c_void_p.in_dll(lib,"code").value
                     size,regs,smem=(ct.c_uint32*3).in_dll(lib,"metadata")
-                    assert hashlib.sha256(ct.string_at(code,size)).hexdigest()==PINS["bp_"+kind+".sass"]
+                    pin=KERNEL_SHA if kind=="xq" else PINS["bp_"+kind+".sass"]
+                    assert hashlib.sha256(ct.string_at(code,size)).hexdigest()==pin
+                    if kind=="xq": assert (regs,smem)==(29,0)
                     if kind=="router":
                         assert (regs,smem)==(230,102400) and struct.unpack_from("<I",d,68)[0]>>18&63==26
                     if kind=="top":
@@ -129,9 +181,9 @@ constant_bank: dq 0''')
                     done.append(kind)
                     return int(kind!=fault)
                 except Exception as exc:
-                    errors.append((kind,pos,m,repr(exc)))
+                    errors.append((len(done),repr(exc)))
                     return 0
-            rc=lib.run(case,(n-1)//512*512,select,copy,kernel)
+            rc=lib.run(case,(n-1)//512*512,select,copy,kernel,read)
             assert not errors and rc==int(fault is None),(case,fault,errors,done)
             if fault is None: assert len(done)==len(expected)
             else: assert done[-1]==fault

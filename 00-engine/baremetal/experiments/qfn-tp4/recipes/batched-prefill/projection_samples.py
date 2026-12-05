@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -192,6 +192,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                 if router_weights:
                     from prefill_router_replay import install as install_router
                     extra["router_file"],extra["router_sha256"]=install_router(fw/"build",capture,stock,length,router_weights)
+                    if expert_quant:
+                        from prefill_expert_quant import install as install_quant
+                        extra["expert_quant_file"],extra["expert_quant_sha256"]=install_quant(fw/"build",capture,stock,length)
             if verify_attention_projection:
                 from prefill_attention_combine import install_projection
                 extra["attention_projection_file"],extra["attention_projection_sha256"] = install_projection(fw/"build",qkv_weights,capture,stock)
@@ -252,6 +255,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "expert_quant_file" in config and "router_file" not in config:
+        raise ValueError("Draft expert quantization requires routing")
     if "router_file" in config and "ffn_mixer_file" not in config:
         raise ValueError("Draft routing requires the FFN mixer outputs")
     if "ffn_mixer_file" in config and "attention_residual_file" not in config:
@@ -284,7 +289,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],depth>=76,rank,pos,depth)
+            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
@@ -320,6 +325,9 @@ def references(config):
     if "router_file" in config:
         from prefill_router_replay import references as route_references
         streams.append(route_references(config))
+    if "expert_quant_file" in config:
+        from prefill_expert_quant import references as quant_references
+        streams.append(quant_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

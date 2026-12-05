@@ -1,0 +1,67 @@
+{
+  "stock_observer_commit": "3f90e6a",
+  "kernel_sha256": "903202f16d987ad8dcd7b2cecc616eada1e249b305c1613ade341c520e8868e7",
+  "execution": "CPU guest assembly dispatch and CE readback protocol controls with synthetic observations; GPU-absent OVMF boots",
+  "cases": {
+    "64": {
+      "guest_sha256": "dad9979c2cdb9b6a9a73a7c5dd3bcb05ca0f1d3df069d7b902a06aa3c7a44181",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "router_only_prior_guest_sha256": "976a014b774697dcb295f24403f1ff94f1eff099f77f877d33cb5d1cc2f8a2f4",
+      "expert_endpoints": 48,
+      "rejected_stage_faults": 34,
+      "rejected_protocol_faults": 94,
+      "dispatch": {
+        "rows": 64,
+        "events": {
+          "weights": 8,
+          "r8": 8,
+          "router": 8,
+          "top": 8,
+          "router-read": 80,
+          "packed-read": 16,
+          "xq": 8,
+          "quant-read": 16,
+          "scale-read": 16
+        },
+        "injected_failures": 18,
+        "physical_parity": "pending"
+      }
+    },
+    "1094": {
+      "guest_sha256": "421d30aae2149195ed101552dad064b25e3807720cbfa231c875cf22959c4b84",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "router_only_prior_guest_sha256": "3c5f8df123b85634410dd2f45afb516b237830c57693c51410ed63449cccd17a",
+      "expert_endpoints": 240,
+      "rejected_stage_faults": 34,
+      "rejected_protocol_faults": 95,
+      "dispatch": {
+        "rows": 1094,
+        "events": {
+          "read-owner": 8,
+          "write-peer": 24,
+          "recast": 8,
+          "weights": 8,
+          "r8": 12,
+          "router": 12,
+          "top": 12,
+          "router-read": 400,
+          "packed-read": 80,
+          "xq": 12,
+          "quant-read": 80,
+          "scale-read": 80
+        },
+        "injected_failures": 24,
+        "physical_parity": "pending"
+      }
+    }
+  },
+  "rejected_inputs": [
+    "changed stock job receipt",
+    "changed down receipt",
+    "changed SM86 program",
+    "measured expert input with missing FFN producer"
+  ],
+  "physical_four_card_expert_quantization": "pending"
+}

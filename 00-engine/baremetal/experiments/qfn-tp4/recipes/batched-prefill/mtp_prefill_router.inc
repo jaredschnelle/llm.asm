@@ -60,6 +60,11 @@ fr_window:
     cmp r15d,4
     jb .rank
     call fr_read_final
+%ifdef FQ_VERIFY_EXPERT_QUANT
+    test eax,eax
+    jz .failed
+    call fq_window
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -82,3 +87,6 @@ fr_plan:
 fr_plan_end:
 fr_weights: incbin "build/fr_weights.bin"
     times -(($-fr_weights)!=1372800) db 0
+%ifdef FQ_VERIFY_EXPERT_QUANT
+%include "drivers/nvidia_ga10x/mtp_prefill_expert_quant.inc"
+%endif
