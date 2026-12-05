@@ -408,6 +408,14 @@ md_run:
     imul eax,[md_case],MD_CALL
     mov ecx,[rsi+rax+4]
     mov [mp_rows],ecx
+%ifdef MD_FULL_FEEDBACK
+    mov eax,[md_case]
+    xor edx,edx
+    mov ecx,3
+    div ecx
+    mov [mb_phase],edx
+    ms_phase mb_begin
+%endif
     lea rdi,[ms_queries_cpu]
     mov eax,-1
     mov ecx,(4*MS_QROW+16*MS_PART_ROW)/4
@@ -447,6 +455,9 @@ md_run:
     mov [mh_rows],eax
     ms_phase mh_local
     ms_phase mh_global
+%ifdef MD_FULL_FEEDBACK
+    ms_phase mb_finish
+%endif
 %endif
     show32 md_ok,[md_case]
     call nl
@@ -482,7 +493,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_FULL_OUTPUT
+%ifdef MD_FULL_FEEDBACK
+md_ok: db "QFN MTP FULL CACHE FEEDBACK PASS call=",0
+%elifdef MD_FULL_OUTPUT
 md_ok: db "QFN MTP FULL CACHE DRAFT OUTPUT PASS call=",0
 %elifdef MD_FULL_EXPERT
 md_ok: db "QFN MTP FULL CACHE EXPERTS PASS call=",0
@@ -529,4 +542,11 @@ align 4,db 0
 md_output_calls: incbin "build/md_output_calls.bin"
 times -(($-md_output_calls)!=12*44) db 0
 md_output_blob: incbin "build/md_output_blob.bin"
+%endif
+
+%ifdef MD_FULL_FEEDBACK
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "full_feedback_guest.inc"
 %endif

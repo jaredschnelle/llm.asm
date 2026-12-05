@@ -55,6 +55,7 @@ def output_fixture(build,root,schedule):
             pairs=[local_pairs(head_rows(x,r),mapping(r)) for r in range(4)]
             calls.append((m,selected,total,final,final[selected*RW:(selected+1)*RW],x,xh,pairs,global_ids(pairs)))
     emit_output(build,calls)
+    return calls
 
 
 class OutputFlow(ExpertFlow):
@@ -138,20 +139,25 @@ class OutputFlow(ExpertFlow):
         return ok
 
 
+def setup_output(fw,root,build,receipts,layer0,schedule):
+    flags=expert_setup(fw,root,build,receipts,layer0)
+    for name in ("mx_copy.sass","mx_refs.inc","mf_refs.inc","mh_refs.inc","head_local.sass","head_final.sass"):
+        (build/name).symlink_to((fw/"build"/name).resolve(strict=True))
+    for name in ("final_mixer_guest.inc","draft_head_guest.inc"):
+        (root/name).symlink_to((fw/name).resolve(strict=True))
+    cases=references(build,root,schedule)
+    counts=write_routes(build,root,schedule,cases)
+    expert_fixture(build,root,cases,counts,schedule)
+    outputs=output_fixture(build,root,schedule)
+    return flags+"\n"+"\n".join("%define "+f+" 1" for f in (
+        "MP_POST_EXPERT","MP_FINAL_MIXER","MP_DRAFT_HEAD","MD_FULL_RESIDUAL",
+        "MD_FULL_ROUTE","MD_FULL_EXPERT","MD_FULL_OUTPUT"))+"\nglobal me_counts,me_extents",outputs
+
+
 def check(guest,layer0,extent,nasm):
     schedule=fixture((4,1,1,4,1,1));calls=[c for phases in schedule.values() for c in phases]
     def extend(fw,root,build,receipts):
-        flags=expert_setup(fw,root,build,receipts,layer0)
-        for name in ("mx_copy.sass","mx_refs.inc","mf_refs.inc","mh_refs.inc","head_local.sass","head_final.sass"):
-            (build/name).symlink_to((fw/"build"/name).resolve(strict=True))
-        for name in ("final_mixer_guest.inc","draft_head_guest.inc"):
-            (root/name).symlink_to((fw/name).resolve(strict=True))
-        cases=references(build,root,schedule)
-        counts=write_routes(build,root,schedule,cases)
-        expert_fixture(build,root,cases,counts,schedule);output_fixture(build,root,schedule)
-        return flags+"\n"+"\n".join("%define "+f+" 1" for f in (
-            "MP_POST_EXPERT","MP_FINAL_MIXER","MP_DRAFT_HEAD","MD_FULL_RESIDUAL",
-            "MD_FULL_ROUTE","MD_FULL_EXPERT","MD_FULL_OUTPUT"))+"\nglobal me_counts,me_extents"
+        return setup_output(fw,root,build,receipts,layer0,schedule)[0]
     with TemporaryDirectory() as tmp,extent.open("rb") as stream:
         lib,build=setup(guest,Path(tmp),nasm,schedule,extend)
         @lru_cache(maxsize=32)

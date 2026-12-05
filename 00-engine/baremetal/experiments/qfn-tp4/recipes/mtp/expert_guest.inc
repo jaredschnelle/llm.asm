@@ -276,7 +276,14 @@ mx_apply:
     hc_launch mx_copy,mx_copy_end,10,0,20,1,512,0x4d5801
     rec_ptr 0x160,MX_CARRY
     rec_ptr 0x168,MP_COMBINED
-%ifdef MD_FULL_OUTPUT
+%ifdef MD_FULL_FEEDBACK
+    xor eax,eax
+    cmp dword [mp_rows],4
+    jne .copy
+    rec_ptr 0x170,mb_selector
+    mov eax,3
+.copy:
+%elifdef MD_FULL_OUTPUT
     call md_output_record
     mov eax,[rsi]                  ; accepted opening row or row zero for a chained call
 %else

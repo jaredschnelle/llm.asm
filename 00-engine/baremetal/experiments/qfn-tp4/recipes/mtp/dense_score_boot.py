@@ -7,13 +7,14 @@ FFN_PASS = b"QFN MTP FULL CACHE FFN PASS call="
 ROUTE_PASS = b"QFN MTP FULL CACHE ROUTER PASS call="
 EXPERT_PASS = b"QFN MTP FULL CACHE EXPERTS PASS call="
 OUTPUT_PASS = b"QFN MTP FULL CACHE DRAFT OUTPUT PASS call="
+FEEDBACK_PASS = b"QFN MTP FULL CACHE FEEDBACK PASS call="
 ERRORS = [b"QFN MTP FULL CACHE BOUNDS FAILED", b"QFN MTP FULL CACHE SCORES FAILED",
           b"PAIR FAILED", b"QFN MTP EMBEDDINGS FAILED"]
 
 
-def check(guest,ffn=False,router=False,experts=False,draft_output=False):
-    marker=OUTPUT_PASS if draft_output else EXPERT_PASS if experts else ROUTE_PASS if router else FFN_PASS if ffn else PASS
-    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS,EXPERT_PASS,OUTPUT_PASS) if item!=marker]
+def check(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False):
+    marker=FEEDBACK_PASS if feedback else OUTPUT_PASS if draft_output else EXPERT_PASS if experts else ROUTE_PASS if router else FFN_PASS if ffn else PASS
+    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS,EXPERT_PASS,OUTPUT_PASS,FEEDBACK_PASS) if item!=marker]
     failures=[*ERRORS,*wrong,b"m0> ",EOF]
     def expect(item):
         if guest.expect_exact([item,*failures])!=0:
@@ -32,7 +33,7 @@ def check(guest,ffn=False,router=False,experts=False,draft_output=False):
         raise RuntimeError("Unexpected full-cache verification result")
 
 
-def verify_projection(guest,ffn=False,router=False,experts=False,draft_output=False):
-    check(guest,ffn,router,experts,draft_output)
+def verify_projection(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False):
+    check(guest,ffn,router,experts,draft_output,feedback)
     guest.send(b"reboot\r")
-    check(guest,ffn,router,experts,draft_output)
+    check(guest,ffn,router,experts,draft_output,feedback)

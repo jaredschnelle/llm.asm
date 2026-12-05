@@ -18,6 +18,7 @@ from full_residual_references import pack_full_residual
 from full_route_references import pack_routes
 from full_expert_references import pack_expert_calls
 from full_output_references import pack_output
+from full_feedback_references import install_feedback_kernels, pack_feedback
 from verify_mtp_router_projection import capture as router_projection
 
 
@@ -70,7 +71,9 @@ def pack_calls(build,schedule,proof=None):
                 fixture_bytes=len(payload),cases=shapes)
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None):
+    feedback=feedback_kernels is not None
+    draft_output=draft_output or feedback
     hw=trace is not None
     experts=experts or draft_output
     router=router or experts
@@ -88,6 +91,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
+        if feedback:skip.add("full_feedback_guest.inc")
         if ffn:skip.add("residual_guest.inc")
         if router:skip.add("router_guest.inc")
         if experts:skip.add("expert_guest.inc")
@@ -100,6 +104,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                    "md_res_calls.bin","md_res_blob.bin",*(name+".sass" for name in pin["kernels"])}
         generated.update(("md_route_refs.inc","md_expert_refs.bin","md_output_calls.bin","md_output_blob.bin"))
         generated.update(p.name for p in (parent/"firmware/build").glob("md_route_*.bin"))
+        if feedback:generated.update(("mv-next.sass","md_feedback.bin"))
         overlay(parent/"firmware/build",build,generated)
         gemv=json.loads((HERE/"attention-guest-check.json").read_bytes())["verified_stock_kernel_sha256"]["mp-gemv.bin"]
         if sha((build/"mp-gemv.bin").read_bytes())!=gemv:raise ValueError("Mismatched W8 projection kernel")
@@ -114,6 +119,8 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             inc.extend([f"%define {name.upper()}_REGS {v['registers']}",f"%define {name.upper()}_SHARED {v['shared_bytes']}"])
         (build/"mtp_dense_launch.inc").write_text("\n".join(inc)+"\n")
         record=dict(hardware_compare=hw,kernels=pin["cubin_sha256"])
+        if feedback:
+            install_feedback_kernels(build,feedback_kernels)
         if hw:
             raw=(trace/"manifest.json").read_bytes();meta=json.loads(raw);replay=json.loads(score.read_bytes())
             verify_trace_binary(trace,meta,require_ffn=ffn,require_routes=router,require_experts=experts,require_output=draft_output)
@@ -142,6 +149,9 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             if router:record["router"]=pack_routes(build,fixture,cases)
             if experts:record["experts"]=pack_expert_calls(build,fixture,cases,record["router"]["jobs"])
             if draft_output:record["output"]=pack_output(build,fixture,cases)
+        if feedback:
+            record["feedback"]=pack_feedback(build,trace if hw else fixture,meta["cases"] if hw else cases)
+            shutil.copyfile(HERE/"full_feedback_guest.inc",fw/"full_feedback_guest.inc")
         shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
@@ -170,6 +180,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if draft_output:
             for name in ("final_mixer_guest.inc","draft_head_guest.inc"):shutil.copyfile(HERE/name,fw/name)
             s="%define MD_FULL_OUTPUT 1\n"+s
+        if feedback:s="%define MD_FULL_FEEDBACK 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
         after_embed='        raise RuntimeError("Resident embedding verification failed")'
@@ -178,7 +189,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -201,6 +212,7 @@ if __name__=="__main__":
     p.add_argument("--router-weights",type=Path,help="Packed matched W8 weights for the independent physical trace replay")
     p.add_argument("--experts",action="store_true",help="Run the selected expert groups and compare their activations and DN32 output")
     p.add_argument("--draft-output",action="store_true",help="Check the selected residual, final mixer, rank winners and distributed draft token IDs")
+    p.add_argument("--feedback-kernels",type=Path,help="Verify two consecutive acceptance and proposal updates using the pinned stock next.sass")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

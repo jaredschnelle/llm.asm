@@ -27,12 +27,12 @@ def tagged(size,name,*parts):
     return digest.digest(size)
 
 
-def fixture(row_counts=(4,1,1,2,3,1)):
+def fixture(row_counts=(4,1,1,2,3,1),positions_by_prompt=None):
     result={}
     for case in range(2):
         calls=[]
         for phase,m in enumerate(row_counts):
-            pos=1094+phase
+            pos=1094+phase if positions_by_prompt is None else positions_by_prompt[case][phase]
             ranks=[]
             for rank in range(4):
                 splits=1+(phase*4+rank+case)%8

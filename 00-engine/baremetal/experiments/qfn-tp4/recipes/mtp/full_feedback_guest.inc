@@ -1,0 +1,130 @@
+; Each request has two steps. Only the first opening call seeds the 128-byte
+; control block. Thereafter only the trunk's external target IDs enter it.
+mb_selector equ MV_ACC
+mb_refs_at:
+    imul eax,[md_case],3*MV_BYTES
+    lea rsi,[mb_refs]
+    add rsi,rax
+    ret
+
+; EBP is the byte offset of the expected state within the current call.
+mb_compare:
+    call mv_read_state
+    test eax,eax
+    jz .failed
+    call mb_refs_at
+    add rsi,rbp
+    lea rdi,[vf_buffer]
+    mov ecx,MV_BYTES/4
+    repe cmpsd
+    jne .failed
+    mov eax,1
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+mb_begin:
+    cmp dword [md_case],0
+    je .seed
+    cmp dword [md_case],6
+    jne .entry
+.seed:
+    call mb_refs_at
+    mov rdi,MV_STATE
+    mov edx,MV_BYTES
+    call mp_upload
+    test eax,eax
+    jz .failed
+.entry:
+    xor ebp,ebp
+    call mb_compare
+    test eax,eax
+    jz .failed
+    cmp dword [mp_rows],4
+    jne .chain
+    call mb_refs_at
+    add rsi,MV_BYTES+MV_TARGET-MV_STATE
+    mov rdi,MV_TARGET
+    mov edx,16
+    call mp_upload
+    test eax,eax
+    jz .failed
+    call mv_accept
+    test eax,eax
+    jz .failed
+    jmp .ready
+.chain:
+    hc_launch mb_setpos,mb_setpos_end,10,0,1,1,1,0x4d4201
+    rec_ptr 0x160,MV_MPOS
+    rec_ptr 0x168,MV_POS
+    mov eax,[mb_phase]
+    dec eax
+    mov [rdi+0x170],eax
+    qs_submit
+.ready:
+    mov ebp,MV_BYTES
+    call mb_compare
+    test eax,eax
+    jz .failed
+    ; Compare the live kernel position to the dense attention record actually used.
+    imul eax,[md_case],MD_CALL
+    lea rsi,[md_calls]
+    mov eax,[rsi+rax]
+    cmp [vf_buffer+MV_MPOS-MV_STATE],eax
+    jne .failed
+    mov eax,1
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+mb_finish:
+    cmp dword [mb_phase],0
+    jne .chain
+    hc_launch mv_draft0,mv_draft0_end,10,0,1,1,32,0x4d4202
+    rec_ptr 0x160,MH_IDS
+    rec_ptr 0x168,MV_ACC
+    rec_ptr 0x170,MV_DR
+    qs_submit
+    jmp .check
+.chain:
+    ; The stock one-row call writes dr[j] directly. The head verifier also
+    ; retains MH_IDS, so copy its checked ID to dr[j] within local VRAM.
+    mov eax,[mb_phase]
+    mov rdi,MV_DR
+    lea rdi,[rdi+rax*4]
+    mov rsi,MH_IDS
+    mov edx,4
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    cmp dword [mb_phase],2
+    jne .check
+    hc_launch mb_next,mb_next_end,40,0,1,1,32,0x4d4203
+    rec_ptr 0x160,MV_STATE
+    rec_ptr 0x168,MV_TARGET
+    rec_ptr 0x170,MV_ACC
+    rec_ptr 0x178,MV_DR
+    mov dword [rdi+0x180],3
+    rec_ptr 0x188,MV_EM
+    qs_submit
+.check:
+    mov ebp,2*MV_BYTES
+    jmp mb_compare
+.failed:
+    xor eax,eax
+    ret
+
+align 16,db 0
+mb_setpos: incbin "build/mv-setpos.sass"
+mb_setpos_end:
+align 16,db 0
+mb_next: incbin "build/mv-next.sass"
+mb_next_end:
+mb_refs: incbin "build/md_feedback.bin"
+times -(($-mb_refs)!=12*3*MV_BYTES) db 0
+%ifdef MS_CPU_SIMULATION
+section .data
+%endif
+mb_phase: dd 0

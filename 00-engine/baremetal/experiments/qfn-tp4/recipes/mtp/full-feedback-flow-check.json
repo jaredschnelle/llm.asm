@@ -1,0 +1,35 @@
+{
+  "execution": "native guest x86, host-compiled stock scalar kernels and tagged model arithmetic",
+  "requests": 2,
+  "steps_per_request": 2,
+  "rank_calls": 48,
+  "first_call_state_uploads": 8,
+  "feedback_and_carry_descriptors": 128,
+  "feedback_kernel_launches": 80,
+  "chained_local_token_copies": 32,
+  "accepted_rows": [
+    0,
+    2,
+    1,
+    3
+  ],
+  "opening_stop_tokens": [
+    248044,
+    248046
+  ],
+  "rejected_faults": [
+    "accepted row",
+    "position",
+    "history",
+    "emitted tokens",
+    "state guard",
+    "selected draft",
+    "chained token",
+    "draft position",
+    "next proposals",
+    "stale second-step proposals",
+    "request reset"
+  ],
+  "target_trunk": "reference inputs",
+  "physical_validation": "pending"
+}
