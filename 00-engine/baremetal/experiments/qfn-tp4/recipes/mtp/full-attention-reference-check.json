@@ -1,0 +1,12 @@
+{
+  "execution": "CPU file comparisons with directed fixtures",
+  "calls": 12,
+  "matched_fields": 120,
+  "native_checkpoint_tool_replica_checks": 12,
+  "rank_local_query_allowed": true,
+  "changed_key_and_value_rejected": true,
+  "corrupted_output_fields_rejected": 10,
+  "bad_projection_receipt_rejected": true,
+  "rehashed_index_replica_rejected": true,
+  "physical_stock_replay": "pending"
+}
