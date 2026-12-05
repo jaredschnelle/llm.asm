@@ -1,0 +1,407 @@
+; Replay two captured MTP3 steps per prompt using actual four-rank producer partials.
+%include "build/mtp_dense_launch.inc"
+%define MD_KV (M2_VA_SMOKE_VRAM+0x26000000)
+%define MD_BOUNDS (MD_KV+0x120000)
+%define MD_WARP (MD_BOUNDS+1024)
+%define MD_SPLIT (MD_WARP+4*8*4*MS_PART_ROW+256)
+%if MD_SPLIT+4*8*MS_PART_ROW+16 > BJ_GROUPS
+%error "Dense score workspace overlaps resident expert weights"
+%endif
+
+; Each call contains position, row count, then four rank records:
+; split count, slot capacity and offsets of KV, bounds, owned Q, QKV,
+; expected rank partial, gated BF16 and output projection.
+%define MD_REC 36
+%define MD_CALL (8+4*MD_REC)
+md_record:
+    imul eax,[md_case],MD_CALL
+    lea rsi,[md_calls]
+    add rsi,rax
+    imul eax,r15d,MD_REC
+    lea rsi,[rsi+rax+8]
+    ret
+
+%macro md_field 1
+    call md_record
+    mov eax,[rsi+%1]
+    lea rsi,[md_blob]
+    add rsi,rax
+%endmacro
+
+%macro md_upload 3
+    md_field %1
+    mov rdi,%2
+    mov edx,%3
+    call mp_upload
+    test eax,eax
+    jz .failed
+%endmacro
+
+; The launch helpers overwrite volatile registers. Keep logical shapes in guest RAM.
+%macro md_grid 2
+    mov eax,%1
+    mov [rbx+13*4],eax
+    mov [rdi+0x10],eax
+    mov eax,%2
+    mov [rbx+14*4],eax
+    mov [rdi+0x14],eax
+%endmacro
+
+md_dispatch:
+    hc_launch md_warp,md_warp_end,MTP_DENSE_WARPS_REGS,MTP_DENSE_WARPS_SHARED,2,1,32,0x4d4401
+    md_grid [md_warp_count],[mp_rows]
+    rec_ptr 0x160,MS_Q
+    rec_ptr 0x168,MD_KV
+    rec_ptr 0x170,MD_WARP
+    mov eax,[md_slots]
+    mov [rdi+0x178],eax
+    rec_ptr 0x180,MD_BOUNDS
+    qs_submit
+    hc_launch md_merge_w,md_merge_w_end,MTP_DENSE_MERGE_WARPS_REGS,MTP_DENSE_MERGE_WARPS_SHARED,24,1,256,0x4d4402
+    md_grid [md_splits],[mp_rows]
+    rec_ptr 0x160,MD_WARP
+    mov rax,MS_PART
+    cmp dword [md_splits],1
+    je .warp_dest
+    mov rax,MD_SPLIT
+.warp_dest:
+    mov [rdi+0x168],rax
+    qs_submit
+    cmp dword [md_splits],1
+    je .done
+    hc_launch md_merge_s,md_merge_s_end,MTP_DENSE_MERGE_SPLITS_REGS,MTP_DENSE_MERGE_SPLITS_SHARED,24,1,256,0x4d4403
+    md_grid [mp_rows],1
+    rec_ptr 0x160,MD_SPLIT
+    rec_ptr 0x168,MS_PART
+    mov eax,[md_splits]
+    mov [rdi+0x170],eax
+    qs_submit
+.done:
+    mov eax,1
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+; Compare all live rows, inactive rows and a trailing guard in one fenced read.
+; On success vf_buffer still contains the producer output.
+%macro md_check 3
+    mov rsi,%1
+    mov rdi,0x1100000000
+    mov edx,4*(%2)+16
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    mfence
+    md_field %3
+    lea rdi,[vf_buffer]
+    imul ecx,[mp_rows],%2
+    repe cmpsb
+    jne .failed
+    mov ecx,4
+    sub ecx,[mp_rows]
+    imul ecx,%2
+    add ecx,16
+    mov al,0xa5
+    repe scasb
+    jne .failed
+%endmacro
+%macro md_poison 2
+    mov rdi,%1
+    mov edx,4*(%2)+16
+    mov al,0xa5
+    call mr_fill
+    test eax,eax
+    jz .failed
+%endmacro
+
+md_make_bounds:
+    ; Compute the table consumed by the GPU from the live position and rank stripe.
+    ; In this verifier the packed Chevron trace supplies the independent expected table.
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    call md_record
+    mov r10d,[rsi]              ; splits
+    mov r11d,[rsi+4]            ; allocated local rows
+    cmp r10d,1
+    jb .bad
+    cmp r10d,8
+    ja .bad
+    cmp r11d,1
+    jb .bad
+    cmp r11d,1106
+    ja .bad
+    mov eax,[rsi+12]
+    lea r12,[md_blob]
+    add r12,rax                 ; period, begin, owned width, then expected bounds
+    mov ecx,[r12]
+    test ecx,ecx
+    jle .bad
+    mov eax,[r12+8]
+    test eax,eax
+    jle .bad
+    add eax,[r12+4]
+    jc .bad
+    cmp eax,ecx
+    ja .bad
+    imul eax,[md_case],MD_CALL
+    lea rbx,[md_calls]
+    add rbx,rax
+    mov ebp,[rbx+4]
+    cmp ebp,1
+    jb .bad
+    cmp ebp,4
+    ja .bad
+    lea rdi,[md_bounds_cpu]
+    mov eax,-1
+    mov ecx,512/4
+    rep stosd
+    xor r13d,r13d
+.row:
+    mov eax,[rbx]
+    lea eax,[rax+r13+1]
+    xor edx,edx
+    div dword [r12]
+    imul eax,[r12+8]
+    sub edx,[r12+4]
+    mov ecx,0
+    cmovb edx,ecx
+    cmp edx,[r12+8]
+    cmova edx,[r12+8]
+    add eax,edx
+    cmp eax,r11d
+    ja .bad
+    mov r8d,eax                 ; keys
+    lea r9d,[rax+15]
+    shr r9d,4                   ; 16-key tiles
+    mov eax,r13d
+    shl eax,7
+    lea rdi,[md_bounds_cpu]
+    add rdi,rax
+    xor r14d,r14d
+    xor esi,esi
+.split:
+    mov [rdi],r8d
+    mov [rdi+4],esi
+    inc r14d
+    mov eax,r14d
+    imul eax,r9d
+    xor edx,edx
+    div r10d
+    mov [rdi+8],eax
+    mov esi,eax
+    mov dword [rdi+12],0
+    add rdi,16
+    cmp r14d,r10d
+    jb .split
+    inc r13d
+    cmp r13d,ebp
+    jb .row
+    lea rsi,[r12+12]
+    lea rdi,[md_bounds_cpu]
+    mov ecx,512/8
+    repe cmpsq
+    jne .bad
+    mov eax,1
+    jmp .return
+.bad:
+    xor eax,eax
+.return:
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+md_preflight:
+    push r15
+    mov dword [md_case],0
+.call:
+    xor r15d,r15d
+.rank:
+    call md_make_bounds
+    test eax,eax
+    jz .failed
+    inc r15d
+    cmp r15d,4
+    jb .rank
+    inc dword [md_case]
+    cmp dword [md_case],12
+    jb .call
+    say md_bounds_ok
+    pop r15
+    mov eax,1
+    ret
+.failed:
+    say md_bounds_bad
+    pop r15
+    xor eax,eax
+    ret
+
+md_partial:
+    call md_record
+    mov eax,[rsi]
+    mov [md_splits],eax
+    shl eax,2
+    mov [md_warp_count],eax
+    mov eax,[rsi+4]
+    mov [md_slots],eax
+    imul eax,1040
+    mov [md_kv_bytes],eax
+    md_upload 8,MD_KV,[md_kv_bytes]
+    call md_make_bounds
+    test eax,eax
+    jz .failed
+    lea rsi,[md_bounds_cpu]
+    mov rdi,MD_BOUNDS
+    mov edx,512
+    call mp_upload
+    test eax,eax
+    jz .failed
+    mov rdi,MS_Q
+    lea rsi,[ms_queries_cpu]
+    imul edx,[mp_rows],MS_QROW
+    call mp_upload
+    test eax,eax
+    jz .failed
+    md_poison MS_PART,MS_PART_ROW
+    call md_dispatch
+    test eax,eax
+    jz .failed
+    md_check MS_PART,MS_PART_ROW,24
+    lea rsi,[vf_buffer]
+    imul eax,r15d,4*MS_PART_ROW
+    lea rdi,[ms_partials_cpu]
+    add rdi,rax
+    imul ecx,[mp_rows],MS_PART_ROW/8
+    rep movsq
+    mov eax,1
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+md_project:
+    imul eax,[mp_rows],16384
+    mov [md_qkv_bytes],eax
+    md_upload 20,MA_QY,[md_qkv_bytes]
+    mov rdi,MS_ALL
+    lea rsi,[ms_partials_cpu]
+    mov edx,16*MS_PART_ROW
+    call mp_upload
+    test eax,eax
+    jz .failed
+    md_poison MS_AB,MS_AB_ROW
+    hc_launch qs_comb_code,qs_comb_end,QS_COMBINE_REGS,QS_COMBINE_SHARED,6,1,256,0x4d4404
+    ms_grid_rows
+    rec_ptr 0x160,MS_ALL
+    rec_ptr 0x168,MA_QY
+    rec_ptr 0x170,MS_AB
+    mov [rdi+0x178],r15d
+    qs_submit
+    md_check MS_AB,MS_AB_ROW,28
+    md_poison MS_OUT,MS_OUT_ROW
+    hc_launch mp_gemv,mp_gemv_end,40,4096,160,1,160,0x4d4405
+    rec_ptr 0x160,MS_W
+    rec_ptr 0x168,MS_W+2560*1536
+    mov dword [rdi+0x170],1536
+    rec_ptr 0x178,MS_AB
+    mov dword [rdi+0x180],1536
+    rec_ptr 0x188,MS_OUT
+    mov dword [rdi+0x190],2560
+    mov eax,[mp_rows]
+    mov [rdi+0x194],eax
+    qs_submit
+    md_check MS_OUT,MS_OUT_ROW,32
+    mov eax,1
+    ret
+.failed:
+    xor eax,eax
+    ret
+
+md_run:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    ms_phase ms_load_weights
+    mov dword [md_case],0
+.call:
+    lea rsi,[md_calls]
+    imul eax,[md_case],MD_CALL
+    mov ecx,[rsi+rax+4]
+    mov [mp_rows],ecx
+    lea rdi,[ms_queries_cpu]
+    mov eax,-1
+    mov ecx,(4*MS_QROW+16*MS_PART_ROW)/4
+    rep stosd
+    xor r15d,r15d
+.gather:
+    md_field 16
+    lea rdi,[ms_queries_cpu]
+    imul eax,r15d,MS_OWN
+    add rdi,rax
+    mov edx,[mp_rows]
+.row:
+    mov ecx,MS_OWN/8
+    rep movsq
+    add rdi,MS_QROW-MS_OWN
+    dec edx
+    jnz .row
+    inc r15d
+    cmp r15d,4
+    jb .gather
+    ms_phase md_partial
+    ms_phase md_project
+    show32 md_ok,[md_case]
+    call nl
+    inc dword [md_case]
+    cmp dword [md_case],12
+    jb .call
+    mov eax,1
+    jmp .done
+.failed:
+    show32 md_fail,[md_case]
+    show32 mp_bad_rank,r15d
+    call nl
+    xor eax,eax
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+align 4,db 0
+md_case: dd 0
+md_splits: dd 0
+md_warp_count: dd 0
+md_slots: dd 0
+md_kv_bytes: dd 0
+md_qkv_bytes: dd 0
+md_bounds_cpu: times 512 db 0
+md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
+md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
+md_ok: db "QFN MTP FULL CACHE SCORES PASS call=",0
+md_fail: db "QFN MTP FULL CACHE SCORES FAILED call=",0
+align 128,db 0
+md_warp: incbin "build/mtp_dense_warps.sass"
+md_warp_end:
+align 128,db 0
+md_merge_w: incbin "build/mtp_dense_merge_warps.sass"
+md_merge_w_end:
+align 128,db 0
+md_merge_s: incbin "build/mtp_dense_merge_splits.sass"
+md_merge_s_end:
+align 16,db 0
+md_calls: incbin "build/md_calls.bin"
+times -(($-md_calls)!=12*MD_CALL) db 0
+md_blob: incbin "build/md_blob.bin"

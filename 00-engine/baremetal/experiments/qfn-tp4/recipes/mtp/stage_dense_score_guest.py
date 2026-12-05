@@ -1,0 +1,150 @@
+"""Build a four-rank UEFI replay of two traced MTP3 steps for each benchmark prompt."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import struct
+import sys
+from tempfile import TemporaryDirectory
+
+from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
+from stage_projection_guest import install_window
+sys.path.insert(0,str(HERE.parents[1]/"reference"))
+from verify_mtp_full_scores import GEMV, phases
+from verify_mtp_dense_scores import tile_bounds
+from trace_mtp_steps import LIMIT, validate
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def control_inputs(reference,work):
+    from check_mtp_step_trace import write_case
+    records={}
+    for case in ("rank-0","rank-1"):
+        folder=work/case;folder.mkdir()
+        ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
+        prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
+        write_case(folder,ids,prompt)
+        log="generated: "+" ".join(map(str,ids[:9]))+"\n"
+        records[case]=validate(folder,log,ids,prompt,require_history=True,require_partials=True)
+    return records
+
+
+def pack(build,folder,cases,proof=None):
+    table=bytearray();payload=bytearray();offsets={};shapes={}
+    def put(data):
+        digest=sha(data)
+        if digest not in offsets:
+            offsets[digest]=len(payload);payload.extend(data)
+        return offsets[digest]
+    for case in ("rank-0","rank-1"):
+        shapes[case]=[]
+        for label,pos,m,ranks in phases(folder/case,cases[case]):
+            table.extend(struct.pack("<2I",pos,m))
+            shapes[case].append(dict(label=label,position=pos,rows=m,splits=[e["splits"] for e in ranks],
+                                     owned_rows=[len(e["positions"]) for e in ranks]))
+            for entry in ranks:
+                n=len(entry["positions"]);slots=max(1,n);splits=entry["splits"]
+                if slots>LIMIT or len(entry["cache"])!=slots*1040:raise ValueError("Cache exceeds rank workspace")
+                stripe=entry["stripe"]
+                bounds=struct.pack("<3i",*stripe)+tile_bounds(stripe,pos,m,splits,slots)
+                data=[entry["cache"],bounds,entry["owners"],entry["qkv"],entry["partial"],entry["combined"],entry["output"]]
+                table.extend(struct.pack("<9I",splits,slots,*map(put,data)))
+    if len(table)!=12*(8+4*36) or proof is not None and proof!=shapes:
+        raise ValueError("Stock replay call counts, layouts or positions differ")
+    (build/"md_calls.bin").write_bytes(table);(build/"md_blob.bin").write_bytes(payload)
+    return dict(table_sha256=sha(table),blob_sha256=sha(payload),unique_tensors=len(offsets),
+                fixture_bytes=len(payload),cases=shapes)
+
+
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None):
+    hw=trace is not None
+    if hw!=(score is not None) or hw!=(media is not None) or hw==(reference is not None):
+        raise ValueError("Choose archived prompt controls or a matched trace, replay receipt and disk")
+    pin=json.loads((HERE/"full-score-kernels.json").read_bytes())
+    if json.loads((kernels/"manifest.json").read_bytes())!=pin:
+        raise ValueError("Wrong guest kernel manifest")
+    combine=json.loads((HERE/"score-check.json").read_bytes())["kernels"]
+    with TemporaryDirectory(dir=output.parent) as temp:
+        base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
+        overlay(parent/"firmware",fw,{"drivers","build","dense_score_guest.inc"})
+        overlay(parent/"firmware/drivers",fw/"drivers",{"nvidia_ga10x"})
+        overlay(parent/"firmware"/DRIVER,fw/DRIVER)
+        build=fw/"build";overlay(parent/"firmware/build",build,{"BOOTX64_BATCH.EFI"})
+        gemv=json.loads((HERE/"attention-guest-check.json").read_bytes())["verified_stock_kernel_sha256"]["mp-gemv.bin"]
+        if sha((build/"mp-gemv.bin").read_bytes())!=gemv:raise ValueError("Mismatched W8 projection kernel")
+        if sha((build/"qs_combine.sass").read_bytes())!=combine["qs_combine"]:
+            raise ValueError("Mismatched combine kernel")
+        # Generate the NASM constants from the verified manifest.
+        inc=[]
+        for name,v in pin["kernels"].items():
+            data=(kernels/(name+".sass")).read_bytes()
+            if len(data)!=v["code_bytes"] or sha(data)!=v["sha256"]:raise ValueError(name)
+            (build/(name+".sass")).write_bytes(data)
+            inc.extend([f"%define {name.upper()}_REGS {v['registers']}",f"%define {name.upper()}_SHARED {v['shared_bytes']}"])
+        (build/"mtp_dense_launch.inc").write_text("\n".join(inc)+"\n")
+        record=dict(hardware_compare=hw,kernels=pin["cubin_sha256"])
+        if hw:
+            raw=(trace/"manifest.json").read_bytes();meta=json.loads(raw);replay=json.loads(score.read_bytes())
+            expected=json.loads((HERE/"step-trace-check.json").read_bytes())["trace_library_sha256"]
+            guest=replay["guest_kernel_comparison"]
+            if (meta["trace_sha256"]!=expected or sha((trace/"capture.so").read_bytes())!=expected or
+                    meta["environment"]!="stock Linux eager MTP3" or
+                    [u[-4:] for u in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
+                    replay["trace_sha256"]!=sha(raw) or replay["stock_sha256"]!=combine["stock"] or
+                    replay["gemv_sha256"]!=GEMV or guest["dense_sha256"]!=pin["cubin_sha256"] or
+                    guest["combine_sha256"]!=combine["candidate"] or
+                    guest["compared"]!=["partials","masked causal rows","BF16 combine","FP32 output"]):
+                raise ValueError("Unmatched physical trace or numerical replay")
+            record.update(trace_sha256=sha(raw),score_sha256=sha(score.read_bytes()))
+            record.update(pack(build,trace,meta["cases"],replay["cases"]))
+        else:
+            fixture=base/"fixture";fixture.mkdir()
+            record.update(pack(build,fixture,control_inputs(reference,fixture)))
+        shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
+        pair=fw/DRIVER/"ga10x_pair.inc"
+        s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
+        s=once(s,".projection_embeddings_ready:\n", """.projection_embeddings_ready:
+    call md_preflight
+    test eax,eax
+    jnz .dense_ready
+    say pair_fail
+    ret
+.dense_ready:
+""")
+        if hw:
+            s=once(s,"    cmp dword [ga102_count],0\n    je .no_gpu","""    cmp dword [ga102_count],GA10X_RANKS
+    je .no_gpu
+    cmp dword [ga102_count],0
+    je .no_gpu""")
+        write(pair,s+'\n%include "dense_score_guest.inc"\n')
+        runner=(parent/"pair_3090.py").read_text()
+        after_embed='        raise RuntimeError("Resident embedding verification failed")'
+        runner=once(runner,after_embed,after_embed+"""
+    if dn_conv and guest.expect_exact([b"QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",
+            b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
+        raise RuntimeError("Dense score preflight failed")""")
+        flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
+        runner=once(runner,flags,"                verify_projection(guest)")
+        if hw:
+            runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
+        (root/"pair_3090.py").write_text(runner)
+        shutil.copyfile(HERE/"dense_score_boot.py",root/"projection_boot.py")
+        assemble(fw,root/"draft-projection.iso")
+        if hw:install_window(root,media,record)
+        else:(root/"projection-build.json").write_text(json.dumps(record,indent=2)+"\n")
+        if output.exists():raise FileExistsError(output)
+        root.rename(output)
+    return record
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    for n in ("parent","kernels","output"):p.add_argument(n,type=Path)
+    for n in ("reference","trace","score","media"):p.add_argument("--"+n,type=Path)
+    a=p.parse_args()
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media)
+    print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

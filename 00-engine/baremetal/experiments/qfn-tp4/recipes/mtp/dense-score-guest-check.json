@@ -1,0 +1,18 @@
+{
+  "execution": "native x86 dispatch on CPU",
+  "shapes": 32,
+  "checked_descriptors": 92,
+  "native_bounds_cases": 1120,
+  "rejected_invalid_bounds": 8,
+  "physical_gpu_execution": "pending",
+  "control_boots": 2,
+  "physical_gpus": 0,
+  "boot_preflight_rank_calls": 48,
+  "included_prompts": 2,
+  "control_blob_bytes": 1831248,
+  "control_table_sha256": "9951104318c40b668214eab6c6f0ac823d51ca5383075a0e68d9721523df5a33",
+  "control_blob_sha256": "236c292d8c8a01efa3da5ffc57cbf8bdc6b7796e341cd89c3a10c999128a72b0",
+  "efi_sha256": "408558309455f74c7e1283d60623b2d144d18a1b7b6a1be277cd503b58683a46",
+  "identical_efi_rebuild": true,
+  "malformed_physical_transcripts_rejected": 5
+}
