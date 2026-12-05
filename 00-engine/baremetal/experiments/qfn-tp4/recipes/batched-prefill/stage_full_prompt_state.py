@@ -21,7 +21,14 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def stage(parent, capture, output, decode_prefix=False, decode_row=False):
+def stage(parent, capture, output, decode_prefix=False, decode_row=False, output_tokens=2, archive=None):
+    streams = None
+    if output_tokens != 2 or archive is not None:
+        if not decode_row or archive is None:
+            raise ValueError("extended generation needs --decode-row and --archive")
+        from check_decode_stream import reference_streams
+        streams = reference_streams(archive, parent/"firmware/build/bp_ids.bin",
+                                    json.loads((capture/"manifest.json").read_text()), output_tokens)
     output.mkdir()
     fw = output/"firmware"
     driver = Path("drivers/nvidia_ga10x")
@@ -102,6 +109,8 @@ def stage(parent, capture, output, decode_prefix=False, decode_row=False):
     constants = (prior/"build/dc_constants.inc").read_text()
     (fw/"build/dc_constants.inc").write_text(replace(constants,f"%define DC_CAPACITY {start}\n",f"%define DC_CAPACITY {sector}\n"))
     opts = "GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV".split()
+    if streams:
+        opts.append(f"QFN_STREAM_OUTPUTS={output_tokens}")
     opts += ["QFN_BATCH_"+s for s in "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK".split()]
     env = dict(os.environ,PATH=f"{root}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(root/"sysroot/usr/lib/x86_64-linux-gnu"))
     efi = fw/"build/BOOTX64_BATCH.EFI"
@@ -114,12 +123,23 @@ def stage(parent, capture, output, decode_prefix=False, decode_row=False):
     reload_dir = output/"reload"
     reload_dir.mkdir()
     (reload_dir/iso.name).symlink_to(iso)
-    (reload_dir/"pair_3090.py").write_bytes((parent/"reload/pair_3090.py").read_bytes())
+    runner = (parent/"reload/pair_3090.py").read_text()
+    if streams:
+        anchor = '                raise RuntimeError(f"Batched mixer failed before {marker!r}")'
+        runner = replace(runner, anchor, anchor+"\n            expect_continuation(guest, marker, failures)")
+        runner = replace(runner, "from hold_guest import await_image",
+                         "from hold_guest import await_image\nfrom check_decode_stream import expect_continuation")
+        (reload_dir/"stream-expected.json").write_text(json.dumps(streams)+"\n")
+    (reload_dir/"pair_3090.py").write_text(runner)
     (reload_dir/"hold_guest.py").write_bytes((parent/"reload/hold_guest.py").read_bytes())
     window = replace((parent/"reload/pair-window.sh").read_text(),str(parent/"media/deltanet.vmdk"),str(media/"deltanet.vmdk"))
     if decode_prefix or decode_row:
         row_checker = "check_decode_row.py" if decode_row else "check_decode_prefix.py"
-        for checker in ("check_batch_mixer.py", "check_full_prompt_state.py", row_checker):
+        checkers = ["check_batch_mixer.py", "check_full_prompt_state.py", row_checker]
+        if streams:
+            row_checker = "check_decode_stream.py"
+            checkers.append(row_checker)
+        for checker in checkers:
             (reload_dir/checker).write_bytes(Path(__file__).with_name(checker).read_bytes())
         result = '    printf \'%s\\n\' "$last" > "$session/attempt-$attempt.exit"'
         window = replace(window, result, f'    if [[ $last == 0 ]]; then python3 "$control/{row_checker}" "$log" || last=$?; fi\n'+result)
@@ -132,7 +152,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--decode-prefix", action="store_true", help="execute the first self-fed row through the layer-three mixer")
     mode.add_argument("--decode-row", action="store_true", help="execute the first self-fed row through the distributed vocabulary head")
+    parser.add_argument("--output-tokens", type=int, default=2, help="total greedy output IDs per prompt, including the prefill prediction")
+    parser.add_argument("--archive", type=Path, help="verified November fixtures for 3–512 outputs")
     for field in ("parent","capture","output"):
         parser.add_argument(field,type=lambda value: Path(value).resolve())
     args = parser.parse_args()
-    stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row)
+    stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row,args.output_tokens,args.archive)

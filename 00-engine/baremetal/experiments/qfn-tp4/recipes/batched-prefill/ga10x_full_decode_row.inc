@@ -85,6 +85,7 @@ bp_decode_row:
     mov byte [bp_row_checking],1
     mov dword [dc_step],1
     mov dword [dc_accept],0
+.row:
     mov dword [fm_desc],0
     xor edi,edi
     call tr_load
@@ -95,9 +96,17 @@ bp_decode_row:
 .rank:
     mov edi,ebp
     call red_select
+%ifdef QFN_STREAM_OUTPUTS
+    cmp dword [seq_position],1094
+    je .initial_state
+    qs_upload HC_R,[dc_residual],HC_ROW
+    jmp .rank_ready
+.initial_state:
+%endif
     call bp_prepare_row_rank
     test eax,eax
     jz .failed
+.rank_ready:
     imul eax,ebp,OD_DESC_BYTES
     lea rsi,[od_desc]
     add rsi,rax
@@ -111,6 +120,10 @@ bp_decode_row:
     call ct_finish
     test eax,eax
     jz .failed
+%ifdef QFN_STREAM_OUTPUTS
+    cmp dword [seq_position],1094
+    jne .advance
+%endif
     mov ecx,[bp_prompt_no]
     lea rdx,[bp_second_ids]
     mov eax,[seq_token]
@@ -119,6 +132,23 @@ bp_decode_row:
     show32 bp_second_prompt,[bp_prompt_no]
     show32 hd_next,[seq_token]
     say bp_second_pass
+%ifdef QFN_STREAM_OUTPUTS
+.advance:
+    ; Position 1093 produced output one. Advance with the live distributed ID.
+    cmp dword [seq_position],1092+QFN_STREAM_OUTPUTS
+    je .complete
+    mov byte [bp_row_checking],0
+    inc dword [seq_position]
+    inc dword [dc_step]
+    mov dword [dc_accept],1
+    mov edi,[seq_token]
+    lea rsi,[dc_history+4]
+    call dc_inputs
+    test eax,eax
+    jz .failed
+    jmp .row
+.complete:
+%endif
     mov eax,1
     jmp .done
 .failed:
