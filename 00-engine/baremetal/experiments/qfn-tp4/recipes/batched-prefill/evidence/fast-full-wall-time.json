@@ -1,0 +1,26 @@
+{
+  "metric": "Pair session start through host restoration",
+  "prompt_tokens": 1094,
+  "prompts": 2,
+  "outputs_per_prompt": 2,
+  "guest_boots": 2,
+  "runs": [
+    {
+      "mode": "legacy-intermediate-checks",
+      "invocation": "10430258388e4064ad67f326f80ee8e6",
+      "run": "pair-vfio-Od6jlY",
+      "start_utc": "2026-12-05T02:26:04.510344+00:00",
+      "restored_utc": "2026-12-05T03:31:05.886797+00:00",
+      "elapsed_s": 3901.376453
+    },
+    {
+      "mode": "final-logit-dma",
+      "invocation": "2701bb05e554418bb6e71f923bfdc87f",
+      "run": "pair-vfio-neh27P",
+      "start_utc": "2026-12-05T05:32:53.520915+00:00",
+      "restored_utc": "2026-12-05T06:30:05.301049+00:00",
+      "elapsed_s": 3431.780134
+    }
+  ],
+  "elapsed_reduction_pct": 12.037
+}
