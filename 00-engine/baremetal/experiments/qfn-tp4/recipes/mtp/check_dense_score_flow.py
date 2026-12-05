@@ -27,6 +27,13 @@ def tagged(size,name,*parts):
     return digest.digest(size)
 
 
+def projected_outputs(m,ranks):
+    gather=b"".join(e["partial"]+b"\xff"*((4-m)*PART) for e in ranks)
+    for rank,entry in enumerate(ranks):
+        entry["combined"]=tagged(m*AB,"combine",gather,entry["qkv"],bytes([rank]))
+        entry["output"]=tagged(m*OUT,"output projection",entry["combined"],bytes([rank]))
+
+
 def fixture(row_counts=(4,1,1,2,3,1),positions_by_prompt=None):
     result={}
     for case in range(2):
@@ -51,10 +58,7 @@ def fixture(row_counts=(4,1,1,2,3,1),positions_by_prompt=None):
                 warps=tagged(32,"score tiles",query,entry["cache"],bounds)
                 merged=tagged(32,"warp merge",warps)
                 entry["partial"]=tagged(m*PART,"rank partial",merged)
-            gather=b"".join(e["partial"]+b"\xff"*((4-m)*PART) for e in ranks)
-            for rank,entry in enumerate(ranks):
-                entry["combined"]=tagged(m*AB,"combine",gather,entry["qkv"],bytes([rank]))
-                entry["output"]=tagged(m*OUT,"output projection",entry["combined"],bytes([rank]))
+            projected_outputs(m,ranks)
             calls.append((f"phase-{phase}",pos,m,ranks))
         result[f"rank-{case}"]=calls
     return result

@@ -90,9 +90,13 @@ mp_run_rows:
     mov edi,2
     jmp dispatch
 %endif
+%ifdef MD_ATTENTION_PROJECTION
+%include "mo_simulation.inc"
+%else
 ma_run_rows:
     mov edi,3
     jmp dispatch
+%endif
 mc_seed:
 %ifdef MP_CHAIN_CACHE
     test ebp,ebp

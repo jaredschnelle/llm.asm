@@ -32,7 +32,7 @@ def projections(embedding,residual,m):
     return tagged(m*RW,"projection sum",fe,fh)
 
 
-def goldens(schedule,table):
+def goldens(schedule,table,refresh_attention=None):
     """Construct the causal chain independently from the guest callbacks."""
     inputs={};combined={};opening=bytearray()
     for request,(case,phases) in enumerate(schedule.items()):
@@ -50,6 +50,7 @@ def goldens(schedule,table):
                 tokens=[proposal[-1]];residual=carry
             embeddings=table[tokens].tobytes()
             before=projections(embeddings,residual,m)
+            if refresh_attention is not None:refresh_attention(m,ranks,before)
             inputs[case,phase]=(tokens,embeddings,residual)
             combined[case,phase]=before
             _,_,_,ffn,gate,x,xh=expected(m,f"{case}:{phase}".encode(),ranks,before)
@@ -175,16 +176,23 @@ class InputFlow(FeedbackFlow):
         self.kernel_events.append((phase,rank,op))
 
 
-def check(guest,layer0,extent,runtime,model,nasm):
+def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False):
+    flow=InputFlow
+    refresh=None
+    if attention_projection:
+        from check_full_attention_flow import AttentionFlow, refresh_projections, setup_attention
+        flow=AttentionFlow
+        refresh=refresh_projections
     positions=((1094,1095,1096,1095,1098,1099),(1094,1096,1097,1096,1100,1101))
     schedule=fixture((4,1,1,4,1,1),positions)
     calls=[call for phases in schedule.values() for call in phases]
     ck=Tensors(model/"base.safetensors");table=ck.array("model.language_model.embed_tokens.weight","BF16")
     try:
-        refs,combined,opening=goldens(schedule,table)
+        refs,combined,opening=goldens(schedule,table,refresh)
         def extend(fw,root,build,receipts):
             flags=setup_feedback(fw,root,build,receipts,layer0,schedule,combined)
             (build/"mi_opening.bin").write_bytes(opening);simulation(fw,root,build)
+            if attention_projection:flags+="\n"+setup_attention(fw,root,build,schedule)
             return flags+"\n%define MD_INPUT_PROJECTION 1"
         with TemporaryDirectory() as tmp,extent.open("rb") as stream:
             root=Path(tmp);stock=host_kernel_lib(runtime/"src/flash/flash_kernels.cuh",root)
@@ -195,7 +203,7 @@ def check(guest,layer0,extent,runtime,model,nasm):
             def group(key):
                 stream.seek(key*GROUP_BYTES);data=stream.read(GROUP_BYTES);assert len(data)==GROUP_BYTES;return data
             def run(fault=None):
-                return InputFlow(refs,stock,lib,build,calls,group,fault)
+                return flow(refs,stock,lib,build,calls,group,fault)
             good=run();good.run()
             assert good.kernel_events==[(p,r,k) for p in range(12) for r in range(4)
                                         for k in ((1,2,4,5,6) if p%3==0 else (1,2,3,6))]
@@ -203,11 +211,15 @@ def check(guest,layer0,extent,runtime,model,nasm):
             assert good.loads==list(range(4)) and good.carry_copies==32
             faults={"wrong opening input":0,"wrong token embedding":0,"packed hidden branch":0,
                     "failed carry transfer":1,"stale carry":1,"overwritten inactive row":1,"failed projection readback":1}
+            extra={}
+            if attention_projection:
+                extra=good.verify_attention()
+                faults.update(good.attention_faults)
             for fault,p in faults.items():run(fault).run(failure_at=(p,BAD_RANK))
             return dict(execution="native guest x86 with real checkpoint lookup, stock scalar feedback and tagged model arithmetic",
                         rank_calls=48,projection_descriptors=len(good.kernel_events),live_chained_carry_copies=good.carry_copies,
                         opening_trunk_uploads=len(good.opening_uploads),reference_uploads_to_combined=0,rejected_faults=list(faults),
-                        physical_validation="pending")
+                        physical_validation="pending",**extra)
     finally:
         del table
         ck.data.close()
@@ -217,4 +229,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("guest","layer0","extent","runtime","model"):p.add_argument(name,type=Path)
     p.add_argument("--nasm",default=shutil.which("nasm") or "/home/jafa/llm/experiments/dhd-uefi-3090/sysroot/usr/bin/nasm")
-    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm),indent=2))
+    p.add_argument("--attention-projection",action="store_true")
+    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm,a.attention_projection),indent=2))

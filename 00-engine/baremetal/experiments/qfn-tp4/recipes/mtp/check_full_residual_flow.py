@@ -17,7 +17,8 @@ OUT=10240
 
 def expected(m,key,ranks,before=None):
     if before is None:before=tagged(4*m*OUT,"combined",key)
-    gate=tagged(16*m,"attention gates",key)
+    gate=ranks[0].get("attention_gate")
+    if gate is None:gate=tagged(16*m,"attention gates",key)
     sum_=tagged(m*OUT,"reduce",*(r["output"] for r in ranks))
     residual=tagged(4*m*OUT,"exit",before,gate,sum_)
     return (before,gate,sum_,residual,tagged(m*16,"gates",residual),

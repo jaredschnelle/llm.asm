@@ -286,9 +286,11 @@ md_partial:
     ret
 
 md_project:
+%ifndef MD_ATTENTION_PROJECTION
     imul eax,[mp_rows],16384
     mov [md_qkv_bytes],eax
     md_upload 20,MA_QY,[md_qkv_bytes]
+%endif
     mov rdi,MS_ALL
     lea rsi,[ms_partials_cpu]
     mov edx,16*MS_PART_ROW
@@ -359,6 +361,7 @@ md_apply_residual:
 %endif
     test eax,eax
     jz .failed
+%ifndef MD_ATTENTION_PROJECTION
     mov eax,1
     call md_res_reference
     mov rdi,MA_INJ
@@ -366,6 +369,7 @@ md_apply_residual:
     call mp_upload
     test eax,eax
     jz .failed
+%endif
     jmp mr_apply
 .failed:
     xor eax,eax
@@ -395,8 +399,12 @@ md_run:
     push r13
     push r14
     push r15
+    mov dword [md_case],0
 %ifdef MD_INPUT_PROJECTION
     ms_phase mi_load
+%endif
+%ifdef MD_ATTENTION_PROJECTION
+    ms_phase ma_load_weights
 %endif
     ms_phase ms_load_weights
 %ifdef MD_FULL_RESIDUAL
@@ -409,7 +417,6 @@ md_run:
     ms_phase mf_load
     ms_phase mh_load
 %endif
-    mov dword [md_case],0
 .call:
     lea rsi,[md_calls]
     imul eax,[md_case],MD_CALL
@@ -422,6 +429,9 @@ md_run:
     div ecx
     mov [mb_phase],edx
     ms_phase mb_begin
+%endif
+%ifdef MD_ATTENTION_PROJECTION
+    ms_phase mo_run
 %endif
     lea rdi,[ms_queries_cpu]
     mov eax,-1
@@ -500,7 +510,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_INPUT_PROJECTION
+%ifdef MD_ATTENTION_PROJECTION
+md_ok: db "QFN MTP FULL CACHE ATTENTION PROJECTION PASS call=",0
+%elifdef MD_INPUT_PROJECTION
 md_ok: db "QFN MTP FULL CACHE INPUT PROJECTION PASS call=",0
 %elifdef MD_FULL_FEEDBACK
 md_ok: db "QFN MTP FULL CACHE FEEDBACK PASS call=",0
@@ -564,4 +576,11 @@ section .text
 %endif
 %include "full_input_guest.inc"
 %endif
+%endif
+
+%ifdef MD_ATTENTION_PROJECTION
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "full_attention_guest.inc"
 %endif
