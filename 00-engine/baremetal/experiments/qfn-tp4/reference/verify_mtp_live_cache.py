@@ -30,14 +30,36 @@ def pad_planes(raw, slots, keep, capacity):
     return bytes(data)
 
 
-def prepare(calls):
+def reply_horizon(prompt_length, output_budget):
+    if prompt_length < 1 or not 1 <= output_budget <= 512:
+        raise ValueError("Unsupported draft request dimensions")
+    # Last possible opening with work left: prompt_length + output_budget - 2.
+    # Acceptance can advance by four and the two chained calls add two rows.
+    return prompt_length + output_budget + 4
+
+
+def prepare(calls, output_budget=None):
     """Expand compact trace planes to one stable stride per rank for the whole request."""
     if len(calls) != 6 or [m for _,_,m,_ in calls] != [4,1,1,4,1,1] or calls[0][1] != PROMPT:
         raise ValueError("Expected two opening and continuation steps")
     stripes = [entry["stripe"] for entry in calls[0][3]]
     high_water = max(pos+m for _,pos,m,_ in calls)
-    capacities = [max(1,len(owned_positions(stripe,high_water))) for stripe in stripes]
-    if len(stripes) != 4 or sorted(p for stripe in stripes for p in owned_positions(stripe,high_water)) != list(range(high_water)):
+    if not PROMPT <= high_water <= LIMIT:
+        raise ValueError("Captured draft window exceeds the trace bounds")
+    horizon = high_water
+    if output_budget is not None:
+        horizon = reply_horizon(PROMPT, output_budget)
+        if high_water > horizon:
+            raise ValueError("Captured draft calls exceed the request horizon")
+    if len(stripes) != 4 or any(not 0 <= first < first+width <= period
+                                for period, first, width in stripes):
+        raise ValueError("Invalid draft cache ownership")
+    coverage = [[p for p in range(horizon) if first <= p % period < first+width]
+                for period, first, width in stripes]
+    capacities = [max(1, len(positions)) for positions in coverage]
+    if any(cap > LIMIT for cap in capacities):
+        raise ValueError("Draft cache exceeds local guest allocation")
+    if sorted(p for positions in coverage for p in positions) != list(range(horizon)):
         raise ValueError("Cache ownership must cover every position once")
     high = PROMPT
     seeds = []

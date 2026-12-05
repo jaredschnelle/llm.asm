@@ -1,0 +1,23 @@
+{
+  "execution": "assembled guest routines with instrumented cache submissions and bounds uploads",
+  "output_budget": 512,
+  "last_possible_draft_position": 1609,
+  "rank_capacities": [
+    512,
+    512,
+    512,
+    74
+  ],
+  "validated_rank_windows": 8232,
+  "rejected_invalid_windows": 32,
+  "rejected_corrupt_references": 4,
+  "verified_seed_uploads": 8,
+  "packed_cache": {
+    "buffers_compared": 56,
+    "buffers_with_larger_stride": 28
+  },
+  "control_efi_sha256": "26900f49c7c3e347f21c2d66e40b8fc9a4c534dfcb2f413803170d87ccf4fc82",
+  "no_device_boots": 2,
+  "physical_mtp3_validation": "pending",
+  "guest_schedule": "two openings per request"
+}

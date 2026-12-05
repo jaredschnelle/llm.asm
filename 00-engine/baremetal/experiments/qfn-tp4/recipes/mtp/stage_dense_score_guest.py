@@ -12,7 +12,7 @@ from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
 from stage_projection_guest import install_window
 sys.path.insert(0,str(HERE.parents[1]/"reference"))
 from verify_mtp_full_scores import GEMV, phases, verify_trace_binary
-from verify_mtp_live_cache import prepare as prepare_cache
+from verify_mtp_live_cache import prepare as prepare_cache, reply_horizon
 from verify_mtp_full_attention import attention_calls
 from verify_mtp_full_projection import inputs as projection_inputs
 from verify_mtp_dense_scores import tile_bounds
@@ -56,12 +56,27 @@ def pack_seeds(build,seeds):
     return dict(prefix_uploads=8,seed_sha256=sha(payload),offsets_sha256=sha(offsets))
 
 
-def pack(build,folder,cases,proof=None,live_cache=False):
+def pack(build,folder,cases,proof=None,live_cache=False,output_budget=None):
     schedule={case:phases(folder/case,cases[case]) for case in ("rank-0","rank-1")}
     if live_cache:
         schedule={case:list(calls) for case,calls in schedule.items()}
-        seeds={case:prepare_cache(calls) for case,calls in schedule.items()}
-        return dict(**pack_calls(build,schedule,proof),live_cache=pack_seeds(build,seeds))
+        seeds={case:prepare_cache(calls,output_budget) for case,calls in schedule.items()}
+        result = dict(**pack_calls(build,schedule,proof),live_cache=pack_seeds(build,seeds))
+        if output_budget is not None:
+            # dec_split_ and stripe ownership are fixed worker properties in Chevron.
+            shapes = [[(entry["splits"], entry["capacity"], *entry["stripe"]) for entry in ranks]
+                      for calls in schedule.values() for _, _, _, ranks in calls]
+            if any(shape != shapes[0] for shape in shapes):
+                raise ValueError("Draft rank geometry changed between captured calls")
+            prompt = schedule["rank-0"][0][1]
+            if schedule["rank-1"][0][1] != prompt:
+                raise ValueError("Draft requests have different prompt lengths")
+            horizon = reply_horizon(prompt,output_budget)
+            layout = struct.pack("<3I",output_budget,prompt,horizon)
+            layout += b"".join(struct.pack("<5I",*rank) for rank in shapes[0])
+            (build/"dw_plan.bin").write_bytes(layout)
+            result["draft_window"] = dict(output_budget=output_budget, rank_shapes=shapes[0], sha256=sha(layout))
+        return result
     return pack_calls(build,schedule,proof)
 
 
@@ -178,7 +193,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                    "md_res_calls.bin","md_res_blob.bin",*(name+".sass" for name in pin["kernels"])}
         generated.update(("md_route_refs.inc","md_expert_refs.bin","md_output_calls.bin","md_output_blob.bin"))
         generated.update(p.name for p in (parent/"firmware/build").glob("md_route_*.bin"))
-        if target_trunk:generated.update(("tt_seeds.bin","tt_logits.bin"))
+        if target_trunk:generated.update(("tt_seeds.bin","tt_logits.bin","dw_plan.bin"))
         if target_layer3:generated.add("t3_refs.bin")
         if target_output:generated.add("to_refs.bin")
         if target_scores:generated.update(("ts_shapes.bin","ts_partials.bin"))
@@ -225,7 +240,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                     guest["compared"]!=["partials","masked causal rows","BF16 combine","FP32 output"]):
                 raise ValueError("Unmatched physical trace or numerical replay")
             record.update(trace_sha256=sha(raw),score_sha256=sha(score.read_bytes()))
-            record.update(pack(build,trace,meta["cases"],replay["cases"],live_cache))
+            record.update(pack(build,trace,meta["cases"],replay["cases"],live_cache,512 if target_trunk else None))
             if router:
                 record["router_projection"]=router_projection(trace,router_weights)
                 record["router"]=pack_routes(build,trace,meta["cases"])
@@ -236,7 +251,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         else:
             fixture=base/"fixture";fixture.mkdir()
             cases=control_inputs(reference,fixture,ffn,router,experts,draft_output)
-            record.update(pack(build,fixture,cases,live_cache=live_cache))
+            record.update(pack(build,fixture,cases,live_cache=live_cache,output_budget=512 if target_trunk else None))
             if ffn:record["ffn"]=pack_full_residual(build,fixture,cases)
             if router:record["router"]=pack_routes(build,fixture,cases)
             if experts:record["experts"]=pack_expert_calls(build,fixture,cases,record["router"]["jobs"])

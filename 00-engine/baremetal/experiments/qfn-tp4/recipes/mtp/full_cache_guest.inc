@@ -1,7 +1,17 @@
 ; An entire request uses one stable plane stride on each rank. Seed only the
 ; committed prefix. Every subsequent opening and continuation updates MD_KV.
 mk_update:
+%ifdef MD_TARGET_TRUNK
+    call dw_prepare
+    test eax,eax
+    jz .failed
+    call dw_check
+    test eax,eax
+    jz .failed
+    call dw_rank_shape
+%else
     call md_record
+%endif
     mov eax,[rsi+4]
     mov [mk_capacity],eax
     cmp dword [md_case],0
@@ -36,7 +46,12 @@ mk_update:
     mov [rdi+0x180],r15d
     mov eax,[mq_position]
     mov [rdi+0x184],eax
+%ifdef MD_TARGET_TRUNK
+    call dw_rank_shape
+    add rsi,8
+%else
     md_field 12
+%endif
     mov rax,[rsi]               ; period and first owned position
     mov [rdi+0x188],rax
     mov eax,[rsi+8]
@@ -85,3 +100,85 @@ mk_seeds: incbin "build/mk_seeds.bin"
 section .data
 %endif
 mk_capacity: dd 0
+
+%ifdef MD_TARGET_TRUNK
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+; The same per-rank stride and split policy serve every opening and both chains.
+dw_rank_shape:
+    imul eax,r15d,20
+    lea rsi,[dw_plan+12]
+    add rsi,rax
+    ret
+
+dw_rank_table:
+    mov eax,r15d
+    shl eax,9
+    lea rsi,[dw_tables]
+    add rsi,rax
+    ret
+
+dw_prepare:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    call dw_rank_shape
+    mov r10d,[rsi]
+    mov r11d,[rsi+4]
+    lea r12,[rsi+8]
+    mov eax,[mq_position]
+    mov [dw_window],eax
+    mov eax,[mp_rows]
+    mov [dw_window+4],eax
+    mov edx,[dw_window]
+    cmp edx,[dw_plan+4]
+    jb .bad
+    add edx,eax
+    jc .bad
+    cmp edx,[dw_plan+8]
+    ja .bad
+    lea rbx,[dw_window]
+    call md_fill_window
+    test eax,eax
+    jz .done
+    call dw_rank_table
+    mov rdi,rsi
+    lea rsi,[md_bounds_cpu]
+    mov ecx,512/8
+    rep movsq
+    mov eax,1
+    jmp .done
+.bad:
+    xor eax,eax
+.done:
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+; Only the diagnostic path reads an expected table. Keep the four calculated
+; tables intact between the cache update and the later score submission.
+dw_check:
+    md_field 12
+    lea rdi,[rsi+12]
+    call dw_rank_table
+    mov ecx,512/8
+    repe cmpsq
+    sete al
+    movzx eax,al
+    ret
+
+%ifdef MS_CPU_SIMULATION
+section .data
+%endif
+align 4,db 0
+dw_plan: incbin "build/dw_plan.bin"
+times -(($-dw_plan)!=92) db 0
+dw_window: dq 0
+dw_tables: times 4*512 db 0
+%endif

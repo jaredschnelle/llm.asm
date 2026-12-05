@@ -67,6 +67,7 @@ mb_phase: dd 0
 tw_state: dd 0
 tw_position: dd 0
 tw_step: dd 0
+dw_plan: dd 512
 vf_buffer: times MV_BYTES db 0
 """
     src = temp / "collector.asm"

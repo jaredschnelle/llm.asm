@@ -144,6 +144,37 @@ md_make_bounds:
     call md_record
     mov r10d,[rsi]              ; splits
     mov r11d,[rsi+4]            ; allocated local rows
+    mov eax,[rsi+12]
+    lea r12,[md_blob]
+    add r12,rax                 ; period, begin, owned width, then expected bounds
+    imul eax,[md_case],MD_CALL
+    lea rbx,[md_calls]
+    add rbx,rax
+.for_window:
+    call md_fill_window
+    test eax,eax
+    jz .bad
+    lea rsi,[r12+12]
+    lea rdi,[md_bounds_cpu]
+    mov ecx,512/8
+    repe cmpsq
+    jne .bad
+    mov eax,1
+    jmp .return
+.bad:
+    xor eax,eax
+.return:
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+; RBX points to position and row count, R12 to the three stripe words.
+; R10D is the split count and R11D the allocated rank-local plane stride.
+; The caller saves RBX/RBP/R12-R14; this leaf also preserves RBX and R12.
+md_fill_window:
     cmp r10d,1
     jb .bad
     cmp r10d,8
@@ -152,9 +183,6 @@ md_make_bounds:
     jb .bad
     cmp r11d,1106
     ja .bad
-    mov eax,[rsi+12]
-    lea r12,[md_blob]
-    add r12,rax                 ; period, begin, owned width, then expected bounds
     mov ecx,[r12]
     test ecx,ecx
     jle .bad
@@ -165,10 +193,11 @@ md_make_bounds:
     jc .bad
     cmp eax,ecx
     ja .bad
-    imul eax,[md_case],MD_CALL
-    lea rbx,[md_calls]
-    add rbx,rax
-.for_window:
+    mov eax,[rbx]
+    test eax,eax
+    js .bad
+    add eax,[rbx+4]
+    jo .bad
     mov ebp,[rbx+4]
     cmp ebp,1
     jb .bad
@@ -219,21 +248,10 @@ md_make_bounds:
     inc r13d
     cmp r13d,ebp
     jb .row
-    lea rsi,[r12+12]
-    lea rdi,[md_bounds_cpu]
-    mov ecx,512/8
-    repe cmpsq
-    jne .bad
     mov eax,1
-    jmp .return
+    ret
 .bad:
     xor eax,eax
-.return:
-    pop r14
-    pop r13
-    pop r12
-    pop rbp
-    pop rbx
     ret
 
 md_preflight:
@@ -262,7 +280,11 @@ md_preflight:
     ret
 
 md_partial:
+%ifdef MD_TARGET_TRUNK
+    call dw_rank_shape
+%else
     call md_record
+%endif
     mov eax,[rsi]
     mov [md_splits],eax
     shl eax,2
@@ -278,10 +300,14 @@ md_partial:
 %else
     md_upload 8,MD_KV,[md_kv_bytes]
 %endif
+%ifdef MD_TARGET_TRUNK
+    call dw_rank_table              ; prepared before this rank wrote its draft cache
+%else
     call md_make_bounds
     test eax,eax
     jz .failed
     lea rsi,[md_bounds_cpu]
+%endif
     mov rdi,MD_BOUNDS
     mov edx,512
     call mp_upload
@@ -475,7 +501,7 @@ md_run:
     jne .request_ready
     mov edi,[tw_state]
     mov esi,[tw_position]
-    mov edx,AS_CAPACITY
+    mov edx,[dw_plan]
     call as_reset
     test eax,eax
     jz .failed
