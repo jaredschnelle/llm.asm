@@ -66,7 +66,8 @@ class Device:
     def kernel(self,op,grid,threads,*args,shared=0):
         args=[U(self.mem[arg]) if isinstance(arg,str) else I(arg) if isinstance(arg,int) else arg for arg in args]
         ptrs=(P*len(args))(*(C.addressof(a) for a in args))
-        call("cuLaunchKernel",self.ops[op],*grid,1,threads,1,1,shared,P(),ptrs,P())
+        gx,gy,gz = (*grid,1) if len(grid)==2 else grid
+        call("cuLaunchKernel",self.ops[op],gx,gy,gz,threads,1,1,shared,P(),ptrs,P())
         call("cuCtxSynchronize")
 
 

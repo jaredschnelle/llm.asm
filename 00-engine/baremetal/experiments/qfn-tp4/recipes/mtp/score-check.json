@@ -1,0 +1,79 @@
+{
+  "arithmetic": {
+    "trunk_layers": 12,
+    "causal_head_rows": 1152,
+    "combined_bf16_words": 294912,
+    "max_score_absolute_error": 1.52587890625e-05,
+    "max_softmax_mass_absolute_error": 8.58306884765625e-06,
+    "max_numerator_error_scaled_by_max_one_or_abs_reference": 1.33514404296875e-05,
+    "combined_bf16_adjacent": 4
+  },
+  "kernels": {
+    "stock": "221759a4708a8acf34cba3fdcd93ac0b6ea440d93cabab6abbfdb397d69ce603",
+    "candidate": "d387024925120c4f8280334587b6e10655ea0260fa8d2217709163e712c351c7",
+    "qs_attention": "ee88adc93f485e63613b152e8dfd61879018fd0d957405257c3fb915d5d3d62b",
+    "qs_combine": "db4d9e19c687e341009356498d57b4aff7924873504b6d40e317c2614ff0688d"
+  },
+  "cpu_recorded_launches": 80,
+  "kernel_parameter_sizes": {
+    "k_qsa_decE": [
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      64,
+      104,
+      88,
+      8,
+      8,
+      4,
+      8,
+      8,
+      1,
+      40,
+      8
+    ],
+    "k_attn_mergeE": [
+      64,
+      4
+    ],
+    "k_qsa_comb2E": [
+      8,
+      4,
+      8,
+      4,
+      8,
+      4,
+      88,
+      104,
+      4
+    ],
+    "qs_attention": [
+      8,
+      8,
+      8,
+      4
+    ],
+    "qs_combine": [
+      8,
+      8,
+      8,
+      4
+    ]
+  },
+  "draft_gpu_reference": "pending",
+  "guest_four_gpu": "pending",
+  "rejected_controls": [
+    "future-row value at position zero",
+    "rank query slices swapped",
+    "non-owner softmax mass",
+    "wrong gate vector",
+    "altered combined output",
+    "non-finite cache scale",
+    "unmatched upstream attention receipt",
+    "truncated QKV"
+  ],
+  "stock_output_projection": "compiled; GPU capture pending"
+}

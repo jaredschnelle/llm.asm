@@ -71,6 +71,16 @@ void verify_mtp_inputs(const fs::path& model, const fs::path& packed, const char
     std::cout << "PASS both draft input W8 projections and both BF16 normalization tensors on " << bus << '\n';
 }
 
+std::vector<bf16> output_slice(const bf16* weight, const flash::Plan& plan) {
+    std::vector<bf16> rows;
+    rows.reserve(size_t(hidden)*local_heads*hd);
+    for (int row=0; row<hidden; ++row) {
+        const bf16* first=weight+size_t(row)*flash::NQ*hd+plan.q0*hd;
+        rows.insert(rows.end(), first, first+(plan.q1-plan.q0)*hd);
+    }
+    return rows;
+}
+
 void verify_attention_layer(const SafeTensors& st, const std::string& pre, const std::string& layer,
                             const fs::path& packed, const std::vector<bf16>& embedding,
                             const fs::path& golden, const char* single_bus, size_t& count, size_t& bytes) {
@@ -101,11 +111,7 @@ void verify_attention_layer(const SafeTensors& st, const std::string& pre, const
         auto path=packed/(label+"-qkv.bin");
         verify_w8(path,matrix,qkv_rows,hidden,x ? x->p : nullptr,golden/(label+"-qkv.f32"),rows);
         bytes+=fs::file_size(path); ++count;
-        matrix.clear();
-        for(int row=0;row<hidden;++row) {
-            const auto* b=o+size_t(row)*flash::NQ*hd+p.q0*hd;
-            matrix.insert(matrix.end(),b,b+(p.q1-p.q0)*hd);
-        }
+        matrix=output_slice(o,p);
         path=packed/(label+"-out.bin");
         verify_w8(path,matrix,hidden,local_heads*hd);
         bytes+=fs::file_size(path); ++count;
@@ -157,7 +163,50 @@ void check_replicas(const fs::path& dir, const std::string& layer, int rows) {
     }
 }
 
+void score_outputs(const fs::path& model, const fs::path& packed, const fs::path& scores,
+                   const fs::path& trunk_pack, const fs::path& trace, const char* bus, const fs::path& out) {
+    require(!fs::exists(out),"Use a fresh output projection directory");
+    const fs::path partial=out.string()+".partial-"+std::to_string(getpid());
+    require(fs::create_directory(partial),"Could not create output projection capture");
+    int device;
+    ck(cudaDeviceGetByPCIBusId(&device,bus));
+    ck(cudaSetDevice(device));
+    SafeTensors trunk,mtp;
+    trunk.open((model/"layer-47.safetensors").string());
+    mtp.open((model/"mtp.safetensors").string());
+    mtp.open((model/"mtp-int4.safetensors").string());
+    constexpr int local=local_heads*hd;
+    const auto* stock=weight(trunk,"model.language_model.layers.47.self_attn.o_proj.weight",hidden,flash::NQ*hd);
+    const auto* draft=weight(mtp,"mtp.layers.0.self_attn.o_proj.weight",hidden,flash::NQ*hd);
+    for (int m=1; m<=4; ++m) fs::create_directory(partial/("rows-"+std::to_string(m)));
+    for (const auto& plan : flash::make_plan(4,{1,1,1,1})) {
+        const auto rank="r"+std::to_string(plan.rank);
+        const auto archived="L47-"+rank+"-qsa-";
+        Device<bf16> input(4*local);
+        input.put(read<bf16>(trace/(archived+"combined.bin"),4*local));
+        const auto control=partial/(rank+"-trunk.f32");
+        verify_w8(trunk_pack/("L47-"+rank+"-out.bin"),output_slice(stock,plan),hidden,local,input.p,control,4);
+        const auto expected=read<float>(trace/(archived+"part.bin"),4*hidden);
+        const auto actual=read<float>(control,4*hidden);
+        require(std::memcmp(actual.data(),expected.data(),4*hidden*sizeof(float))==0,"Layer 47 output projection differs");
+        const auto matrix=output_slice(draft,plan);
+        for (int m=1; m<=4; ++m) {
+            const auto rows="rows-"+std::to_string(m);
+            Device<bf16> mixed(m*local);
+            mixed.put(read<bf16>(scores/rows/(rank+"-combined.bf16"),m*local));
+            verify_w8(packed/("MTP-"+rank+"-out.bin"),matrix,hidden,local,mixed.p,
+                      partial/rows/(rank+"-output.f32"),m);
+        }
+    }
+    fs::rename(partial,out);
+    std::cout<<"PASS archived layer 47 projections and stock draft output capture on "<<bus<<"\n";
+}
+
 int main(int argc,char** argv) try {
+    if (argc==9 && std::string(argv[1])=="--mtp-out-rows") {
+        score_outputs(argv[2],argv[3],argv[4],argv[5],argv[6],argv[7],argv[8]);
+        return 0;
+    }
     if (argc==5 && std::string(argv[1])=="--check-replicas") {
         check_replicas(argv[2],argv[3],std::stoi(argv[4]));
         std::cout<<"PASS K, V and index replicated bit for bit across the four logical ranks\n";

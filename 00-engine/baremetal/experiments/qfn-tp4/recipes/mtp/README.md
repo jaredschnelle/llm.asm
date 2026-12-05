@@ -324,3 +324,30 @@ kernel launch descriptors matched. Flipping a byte in each field or guard,
 or at the end of the transfer, produced the exact mismatch offset. The
 firmware also booted twice with zero physical cards. The four-GPU numerical
 comparison awaits the stock draft cache capture. [Guest checks](cache-guest-check.json)
+
+## Opening draft attention scores
+
+At positions zero through three, rank 0 owns the entire causal K/V history.
+Each of the four ranks supplies six query heads and a distinct gate vector.
+The stock replay runs eight decode splits, merges the softmax partials and
+combines them using the four rank slices. The firmware kernels consume
+the same rows through their own gather and combine layouts. The replay uses
+one headless GPU and checks every FP32 partial and BF16 output for exact
+agreement. It first requires both kernels to reproduce the archived layer
+47 outputs from the original four-card Chevron run.
+
+```sh
+python3 reference/verify_mtp_scores.py audit TRUNK_TRACE STOCK_CUBIN OPENING_CUBIN GUEST
+python3 reference/verify_mtp_scores.py capture TRUNK_TRACE STOCK_CUBIN OPENING_CUBIN GUEST CACHE_JSON ATTENTION_JSON NEW_SCORES
+./check-attention --mtp-out-rows MODEL DRAFT_WEIGHTS NEW_SCORES TRUNK_WEIGHTS TRUNK_TRACE BDF NEW_OUTPUT
+```
+
+The last command checks the archived layer 47 output projections, verifies
+each packed draft output matrix against the stock quantizer, and captures
+the rank-local FP32 results for batches of one through four rows.
+
+In an independent CPU replay of all 12 archived trunk attention layers,
+the largest absolute error in the maximum score was 0.00001526. Of
+294,912 gated BF16 outputs, 294,908 matched exactly and four differed by
+one BF16 step. The one-card draft replay and four-card UEFI score comparison
+are pending. [Numerical checks and launch coverage](score-check.json)
