@@ -426,6 +426,7 @@ def capture(args):
     cases={}
     handoff_errors = {}
     mixer_errors = {}
+    qsa_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
         folder=root/case;folder.mkdir()
@@ -444,6 +445,10 @@ def capture(args):
                 mixer=root/(case+"-mixer")
                 mixer.mkdir()
                 capture_env["QFN_PREFILL_MIXER"]=str(mixer)
+                if args.prefill_qsa_inputs:
+                    qsa_inputs=root/(case+"-qsa-inputs")
+                    qsa_inputs.mkdir()
+                    capture_env["QFN_PREFILL_QSA_INPUTS"]=str(qsa_inputs)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -468,12 +473,21 @@ def capture(args):
                     cases[case]["prefill_mixer"]=validate_mixer(mixer,cases[case]["prefill_projections"])
                 except (ValueError,OSError) as error:
                     mixer_errors[case]=str(error)
+                if args.prefill_qsa_inputs and case not in mixer_errors:
+                    from check_prefill_qsa_inputs import validate_qsa_inputs
+                    try:
+                        cases[case]["prefill_qsa_inputs"]=validate_qsa_inputs(
+                            qsa_inputs,mixer,cases[case]["prefill_mixer"],len(ids))
+                    except (ValueError,OSError) as error:
+                        qsa_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if qsa_errors:
+        report["prefill_qsa_input_errors"]=qsa_errors
     if mixer_errors:
         report["prefill_mixer_errors"]=mixer_errors
     if handoff_errors:
@@ -484,6 +498,8 @@ def capture(args):
         raise ValueError(f"Decode trace verified. Prefill handoff failed: {handoff_errors}")
     if mixer_errors:
         raise ValueError(f"Prefill projections verified. Mixer observation failed: {mixer_errors}")
+    if qsa_errors:
+        raise ValueError(f"Prefill mixer verified. QSA input verification failed: {qsa_errors}")
 
 
 if __name__=="__main__":
@@ -491,6 +507,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-qsa-inputs",action="store_true",help="capture the draft attention inputs on all four ranks after the mixer and any packed-row gather")
         sub.add_argument("--prefill-mixer",action="store_true",help="Include FC samples, then capture draft mixer launches and outputs on their producer stream")
         sub.add_argument("--prefill-projections",action="store_true",help="Capture sampled draft prefill FC outputs and the stock kernel geometry")
         sub.add_argument("--prefill-handoff",action="store_true",help="Record the prompt, prefill prediction, and two draft calls feeding the first opening")
@@ -504,6 +521,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_mixer |= a.prefill_qsa_inputs
     a.prefill_projections |= a.prefill_mixer
     if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections)
     else:capture(a)

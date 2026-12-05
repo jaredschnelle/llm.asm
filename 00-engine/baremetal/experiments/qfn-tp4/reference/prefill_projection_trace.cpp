@@ -27,7 +27,7 @@ struct Tile {
     const void *fe = nullptr, *fh = nullptr, *combined = nullptr;
     std::vector<Launch> launches;
 };
-thread_local int start = 0, batch = 0;
+thread_local int start = 0, batch = 0, next_qsa = 0;
 thread_local Tile tile;
 struct Mixer {
     std::string prefix;
@@ -115,7 +115,7 @@ void begin(int pos, int rows) {
             if (cuptiEnableCallback(1,sub,CUPTI_CB_DOMAIN_DRIVER_API,id)!=CUPTI_SUCCESS) return false;
         return true;
     }();
-    if (subscribed) { start=pos; batch=rows; }
+    if (subscribed) { start=pos; batch=rows; next_qsa=pos; }
 }
 void end() { tile=Tile{}; mixer=Mixer{}; batch=0; }
 
@@ -160,6 +160,30 @@ bool sample(int rank, const int* batch_tokens, const float* residual, int rows, 
     if (!folder) return false;
     mixer={std::string(folder)+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-",rows,stream,{}};
     return true;
+}
+
+// curpos_ is the position actually read by QSA. It can point into either
+// the fused prefill position array or the separate MTP batch position array.
+void sample_qsa(int rank, const int* position, int rows, const void* x, const void* xh, cudaStream_t stream) {
+    const char* folder=std::getenv("QFN_PREFILL_QSA_INPUTS");
+    if (!batch || !folder) return;
+    int pos=-1;
+    if (position) {
+        CUDA_CHECK(cudaMemcpyAsync(&pos,position,sizeof(pos),cudaMemcpyDeviceToHost,stream));
+        CUDA_CHECK(cudaStreamSynchronize(stream));
+    }
+    std::string prefix=std::string(folder)+"/r"+std::to_string(rank)+"-";
+    // Record all calls so a missing, reordered or duplicate consumer fails
+    // validation without discarding the other stages of the stock capture.
+    const int32_t entry[]={pos,rows,xh!=nullptr};
+    auto* log=std::fopen((prefix+"chunks").c_str(),"ab");
+    if (!log || std::fwrite(entry,sizeof(entry),1,log)!=1 || std::fclose(log)) std::abort();
+    if (pos!=next_qsa || rows<1 || rows>flash::PFM || pos<start ||
+        pos-start>batch-rows || !x) return;
+    next_qsa+=rows;
+    prefix+="p"+std::to_string(pos)+"-";
+    snapshot(prefix+"x",x,flash::H*2,rows,stream);
+    if (xh) snapshot(prefix+"xh",xh,flash::H*2,rows,stream);
 }
 
 void finish_mixer(const float* injection, const void* x, const void* xh) {

@@ -863,3 +863,12 @@ rows. Replicated rows already have the local BF16 output from the mixer.
 The CPU controls compare every destination row, check bounds and exercise
 retries after a failed copy or conversion. The hardware comparison at the
 attention input is pending. [Packed activation gather checks](prefill-gather-check.json)
+
+The stock reference collector accepts `--prefill-qsa-inputs` to sample the
+first and last rows of each draft attention call on all four ranks. It reads
+the token position and activations on the calling CUDA stream. The validator
+checks chunk coverage and compares sampled BF16 and packed FP16 rows across
+ranks. For rank-owned mixer rows it also checks the FP16-to-BF16 conversion.
+Where a sampled attention row coincides with a sampled mixer output, it checks
+the producer's bytes and records how many endpoints matched. The report stores
+these counts separately for rank-owned and replicated rows. [Attention input observer controls](prefill-qsa-input-trace-check.json)

@@ -1,0 +1,32 @@
+{
+  "execution": "CPU fixtures and matched Linux CLI loader",
+  "checks": [
+    {
+      "request": 0,
+      "tiles": 12,
+      "sampled_rank_rows": 24,
+      "producer_matched_rank_rows": {
+        "owned": 16,
+        "replicated": 8
+      },
+      "rejected_faults": 17
+    },
+    {
+      "request": 1,
+      "tiles": 12,
+      "sampled_rank_rows": 24,
+      "producer_matched_rank_rows": {
+        "owned": 16,
+        "replicated": 8
+      },
+      "rejected_faults": 17
+    }
+  ],
+  "single_row_bf16_only": true,
+  "round_to_even_and_signed_zero": true,
+  "producer_fixtures_unchanged": true,
+  "reproducible_build": true,
+  "observer_sha256": "6eba9c0f068c48ad008a939288bdce99dec6ae292221af40de6604508fa7a6d5",
+  "stock_hardware_capture": "pending",
+  "uefi_consumer_parity": "pending"
+}

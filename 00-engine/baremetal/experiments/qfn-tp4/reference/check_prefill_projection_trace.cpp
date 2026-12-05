@@ -7,12 +7,18 @@
 #include <fstream>
 #include <sstream>
 
-extern "C" cudaError_t cudaMemcpyAsync(void* dst,const void* src,size_t n,cudaMemcpyKind kind,cudaStream_t) {
+static cudaStream_t expected_stream=nullptr;
+
+extern "C" cudaError_t cudaMemcpyAsync(void* dst,const void* src,size_t n,cudaMemcpyKind kind,cudaStream_t stream) {
+    assert(!expected_stream || stream==expected_stream);
     assert(kind==cudaMemcpyDeviceToHost);
     std::memcpy(dst,src,n);
     return cudaSuccess;
 }
-extern "C" cudaError_t cudaStreamSynchronize(cudaStream_t) { return cudaSuccess; }
+extern "C" cudaError_t cudaStreamSynchronize(cudaStream_t stream) {
+    assert(!expected_stream || stream==expected_stream);
+    return cudaSuccess;
+}
 
 namespace prefill_trace {
 void emit(const char* name, int x,int y,int threads,void** args,int api,cudaStream_t stream=nullptr,unsigned z=1) {
@@ -60,6 +66,34 @@ void check_small_launches() {
     end();
 }
 
+void mock_activations(int token,uint16_t* x,uint16_t* xh) {
+    for(int col=0;col<flash::H;col++) {
+        float v=float((token+col)%181-90)/8;
+        x[col]=uint16_t(std::bit_cast<uint32_t>(v)>>16);
+        int perm=(col&~63)|(col&1)|((col>>2)&14)|((col&6)<<3);
+        xh[perm]=std::bit_cast<uint16_t>(static_cast<_Float16>(v/16));
+    }
+}
+
+void observe_attention(int rank) {
+    auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(1+rank));
+    expected_stream=stream;
+    for(int pos : {0,512,1024}) {
+        if(pos!=512) {
+            start=next_qsa=pos;
+            batch=pos==0 ? 1024 : 70;
+        }
+        int rows=std::min(batch,512);
+        std::vector<uint16_t> x(rows*flash::H,0xffff),xh(rows*flash::H,0xffff);
+        for(int i : {0,rows-1})
+            mock_activations(pos+i,x.data()+i*flash::H,xh.data()+i*flash::H);
+        sample_qsa(rank,&pos,rows,x.data(),xh.data(),stream);
+    }
+    end();
+    sample_qsa(rank,nullptr,1,nullptr,nullptr,stream);
+    expected_stream=nullptr;
+}
+
 void observe(int rank,int pos,int n,const std::vector<int>& tokens,bool owned) {
     // Only first and last rows get copied. Scratch values depend on position,
     // so swapping the head/tail or lane order changes the independent add check.
@@ -95,12 +129,7 @@ void observe(int rank,int pos,int n,const std::vector<int>& tokens,bool owned) {
         std::vector<uint16_t> x(n*flash::H),xh(n*flash::H);
         for (int i : {0,n-1}) {
             for(int lane=0;lane<flash::HC;lane++) injection[i*flash::HC+lane]=float(pos+i+lane);
-            for(int col=0;col<flash::H;col++) {
-                float v=float((pos+i+col)%181-90)/8;
-                x[i*flash::H+col]=uint16_t(std::bit_cast<uint32_t>(v)>>16);
-                int perm=(col&~63)|(col&1)|((col>>2)&14)|((col&6)<<3);
-                xh[i*flash::H+perm]=std::bit_cast<uint16_t>(static_cast<_Float16>(v/16));
-            }
+            mock_activations(pos+i,x.data()+i*flash::H,xh.data()+i*flash::H);
         }
         emit("off_stream",1,1,1,nullptr,rank);
         emit("k_hcd_pf2",3,16,224,nullptr,rank,stream,(n+31)/32);
@@ -149,5 +178,6 @@ int main(int argc,char** argv) {
     for(int rank=0;rank<4;rank++) {
         prefill_trace::observe(rank,256*rank,256,ids,true);
         prefill_trace::observe(rank,1024,70,ids,false);
+        prefill_trace::observe_attention(rank);
     }
 }
