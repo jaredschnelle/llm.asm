@@ -1,0 +1,94 @@
+{
+  "archive_cases": {
+    "rank-0": {
+      "emitted_tokens": 512,
+      "scheduled_accept_counts": [
+        52,
+        51,
+        51,
+        51
+      ]
+    },
+    "rank-1": {
+      "emitted_tokens": 512,
+      "scheduled_accept_counts": [
+        52,
+        51,
+        51,
+        51
+      ]
+    }
+  },
+  "directed_accept_and_eos_cases": 30,
+  "carried_rows_verified": 4,
+  "prediction_inputs": "scheduled proposals against archived IDs",
+  "chained_model_execution": "pending",
+  "device_execution": "pending",
+  "kernels": {
+    "accept": {
+      "sha256": "ca0354adac3b0e1cc4a5bbff370b04e5551768bc27a8c7bc36ce7a8b8de5e1fc",
+      "bytes": 3840,
+      "registers": 40,
+      "threads": 32,
+      "parameter_offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56
+      ]
+    },
+    "draft0": {
+      "sha256": "41b6666701e4fce1391f9e792643599ecb2767dc756716385e6fdfa9661c49e0",
+      "bytes": 384,
+      "registers": 10,
+      "threads": 32,
+      "parameter_offsets": [
+        0,
+        8,
+        16
+      ]
+    },
+    "setpos": {
+      "sha256": "9dc9e3eaf690b8038fd032f8b5bcd7d9ce81edcf2d7f82cda3bca0c15ea4a286",
+      "bytes": 384,
+      "registers": 10,
+      "threads": 1,
+      "parameter_offsets": [
+        0,
+        8,
+        16
+      ]
+    },
+    "next": {
+      "sha256": "a7fe5401c2cbca7e7675286f37de355b19d04f0661f9baeeddd794d7d56b236b",
+      "bytes": 2560,
+      "registers": 40,
+      "threads": 32,
+      "parameter_offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40
+      ]
+    },
+    "copy_row": {
+      "sha256": "52773662f25d971c8afccd0451f1cec9d376861f8b0d3323a2f8c61853b333d3",
+      "bytes": 512,
+      "registers": 10,
+      "threads": 512,
+      "parameter_offsets": [
+        0,
+        8,
+        16,
+        24
+      ]
+    }
+  },
+  "host_source_sha256": "116f5a15ddcdf1dac19ef34714c7e6e7116277d22c51cba34b0b3c566a2db8f0"
+}

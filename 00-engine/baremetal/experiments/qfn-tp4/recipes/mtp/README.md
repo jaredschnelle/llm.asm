@@ -690,3 +690,25 @@ It used archived layer 47 activations and a CPU projection with the actual
 draft weights. The firmware booted twice without devices. Physical GPU
 execution and speculative decode performance are pending.
 [Balanced head guest checks](draft-head-guest-check.json)
+
+### MTP acceptance and feedback controls
+
+Chevron verifies the previous token plus up to three draft tokens. It emits
+the target outputs through the first mismatch or end token, saves the old
+position for the draft fill, and advances by the number emitted. The
+accepted row selects both the first next draft and the residual to carry.
+Each additional draft requires a one-row chained model call.
+
+```sh
+python3 reference/verify_mtp_accept.py NOVEMBER_RUNTIME FLASH_CUBIN NOVEMBER_REFERENCE NEW_OUTPUT
+```
+
+The check compiles the original scalar kernel bodies for CPU execution,
+validates the five stock SM86 kernels and their argument layouts, and tests
+the feedback state with guarded buffers. Scheduled proposals reproduce
+both archived 512-token outputs and exercise zero through three accepted
+drafts. Thirty directed cases cover each mismatch position and both end
+tokens. These proposal schedules measure correctness only. The
+`--stock-gpu` option repeats the cases on idle 8c4c. Native guest feedback,
+model-generated draft chains and acceptance rates remain pending.
+[Acceptance controls](accept-check.json)
