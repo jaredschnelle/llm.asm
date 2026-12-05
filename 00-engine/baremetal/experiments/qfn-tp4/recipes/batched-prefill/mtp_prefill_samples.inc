@@ -1,12 +1,19 @@
 ; Read exactly the stock capture's token positions. One fenced CE submission
 ; per contiguous BF16/FP32 row. vf_emit waits for the host before reusing RAM.
-%macro pc_emit_field 3
+%macro pc_emit_field 3-5
     mov r9d,[rbp+8]
     mov esi,r9d
     sub esi,[bp_position]
+%if %0 >= 4
+    imul esi,%4
+%else
     imul esi,%3
+%endif
     mov rax,%2
     add rsi,rax
+%if %0 == 5
+    add rsi,%5
+%endif
     mov edx,%3
     mov ecx,r15d
     mov r8d,%1
@@ -35,7 +42,11 @@
     sub eax,[bp_position]
     cmp eax,r14d
     jae .skip
-%if %2 == 4
+%if %2 == 5
+    imul r11d,r15d,6*256*4
+    pc_emit_field 62,PP_HEADS,6144,28672,r11
+    pc_emit_field 63,PP_HEADS+24*256*4,4096,28672
+%elif %2 == 4
     pc_emit_field 61,PI_OUTPUT,2560
 %elif %2 == 3
     pc_emit_field 60,BG_OUTPUT,16384
@@ -119,6 +130,10 @@ pc_read_phase pv_read_samples,3,pq_sample_plan
 %ifdef PI_REPLAY_INDEX
 pq_rank_samples pi_read_window,pi_read_samples
 pc_read_phase pi_read_samples,4,pq_sample_plan
+%ifdef PP_REPLAY_PREPARED
+pq_rank_samples pp_read_window,pp_read_samples
+pc_read_phase pp_read_samples,5,pq_sample_plan
+%endif
 %endif
 %endif
 align 4,db 0

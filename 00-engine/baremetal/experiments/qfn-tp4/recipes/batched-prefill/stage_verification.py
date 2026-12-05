@@ -114,7 +114,8 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None):
+    replay_index=replay_index or bool(prepared)
     if replay_index and not qkv_weights:
         raise ValueError("--mtp-prefill-index requires --mtp-prefill-qkv WEIGHTS_DIR")
     if qkv_weights:
@@ -309,7 +310,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     sample_config=None
     if projection_capture:
         from projection_samples import pack
-        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index)
+        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs)
         shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
@@ -323,6 +324,10 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if gather:
         opts.append("PG_GATHER_XH")
         shutil.copyfile(HERE/"mtp_prefill_gather.inc",driver/"mtp_prefill_gather.inc")
+    if prepared:
+        opts.append("PP_REPLAY_PREPARED")
+        shutil.copyfile(HERE/"mtp_prefill_prepared.inc",driver/"mtp_prefill_prepared.inc")
+        shutil.copyfile(HERE.parent/"mtp/target_handoff_layout.inc",driver/"target_handoff_layout.inc")
     if replay_index:
         opts.append("PI_REPLAY_INDEX")
     if qkv_weights:
@@ -408,6 +413,7 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     p.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
     p.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
+    p.add_argument("--mtp-prefill-prepare",type=Path,nargs=2,metavar=("KERNEL_DIR","DRAFT_MEDIA"),help="prepare the six owned queries and four K/V heads and update the persistent draft cache")
     p.add_argument("--mtp-prefill-index",action="store_true",help="add the replicated W16 index projection to --mtp-prefill-qkv and compare sampled outputs")
     p.add_argument("--mtp-prefill-qkv",type=Path,metavar="WEIGHTS_DIR",help="run captured draft W8A8 QKV projections on gathered inputs and compare sampled outputs")
     p.add_argument("--mtp-verify-qsa-inputs",action="store_true",help="compare post-gather attention input rows on every rank against the stock trace")
@@ -415,4 +421,4 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     p.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare)

@@ -25,6 +25,7 @@ QSA_FIELDS = (
 
 QKV_FIELDS = ((60,"qkv","BG_OUTPUT",4,4096),)
 INDEX_FIELDS = ((61,"index","PI_OUTPUT",4,640),)
+PREPARED_FIELDS = ((62,"prepared-q","PP_HEADS",4,1536),(63,"prepared-kv","PP_HEADS",4,1024))
 
 
 def sampled_rows(folder, report, fields, case):
@@ -65,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -127,6 +128,8 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
         (fw/"build/pq_sample_plan.inc").write_text("\n".join(plan)+"\n")
         extra["qsa_file"],extra["qsa_sha256"] = write_masked_samples(
             fw/"build/pq_samples.ref",consumer_order,consumers)
+    if prepared and (not replay_index or stock.get("prefill_prepared_errors")):
+        raise ValueError("Draft preparation requires the index replay and a validated prepared-head trace")
     if replay_index and (not qkv_weights or stock.get("prefill_index_errors")):
         raise ValueError("Draft index replay requires a validated index capture and QKV weights")
     if qkv_weights:
@@ -138,6 +141,7 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
         qkv_reports=[]
         index_reports=[]
         index_samples={}
+        head_samples={}
         for case in range(len(reports)):
             name=f"rank-{case}"
             folder=capture/(name+"-prefill-qkv")
@@ -155,6 +159,20 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                     raise ValueError(f"Draft index observation changed for {name}")
                 index_reports.append(checked_index)
                 index_samples.update(sampled_rows(index_folder,checked_index,INDEX_FIELDS,case))
+            if prepared:
+                from check_prefill_prepared import validate_prepared
+                folder_heads=capture/(name+"-prefill-prepared")
+                heads=validate_prepared(folder_heads,folder,checked)
+                if heads!=report.get("prefill_prepared"):
+                    raise ValueError(f"Prepared draft observations changed for {name}")
+                head_samples.update(sampled_rows(folder_heads,heads,PREPARED_FIELDS,case))
+        if prepared:
+            from prefill_prepared_replay import install as install_prepared
+            if head_samples.keys()!=consumers.keys():
+                raise ValueError("Prepared head samples differ from the QKV positions")
+            install_prepared(fw/"build",prepared,stock,capture,length,outputs)
+            extra["prepared_file"],extra["prepared_sha256"]=write_masked_samples(
+                fw/"build/pp_samples.ref",consumer_order,head_samples)
         if replay_index and index_samples.keys()!=consumers.keys():
             raise ValueError("Draft index samples differ from the observed input rows")
         if qkv_samples.keys()!=consumers.keys():
@@ -191,7 +209,7 @@ def _references(path, digest, fields, required_bit):
         case, rank, pos, *mask_word = header.unpack_from(blob, offset)
         offset += header.size
         mask = mask_word[0] if required_bit else (1 << len(fields))-1
-        if required_bit and (mask >> len(fields) or not mask & required_bit):
+        if required_bit and (mask >> len(fields) or (mask & required_bit)!=required_bit):
             raise ValueError("Invalid sample output mask")
         for bit, (depth, field, _, item, width) in enumerate(fields):
             if not mask & (1 << bit):
@@ -205,6 +223,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "prepared_file" in config and "index_file" not in config:
+        raise ValueError("Prepared head references require index references")
     if "index_file" in config and "qkv_file" not in config:
         raise ValueError("Draft index references require QKV references")
     if "qkv_file" in config and "qsa_file" not in config:
@@ -218,7 +238,7 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        return (case,pos//512,depth>=58,depth>=60,depth>=61,rank,depth>=55,pos,depth)
+        return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
     if "qsa_file" in config:
@@ -227,6 +247,8 @@ def references(config):
         streams.append(_references(config["qkv_file"],config["qkv_sha256"],QKV_FIELDS,1))
     if "index_file" in config:
         streams.append(_references(config["index_file"],config["index_sha256"],INDEX_FIELDS,1))
+    if "prepared_file" in config:
+        streams.append(_references(config["prepared_file"],config["prepared_sha256"],PREPARED_FIELDS,3))
     yield from heapq.merge(*streams,key=order)
 
 

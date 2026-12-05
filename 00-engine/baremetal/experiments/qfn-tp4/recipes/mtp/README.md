@@ -943,5 +943,20 @@ writes the six owned query heads and four prepared K/V heads into a
 28-head row. It also encodes the tokens assigned to the rank into four
 FP8 data and scale planes using the request’s cache capacity. The kernel
 accepts the same argument layout as the draft decode cache update.
-Guest integration and hardware comparison are pending.
 [Prefill preparation kernel receipt](prefill-prepare-kernel.json)
+
+
+To enable this stage in the guest, pass
+`--mtp-prefill-prepare KERNEL_DIR DRAFT_MEDIA` alongside `--mtp-prefill-qkv WEIGHTS_DIR`. After QKV and
+index projection, each rank prepares its own part of every captured chunk.
+The cache is cleared at the beginning of each request. All windows of
+that request use the same four plane offsets. The verifier samples the
+six local query heads and four K/V heads from each selected row with two
+fenced copy-engine transfers. It reports the transfer and host comparison
+times separately. The default final-logit verifier is unaffected.
+
+The CPU dispatch controls checked eight preparation launches for the
+64-token fixture and forty for the 1,094-token fixture across two requests.
+Physical prepared-head parity, the contents of the GPU-written cache
+planes and four-card throughput still require hardware measurements.
+[Guest prepared-head controls](prefill-guest-prepared-check.json)

@@ -8,6 +8,7 @@
 %define PC_EMBED_FC BD_PART
 %define PC_HIDDEN_FC (PC_EMBED_FC+BP_ROWS*PC_WIDTH*4)
 %define PC_COMBINED (PC_HIDDEN_FC+BP_ROWS*4*PC_WIDTH*4)
+%define PP_HEADS BR_WORK
 %define PI_OUTPUT (BG_OUTPUT+BP_ROWS*4096*4)
 %define PC_PACK BT_PACK
 %define PC_SCALES (PC_PACK+BP_ROWS*4*PC_WIDTH)
@@ -128,6 +129,14 @@ pc_window:
     call pi_read_window
     test eax,eax
     jz .failed
+%ifdef PP_REPLAY_PREPARED
+    call pp_window
+    test eax,eax
+    jz .failed
+    call pp_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif
@@ -168,4 +177,8 @@ pc_weights: incbin "build/pw_fc_weights.bin"
 
 %ifdef PV_REPLAY_QKV
 %include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"
+%endif
+
+%ifdef PP_REPLAY_PREPARED
+%include "drivers/nvidia_ga10x/mtp_prefill_prepared.inc"
 %endif

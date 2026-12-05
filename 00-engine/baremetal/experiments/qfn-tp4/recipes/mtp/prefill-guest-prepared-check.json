@@ -1,0 +1,94 @@
+{
+  "execution": "Assembled x86 guest dispatch and copy-engine sample descriptors with CPU callbacks and fixture data. SM86 numerical output and the GPU-written persistent cache await physical verification.",
+  "physical_execution": false,
+  "verifier_unit_tests_passed": 10,
+  "staging_faults_rejected": [
+    "invalid stripe start",
+    "invalid backing",
+    "overlapping owners",
+    "uncovered owner",
+    "step 0 raw layout changed",
+    "step 1 raw layout changed",
+    "invalid layout digest",
+    "missing rank",
+    "missing SM86 program",
+    "changed SM86 program",
+    "changed norms",
+    "negative norm offset"
+  ],
+  "controls": [
+    {
+      "guest_dispatch": {
+        "prompt_tokens": 64,
+        "cache_clears": 8,
+        "norm_uploads": 8,
+        "preparation_launches": 8,
+        "retried_failures": 3,
+        "physical_execution": false
+      },
+      "sample_protocol": {
+        "prompt_tokens": 64,
+        "verified_sample_descriptors": 204,
+        "verified_sample_bytes": 2422944,
+        "rejected_stage_faults": 14,
+        "rejected_protocol_faults": 34,
+        "rejected_mixer_reference_faults": 5,
+        "rejected_attention_reference_faults": 5,
+        "prepared_descriptors": 32,
+        "prepared_bytes": 163840,
+        "rejected_prepared_reference_faults": 5,
+        "index_descriptors": 16,
+        "index_bytes": 40960,
+        "rejected_index_reference_faults": 5,
+        "qkv_descriptors": 16,
+        "qkv_bytes": 262144,
+        "rejected_qkv_reference_faults": 5,
+        "attention_descriptors": 32,
+        "attention_bytes": 163840,
+        "mixer_descriptors": 38,
+        "mixer_bytes": 143520,
+        "physical_execution": false
+      },
+      "no_gpu_boots": 2,
+      "two_identical_builds": true,
+      "efi_sha256": "683d94007639b9eb63c8e3467a85d60ddc9cf877efa9ede16a4d59399852e609"
+    },
+    {
+      "guest_dispatch": {
+        "prompt_tokens": 1094,
+        "cache_clears": 8,
+        "norm_uploads": 24,
+        "preparation_launches": 40,
+        "retried_failures": 3,
+        "physical_execution": false
+      },
+      "sample_protocol": {
+        "prompt_tokens": 1094,
+        "verified_sample_descriptors": 716,
+        "verified_sample_bytes": 7168448,
+        "rejected_stage_faults": 14,
+        "rejected_protocol_faults": 35,
+        "rejected_mixer_reference_faults": 5,
+        "rejected_attention_reference_faults": 5,
+        "prepared_descriptors": 160,
+        "prepared_bytes": 819200,
+        "rejected_prepared_reference_faults": 5,
+        "index_descriptors": 80,
+        "index_bytes": 204800,
+        "rejected_index_reference_faults": 5,
+        "qkv_descriptors": 80,
+        "qkv_bytes": 1310720,
+        "rejected_qkv_reference_faults": 5,
+        "attention_descriptors": 152,
+        "attention_bytes": 778240,
+        "mixer_descriptors": 84,
+        "mixer_bytes": 287168,
+        "physical_execution": false
+      },
+      "no_gpu_boots": 2,
+      "two_identical_builds": true,
+      "efi_sha256": "81ead7d91bc42b10ad032ffdc8be245836c67852d2d52cd921524d088c59878f"
+    }
+  ],
+  "index_only_64_token_efi_matches_prior_sha256": "ef0fd52792ff1a5f513bf0ecce3d1e2b28c8e035c3b222f85d40fb4522d638cf"
+}
