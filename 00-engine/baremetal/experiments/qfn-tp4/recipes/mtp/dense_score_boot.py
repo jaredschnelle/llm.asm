@@ -13,13 +13,14 @@ ATTENTION_PASS = b"QFN MTP FULL CACHE ATTENTION PROJECTION PASS call="
 QUERY_PASS = b"QFN MTP FULL CACHE QUERY PREPARATION PASS call="
 CACHE_PASS = b"QFN MTP FULL CACHE LIVE KV PASS call="
 HANDOFF_PASS = b"QFN MTP TARGET HANDOFF CONTROL PASS call="
+HEAD_PASS = b"QFN MTP TARGET HEAD PASS call="
 ERRORS = [b"QFN MTP FULL CACHE BOUNDS FAILED", b"QFN MTP FULL CACHE SCORES FAILED",
           b"PAIR FAILED", b"QFN MTP EMBEDDINGS FAILED"]
 
 
-def check(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False):
-    marker=HANDOFF_PASS if target_handoff else CACHE_PASS if live_cache else QUERY_PASS if prepare_queries else ATTENTION_PASS if attention_projection else INPUT_PASS if input_projection else FEEDBACK_PASS if feedback else OUTPUT_PASS if draft_output else EXPERT_PASS if experts else ROUTE_PASS if router else FFN_PASS if ffn else PASS
-    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS,EXPERT_PASS,OUTPUT_PASS,FEEDBACK_PASS,INPUT_PASS,ATTENTION_PASS,QUERY_PASS,CACHE_PASS,HANDOFF_PASS) if item!=marker]
+def check(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False,target_head=False):
+    marker=HEAD_PASS if target_head else HANDOFF_PASS if target_handoff else CACHE_PASS if live_cache else QUERY_PASS if prepare_queries else ATTENTION_PASS if attention_projection else INPUT_PASS if input_projection else FEEDBACK_PASS if feedback else OUTPUT_PASS if draft_output else EXPERT_PASS if experts else ROUTE_PASS if router else FFN_PASS if ffn else PASS
+    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS,EXPERT_PASS,OUTPUT_PASS,FEEDBACK_PASS,INPUT_PASS,ATTENTION_PASS,QUERY_PASS,CACHE_PASS,HANDOFF_PASS,HEAD_PASS) if item!=marker]
     failures=[*ERRORS,*wrong,b"m0> ",EOF]
     def expect(item):
         if guest.expect_exact([item,*failures])!=0:
@@ -38,7 +39,7 @@ def check(guest,ffn=False,router=False,experts=False,draft_output=False,feedback
         raise RuntimeError("Unexpected full-cache verification result")
 
 
-def verify_projection(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False):
-    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff)
+def verify_projection(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False,target_head=False):
+    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff,target_head)
     guest.send(b"reboot\r")
-    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff)
+    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff,target_head)

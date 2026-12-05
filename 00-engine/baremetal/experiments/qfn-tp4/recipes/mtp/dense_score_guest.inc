@@ -452,6 +452,12 @@ md_run:
     test edx,edx
     jnz .draft_ready
     ms_phase ht_control
+%ifdef MD_TARGET_HEAD
+    call th_head
+    test eax,eax
+    jz .failed
+    ms_phase ht_publish
+%endif
     md_load_rank_weights
 .draft_ready:
 %endif
@@ -541,7 +547,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_TARGET_HANDOFF
+%ifdef MD_TARGET_HEAD
+md_ok: db "QFN MTP TARGET HEAD PASS call=",0
+%elifdef MD_TARGET_HANDOFF
 md_ok: db "QFN MTP TARGET HANDOFF CONTROL PASS call=",0
 %elifdef MD_LIVE_CACHE
 md_ok: db "QFN MTP FULL CACHE LIVE KV PASS call=",0
@@ -641,4 +649,11 @@ section .text
 section .text
 %endif
 %include "target_handoff_guest.inc"
+%endif
+
+%ifdef MD_TARGET_HEAD
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "target_head_guest.inc"
 %endif

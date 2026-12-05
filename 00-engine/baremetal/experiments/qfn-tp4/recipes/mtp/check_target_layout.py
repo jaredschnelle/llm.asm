@@ -41,15 +41,22 @@ DRAFT={
 }
 
 
+HEAD={
+    "target_mixer_intermediates":("HC_PART","HC_XH+4*2560*2"),
+    "target_mixer_weights":("HC_W","HC_W+6894080"),
+    "target_logit_map_and_pairs":("HD_LOGITS","HD_IDS+16"),
+}
+
+
 def extent_fields(intervals):
     return {key+suffix:expr for key,pair in intervals.items() for suffix,expr in zip(("_lo","_hi"),pair)}
 
 
-def check_extents(target,draft):
+def check_extents(target,draft,intervals=DRAFT):
     count=0
     for k in PROTECTED:
         lo,hi=target[k+"_lo"],target[k+"_hi"]
-        for name in DRAFT:
+        for name in intervals:
             a,b=draft[name+"_lo"],draft[name+"_hi"]
             if lo>=hi or a>=b or max(lo,a)<min(hi,b):
                 raise ValueError(f"Invalid or overlapping target {k} and draft {name} extents")
@@ -113,9 +120,12 @@ if __name__=="__main__":
     a=p.parse_args()
     target=image_symbols(a.target.resolve(),{**TARGET,**extent_fields(PROTECTED)})
     draft=read_layout(a.draft/"firmware/build/BOOTX64_BATCH.EFI")
-    ranges=image_symbols(a.draft.resolve(),extent_fields(DRAFT))
+    intervals=dict(DRAFT)
+    if (a.draft/"firmware/target_head_guest.inc").is_file():
+        intervals.update(HEAD)
+    ranges=image_symbols(a.draft.resolve(),extent_fields(intervals))
     result=compare(target,draft)
     result["protected_target_ranges"]=list(PROTECTED)
-    result["draft_ranges"]=list(DRAFT)
-    result["range_pairs_checked"]=check_extents(target,ranges)
+    result["draft_ranges"]=list(intervals)
+    result["range_pairs_checked"]=check_extents(target,ranges,intervals)
     print(json.dumps(result,indent=2))

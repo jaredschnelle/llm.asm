@@ -25,6 +25,10 @@ ht_control:
     call mp_upload
     test eax,eax
     jz .failed
+%ifdef MD_TARGET_HEAD
+    mov eax,1
+    ret
+%else
     call mb_refs_at
     add rsi,MV_BYTES+MV_TARGET-MV_STATE
     mov rdi,HD_IDS
@@ -33,6 +37,7 @@ ht_control:
     test eax,eax
     jz .failed
     jmp ht_publish
+%endif
 .failed:
     xor eax,eax
     ret

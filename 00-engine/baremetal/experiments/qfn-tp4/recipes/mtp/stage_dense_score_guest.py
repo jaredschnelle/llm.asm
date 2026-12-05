@@ -108,7 +108,8 @@ def pack_attention(build,fields):
     return dict(calls=12,rows=24,offsets_sha256=sha(offsets),payload_sha256=sha(payload))
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False,target_head=False):
+    target_handoff=target_handoff or target_head
     live_cache=cache_kernels is not None
     if target_handoff and not live_cache:raise ValueError("Target handoff control requires persistent cache kernels")
     prepare_queries=prepare_queries or live_cache
@@ -134,6 +135,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
+        if target_head:skip.add("target_head_guest.inc")
         if target_handoff:skip.update(("feedback_guest.inc","chain_projection_guest.inc","target_handoff_layout.inc","target_handoff_guest.inc"))
         if live_cache:skip.add("full_cache_guest.inc")
         if prepare_queries:skip.add("full_query_guest.inc")
@@ -274,6 +276,11 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             s='%define MD_TARGET_HANDOFF 1\n%include "target_handoff_layout.inc"\n'+s
             record["target_handoff"]=dict(producer="captured target outputs",rows=4,openings=4,
                                           transport="rank-local DMA",target_forward="pending")
+        if target_head:
+            from target_head_guest import install
+            record["target_head"]=install(fw)
+            record["target_handoff"]["producer"]=record["target_head"]["producer"]
+            s="%define MD_TARGET_HEAD 1\n"+s
         if live_cache:s="%define MD_LIVE_CACHE 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
@@ -283,7 +290,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",target_handoff=True" if target_handoff else ",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",target_head=True" if target_head else ",target_handoff=True" if target_handoff else ",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -312,6 +319,7 @@ if __name__=="__main__":
     p.add_argument("--prepare-queries",action="store_true",help="Normalize and rotate live QKV and gather six computed query heads per rank")
     p.add_argument("--cache-kernels",type=Path,help="Keep the prompt KV prefix resident and compute each speculative cache update")
     p.add_argument("--target-handoff-control",action="store_true",help="Pass captured target outputs through the rank-local handoff before reloading draft weights")
+    p.add_argument("--target-head",action="store_true",help="Run the full four-rank target vocabulary head on the captured trunk rows before each draft step")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control,target_head=a.target_head)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")
