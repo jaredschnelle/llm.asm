@@ -657,3 +657,20 @@ The distributed first greedy token was 71093 for prompt A and 2 for
 prompt B on each boot. Use the full-prompt state recipe and
 `check_full_prompt_state.py` to validate the 16 ordered handoff records.
 The complete second decode row and the 512-token streams remain open.
+
+### First self-fed decode layers on four GPUs
+
+After each 1,094-token prefill, the native guest fed its distributed greedy
+prediction back into the model at position 1,094. The attention inputs to
+layers 0–3 matched Chevron on all four GPUs for both prompts on each of
+two boots. Each comparison covered 2,560 BF16 values, with 163,840 values
+checked in total. Reaching the layer-three mixer exercised the intervening
+DeltaNet, MoE reductions and layer-one PLE injection using live model state.
+The full second-token prediction is a separate test.
+
+Build this probe with `stage_full_prompt_state.py --decode-prefix`. Decompress
+the [two-boot serial](recipes/batched-prefill/evidence/decode-prefix.serial.gz)
+and pass it to `check_decode_prefix.py`. The serial SHA-256 is
+`328cd2d2d545f316b0057271585ef09877e3617c9e5753258a638bb1d0a34ddb`.
+The [restoration record](recipes/batched-prefill/evidence/decode-prefix-restoration.txt)
+lists all five GPUs after the test.
