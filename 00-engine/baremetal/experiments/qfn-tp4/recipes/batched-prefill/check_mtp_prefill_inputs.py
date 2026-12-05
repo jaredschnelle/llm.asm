@@ -32,6 +32,7 @@ default rel
     lea rdi,[arguments]
     mov dword [arguments+16],%6
     mov dword [arguments+20],%7
+    mov dword [kernel_tag],%8
     mov r12d,%8
 %endmacro
 %macro rec_ptr 2
@@ -69,7 +70,12 @@ event:
 '''
 STORAGE = '''
 section .data
-global slots, rank, callback, bp_prompt_no, bp_position, seq_token, bp_short
+global slots, rank, callback, bp_prompt_no, bp_position, seq_token, bp_short, kernel_tag
+kernel_tag: dd 0
+%ifdef PW_PROJECT_FC
+global fc_slots
+fc_slots: dq PC_EMBED_WEIGHT,PC_HIDDEN_WEIGHT,PC_EMBED_FC,PC_HIDDEN_FC,PC_COMBINED,PC_PACK,PC_SCALES
+%endif
 global ck_emb_chunks, bp_ids, vf_buffer, descriptor, arguments
 slots: dq PW_EM,PW_WE,PW_WH,PW_IDS,BP_R,PW_EN,PW_HN
 rank: dd 0
@@ -82,7 +88,7 @@ callback: dq 0
 section .bss
 ck_emb_chunks: resq 243
 bp_ids: resd 3072
-vf_buffer: resb PW_TILE*5120
+vf_buffer: resb 512*5120
 descriptor: resb 256
 arguments: resb 512
 section .note.GNU-stack noalloc noexec nowrite progbits
@@ -95,13 +101,29 @@ def check(image, model, archive, nasm):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
     length=cfg["length"]
     assert cfg["mtp_prefill_inputs"]
+    fc=cfg.get("mtp_prefill_fc",False)
     with TemporaryDirectory() as tmp:
         scratch=Path(tmp)
         src=scratch/"check.asm"
         lookup=(fw/"qfn_embedding.inc").read_text()
         lookup=lookup[lookup.index("qfn_text_embedding:"):lookup.index("qfn_embed_residual:")]
         guest=(fw/"drivers/nvidia_ga10x/mtp_prefill_inputs.inc").read_text()
-        src.write_text(f"%define PW_LENGTH {length}\n"+WRAPPER+lookup+guest+STORAGE)
+        layout=""
+        if fc:
+            # Keep the retired workspaces spaced as in the staged guest. NASM
+            # independently checks the production layout while building the EFI.
+            layout="""%define PW_PROJECT_FC 1
+%define BD_PART (BP_R+80899840)
+%define BG_OUTPUT (BP_R+134217728)
+%define BR_WORK (BP_R+146800640)
+%define BT_PACK (BP_R+174388224)
+%define BJ_ACC (BP_R+218103808)
+%include "build/bt_kernels.inc"
+"""
+            delta=(fw/"drivers/nvidia_ga10x/ga10x_batch_deltanet.inc").read_text()
+            lo=delta.index("%macro bd_max_shared ")
+            layout+=delta[lo:delta.index("%endmacro",lo)+9]+"\n"
+        src.write_text(f"%define PW_LENGTH {length}\n"+layout+WRAPPER+lookup+guest+STORAGE)
         subprocess.run([nasm,"-felf64","-Wall","-Werror",src,"-o",scratch/"input.o"],cwd=fw,check=True)
         subprocess.run(["cc","-shared","-Wl,-Bsymbolic",scratch/"input.o","-o",scratch/"input.so"],check=True)
         lib=ct.CDLL(str(scratch/"input.so"))
@@ -110,6 +132,10 @@ def check(image, model, archive, nasm):
         def address(name):
             return ct.addressof(ct.c_char.in_dll(lib,name))
         slots=list((ct.c_uint64*7).in_dll(lib,"slots"))
+        if fc:
+            ew,hw,fe,fh,combined,pack,scales=(ct.c_uint64*7).in_dll(lib,"fc_slots")
+            weight_bytes=(build/"pw_fc_weights.bin").read_bytes()
+            capacity=512*5120
         batch=(ct.c_int32*3072).in_dll(lib,"bp_ids")
         raw=(build/"bp_ids.bin").read_bytes()
         ct.memmove(ct.addressof(batch), raw, len(raw))
@@ -135,7 +161,7 @@ def check(image, model, archive, nasm):
                 try:
                     rank=word("rank").value
                     tag,device,offset,rows=expected[len(calls)]
-                    assert (op,rank)==(tag,device)
+                    assert op==(tag if tag<=3 else (2 if tag==4 else 3)) and rank==device
                     if tag==1:
                         assert dst==slots[1] and size==len(config) and ct.string_at(src,size)==config
                     if tag==2:
@@ -148,13 +174,35 @@ def check(image, model, archive, nasm):
                         params=list(struct.unpack_from("<7Q",args,352))
                         assert params==[slots[0],slots[3],slots[4]+offset*40960,slots[1],slots[2],
                                         slots[5]+offset*5120,slots[6]+offset*20480]
+                    if tag==4:
+                        assert (dst,src,size)==(ew+offset,0x1100000000,rows)
+                        assert ct.string_at(address("vf_buffer"),size)==weight_bytes[offset:offset+rows]
+                    if tag>=5:
+                        assert word("kernel_tag").value==0x504301+tag-5
+                        args=ct.string_at(address("arguments"),0x198)
+                        def values(fmt,at): return struct.unpack_from("<"+fmt,args,at)
+                        if tag in (5,7):
+                            shape=(rows,1,160)
+                            assert values("QIIQQ",0x160)==(slots[5 if tag==5 else 6],2560,2560,pack,scales)
+                        elif tag in (6,8):
+                            shape=((rows+127)//128,20,256)
+                            w,out=(ew,fe) if tag==6 else (hw,fh)
+                            assert values("QQIIQQQII",0x160)==(w,w+2560**2,2560,2560,pack,scales,out,2560,rows)
+                            for index,shift in ((17,18),(20,17)):
+                                field=ct.c_uint32.from_address(address("descriptor")+4*index).value
+                                assert ((field>>shift)&63)==26
+                        else:
+                            shape=(rows,1,512)
+                            assert values("3Q",0x160)==(fe,fh,combined)
+                        assert values("III",12)==shape
+                        assert ct.c_uint32.from_address(address("descriptor")+48).value==shape[0]
                     calls.append((tag,rank))
                     return int(fault!=(tag,rank))
                 except Exception as exc:
                     errors.append(repr(exc))
                     return 0
             ct.c_void_p.in_dll(lib,"callback").value=ct.cast(callback,ct.c_void_p).value
-            passes=dispatches=0
+            passes=dispatches=fc_dispatches=0
             for req, prompt in enumerate(tokens_by_request):
                 word("bp_prompt_no").value=req
                 prediction=710 if req==0 else 301           # intentionally distinct from the archived prediction
@@ -166,12 +214,21 @@ def check(image, model, archive, nasm):
                     shifted=(prompt[1:]+[prediction])[pos:pos+n]
                     expected=[(op,rank,off,min(256,n-off)) for off in range(0,n,256)
                               for rank in range(4) for op in ((1,2,3) if not off else (2,3))]
+                    if fc:
+                        for rank in range(4):
+                            expected.extend((4,rank,off,min(capacity,len(weight_bytes)-off))
+                                            for off in range(0,len(weight_bytes),capacity))
+                            expected.extend((tag,rank,0,n*(4 if tag in (7,8) else 1)) for tag in range(5,10))
                     calls.clear()
                     assert lib.pw_prepare_window()==1 and not errors,errors
                     assert len(calls)==len(expected)
                     passes+=1
                     dispatches+=sum(op==3 for op,rank in calls)
-            for fault in ((1,1),(2,2),(3,3)):
+                    fc_dispatches+=sum(5<=op<=9 for op,rank in calls)
+            failures=[(1,1),(2,2),(3,3)]
+            if fc:
+                failures.extend((tag,tag%4) for tag in range(4,10))
+            for fault in failures:
                 calls.clear()
                 assert lib.pw_prepare_window()==0 and not errors and calls[-1]==fault
             fault=None
@@ -190,6 +247,7 @@ def check(image, model, archive, nasm):
         finally:
             projection.data.close()
     return dict(prompt_tokens=length,requests=2,windows=passes,rank_tile_dispatches=dispatches,
+                w8a8_fc_dispatches=fc_dispatches,
                 staged_embedding_bytes=length*5120*4*2,device_execution="pending")
 
 

@@ -97,6 +97,11 @@ pw_prepare_window:
     add r14d,r13d
     cmp r14d,r12d
     jb .tile
+%ifdef PW_PROJECT_FC
+    call pc_window
+    test eax,eax
+    jz .failed
+%endif
     show32 pw_ok,[bp_prompt_no]
     show32 pw_pos,[bp_position]
     show32 pw_rows,r12d
@@ -143,7 +148,13 @@ pw_dispatch:
     pop r12
     ret
 
+%ifdef PW_PROJECT_FC
+%include "drivers/nvidia_ga10x/projection_ops.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_fc.inc"
+pw_ok: db "MTP PREFILL W8A8 FC prompt=",0
+%else
 pw_ok: db "MTP PREFILL INPUTS prompt=",0
+%endif
 pw_pos: db " pos=",0
 pw_rows: db " rows=",0
 align 16,db 0

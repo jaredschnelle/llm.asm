@@ -24,6 +24,7 @@ FAIL=rb"(?:QFN BATCH FAILED|PAIR FAILED|REDUCE FAILED|m0> )"
 CONFIG_KEYS=("length","outputs")
 FINISH=b"VERIFY COMPLETE"
 PREFILL_INPUTS=rb"MTP PREFILL INPUTS prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
+PREFILL_FC=rb"MTP PREFILL W8A8 FC prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
 
 class GuestMemory:
     def __init__(self, directory):
@@ -155,7 +156,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     done=set()
     watch_inputs = config.get("mtp_prefill_inputs", False) and depth==49
     input_cursor = [0, 0]
-    markers = [DATA,TIME,FINISH,FAIL]+([PREFILL_INPUTS] if watch_inputs else [])
+    marker = PREFILL_FC if config.get("mtp_prefill_fc") else PREFILL_INPUTS
+    markers = [DATA,TIME,FINISH,FAIL]+([marker] if watch_inputs else [])
     while True:
         hit=guest.expect(markers,timeout=1200)
         if hit==4:
@@ -165,6 +167,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
                 raise ValueError("Missing, duplicated or out-of-order MTP prefill window")
             input_cursor[case]+=rows
             totals[case]["mtp_prepared_rows"]=input_cursor[case]
+            if marker==PREFILL_FC:
+                totals[case]["mtp_w8a8_fc_rows"]=input_cursor[case]
             continue
         if hit==3: raise RuntimeError("Guest stopped before completing verification")
         if hit==2: break

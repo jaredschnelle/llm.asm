@@ -1,0 +1,107 @@
+; Directed uniform-W8A8 control. Target prefill has released these workspaces.
+; Each rank retains its local combined FP32 window, leaving the target residual intact.
+%define PC_WIDTH CK_EMB_WIDTH
+%define PC_QBYTES (PC_WIDTH*PC_WIDTH)
+%define PC_WEIGHT (PC_QBYTES+PC_QBYTES/64)
+%define PC_EMBED_WEIGHT BR_WORK
+%define PC_HIDDEN_WEIGHT (PC_EMBED_WEIGHT+PC_WEIGHT)
+%define PC_EMBED_FC BD_PART
+%define PC_HIDDEN_FC (PC_EMBED_FC+BP_ROWS*PC_WIDTH*4)
+%define PC_COMBINED (PC_HIDDEN_FC+BP_ROWS*4*PC_WIDTH*4)
+%define PC_PACK BT_PACK
+%define PC_SCALES (PC_PACK+BP_ROWS*4*PC_WIDTH)
+%define PC_DMA_BYTES (512*5120)
+%if PC_WIDTH != 2560 || PW_END > PC_EMBED_FC || PC_COMBINED+BP_ROWS*4*PC_WIDTH*4 > BG_OUTPUT || BG_OUTPUT > PC_EMBED_WEIGHT || PC_HIDDEN_WEIGHT+PC_WEIGHT > PC_PACK || PC_SCALES+BP_ROWS*4*160 > BJ_ACC
+%error "Draft FC scratch overlaps live state or exceeds its workspace"
+%endif
+
+; All rows have been normalized on every rank. r12d holds the token count.
+pc_window:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r14d,r12d
+    xor r15d,r15d
+.rank:
+    mov edi,r15d
+    call red_select
+    xor r13d,r13d
+.upload:
+    lea rsi,[pc_weights]
+    add rsi,r13
+    lea rdi,[vf_buffer]
+    mov ebx,2*PC_WEIGHT
+    sub ebx,r13d
+    mov eax,PC_DMA_BYTES
+    cmp ebx,eax
+    cmova ebx,eax
+    mov ecx,ebx
+    shr ecx,3
+    rep movsq
+    sfence
+    mov rdi,PC_EMBED_WEIGHT
+    add rdi,r13
+    mov rsi,0x1100000000
+    mov edx,ebx
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    add r13d,ebx
+    cmp r13d,2*PC_WEIGHT
+    jb .upload
+
+; Source BF16 rows, packed W8 matrix, FP32 result, lane count, step base.
+%macro pc_project 5
+    imul r13d,r14d,%4
+    hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,1,1,160,%5
+    mov [rbx+12*4],r13d
+    mov [rdi+0x0c],r13d
+    rec_ptr 0x160,%1
+    mov dword [rdi+0x168],PC_WIDTH
+    mov dword [rdi+0x16c],PC_WIDTH
+    rec_ptr 0x170,PC_PACK
+    rec_ptr 0x178,PC_SCALES
+    qs_submit
+    hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,1,20,256,(%5+1)
+    lea eax,[r13+127]
+    shr eax,7
+    mov [rbx+12*4],eax
+    mov [rdi+0x0c],eax
+    bd_max_shared
+    rec_ptr 0x160,%2
+    rec_ptr 0x168,(%2+PC_QBYTES)
+    mov dword [rdi+0x170],PC_WIDTH
+    mov dword [rdi+0x174],PC_WIDTH
+    rec_ptr 0x178,PC_PACK
+    rec_ptr 0x180,PC_SCALES
+    rec_ptr 0x188,%3
+    mov dword [rdi+0x190],PC_WIDTH
+    mov [rdi+0x194],r13d
+    qs_submit
+%endmacro
+    pc_project PW_EN,PC_EMBED_WEIGHT,PC_EMBED_FC,1,0x504301
+    pc_project PW_HN,PC_HIDDEN_WEIGHT,PC_HIDDEN_FC,4,0x504303
+    mp_merge PC_EMBED_FC,PC_HIDDEN_FC,PC_COMBINED,r14d,0x504305
+    inc r15d
+    cmp r15d,4
+    jb .rank
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+align 128,db 0
+mp_combine: incbin "build/pw_fc_combine.sass"
+mp_combine_end:
+align 8,db 0
+pc_weights: incbin "build/pw_fc_weights.bin"
+    times -(($-pc_weights)!=2*PC_WEIGHT) db 0
