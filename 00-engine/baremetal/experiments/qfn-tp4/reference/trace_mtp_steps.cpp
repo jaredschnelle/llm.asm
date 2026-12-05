@@ -284,6 +284,9 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
         save(phase()+"attention-inject",inj_,size_t(m)*HC*sizeof(float),st_);
     }
     stock(this,layer,li,pos,m);
+#ifdef QFN_PREFILL_QKV
+    if (pf_ && li==-1 && &layer==&mtp_) prefill_trace::end_qsa();
+#endif
     if (record) {
         const int ql=p_.q1-p_.q0, ld=layer.qkv.n;
         if (ql!=6 || ld!=4096 || qsa_deferred_) std::abort();

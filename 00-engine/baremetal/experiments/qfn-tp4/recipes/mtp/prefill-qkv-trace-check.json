@@ -1,0 +1,35 @@
+{
+  "execution": "CPU sampler, CUPTI callback fixtures and stock library loader",
+  "cases": [
+    {
+      "prompt": 0,
+      "prompt_tokens": 1094,
+      "sampled_rank_rows": 24,
+      "compared_kv_rank_rows": 18,
+      "output_bytes": 393216,
+      "rejected_faults": 17
+    },
+    {
+      "prompt": 1,
+      "prompt_tokens": 1094,
+      "sampled_rank_rows": 24,
+      "compared_kv_rank_rows": 18,
+      "output_bytes": 393216,
+      "rejected_faults": 17
+    }
+  ],
+  "checkpoint_rank_specific_output_columns": 3072,
+  "checkpoint_replicated_kv_columns": 1024,
+  "dispatch_geometry_fixture_lengths": [
+    1,
+    512
+  ],
+  "rejected_split_dispatch_faults": 6,
+  "unchanged_projection_mixer_and_attention_input_fixtures": true,
+  "reproducible_build": true,
+  "capture_sha256": "c790eba27ed1554d792becb5ea4512bd303e3de48aa932cd79f774fe160f61fe",
+  "stock_hardware_capture": "pending",
+  "guest_qkv_parity": "pending",
+  "native_singleton_duplicate_missing_and_unaligned_destination_checks": true,
+  "decode_attention_regression": 120
+}

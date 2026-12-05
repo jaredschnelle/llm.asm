@@ -37,8 +37,41 @@ struct Mixer {
 };
 thread_local Mixer mixer;
 
+#ifdef QFN_PREFILL_QKV
+struct QkvObservation {
+    std::string prefix;
+    const void* input=nullptr;
+    int rows=0;
+    cudaStream_t stream=nullptr;
+    int calls=0, q0=-1, q1=-1;
+    float* output=nullptr;
+    std::vector<Launch> launches;
+};
+thread_local QkvObservation qkv;
+#endif
+
+Launch decode_launch(const char* name, std::array<unsigned,7> geometry, void** args) {
+    int out = -1;
+    if (std::strstr(name,"k_rows_gemm") || std::strstr(name,"k_rows_q")) out=6;
+    else if (std::strstr(name,"k_rows_gemv") || std::strstr(name,"gemv_w8_kernel")) out=5;
+    else if (std::strstr(name,"gemv_w8p_kernel") || std::strstr(name,"gemv_w8s_kernel")) out=4;
+    const void* destination=nullptr;
+    int rows=0;
+    if (out>=0 && args) {
+        destination=*static_cast<const void* const*>(args[out]);
+        rows=*static_cast<const int*>(args[out+2]);
+    }
+    return {name,geometry,destination,rows};
+}
+
 void launch(const char* name, std::array<unsigned,7> geometry, void** args, cudaStream_t stream) {
     if (!batch || !name) return;
+#ifdef QFN_PREFILL_QKV
+    if (qkv.output) {
+        if (stream==qkv.stream) qkv.launches.push_back(decode_launch(name,geometry,args));
+        return;
+    }
+#endif
     if (mixer.rows) {
         if (stream==mixer.stream) mixer.launches.push_back({name,geometry,nullptr,0});
         return;
@@ -51,17 +84,7 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args, cuda
         tile.hn = *static_cast<const void* const*>(args[6]);
     }
     if (!tile.rows || tile.combined) return;
-    int out = -1;
-    if (std::strstr(name,"k_rows_gemm") || std::strstr(name,"k_rows_q")) out=6;
-    else if (std::strstr(name,"k_rows_gemv") || std::strstr(name,"gemv_w8_kernel")) out=5;
-    else if (std::strstr(name,"gemv_w8p_kernel") || std::strstr(name,"gemv_w8s_kernel")) out=4;
-    const void* destination=nullptr;
-    int rows=0;
-    if (out>=0 && args) {
-        destination=*static_cast<const void* const*>(args[out]);
-        rows=*static_cast<const int*>(args[out+2]);
-    }
-    tile.launches.push_back({name,geometry,destination,rows});
+    tile.launches.push_back(decode_launch(name,geometry,args));
     if (std::strstr(name,"k_mtp_comb") && args) {
         tile.fe = *static_cast<const void* const*>(args[0]);
         tile.fh = *static_cast<const void* const*>(args[1]);
@@ -117,7 +140,14 @@ void begin(int pos, int rows) {
     }();
     if (subscribed) { start=pos; batch=rows; next_qsa=pos; }
 }
-void end() { tile=Tile{}; mixer=Mixer{}; batch=0; }
+void end() {
+    tile=Tile{};
+    mixer=Mixer{};
+    batch=0;
+#ifdef QFN_PREFILL_QKV
+    qkv=QkvObservation{};
+#endif
+}
 
 bool sample(int rank, const int* batch_tokens, const float* residual, int rows, cudaStream_t stream, bool sharded) {
     if (!batch || !tile.rows) return false;
@@ -184,7 +214,55 @@ void sample_qsa(int rank, const int* position, int rows, const void* x, const vo
     prefix+="p"+std::to_string(pos)+"-";
     snapshot(prefix+"x",x,flash::H*2,rows,stream);
     if (xh) snapshot(prefix+"xh",xh,flash::H*2,rows,stream);
+#ifdef QFN_PREFILL_QKV
+    if (const char* output=std::getenv("QFN_PREFILL_QKV")) {
+        qkv={std::string(output)+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-",
+             x,rows,stream,0,-1,-1,nullptr,{}};
+    }
+#endif
 }
+
+#ifdef QFN_PREFILL_QKV
+bool begin_qkv(const void* x,float* y,int rows,cudaStream_t stream,int q0,int q1) {
+    if (qkv.prefix.empty() || x!=qkv.input || !y || rows!=qkv.rows || stream!=qkv.stream)
+        return false;
+    if (++qkv.calls!=1) return false;
+    qkv.q0=q0;
+    qkv.q1=q1;
+    qkv.output=y;
+    return true;
+}
+
+void finish_qkv() {
+    const float* output=qkv.output;
+    qkv.output=nullptr;
+    constexpr size_t stride=4096*sizeof(float);
+    snapshot(qkv.prefix+"qkv",output,stride,qkv.rows,qkv.stream);
+    std::string log;
+    for (const auto& op:qkv.launches) {
+        log+=op.name;
+        for (auto n:op.geometry) log+=" "+std::to_string(n);
+        int first=-1;
+        if (op.output) {
+            const auto address=reinterpret_cast<uintptr_t>(op.output);
+            const auto base=reinterpret_cast<uintptr_t>(output);
+            first=-2;
+            if (address>=base && (address-base)%stride==0 && (address-base)/stride<size_t(qkv.rows))
+                first=int((address-base)/stride);
+        }
+        log+=" "+std::to_string(first)+" "+std::to_string(op.rows)+"\n";
+    }
+    write_file(qkv.prefix+"launches",log.data(),log.size());
+}
+
+void end_qsa() {
+    if (!qkv.prefix.empty()) {
+        const int32_t layout[]={qkv.calls,qkv.q0,qkv.q1};
+        write_file(qkv.prefix+"layout",layout,sizeof(layout));
+    }
+    qkv=QkvObservation{};
+}
+#endif
 
 void finish_mixer(const float* injection, const void* x, const void* xh) {
     // Disarm before copying so the collector cannot record its own inspection.
@@ -211,6 +289,18 @@ void finish_mixer(const float* injection, const void* x, const void* xh) {
 }
 
 namespace flash {
+#ifdef QFN_PREFILL_QKV
+void Worker::rows8(const W8& w,const bf16* x,int ldx,float* y,int ldy,int m,cudaStream_t stream) {
+    using Fn=void(*)(Worker*,const W8&,const bf16*,int,float*,int,int,cudaStream_t);
+    static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker5rows8ERK2W8PK13__nv_bfloat16iPfiiP11CUstream_st"));
+    if (!run) std::abort();
+    const bool observe=pf_ && &w==&mtp_.qkv && w.k==H && w.n==4096 && ldx==H && ldy==4096 &&
+                       x==x_ && y==proj_ && stream==st_ && prefill_trace::begin_qkv(x,y,m,stream,p_.q0,p_.q1);
+    run(this,w,x,ldx,y,ldy,m,stream);
+    if (observe) prefill_trace::finish_qkv();
+}
+#endif
+
 void Worker::hc_rows(const HcW& weights,float* residual,float* injection,bf16* x,__half* xh,int m,cudaStream_t stream) {
     using Fn=void(*)(Worker*,const HcW&,float*,float*,bf16*,__half*,int,cudaStream_t);
     static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker7hc_rowsERKNS_3HcWEPfS4_P13__nv_bfloat16P6__halfiP11CUstream_st"));

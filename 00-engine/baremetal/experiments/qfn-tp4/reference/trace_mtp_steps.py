@@ -357,7 +357,8 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 file_sha256=record.hashes)
 
 
-def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False):
+def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False,prefill_qkv=False):
+    prefill_projections = prefill_projections or prefill_qkv
     prefill_handoff = prefill_handoff or prefill_projections
     target_layer3=target_layer3 or target_trunk
     target_index=target_index or target_layer3
@@ -372,6 +373,8 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     if output.exists():raise FileExistsError(output)
     projection_flags = ["-DQFN_PREFILL_PROJECTIONS",source.with_name("prefill_projection_trace.cpp"),
                         "-L/usr/local/cuda/lib64","-lcupti"] if prefill_projections else []
+    if prefill_qkv:
+        projection_flags.append("-DQFN_PREFILL_QKV")
     subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-Wall","-I"+str(src),"-I"+str(src.parent),
                     "-isystem","/usr/local/cuda/include",*(["-DQFN_TARGET_DN"] if target_dn else []),*(["-DQFN_TARGET_LAYER0"] if target_layer0 else []),*(["-DQFN_TARGET_PLE"] if target_ple else []),*(["-DQFN_TARGET_PREFIX"] if target_prefix else []),*(["-DQFN_TARGET_SPARSE"] if target_sparse else []),*(["-DQFN_TARGET_INDEX"] if target_index else []),*(["-DQFN_TARGET_LAYER3"] if target_layer3 else []),*(["-DQFN_TARGET_TRUNK"] if target_trunk else []),*projection_flags,source,*([source.with_name("trace_mtp_prefill.cpp")] if prefill_handoff else []),"-L/usr/local/cuda/lib64","-lcudart","-ldl","-L"+str(library.parent),"-Wl,-rpath,"+str(library.parent),
                     "-Wl,-z,defs","-lqflash","-o",output],check=True)
@@ -381,7 +384,12 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     ple="_ZN5flash6Worker3pleERNS_5LayerEiiPK13__nv_bfloat16"
     flush="_ZN5flash6Worker7flush_yEi"
     hc_rows = "_ZN5flash6Worker7hc_rowsERKNS_3HcWEPfS4_P13__nv_bfloat16P6__halfiP11CUstream_st"
-    for symbol in HOOKS + ((hc_rows,) if prefill_projections else ()) + ((gdn,) if target_dn else ()) + ((ple,flush) if target_layer0 else ()):
+    rows8 = "_ZN5flash6Worker5rows8ERK2W8PK13__nv_bfloat16iPfiiP11CUstream_st"
+    if prefill_qkv:
+        asm=subprocess.check_output(["objdump","-d","--disassemble="+HOOKS[3],library],text=True)
+        if "<"+rows8+"@plt>" not in asm:
+            raise ValueError("Missing stock QSA call to rows8")
+    for symbol in HOOKS + ((rows8,) if prefill_qkv else ()) + ((hc_rows,) if prefill_projections else ()) + ((gdn,) if target_dn else ()) + ((ple,flush) if target_layer0 else ()):
         if not re.search(r" T "+re.escape(symbol)+r"$",symbols,re.M) or not re.search(
                 r"JUMP_SLOT\s+"+re.escape(symbol)+r"(?:@|$)",slots,re.M):
             raise ValueError("Missing stock trace entry point "+symbol)
@@ -419,7 +427,7 @@ def capture(args):
     env.update(FLASH_LOOKUP="0",FLASH_BATCH_LOOKUP="0",QE_LOOKUP="0")
     root=Path(mkdtemp(prefix=args.output.name+".partial-",dir=args.output.parent))
     print("Stock trace working directory",root,flush=True)
-    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections)
+    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections,args.prefill_qkv)
     if args.prefill_handoff or args.prefill_projections:
         from mtp_prefill_handoff import check_link, validate as validate_prefill
         check_link(cli, root/"capture.so")
@@ -427,6 +435,7 @@ def capture(args):
     handoff_errors = {}
     mixer_errors = {}
     qsa_errors = {}
+    qkv_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
         folder=root/case;folder.mkdir()
@@ -449,6 +458,10 @@ def capture(args):
                     qsa_inputs=root/(case+"-qsa-inputs")
                     qsa_inputs.mkdir()
                     capture_env["QFN_PREFILL_QSA_INPUTS"]=str(qsa_inputs)
+                    if args.prefill_qkv:
+                        qkv=root/(case+"-prefill-qkv")
+                        qkv.mkdir()
+                        capture_env["QFN_PREFILL_QKV"]=str(qkv)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -480,12 +493,20 @@ def capture(args):
                             qsa_inputs,mixer,cases[case]["prefill_mixer"],len(ids))
                     except (ValueError,OSError) as error:
                         qsa_errors[case]=str(error)
+                    if args.prefill_qkv and case not in qsa_errors:
+                        from check_prefill_qkv import validate_qkv
+                        try:
+                            cases[case]["prefill_qkv"]=validate_qkv(qkv,cases[case]["prefill_qsa_inputs"])
+                        except (ValueError,OSError) as error:
+                            qkv_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if qkv_errors:
+        report["prefill_qkv_errors"]=qkv_errors
     if qsa_errors:
         report["prefill_qsa_input_errors"]=qsa_errors
     if mixer_errors:
@@ -500,6 +521,8 @@ def capture(args):
         raise ValueError(f"Prefill projections verified. Mixer observation failed: {mixer_errors}")
     if qsa_errors:
         raise ValueError(f"Prefill mixer verified. QSA input verification failed: {qsa_errors}")
+    if qkv_errors:
+        raise ValueError(f"Draft attention inputs verified. QKV observation failed: {qkv_errors}")
 
 
 if __name__=="__main__":
@@ -507,6 +530,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-qkv",action="store_true",help="capture rank-local draft QKV rows and their stock kernel dispatch")
         sub.add_argument("--prefill-qsa-inputs",action="store_true",help="capture the draft attention inputs on all four ranks after the mixer and any packed-row gather")
         sub.add_argument("--prefill-mixer",action="store_true",help="Include FC samples, then capture draft mixer launches and outputs on their producer stream")
         sub.add_argument("--prefill-projections",action="store_true",help="Capture sampled draft prefill FC outputs and the stock kernel geometry")
@@ -521,7 +545,8 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_qsa_inputs |= a.prefill_qkv
     a.prefill_mixer |= a.prefill_qsa_inputs
     a.prefill_projections |= a.prefill_mixer
-    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections)
+    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections,a.prefill_qkv)
     else:capture(a)

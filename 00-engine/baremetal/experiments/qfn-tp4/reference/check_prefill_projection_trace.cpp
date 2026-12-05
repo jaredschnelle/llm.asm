@@ -21,16 +21,16 @@ extern "C" cudaError_t cudaStreamSynchronize(cudaStream_t stream) {
 }
 
 namespace prefill_trace {
-void emit(const char* name, int x,int y,int threads,void** args,int api,cudaStream_t stream=nullptr,unsigned z=1) {
+void emit(const char* name, int x,int y,int threads,void** args,int api,cudaStream_t stream=nullptr,unsigned z=1,unsigned smem=0) {
     CUpti_CallbackData call{};
     call.callbackSite=CUPTI_API_ENTER;
     call.symbolName=name;
-    unsigned smem=0;
     auto X=unsigned(x),Y=unsigned(y),T=unsigned(threads);
     cuLaunchKernel_params regular{nullptr,X,Y,z,T,1,1,smem,stream,args,nullptr};
     cuLaunchKernel_ptsz_params ptsz{nullptr,X,Y,z,T,1,1,smem,stream,args,nullptr};
     CUlaunchConfig config{};
     config.hStream=stream;
+    config.sharedMemBytes=smem;
     config.gridDimX=X; config.gridDimY=Y; config.gridDimZ=z;
     config.blockDimX=T; config.blockDimY=config.blockDimZ=1;
     cuLaunchKernelEx_params ex{&config,nullptr,args,nullptr};
@@ -88,6 +88,27 @@ void observe_attention(int rank) {
         for(int i : {0,rows-1})
             mock_activations(pos+i,x.data()+i*flash::H,xh.data()+i*flash::H);
         sample_qsa(rank,&pos,rows,x.data(),xh.data(),stream);
+#ifdef QFN_PREFILL_QKV
+        if (std::getenv("QFN_PREFILL_QKV")) {
+            std::vector<float> output(rows*4096,-999.f);
+            assert(!begin_qkv(xh.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
+            assert(!begin_qkv(x.data(),output.data(),rows-1,stream,6*rank,6*(rank+1)));
+            assert(!begin_qkv(x.data(),output.data(),rows,nullptr,6*rank,6*(rank+1)));
+            assert(begin_qkv(x.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
+            const void* dest=output.data();
+            void* args[9]={nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,&dest,nullptr,&rows};
+            emit("off_stream",1,1,1,nullptr,rank);
+            emit("k_x_to_r8",rows,1,160,nullptr,rank,stream);
+            emit("k_rows_q",(rows+127)/128,32,256,args,rank,stream,1,101376);
+            for (int i : {0,rows-1})
+                for (int col=0;col<4096;col++)
+                    output[i*4096+col]=float(4*((pos+i)*4096+col)+(col<3072 ? rank : 0));
+            finish_qkv();
+            std::fill(output.begin(),output.end(),-998.f);
+            end_qsa();
+            assert(!begin_qkv(x.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
+        }
+#endif
     }
     end();
     sample_qsa(rank,nullptr,1,nullptr,nullptr,stream);

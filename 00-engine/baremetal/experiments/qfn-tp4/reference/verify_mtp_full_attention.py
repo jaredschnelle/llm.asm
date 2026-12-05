@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-import numpy as np
+from check_prefill_qkv import kv_columns
 
 from verify_mtp_chain_attention import STOCK
 from verify_mtp_chain_projection import RESIDUAL
@@ -31,10 +31,7 @@ def attention_calls(trace,meta):
                         data=read(rank,name,width)
                         same(fields.setdefault(field,data),data,label+" "+name+" replicas")
                     qkv=read(rank,"qkv-projection",16384)
-                    vectors=np.frombuffer(qkv,"<f4").reshape(m,4096)
-                    if not np.isfinite(vectors).all():raise ValueError("Nonfinite QKV at "+label)
-                    # The first 3,072 values are local Q and gate. K and V are replicated.
-                    kv=vectors[:,3072:].tobytes()
+                    kv=kv_columns(qkv,m,label)
                     if rank:same(kv,replicated_kv,label+" K/V replicas")
                     else:replicated_kv=kv
                     fields[f"attention/MTP-r{rank}-qkv.f32"]=qkv

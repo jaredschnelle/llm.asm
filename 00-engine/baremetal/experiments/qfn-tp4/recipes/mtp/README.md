@@ -882,3 +882,13 @@ element. The report records attention-input transfer bytes, submissions, DMA
 time and host comparison time. The 64-token and 1,094-token CPU fixtures
 exercise the gather, sampled addresses and serial comparison together.
 [Guest attention input checks](prefill-guest-qsa-input-check.json)
+
+The stock collector’s `--prefill-qkv` flag also saves the first and last
+FP32 QKV rows of each draft attention chunk, immediately after the stock
+matrix operation. Each record includes the rank’s query-head range, the
+BF16 input digest, and the kernels and output rows observed on its CUDA
+stream. The four checkpoint shards have rank-local query and gate weights
+in columns 0–3071 and identical key and value weights in columns 3072–4095.
+For matching inputs and dispatches, the validator compares the sampled key
+and value columns bit for bit across ranks. The grouped comparison count
+and the total sampled row count are reported independently. [Stock QKV observer checks](prefill-qkv-trace-check.json)
