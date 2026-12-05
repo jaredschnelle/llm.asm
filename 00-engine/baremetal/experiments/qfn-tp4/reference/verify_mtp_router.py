@@ -29,20 +29,30 @@ def bf16(raw):
     return (np.frombuffer(raw,"<u2").astype("<u4")<<16).view("<f4")
 
 
-def cpu_logits(packed,source):
-    """Invert the W8 fragment layout and accumulate 20 scaled K-groups in five splits."""
-    q=np.frombuffer(packed,dtype=np.int8,count=N*H).reshape(33,80,8,4,2,2,2,2)
-    q=q.transpose(0,6,2,1,4,5,3,7).reshape(N,20,128).astype("<f4")
-    scales=bf16(packed[N*H:]).reshape(33,20,16).transpose(0,2,1).reshape(N,20)
-    x=bf16(source).astype("<f2").astype("<f4").reshape(-1,20,128)
+def cpu_w8_block(quant, scale, source, warps):
+    """Replay complete 16-row W8 tiles with the chosen number of equal K splits."""
+    groups=H//128
+    rows=len(quant)//H
+    if rows%16 or len(quant)!=rows*H or len(scale)!=rows*groups*2 or warps<1 or groups%warps:
+        raise ValueError("Invalid W8 tiles or warp count")
+    q=np.frombuffer(quant,dtype=np.int8).reshape(rows//16,H//32,8,4,2,2,2,2)
+    q=q.transpose(0,6,2,1,4,5,3,7).reshape(rows,groups,128).astype("<f4")
+    scales=bf16(scale).reshape(rows//16,groups,16).transpose(0,2,1).reshape(rows,groups)
+    x=bf16(source).astype("<f2").astype("<f4").reshape(-1,groups,128)
     dots=np.einsum("egi,tgi->teg",q,x,dtype="<f4",optimize=False)
+    step=groups//warps
     splits=[]
-    for first in range(0,20,4):
+    for first in range(0,groups,step):
         acc=np.zeros(dots.shape[:2],dtype="<f4")
-        for k in range(first,first+4):
+        for k in range(first,first+step):
             acc=(dots[:,:,k].astype("<f8")*scales[:,k]+acc).astype("<f4")
         splits.append(acc)
-    logits=sum(splits[1:],splits[0])
+    return sum(splits[1:],splits[0])
+
+
+def cpu_logits(packed,source):
+    """Replay the router's five-warp W8 projection."""
+    logits=cpu_w8_block(packed[:N*H],packed[N*H:],source,5)
     if not np.isfinite(logits).all() or logits[:,EXPERTS+1:].any():
         raise ValueError("Nonfinite router output or nonzero padding")
     return logits

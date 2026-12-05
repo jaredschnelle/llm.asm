@@ -1,0 +1,30 @@
+{
+  "cpu_two_warp_ids": [
+    846,
+    198,
+    2523,
+    248046
+  ],
+  "cpu_vs_archived_max_abs": 3.814697265625e-06,
+  "draft_tokens": 65536,
+  "reference_logits": 262144,
+  "trunk_ids": [
+    846,
+    198,
+    2523,
+    248046
+  ],
+  "draft_subset_ids": [
+    846,
+    198,
+    2523,
+    248046
+  ],
+  "disk_bytes_verified": 170655744,
+  "control_warps": 1,
+  "stock_draft_warps": 2,
+  "local_and_global_ties_checked": true,
+  "inputs": "four archived trunk mixer rows",
+  "stock_gpu_on_draft_inputs": "pending",
+  "four_card_uefi_draft_head": "pending"
+}

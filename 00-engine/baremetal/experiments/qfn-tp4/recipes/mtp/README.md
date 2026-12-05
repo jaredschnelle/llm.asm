@@ -648,3 +648,23 @@ The x86 check injects archived layer 47 activations into the output buffers.
 It verifies the 96 final mixer dispatches, including the pointer for the
 single prefill row and both output formats. The physical comparison against
 stock draft activations is pending. [Guest controls](final-mixer-guest-check.json)
+
+### Stock balanced draft vocabulary head
+
+The draft head scores 16,384 vocabulary rows per rank from BF16 head inputs.
+The pinned Chevron runtime uses two warps per W8 tile here. Its full target
+head uses one. The offline control gathers 262,144 archived target logits
+by token ID and replays the two-warp arithmetic using the guest disk's
+actual weights. The largest observed error was 3.82e-6, and all four
+greedy IDs matched. These inputs come from the archived trunk.
+
+```sh
+python3 reference/verify_mtp_head.py audit GEMV_CUBIN OPS_CUBIN TRACED_HEAD DRAFT_MEDIA_DIR
+python3 reference/verify_mtp_head.py capture GEMV_CUBIN OPS_CUBIN TRACED_HEAD DRAFT_MEDIA_DIR FINAL_MIXER_JSON NEW_OUTPUT
+```
+
+The stock GPU command checks the archived subset with the original one-warp
+order, then captures the two-warp draft head for one to four decode rows
+and the separate prefill row. It compares a full launch with split output
+tiles, checks each local pair and the global ID, and records the logits and
+candidates needed by the UEFI guest. [Archived draft vocabulary control](balanced-head-check.json)
