@@ -4,9 +4,9 @@ from collections import Counter
 import hashlib
 import json
 import math
+import mmap
 from pathlib import Path
 import re
-import socket
 import struct
 import sys
 import time
@@ -26,38 +26,22 @@ FINISH=b"VERIFY COMPLETE"
 
 class GuestMemory:
     def __init__(self, directory):
-        self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
-        self.sock.settimeout(20)
-        self.sock.connect(str(directory/"monitor.sock"))
-        self.stream=self.sock.makefile("rwb")
-        self.path=directory/"verification-tensor.bin"
-        if "QMP" not in self.receive(): raise RuntimeError("Missing QMP greeting")
-        self.command("qmp_capabilities")
-    def receive(self):
-        line=self.stream.readline()
-        if not line: raise EOFError("QEMU monitor disconnected")
-        return json.loads(line)
-    def command(self,name,args=None):
-        msg={"execute":name,"id":name}
-        if args is not None: msg["arguments"]=args
-        self.stream.write(json.dumps(msg).encode()+b"\n")
-        self.stream.flush()
-        while True:
-            record=self.receive()
-            if record.get("id")==name:
-                if "error" in record: raise RuntimeError(record["error"])
-                return record["return"]
+        self.file=(directory/"guest.ram").open("rb")
+        self.mapping=None
+        self.base=None
     def tensor(self,gpa,size):
-        if gpa%4096 or size<=0 or size>CAPACITY or gpa+CAPACITY>1<<32:
-            raise ValueError("Invalid guest verification buffer")
-        self.path.unlink(missing_ok=True)
-        self.command("pmemsave",{"val":gpa,"size":size,"filename":str(self.path)})
-        data=self.path.read_bytes()
-        if len(data)!=size: raise ValueError("Incomplete DMA destination export")
-        return data
+        # Q35 is explicitly configured with 2 GiB of low RAM. This part of
+        # the memory backend has a 1:1 guest-physical to file-offset mapping.
+        if gpa%4096 or gpa<1<<20 or gpa+CAPACITY>2<<30 or not 0<size<=CAPACITY:
+            raise ValueError("Verification buffer outside ordinary low guest RAM")
+        if self.base!=gpa:
+            if self.mapping is not None: self.mapping.close()
+            self.mapping=mmap.mmap(self.file.fileno(),CAPACITY,access=mmap.ACCESS_READ,offset=gpa)
+            self.base=gpa
+        return memoryview(self.mapping)[:size]
     def close(self):
-        self.stream.close()
-        self.sock.close()
+        if self.mapping is not None: self.mapping.close()
+        self.file.close()
 
 def expected_keys(length,outputs,depth):
     windows=([(p,1) for p in range(length-1,length-1+outputs)] if depth>=48 else
@@ -67,10 +51,16 @@ def expected_keys(length,outputs,depth):
 def compare_logits(actual,reference,atol,rtol):
     if len(actual)!=SHARD*4 or len(reference)!=len(actual): raise ValueError("Incorrect logit shard size")
     if not all(math.isfinite(x) and x>=0 for x in (atol,rtol)): raise ValueError("Invalid tolerance")
-    got=array.array("f"); want=array.array("f")
-    got.frombytes(actual); want.frombytes(reference)
-    if sys.byteorder!="little":
+    if sys.byteorder=="little":
+        got=memoryview(actual).cast("f")
+        want=memoryview(reference).cast("f")
+    else:
+        got=array.array("f"); want=array.array("f")
+        got.frombytes(actual); want.frombytes(reference)
         got.byteswap(); want.byteswap()
+    identical=actual==reference
+    if identical and all(map(math.isfinite,want)):
+        return dict(mismatches=0,max_abs=0.0,bit_identical=True,first=None)
     first=None
     maximum=0.0
     bad=0
@@ -82,7 +72,7 @@ def compare_logits(actual,reference,atol,rtol):
             bad+=1
             if first is None:
                 first=dict(index=i,actual=x if math.isfinite(x) else str(x),expected=y if math.isfinite(y) else str(y))
-    return dict(mismatches=bad,max_abs=maximum,bit_identical=actual==reference,first=first)
+    return dict(mismatches=bad,max_abs=maximum,bit_identical=identical,first=first)
 
 def compare_rows(actual,reference,rows):
     if len(actual)!=rows*5120 or len(reference)!=rows*4: raise ValueError("Invalid BF16 checkpoint")
@@ -108,6 +98,34 @@ class References:
         if hashlib.sha256(ref).hexdigest()!=self.manifest["files"][name]: raise ValueError(f"Corrupt reference {name}")
         return ref
 
+    def check_winners(self,head_map):
+        """Verify the independently reported Chevron tokens against the captured logits."""
+        ids=array.array("i")
+        ids.frombytes(Path(head_map).read_bytes())
+        if sys.byteorder!="little": ids.byteswap()
+        if len(ids)!=4*SHARD or set(ids)!=set(range(len(ids))):
+            raise ValueError("Invalid vocabulary permutation")
+        start=self.manifest["length"]-1
+        for case,prompt in enumerate(self.manifest["prompts"]):
+            if len(prompt["tokens"])!=self.manifest["outputs"]:
+                raise ValueError("Wrong stock token count")
+            for pos,token in enumerate(prompt["tokens"],start):
+                best=-math.inf
+                winning=None
+                for rank in range(4):
+                    data=self.read(case,pos,rank,1,49)
+                    shard=array.array("f")
+                    shard.frombytes(data)
+                    if sys.byteorder!="little": shard.byteswap()
+                    if len(shard)!=SHARD or not all(map(math.isfinite,shard)):
+                        raise ValueError("Invalid stock logits")
+                    for i,value in enumerate(shard):
+                        if value>=best:
+                            candidate=ids[rank*SHARD+i]
+                            if value>best or candidate==token:
+                                best,winning=value,candidate
+                if winning!=token: raise ValueError(f"Stock logits disagree with token {token} at prompt {case}, position {pos}")
+
 def fields(guest):
     return tuple(int(v,16) for v in guest.match.groups())
 
@@ -130,7 +148,7 @@ def run_boot(guest,ram,config,refs,depth,events,target=None):
         hz=cycles*3579545/ticks
     if hz is None: raise RuntimeError("Missing calibrated clock")
     gpa,=fields(guest)
-    if gpa%4096 or not 0<gpa<=2**32-CAPACITY: raise ValueError("Invalid coherent RAM address")
+    if gpa%4096 or not 2**20<=gpa<=2**31-CAPACITY: raise ValueError("Invalid coherent RAM address")
     guest.send(bytes([65+depth])+(str(target[0]).encode() if target is not None else b""))
     totals=[Counter(),Counter()]
     done=set()
@@ -150,16 +168,21 @@ def run_boot(guest,ram,config,refs,depth,events,target=None):
         if key not in need or actual_depth!=depth or size!=(SHARD*4 if depth==49 else rows*5120):
             raise ValueError(f"Unexpected verification tensor {key} at depth {actual_depth}")
         need.remove(key)
+        load_started=time.perf_counter_ns()
         ref=refs.read(*key,depth)
         start=time.perf_counter_ns()
         data=ram.tensor(gpa,size)
         copied=time.perf_counter_ns()
-        diff=(compare_logits(data,ref,config["atol"],config["rtol"]) if depth==49 else compare_rows(data,ref,rows))
+        try:
+            diff=(compare_logits(data,ref,config["atol"],config["rtol"]) if depth==49 else compare_rows(data,ref,rows))
+        finally:
+            if isinstance(data,memoryview): data.release()
         end=time.perf_counter_ns()
         events.append(dict(case=case,pos=pos,rank=rank,rows=rows,depth=depth,**diff))
         t=totals[case]
         t["dma_s"]+=ticks/hz
-        t["host_export_s"]+=(copied-start)/1e9
+        t["reference_load_s"]+=(start-load_started)/1e9
+        t["host_view_s"]+=(copied-start)/1e9
         t["host_compare_s"]+=(end-copied)/1e9
         t["dma_submissions"]+=1
         t["dma_bytes"]+=size
@@ -192,8 +215,7 @@ def bisect_depth(mismatch):
 
 def verify(guest,directory,serial,configuration):
     cfg=json.loads(configuration.read_text())
-    refs=References(cfg)
-    ram=GuestMemory(directory)
+    ram=None
     result=dict(status="running",length=cfg["length"],outputs=cfg["outputs"],atol=cfg["atol"],rtol=cfg["rtol"],boots=[],diagnostics=[])
     path=serial.with_suffix(".verification.json")
     def save():
@@ -201,6 +223,8 @@ def verify(guest,directory,serial,configuration):
         tmp.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
         tmp.replace(path)
     try:
+        refs=References(cfg)
+        ram=GuestMemory(directory)
         for boot in (1,2):
             if boot==2: guest.send(b"reboot\r")
             events=[]
@@ -227,4 +251,13 @@ def verify(guest,directory,serial,configuration):
         raise
     finally:
         save()
-        ram.close()
+        if ram is not None: ram.close()
+
+if __name__=="__main__":
+    import argparse
+    parser=argparse.ArgumentParser(description="Check stock logits against the image's vocabulary map before assigning GPUs")
+    parser.add_argument("config",type=Path)
+    parser.add_argument("head_map",type=Path)
+    args=parser.parse_args()
+    References(json.loads(args.config.read_text())).check_winners(args.head_map)
+    print("PASS stock logits, rank permutation, prompt hashes and independent greedy token IDs")

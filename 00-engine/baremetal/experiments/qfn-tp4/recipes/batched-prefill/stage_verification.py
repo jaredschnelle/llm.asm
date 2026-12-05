@@ -239,6 +239,16 @@ def build(parent, out, refs, length, outputs, atol, rtol):
     (reload/"verification.json").write_text(json.dumps(dict(reference=str(refs),length=length,outputs=outputs,
                     atol=atol,rtol=rtol,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()
+    # Map QEMU and the verifier onto the same tmpfs pages. Opening a host
+    # view after the copy fence does not copy the data or touch BAR1.
+    runner=once(runner,"with tempfile.TemporaryDirectory() as tmp","with tempfile.TemporaryDirectory(dir='/dev/shm',prefix='qfn-verify-') as tmp")
+    runner=once(runner,'        guest = PopenSpawn(cmd, timeout=120)','''        ram=Path(tmp)/"guest.ram"
+        with ram.open("xb") as backing:
+            backing.truncate(4<<30)
+        machine=cmd.index("-machine")
+        cmd[machine+1]+=",memory-backend=verifyram,max-ram-below-4g=2G"
+        cmd[machine:machine]=["-object",f"memory-backend-file,id=verifyram,size=4G,mem-path={ram},share=on"]
+        guest = PopenSpawn(cmd, timeout=120)''')
     first=runner.index('    if dn_conv and guest.expect_exact([b"QFN PLE INPUT PASS')
     runner=runner[:first]+runner[runner.index("    failures =",first):]
     anchor="            current=args.iso"

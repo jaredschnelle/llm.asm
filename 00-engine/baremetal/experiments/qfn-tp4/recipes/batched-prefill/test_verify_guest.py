@@ -44,6 +44,8 @@ class VerificationTest(unittest.TestCase):
             result=v.compare_logits(got,ref,1e-5,1e-5)
             self.assertEqual((result["mismatches"],result["first"]["index"]),(1,20))
         with self.assertRaises(ValueError): v.compare_logits(ref[4:],ref,0,0)
+        nonfinite=struct.pack("<f",float("nan"))+ref[4:]
+        self.assertEqual(v.compare_logits(nonfinite,nonfinite,0,0)["mismatches"],1)
     def test_crc_and_binary_search(self):
         raw=bytearray(2*5120)
         ref=struct.pack("<II",*([zlib.crc32(bytes(5120))]*2))

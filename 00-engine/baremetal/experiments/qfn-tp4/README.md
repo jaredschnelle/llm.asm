@@ -705,7 +705,7 @@ DHD then restored all five GPUs at 225 W with GNOME on the card ending in
 
 ### Fast two-boot verification
 
-The default four-rank verifier compares every FP32 value in all four final vocabulary shards after trunk layer 47. It runs two archived prompts on two guest boots. Each rank issues one fenced C7B5 copy of its 62,080 logits into preallocated coherent guest RAM. The host exports those bytes through QEMU while the guest holds the buffer. A passing prediction transfers 993,280 bytes across the four cards. The check rejects missing, repeated, truncated or nonfinite output. Set both tolerances to zero for exact numerical equality. The report also records how many shards are byte-identical.
+The default four-rank verifier compares every FP32 value in all four final vocabulary shards after trunk layer 47. It runs two archived prompts on two guest boots. Each rank issues one fenced C7B5 copy of its 62,080 logits into preallocated coherent guest RAM. The host reads the same RAM pages through a read-only mapping while the guest holds the buffer. A passing prediction transfers 993,280 bytes across the four cards. The check rejects missing, repeated, truncated or nonfinite output. Set both tolerances to zero for exact numerical equality. The report also records how many shards are byte-identical.
 
 The 64-token smoke uses the first 64 IDs of each archived prompt, executes all 48 layers and evaluates its own Chevron reference at position 63. The full test uses all 1,094 IDs and by default compares predictions at positions 1,093 and 1,094. The output position and vocabulary permutation are local to the pinned rank order.
 
@@ -729,6 +729,8 @@ python3 stage_full_prompt_state.py --logits-reference "$work/ref1094" \
   "$parent" "$decode_capture" "$work/full"
 ```
 
-Use each output’s `reload` directory with the existing DHD four-card supervisor and its `--dn-conv-b7-first` rank map. The serial log’s sibling `.verification.json` records forward wall time, copy submission through fence, QEMU export, and host numerical comparison in seconds per prompt and boot. The forward timer includes PLE gathering, weight loads, compute and functional collectives. GPU initialization and waiting for verification acknowledgements fall outside that timer.
+Use each output’s `reload` directory with the existing DHD four-card supervisor and its `--dn-conv-b7-first` rank map. The serial log’s sibling `.verification.json` records forward wall time, copy submission through fence, opening the host view, and host numerical comparison in seconds per prompt and boot. The forward timer includes PLE gathering, weight loads, compute and functional collectives. GPU initialization and waiting for verification acknowledgements fall outside that timer.
 
 A failed logit check triggers diagnostic reboots for the affected prompt. Depths 0 through 47 compare row fingerprints at the attention inputs. Depth 48 checks the normalized input to the vocabulary head. The stock fixture contains one CRC32 per BF16 row at each checkpoint. The guest reads intermediate tensors only at the selected depth on diagnostic boots. Bisection reports adjacent matching and mismatching boundaries. A CRC32 match is a fingerprint, and an earlier numerical discrepancy can reconverge. For exhaustive inspection the older verifier is available with `--exhaustive --decode-row`.
+
+The no-GPU integration control can also inject a wrong non-winning logit. Run `python3 protocol_control.py SMOKE_STAGE NEW_CONTROL_DIR` to exercise two passing boots and an automatic search for the injected boundary between layers 36 and 37.
