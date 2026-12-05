@@ -1,0 +1,35 @@
+{
+  "execution": "Matched runtime link and CPU data-validation controls",
+  "matched_cli_sha256": "7a9d1d0d27819b289ed4c52d93e98db10eb977d40230c1b35faafa678988a028",
+  "observer_sha256": "749631063ab876ad72d08db6f89ab633231f986b15d139909b35ba6960f210e6",
+  "reproducible_builds": 2,
+  "cli_bindings": [
+    "_ZN5flash6Worker13prefill_batchEPKiiiPK13__nv_bfloat16PiS2_bS6_",
+    "_ZN5flash6Worker17prefill_batch_mtpEPKiiiPi",
+    "_ZN5flash6Worker11forward_mtpEPKiiibPi"
+  ],
+  "existing_capture_byte_identical": true,
+  "directed_controls": [
+    {
+      "prompt": 0,
+      "rows": 1094,
+      "window_rows": [
+        1094
+      ],
+      "compiled_cli_capture": false,
+      "corrupted_cases_rejected": 11
+    },
+    {
+      "prompt": 1,
+      "rows": 1094,
+      "window_rows": [
+        512,
+        512,
+        70
+      ],
+      "compiled_cli_capture": false,
+      "corrupted_cases_rejected": 12
+    }
+  ],
+  "physical_prefill_handoff": "pending"
+}

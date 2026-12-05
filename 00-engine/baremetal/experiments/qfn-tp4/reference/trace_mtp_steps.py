@@ -357,7 +357,7 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 file_sha256=record.hashes)
 
 
-def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False):
+def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False):
     target_layer3=target_layer3 or target_trunk
     target_index=target_index or target_layer3
     target_sparse=target_sparse or target_index
@@ -370,7 +370,7 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     same(sha(src/"flash.h"),"f53a8881229293babe1c51edb8a70cd3f013fa33a7b0d72efa40b36c975bb165","stock Worker header")
     if output.exists():raise FileExistsError(output)
     subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-Wall","-I"+str(src),"-I"+str(src.parent),
-                    "-isystem","/usr/local/cuda/include",*(["-DQFN_TARGET_DN"] if target_dn else []),*(["-DQFN_TARGET_LAYER0"] if target_layer0 else []),*(["-DQFN_TARGET_PLE"] if target_ple else []),*(["-DQFN_TARGET_PREFIX"] if target_prefix else []),*(["-DQFN_TARGET_SPARSE"] if target_sparse else []),*(["-DQFN_TARGET_INDEX"] if target_index else []),*(["-DQFN_TARGET_LAYER3"] if target_layer3 else []),*(["-DQFN_TARGET_TRUNK"] if target_trunk else []),source,"-L/usr/local/cuda/lib64","-lcudart","-ldl","-L"+str(library.parent),"-Wl,-rpath,"+str(library.parent),
+                    "-isystem","/usr/local/cuda/include",*(["-DQFN_TARGET_DN"] if target_dn else []),*(["-DQFN_TARGET_LAYER0"] if target_layer0 else []),*(["-DQFN_TARGET_PLE"] if target_ple else []),*(["-DQFN_TARGET_PREFIX"] if target_prefix else []),*(["-DQFN_TARGET_SPARSE"] if target_sparse else []),*(["-DQFN_TARGET_INDEX"] if target_index else []),*(["-DQFN_TARGET_LAYER3"] if target_layer3 else []),*(["-DQFN_TARGET_TRUNK"] if target_trunk else []),source,*([source.with_name("trace_mtp_prefill.cpp")] if prefill_handoff else []),"-L/usr/local/cuda/lib64","-lcudart","-ldl","-L"+str(library.parent),"-Wl,-rpath,"+str(library.parent),
                     "-Wl,-z,defs","-lqflash","-o",output],check=True)
     symbols=subprocess.check_output(["nm","-D","--defined-only",output],text=True)
     slots=subprocess.check_output(["objdump","-R",library],text=True)
@@ -415,28 +415,48 @@ def capture(args):
     env.update(FLASH_LOOKUP="0",FLASH_BATCH_LOOKUP="0",QE_LOOKUP="0")
     root=Path(mkdtemp(prefix=args.output.name+".partial-",dir=args.output.parent))
     print("Stock trace working directory",root,flush=True)
-    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk)
+    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff)
+    if args.prefill_handoff:
+        from mtp_prefill_handoff import check_link, validate as validate_prefill
+        check_link(cli, root/"capture.so")
     cases={}
+    handoff_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
         folder=root/case;folder.mkdir()
         prompt=checked_prompt(case,args.reference,base,archive)
         log=root/(case+".log")
+        capture_env = dict(env, LD_PRELOAD=str(root/"capture.so"), QFN_MTP_TRACE=str(folder))
+        if args.prefill_handoff:
+            handoff = root/(case+"-prefill")
+            handoff.mkdir()
+            capture_env["QFN_PREFILL_HANDOFF"] = str(handoff)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
-                           env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
+                           env=capture_env,
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
         cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True,require_experts=True,require_output=True,require_target_dn=args.target_dn,require_target_layer0=args.target_layer0,require_target_ple=args.target_ple,require_target_prefix=args.target_prefix,require_target_sparse=args.target_sparse,require_target_index=args.target_index,require_target_layer3=args.target_layer3,require_target_trunk=args.target_trunk)
+        if args.prefill_handoff:
+            try:
+                cases[case]["prefill_handoff"] = validate_prefill(
+                    handoff, folder, list(map(int,prompt.read_text().strip().split(","))), archived[0])
+            except (ValueError, OSError) as error:
+                # Preserve independently verified decode evidence if the prefill observer disagrees.
+                handoff_errors[case] = str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if handoff_errors:
+        report["prefill_handoff_errors"] = handoff_errors
     (root/"manifest.json").write_text(json.dumps(report,indent=2)+"\n")
     root.rename(args.output)
+    if handoff_errors:
+        raise ValueError(f"Decode trace verified. Prefill handoff failed: {handoff_errors}")
 
 
 if __name__=="__main__":
@@ -444,6 +464,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-handoff",action="store_true",help="Record the prompt, prefill prediction, and two draft calls feeding the first opening")
         sub.add_argument("--target-trunk",action="store_true",help="Capture post-prefill state and score geometry for the complete four-row target trunk")
         sub.add_argument("--target-layer3",action="store_true",help="Also capture the four-row layer-three expert output and exit residual")
         sub.add_argument("--target-index",action="store_true",help="Also verify target index queries, pooled keys and ring continuity")
@@ -454,5 +475,5 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
-    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk)
+    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff)
     else:capture(a)
