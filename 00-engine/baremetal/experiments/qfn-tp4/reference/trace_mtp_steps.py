@@ -172,8 +172,24 @@ def check_ffn(record,label,m):
             raise ValueError(f"Nonfinite MTP3 tensor {label}{name}")
 
 
-def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False):
-    ffn_fields=require_ffn or (folder/"s0-r0-p0-ffn-residual").is_file()
+def check_routes(record,label,m,rank):
+    import numpy as np
+    from verify_mtp_router import job_rows, routing
+    logits=record.bytes(label+"route-logits",m*528*4)
+    ids=record.bytes(label+"route-ids",m*10*4)
+    weights=record.bytes(label+"route-weights",m*10*4)
+    shared=record.bytes(label+"route-shared",m*4)
+    routing(np.frombuffer(logits,"<f4").reshape(m,528),ids,weights,shared)
+    keys,_,expected=job_rows(rank,ids,weights,shared)
+    count,=record.ints(label+"job-count",1,common=False)
+    same(count,len(keys),"rank-local expert job count")
+    raw=record.bytes(label+"job-weights",count*m*4,common=False)
+    same(raw,expected.tobytes(),"rank-local expert job weights")
+
+
+def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False,require_routes=False):
+    route_fields=require_routes or (folder/"s0-r0-p0-route-ids").is_file()
+    ffn_fields=route_fields or require_ffn or (folder/"s0-r0-p0-ffn-residual").is_file()
     score_fields=ffn_fields or require_partials or (folder/"s0-r0-p0-score-layout").is_file()
     history_fields=score_fields or require_history or (folder/"s0-r0-prefix-k").is_file()
     lines=re.findall(r"^generated: ([0-9 ]+)$",log,re.M)
@@ -233,6 +249,8 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 drafts.append(ids[select])
                 if ffn_fields:
                     check_ffn(record,label,m)
+                if route_fields:
+                    check_routes(record,label,m,rank)
                 if score_fields:
                     check_partials(record,label,plan,rank,p,m)
                 high,cache=check_cache(record,label,plan,p,m,high,cache,history_fields)
@@ -245,7 +263,7 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
     if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(LIMIT)):
         raise ValueError("Incomplete or overlapping KV ownership")
     same(set(record.hashes),{p.name for p in folder.iterdir()},"trace file set")
-    return dict(full_prompt_cache=history_fields,score_partials=score_fields,ffn_fields=ffn_fields,steps=results,generated_tokens=len(generated),layouts=plans,
+    return dict(full_prompt_cache=history_fields,score_partials=score_fields,ffn_fields=ffn_fields,route_fields=route_fields,steps=results,generated_tokens=len(generated),layouts=plans,
                 kv_observation=["mapped host mirror" if p[3] else "rank-local KV allocation" for p in plans],
                 file_sha256=record.hashes)
 
@@ -296,7 +314,7 @@ def capture(args):
                            env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
-        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True)
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)

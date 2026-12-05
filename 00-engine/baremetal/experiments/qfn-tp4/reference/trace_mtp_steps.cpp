@@ -168,8 +168,22 @@ void Worker::moe(Layer& layer,int m) {
     using Fn=void(*)(Worker*,Layer&,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3moeERNS_5LayerEi");
     stock(this,layer,m);
-    if (active && &layer==&mtp_)
+    if (active && &layer==&mtp_) {
         save(phase()+"expert-part",part_,size_t(m)*H*sizeof(float),st_);
+        save(phase()+"route-logits",rlog_,size_t(m)*528*sizeof(float),st_);
+        save(phase()+"route-ids",gsel_,size_t(m)*TOPK*sizeof(int),st_);
+        save(phase()+"route-weights",gw_,size_t(m)*TOPK*sizeof(float),st_);
+        save(phase()+"route-shared",gsh_,size_t(m)*sizeof(float),st_);
+        const int jobs=scalar(njobs_,st_);
+        if (jobs<1 || jobs>std::min(maxjob_,NGRP*(m*TOPK+1))) std::abort();
+        write(phase()+"job-count",&jobs,sizeof(jobs));
+        // Only the first m weights per job are live. CUDA keeps a MAXM stride.
+        std::vector<float> weights(size_t(jobs)*m);
+        CUDA_CHECK(cudaMemcpy2DAsync(weights.data(),m*sizeof(float),jw_,MAXM*sizeof(float),
+                                     m*sizeof(float),jobs,cudaMemcpyDeviceToHost,st_));
+        CUDA_CHECK(cudaStreamSynchronize(st_));
+        write(phase()+"job-weights",weights.data(),weights.size()*sizeof(float));
+    }
 }
 
 void Worker::hc_read(const HcW& weights,int m,bool inject) {

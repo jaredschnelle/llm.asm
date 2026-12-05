@@ -12,7 +12,7 @@ def ints(*items):
     return struct.pack(f"<{len(items)}i",*items)
 
 
-def write_case(out, archive, prompt, *, ffn=False):
+def write_case(out, archive, prompt, *, ffn=False,routes=False):
     pos=PROMPT
     bad=lambda x:(x+1)%248320
     v=[archive[0],archive[1],bad(archive[2]),archive[3]]
@@ -51,6 +51,20 @@ def write_case(out, archive, prompt, *, ffn=False):
             fields[k+"combined"]=final;fields[k+"final"]=final
             fields[k+"carry"]=carry=final[sel*ROW:(sel+1)*ROW]
             fields[k+"attention-input"]=bytes(5120*m);fields[k+"attention-inject"]=bytes(16*m)
+            if routes:
+                import numpy as np
+                from verify_mtp_router import job_rows
+                lg=np.zeros((m,528),"<f4")
+                for row in range(m):
+                    lg[row,((step*71+j*19+row*13+np.arange(10))%512)]=np.arange(1,11)
+                ids=np.argsort(-lg[:,:512],axis=1,kind="stable")[:,:10].astype("<i4")
+                w=np.exp(np.arange(10,0,-1,dtype="<f8")-10);w=(w/w.sum()).astype("<f4")
+                fields[k+"route-logits"]=lg.tobytes();fields[k+"route-ids"]=ids.tobytes()
+                fields[k+"route-weights"]=w.tobytes()*m;fields[k+"route-shared"]=struct.pack("<f",0.5)*m
+                for rank in range(4):
+                    keys,_,values=job_rows(rank,ids.tobytes(),fields[k+"route-weights"],fields[k+"route-shared"])
+                    per[rank][k+"job-count"]=ints(len(keys))
+                    per[rank][k+"job-weights"]=values.tobytes()
             if ffn:
                 # Each rank contributes a distinct exact integer. The two collective
                 # updates cancel, so the existing expected final carry stays valid.
@@ -108,13 +122,14 @@ def check(reference):
     fail.extend([("s1-r2-p1-score-layout",12),("s0-r3-p1-softmax-part",4)])
     fail.extend([("s1-r2-p1-ffn-residual",1),("s0-r0-p1-attention-sum",0),
                  ("s1-r0-p2-ffn-xh",0),("s0-r0-p0-head-x",0)])
+    fail.extend([("s0-r2-p0-route-ids",0),("s1-r3-p0-route-shared",2),("s0-r1-p0-job-count",0),("s1-r2-p1-job-weights",0)])
     coverage={}
     for case in ("rank-0","rank-1"):
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
         prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
         log="generated: "+" ".join(map(str,ids[:9]))+"\n"
         with TemporaryDirectory() as tmp:
-            folder=Path(tmp);write_case(folder,ids,prompt,ffn=True)
+            folder=Path(tmp);write_case(folder,ids,prompt,ffn=True,routes=True)
             good=validate(folder,log,ids,prompt)
             for name,offset in fail:
                 p=folder/name;raw=p.read_bytes();changed=bytearray(raw);changed[offset]^=1

@@ -2,18 +2,18 @@
   "execution": "directed CPU file fixtures with archived prompts",
   "cases": {
     "rank-0": {
-      "files": 812,
+      "files": 956,
       "steps": 2,
-      "rejected_faults": 24
+      "rejected_faults": 28
     },
     "rank-1": {
-      "files": 812,
+      "files": 956,
       "steps": 2,
-      "rejected_faults": 24
+      "rejected_faults": 28
     }
   },
   "physical_stock_trace": "pending",
-  "trace_library_sha256": "3406712f811e2b9a73549ba0a178b8d5d4ee32a3b66c62f663a24f1a2fb458d0",
+  "trace_library_sha256": "56d7129ebf5203642ae30e4f3aa039dd457d22f10e42ab41db96cc85a93c528f",
   "stable_rebuild": true,
   "verified_stock_call_sites": [
     "spec_launch to spec_body",
@@ -23,11 +23,28 @@
   "legacy_step_fixtures_revalidated": 2,
   "requested_prompt_rows": 1094,
   "compatible_files_per_prompt": [
+    812,
     644,
     596,
     456
   ],
   "compatible_score_trace_sha256": [
     "9b06c16316da8214c3a253c0de815fdde8b2a5cab9be6ef9b6cd1dc3e4f78ca3"
-  ]
+  ],
+  "compatible_ffn_trace_sha256": [
+    "3406712f811e2b9a73549ba0a178b8d5d4ee32a3b66c62f663a24f1a2fb458d0"
+  ],
+  "router_projection_control": {
+    "source": "archived Layer 0 router logits and FFN inputs",
+    "row_counts": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "max_absolute_logit_error": 1.9073486328125e-06,
+    "wrong_ffn_input_rejected": true,
+    "full_trace_fixture_calls": 12,
+    "hardware_draft_router_comparison": "pending"
+  }
 }

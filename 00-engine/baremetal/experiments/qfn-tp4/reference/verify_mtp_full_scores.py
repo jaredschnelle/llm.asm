@@ -157,7 +157,7 @@ def weights_for(packed):
 
 def verify_trace_binary(trace,meta,require_ffn=False):
     pins=json.loads((RECIPES/"mtp/step-trace-check.json").read_bytes())
-    allowed=[pins["trace_library_sha256"]]
+    allowed=[pins["trace_library_sha256"],*pins.get("compatible_ffn_trace_sha256",[])]
     if not require_ffn:allowed+=pins.get("compatible_score_trace_sha256",[])
     if meta["trace_sha256"] not in allowed or sha(trace/"capture.so")!=meta["trace_sha256"]:
         raise ValueError("Unmatched MTP3 trace binary")
