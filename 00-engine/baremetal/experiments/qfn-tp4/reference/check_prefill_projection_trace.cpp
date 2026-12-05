@@ -33,6 +33,30 @@ void emit(const char* name, int x,int y,int threads,void** args,int api) {
     callback(nullptr,CUPTI_CB_DOMAIN_DRIVER_API,ids[api],&call);
 }
 
+// The direct and packed W8 APIs place their FP32 destination and row count at
+// different parameter indices. Exercise the real CUPTI decoder on each form.
+void check_small_launches() {
+    int word=0;
+    const void* dst=&word;
+    batch=32;
+    tile.rows=32;
+    for (int api=0;api<4;api++) {
+        int rows=8;
+        void* direct[8]={nullptr,nullptr,nullptr,nullptr,nullptr,&dst,nullptr,&rows};
+        emit("gemv_w8_kernel",160,1,160,direct,api);
+        assert(tile.launches.back().output==dst && tile.launches.back().rows==8);
+        for (int nt : {2,3,4}) {
+            rows=8*nt;
+            emit("xpack_kernel",10*nt,1,256,nullptr,api);
+            assert(tile.launches.back().output==nullptr && tile.launches.back().rows==0);
+            void* packed[7]={nullptr,nullptr,nullptr,nullptr,&dst,nullptr,&rows};
+            emit("gemv_w8p_kernel",160,1,160,packed,api);
+            assert(tile.launches.back().output==dst && tile.launches.back().rows==rows);
+        }
+    }
+    end();
+}
+
 void observe(int rank,int pos,int n,const std::vector<int>& tokens,bool owned) {
     // Only first and last rows get copied. Scratch values depend on position,
     // so swapping the head/tail or lane order changes the independent add check.
@@ -69,6 +93,7 @@ void observe(int rank,int pos,int n,const std::vector<int>& tokens,bool owned) {
 
 int main(int argc,char** argv) {
     if (argc!=4) return 2;
+    prefill_trace::check_small_launches();
     std::ifstream input(argv[1]);
     std::vector<int> ids; std::string field;
     while(std::getline(input,field,',')) ids.push_back(std::stoi(field));

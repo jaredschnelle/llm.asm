@@ -38,8 +38,9 @@ and logit reference arguments. Staging the capture requires NumPy.
 ```
 
 Replay follows the captured rank, token range, launch shape and FP32
-destination for each matrix. It supports the 32-row W8 GEMM and the
-activation quantizer followed by the W8A8 GEMM. Staging reports unsupported
+destination for each matrix. It supports direct W8 GEMV for up to eight rows, FP16 activation packing
+and W8 GEMV for 9–32 rows, the 32-row W8 GEMM, and W8A8 GEMM with its
+activation quantizer. Staging reports unsupported
 launches or tiles crossing a guest window. Omit `--mtp-replay-library` to
 exercise uniform W8A8. The verifier records the policy and the reference
 hash with the numerical result. Four-GPU parity requires a physical run.

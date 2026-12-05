@@ -1,5 +1,12 @@
 ; Table entries contain the capture's prompt/window/rank, operation and row count,
 ; followed by the three source VA fields and the destination VA. All are rank-local.
+%include "build/pc_small_kernels.inc"
+%ifdef PC_USE_XPACK
+; xpack writes one uint4 per lane/group/tile (at most four 8-row tiles).
+%if PC_PACK+4*(PC_WIDTH/32)*32*16 > PC_SCALES
+%error "Packed FP16 prefill inputs exceed the quantization workspace"
+%endif
+%endif
 pc_replay:
     push rbp
     lea rbp,[pc_replay_plan]
@@ -16,6 +23,14 @@ pc_replay:
     cmp r15d,[rbp+8]
     jne .skip
     mov r13d,[rbp+16]
+%ifdef PC_USE_GEMV
+    cmp dword [rbp+12],4
+    je .gemv
+%endif
+%ifdef PC_USE_XPACK
+    cmp dword [rbp+12],5
+    jae .packed
+%endif
     cmp dword [rbp+12],3
     je .combine
     cmp dword [rbp+12],2
@@ -43,6 +58,64 @@ pc_replay:
 .w8a8:
     pc_w8a8 [rbp+24],[rbp+32],[rbp+40],[rbp+48],0x504312
     jmp .skip
+%ifdef PC_USE_GEMV
+.gemv:
+    hc_launch pc_gemv,pc_gemv_end,40,4096,160,1,160,0x504315
+    rec_ptr 0x160,[rbp+32]
+    rec_ptr 0x168,[rbp+40]
+    mov dword [rdi+0x170],PC_WIDTH
+    rec_ptr 0x178,[rbp+24]
+    mov dword [rdi+0x180],PC_WIDTH
+    rec_ptr 0x188,[rbp+48]
+    mov dword [rdi+0x190],PC_WIDTH
+    mov [rdi+0x194],r13d
+    qs_submit
+    jmp .skip
+%endif
+%ifdef PC_USE_XPACK
+.packed:
+    hc_launch pc_xpack,pc_xpack_end,16,0,1,1,256,0x504316
+    mov eax,[rbp+12]
+    sub eax,3                        ; stock template's count of eight-row tiles
+    mov [rdi+0x174],eax
+    imul eax,10
+    mov [rbx+12*4],eax
+    mov [rdi+0x0c],eax
+    rec_ptr 0x160,[rbp+24]
+    mov dword [rdi+0x168],PC_WIDTH
+    mov dword [rdi+0x16c],PC_WIDTH
+    mov [rdi+0x170],r13d
+    rec_ptr 0x178,PC_PACK
+    mov byte [rdi+0x180],1           ; pack FP16 activations
+    qs_submit
+%macro pc_packed_launch 3
+    cmp dword [rbp+12],3+%1
+    jne %%next
+    hc_launch pc_packed%1,pc_packed%1_end,%2,%3,160,1,160,(0x504317+%1)
+    jmp .packed_params
+%%next:
+%endmacro
+%ifdef PC_USE_PACKED2
+    pc_packed_launch 2,52,8192
+%endif
+%ifdef PC_USE_PACKED3
+    pc_packed_launch 3,68,12288
+%endif
+%ifdef PC_USE_PACKED4
+    pc_packed_launch 4,84,16384
+%endif
+    jmp .failed
+.packed_params:
+    rec_ptr 0x160,[rbp+32]
+    rec_ptr 0x168,[rbp+40]
+    mov dword [rdi+0x170],PC_WIDTH
+    rec_ptr 0x178,PC_PACK
+    rec_ptr 0x180,[rbp+48]
+    mov dword [rdi+0x188],PC_WIDTH
+    mov [rdi+0x18c],r13d
+    qs_submit
+    jmp .skip
+%endif
 .combine:
     mp_merge [rbp+24],[rbp+32],[rbp+48],r13d,0x504314
 .skip:

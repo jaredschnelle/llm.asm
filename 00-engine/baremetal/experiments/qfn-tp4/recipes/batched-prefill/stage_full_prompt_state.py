@@ -12,18 +12,26 @@ from tempfile import TemporaryDirectory
 NOVEMBER_LIBRARY = Path("/home/jafa/llm/experiments/rank-order-20261103/runtime/build/libqflash.so")
 
 
-def stock_kernel(library, symbol, expected):
+def stock_kernels(library, cubin, pins):
     if hashlib.sha256(library.read_bytes()).hexdigest() != "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae":
         raise ValueError("expected the archived Chevron library")
     with TemporaryDirectory() as tmp:
-        subprocess.run(["/usr/local/cuda/bin/cuobjdump","-xelf","flash.sm_86.cubin",library.resolve()],
+        subprocess.run(["/usr/local/cuda/bin/cuobjdump","-xelf",cubin,library.resolve()],
                        cwd=tmp,check=True,stdout=subprocess.DEVNULL)
-        subprocess.run(["objcopy","-I","elf64-little","--dump-section",f".text.{symbol}=kernel.sass",
-                        "flash.sm_86.cubin","copy.elf"],cwd=tmp,check=True,capture_output=True)
-        code = (Path(tmp)/"kernel.sass").read_bytes()
-    if hashlib.sha256(code).hexdigest()!=expected:
-        raise ValueError(f"Unexpected archived kernel {symbol}")
-    return code
+        sections=[arg for i,symbol in enumerate(pins) for arg in ("--dump-section",f".text.{symbol}=kernel-{i}.sass")]
+        subprocess.run(["objcopy","-I","elf64-little",*sections,cubin,"copy.elf"],
+                       cwd=tmp,check=True,capture_output=True)
+        result={}
+        for i,(symbol,expected) in enumerate(pins.items()):
+            code=(Path(tmp)/f"kernel-{i}.sass").read_bytes()
+            if hashlib.sha256(code).hexdigest()!=expected:
+                raise ValueError(f"Unexpected archived kernel {symbol}")
+            result[symbol]=code
+    return result
+
+
+def stock_kernel(library,symbol,expected):
+    return stock_kernels(library,"flash.sm_86.cubin",{symbol:expected})[symbol]
 
 
 def install_decode_down_projection(ops, library, build):

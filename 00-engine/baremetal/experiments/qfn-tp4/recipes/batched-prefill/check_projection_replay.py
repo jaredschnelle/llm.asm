@@ -10,7 +10,7 @@ import struct
 import subprocess
 import tempfile
 
-from projection_replay import compile_plan, QUANT, ROWS_Q
+from projection_replay import compile_plan, QUANT, ROWS_Q, GEMV, XPACK, PACKED, product_kind
 
 # Widely separated virtual bases expose a swapped tensor or incorrectly scaled row.
 BUFFERS=("PW_EN","PW_HN","PC_EMBED_WEIGHT","PC_HIDDEN_WEIGHT","PC_EMBED_FC","PC_HIDDEN_FC","PC_COMBINED","PC_PACK","PC_SCALES")
@@ -101,14 +101,25 @@ def expected(tile):
             args=(BASE["PC_EMBED_FC"]+base*10240,BASE["PC_HIDDEN_FC"]+base*40960,BASE["PC_COMBINED"]+base*40960)
             code,regs,shared,fmt="pw_fc_combine.sass",22,0,"3Q"
         else:
-            mat=ops[i+1] if "k_x_to_r8" in name else op
+            mat=ops[i+1] if "k_x_to_r8" in name or "xpack_kernel" in name else op
             embed=mat["product"]=="embedding"
             row=base*(1 if embed else 4)+mat["first_row"]
             src=BASE["PW_EN" if embed else "PW_HN"]+row*5120
             w=BASE["PC_EMBED_WEIGHT" if embed else "PC_HIDDEN_WEIGHT"]
             dst=BASE["PC_EMBED_FC" if embed else "PC_HIDDEN_FC"]+row*10240
             pack,scales=BASE["PC_PACK"],BASE["PC_SCALES"]
-            if "k_rows_gemm" in name:
+            if "gemv_w8_kernel" in name:
+                args=(w,w+6553600,2560,src,2560,dst,2560,mat["rows"])
+                code,regs,shared,fmt="pc_gemv.sass",40,4096,"QQI4xQI4xQII"
+            elif "xpack_kernel" in name:
+                nt=(mat["rows"]+7)//8
+                args=(src,2560,2560,mat["rows"],nt,pack,1)
+                code,regs,shared,fmt="pc_xpack.sass",16,0,"QIIIIQB"
+            elif "gemv_w8p_kernel" in name:
+                nt=(mat["rows"]+7)//8
+                args=(w,w+6553600,2560,pack,dst,2560,mat["rows"])
+                code,regs,shared,fmt=f"pc_packed{nt}.sass",20+16*nt,4096*nt,"QQI4xQQII"
+            elif "k_rows_gemm" in name:
                 args=(w,w+6553600,2560,2560,src,2560,dst,2560,mat["rows"])
                 code,regs,shared,fmt="pc_w8_gemm.sass",93,18432,"QQIIQI4xQII"
             elif "k_rows_q" in name:
@@ -120,6 +131,32 @@ def expected(tile):
             else:
                 raise AssertionError(name)
         yield code,regs,shared,fmt,args,op["grid"],op["block"]
+
+
+def check_small_policy():
+    def op(name,rows,blocks,threads):
+        return dict(kernel=name,grid=[blocks,1,1],block=[threads,1,1],dynamic_shared=0,
+                    rows=rows,product="embedding")
+    invalid=[]
+    for rows in range(1,33):
+        direct=op(GEMV,rows,160,160)
+        if rows<=8:
+            assert product_kind(direct,None,"control")==4
+            invalid.append((direct,op(XPACK,rows,20,256)))
+        else:
+            nt=(rows+7)//8
+            mat=op(PACKED[nt],rows,160,160)
+            pack=op(XPACK,rows,10*nt,256)
+            assert product_kind(mat,pack,"control")==3+nt
+            invalid.extend(((direct,None),(mat,None),(mat,op(XPACK,rows,10*nt+1,256)),
+                            (op(PACKED[2 if nt==4 else nt+1],rows,160,160),pack)))
+    invalid.extend(((op(GEMV,0,160,160),None),(op(GEMV,1,160,128),None),
+                    (op(PACKED[4],33,160,160),op(XPACK,33,40,256))))
+    for mat,prep in invalid:
+        try: product_kind(mat,prep,"control")
+        except ValueError: pass
+        else: raise AssertionError((mat,prep))
+    return len(invalid)
 
 
 def check(image,capture,nasm):
@@ -142,10 +179,12 @@ def check(image,capture,nasm):
         cb=ct.CFUNCTYPE(ct.c_int)
         lib.run.argtypes=[ct.c_uint32]*3+[cb]
         address=ct.addressof(ct.c_char.in_dll(lib,"descriptor"))
-        binary={name:(fw/"build"/name).read_bytes() for name in ("pc_w8_gemm.sass","bp_router.sass","bp_r8.sass","pw_fc_combine.sass")}
+        names={launch[0] for receipt in reports for tile in receipt["tiles"] for launch in expected(tile)}
+        binary={name:(fw/"build"/name).read_bytes() for name in names|{"pc_w8_gemm.sass"}}
         assert hashlib.sha256(binary["pc_w8_gemm.sass"]).hexdigest()=="f696b9b2de2ff0ac0b6fc368d69bf8e92ed1b9cc7147352ef2ad611b99c28d4d"
         errors=[]
-        fault=False
+        fail_code=None
+        first_job={}
         @cb
         def dispatch():
             try:
@@ -160,7 +199,7 @@ def check(image,capture,nasm):
                 if name=="bp_router.sass":
                     assert (struct.unpack_from("<I",data,68)[0]>>18)&63==26
                 total[name]+=1
-                return int(not fault)
+                return int(name!=fail_code)
             except Exception as error:
                 errors.append(repr(error))
                 return 0
@@ -169,14 +208,17 @@ def check(image,capture,nasm):
                 for rank in range(4):
                     out=[launch for tile in receipt["tiles"] if tile["rank"]==rank and tile["position"]//512==pos//512
                          for launch in expected(tile)]
+                    for launch in out:
+                        first_job.setdefault(launch[0],(case,pos,rank,out))
                     queue=iter(out)
                     assert lib.run(case,pos,rank,dispatch)==1 and not errors,errors
                     assert next(queue,None) is None
         counts=dict(total)
-        case,rank,pos=0,reports[0]["tiles"][0]["rank"],reports[0]["tiles"][0]["position"]//512*512
-        queue=iter(expected(reports[0]["tiles"][0]))
-        fault=True
-        assert lib.run(case,pos,rank,dispatch)==0 and not errors
+        for fail_code,(case,pos,rank,out) in first_job.items():
+            before=sum(total.values())
+            queue=iter(out)
+            assert lib.run(case,pos,rank,dispatch)==0 and not errors
+            assert sum(total.values())-before==1+next(i for i,launch in enumerate(out) if launch[0]==fail_code)
     # A mismatched symbol, unrecorded quantizer, geometry or tile boundary must stop staging.
     for mutate in ("symbol","missing quantizer","grid","tile crosses window"):
         altered=copy.deepcopy(reports)
@@ -196,7 +238,8 @@ def check(image,capture,nasm):
         try: compile_plan(altered)
         except ValueError: pass
         else: raise AssertionError(mutate)
-    return dict(prompt_rows=config["length"],launches=counts,rejected_plans=4,physical_execution=False)
+    return dict(prompt_rows=config["length"],launches=counts,rejected_plans=4,
+                rejected_small_geometries=check_small_policy(),failed_dispatch_kinds=len(first_job),physical_execution=False)
 
 
 if __name__=="__main__":
