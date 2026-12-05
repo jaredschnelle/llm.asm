@@ -1,0 +1,104 @@
+{
+  "directed_arithmetic_checks": [
+    "rank order",
+    "round each input",
+    "tie rounds to even",
+    "round sum",
+    "fused residual"
+  ],
+  "archived_sparse_layers": 12,
+  "rank_copies_checked": 4,
+  "row_prefixes": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "distinct_residual_words_per_rank": 491520,
+  "distinct_reduced_words_per_rank": 122880,
+  "archived_layer47_fixture_row_counts": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "rejected": [
+    "draft-residual.f32",
+    "inject.f32",
+    "r1-output.f32",
+    "scores.json",
+    "attention.json",
+    "truncated mixer"
+  ],
+  "archived_layer0_mixer_words_checked_per_rank": 61456,
+  "previous_mixer_output_sha256": "4d108f79db01fa9d871d25cc78e3a39a82c9ded845f3cb6ed05bf0ec4889eecf",
+  "archived_changed_word_counts": {
+    "fp32_instead_of_bf16_protocol": 122876,
+    "skipped_final_bf16_round": 65638,
+    "reversed_rank_additions": 0,
+    "split_multiply_add": 34945
+  },
+  "stock_sm86_kernels": {
+    "write": {
+      "registers": 22,
+      "static_shared_bytes": 0,
+      "parameter_bytes": [
+        8,
+        8,
+        8
+      ],
+      "sha256": "ba548b3eb4337310c66ef5c8af186105c0613e573d9607cd358fba2d80160a01"
+    },
+    "down": {
+      "registers": 44,
+      "static_shared_bytes": 0,
+      "parameter_bytes": [
+        8,
+        8,
+        8,
+        8,
+        4,
+        8,
+        8
+      ],
+      "sha256": "b24b892c52f169c42148d2d69ce42d8f5faac47aabe8d68f22d5c3ffaa62a194"
+    },
+    "mid": {
+      "registers": 40,
+      "static_shared_bytes": 288,
+      "parameter_bytes": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        48
+      ],
+      "sha256": "771196a1bc1eac3b80e1ae3c826bef56fb2281d5d83bc5da8b8a8c68d8ca0cb3"
+    },
+    "up": {
+      "registers": 62,
+      "static_shared_bytes": 5376,
+      "parameter_bytes": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        4,
+        8,
+        8,
+        8
+      ],
+      "sha256": "a7d34c19a75a798db90790ebd0a016f2736017a2cbc68ca6259dc2fdf07e2aa5"
+    }
+  },
+  "stock_write_and_fused_mixer_on_draft_rows": "compiled; physical capture pending",
+  "four_rank_uefi_draft_residual": "pending"
+}

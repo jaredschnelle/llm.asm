@@ -374,3 +374,41 @@ The CPU checks covered all 48 launch descriptors and detected stale or
 misplaced data in each exchange. The image booted twice without GPUs.
 Physical numerical parity and direct peer DMA are pending.
 [Verification results](score-guest-check.json)
+
+### Attention residual and feed-forward mixer
+
+The four-card collective rounds each output projection to BF16, adds the
+four values in rank order in FP32, and rounds the sum back to BF16. Each
+residual stream then applies its own injection coefficient with a single
+FP32 fused multiply-add. An audit of all 12 sparse trunk layers matched
+Chevron on 122,880 reduced values and 491,520 updated residual values per
+rank across four opening rows. Splitting the multiply and add changed
+34,945 residual words. Reversing rank order preserved these particular
+archived outputs. A separate cancellation case distinguished the two orders.
+[Arithmetic checks and kernel hashes](residual-check.json)
+
+Build the CPU reducer and run the archive check first.
+
+```sh
+c++ -O2 -std=c++20 reference/verify_batch_residual.cpp -o reduce
+python3 reference/verify_mtp_residual.py audit ./reduce TRACED_RUN
+```
+
+For a stock draft capture on 8c4c, compile the mixer check against the
+November runtime and supply the receipts from the earlier captures.
+
+```sh
+nvcc -O2 -std=c++17 -arch=sm_86 -Ireference -I"$RUNTIME/src" \
+  reference/verify_ffn_mixer.cu -L"$RUNTIME/build" \
+  -Xlinker -rpath -Xlinker "$RUNTIME/build" -lqflash -lcuda -o check-ffn
+python3 reference/verify_mtp_residual.py capture ./reduce TRACED_RUN \
+  ./check-ffn FLASH_CUBIN PACKED_HYPER_DIR PROJECTION_READY ATTENTION_JSON OUTPUT_JSON NEW_CAPTURE
+```
+
+The capture first compares the stock layer 47 mixer against all four archived
+ranks. For the draft it feeds the independently reduced sum into both the
+standalone stock residual write and the fused stock feed-forward mixer. It
+checks the updated residual, cleared accumulator and mixer outputs for each
+row count, then publishes the sums, residuals, gates, BF16 activations and
+FP16 activations. The collective in this reference runs on the CPU. The
+physical four-card guest comparison and timed inference are pending.
