@@ -32,6 +32,8 @@ mp_upload:
 
 mp_load_weights:
     lea r12,[mp_extents]
+    lea r14,[mp_extents_end]
+mp_load_extents:
 .next:
     xor r13d,r13d
 .chunk:
@@ -58,8 +60,7 @@ mp_load_weights:
     cmp r13d,[r12+4]
     jb .chunk
     add r12,16
-    lea rax,[mp_extents_end]
-    cmp r12,rax
+    cmp r12,r14
     jb .next
     mov eax,1
 .done:
@@ -155,6 +156,7 @@ mp_check_rows:
     lea r14,[mp_refs]
     add r14,rax
     lea r13,[mp_outputs]
+mp_check_fields:
     xor ebp,ebp
 .field:
     mov rsi,[r13]
@@ -211,6 +213,11 @@ mtp_projection_test:
     call mp_load_weights
     test eax,eax
     jz .failed
+%ifdef MP_ATTENTION
+    call ma_load_weights
+    test eax,eax
+    jz .failed
+%endif
 %macro mp_fixture 3
     mov rdi,%1
     lea rsi,[%2]
@@ -230,6 +237,14 @@ mtp_projection_test:
     call mp_check_rows
     test eax,eax
     jz .failed
+%ifdef MP_ATTENTION
+    call ma_run_rows
+    test eax,eax
+    jz .failed
+    call ma_check_rows
+    test eax,eax
+    jz .failed
+%endif
     show32 mp_ok_rank,r15d
     show32 mp_ok_rows,[mp_rows]
     call nl
@@ -256,7 +271,11 @@ mtp_projection_test:
     ret
 
 mp_wrong_devices: db "QFN MTP projection requires zero or four GPUs",13,10,0
+%ifdef MP_ATTENTION
+mp_ok_rank: db "QFN MTP ATTENTION PROJECTIONS PASS rank=",0
+%else
 mp_ok_rank: db "QFN MTP PROJECTION PASS rank=",0
+%endif
 mp_ok_rows: db " rows=",0
 mp_bad_rank: db "QFN MTP PROJECTION FAILED rank=",0
 mp_bad_rows: db " rows=",0
@@ -290,3 +309,7 @@ mp_embeddings: incbin "build/mp-embedding.bf16"
 mp_target: incbin "build/mp-target.f32"
 %include "build/mp_code.inc"
 %include "build/mp_refs.inc"
+
+%ifdef MP_ATTENTION
+%include "attention_guest.inc"
+%endif

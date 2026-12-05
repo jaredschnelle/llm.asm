@@ -10,10 +10,10 @@ from tempfile import TemporaryDirectory
 BASE = 0x2004000000
 CODE = 0x100004000
 CBUF = 0x100000900
-PACKET = 8 + 1024 + 0x3000
+PACKET = 8 + 1024 + 0x6000
 
 
-def capture(guest, source, nasm):
+def capture(guest, source, nasm, attention=False):
     fw = guest/"firmware"
     drv = fw/"drivers/nvidia_ga10x"
     def macro(filename, name):
@@ -23,10 +23,24 @@ def capture(guest, source, nasm):
     definitions = re.findall(r"^%define (?:M2_GPU_(?:LOCAL|SHARED)_MEM_WINDOW|M2_QMD_(?:DW4_FLAGS|DW5_INVALIDATE|DW11_FLAGS|SASS_SM86))\s+[^\n]+",m2,re.M)
     if len(definitions) != 6:
         raise ValueError("Unexpected QMD definitions")
+    if attention:
+        extra=(fw/"attention_guest.inc").read_text()
+        kernel_source=extra[extra.index("ma_run_rows:"):extra.index("ma_check_rows:")]
+        buffers=extra[extra.index("%define MA_MIX"):extra.index("ma_load_weights:")]
+        poison_start,poison_end="MA_INJ","MA_END"
+        entry="ma_run_rows"
+        labels={"hc_down":"hc_down","hc_mid":"hc_mid","hc_up":"hc_up","gate_sass":"gate"}
+    else:
+        kernel_source=source[source.index("%macro mp_dense"):source.index("mp_check_rows:")]
+        buffers=""
+        poison_start,poison_end="MP_EN","MP_PACK"
+        entry="mp_run_rows"
+        labels={}
     parts = [
         "bits 64\ndefault rel\nsection .text\nglobal _start",
         f"%define BP_R {BASE}\n%define BP_FX (BP_R+512*40960)\n%define QFN_CODE {CODE}\n%define RED_CBUF {CBUF}",
         '%include "build/draft_media.inc"',
+        f"%define M2_VA_SMOKE_VRAM {BASE-0x4000000}\n%define VB_GROUP_BYTES 506880",
         source[source.index("%define MP_EW"):source.index("; rdi = allocated local GPU VA")],
         "%macro gpu_addr 2\n lea %1,[rel %2]\n%endmacro",
         *definitions, macro("ga10x_dn_rec.inc","rec_ptr"), macro("ga10x_dn_rec.inc","rec_launch_shape"),
@@ -34,12 +48,12 @@ def capture(guest, source, nasm):
         "%macro qs_submit 0\n call record\n%endmacro",
         re.search(r"^m2_zero:.*?^    ret\s*$",m2,re.M|re.S)[0],
         re.search(r"^m2_fill_qmd_base:.*?^    ret\s*$",m2,re.M|re.S)[0],
-        source[source.index("%macro mp_dense"):source.index("mp_check_rows:")],
+        buffers, kernel_source, f"%define CHECK_RUN {entry}\n%define CHECK_START {poison_start}\n%define CHECK_END {poison_end}",
         """
 _start:
     mov dword [mp_rows],1
 .next:
-    call mp_run_rows
+    call CHECK_RUN
     test eax,eax
     jz .bad
     inc dword [mp_rows]
@@ -54,16 +68,16 @@ _start:
     syscall
 ; Verify the poison transfer arguments and its source bytes inside this process.
 m2_dma_copy:
-    mov rax,MP_EN
+    mov rax,CHECK_START
     cmp rdi,rax
     jne .bad
     mov rax,0x1100000000
     cmp rsi,rax
     jne .bad
-    cmp edx,MP_PACK-MP_EN
+    cmp edx,CHECK_END-CHECK_START
     jne .bad
     lea rdi,[vf_buffer]
-    mov ecx,(MP_PACK-MP_EN)/4
+    mov ecx,(CHECK_END-CHECK_START)/4
     mov eax,0x7fc0dead
     repe scasd
     jne .bad
@@ -80,7 +94,7 @@ record:
     mov edx,1024
     call emit
     lea rsi,[m2_code_buf+0x4000]
-    mov edx,0x3000
+    mov edx,0x6000
 emit:
     mov edi,1
 .again:
@@ -94,7 +108,9 @@ emit:
     ret
 section .rodata
 %include "build/mp_code.inc"
-section .bss
+""",
+        *(f'{sym}: incbin "build/{filename}.sass"\n{sym}_end:' for sym,filename in labels.items()),
+        """section .bss
 mp_rows: resd 1
 hc_step_no: resd 1
 m2_qmd_buf: resb 65536
@@ -136,15 +152,20 @@ def verify(raw, build):
             schedules.extend([(m,4,"xpack",16,0,(20,1,256),"Q4IQB",args("hn",h,h,4*m,2,"xp",1)),
                               (m,5,"packed",52,8192,(160,1,160),"2QI4x2Q2I",args("hw",address["hw"]+h*h,h,"xp","fh",h,4*m))])
         schedules.append((m,6,"combine",22,0,(m,1,512),"3Q",args("fe","fh","sum")))
+    records=[(m,0x4d5000+step,f"mp-{name}.bin",*params) for m,step,name,*params in schedules]
+    return verify_descriptors(raw,build,records)
+
+
+def verify_descriptors(raw,build,schedules):
     if len(raw)!=len(schedules)*PACKET:
         raise ValueError("Unexpected submission count")
-    for i,(m,step,label,regs,shared,(gx,gy,threads),fmt,params) in enumerate(schedules):
+    for i,(m,tag_expected,label,regs,shared,(gx,gy,threads),fmt,params) in enumerate(schedules):
         block=raw[i*PACKET:(i+1)*PACKET]
         rows, tag = struct.unpack_from("<II",block)
         words = struct.unpack_from("<64I",block,8)
         cb = block[264:1032]
-        kernel=(build/f"mp-{label}.bin").read_bytes()
-        if (rows!=m or tag!=0x4d5000+step or words[12:15]!=(gx,gy,1) or words[18]>>16!=threads
+        kernel=(build/label).read_bytes()
+        if (rows!=m or tag!=tag_expected or words[12:15]!=(gx,gy,1) or words[18]>>16!=threads
                 or words[20]>>8 & 511 != regs or words[17]&0x3ffff != max(1024,shared)
                 or words[48] + ((words[49]&0x1ffff)<<32) != CODE
                 or words[32] + ((words[33]&0x1ffff)<<32) != CBUF
@@ -155,11 +176,42 @@ def verify(raw, build):
     return len(schedules)
 
 
+def verify_attention(raw, build):
+    h, rw, mmax = 2560, 10240, 4
+    qkv, ix = 4096, 640
+    def packed(n,k):
+        return n*k + n*k//64
+    combined = BASE + 2*packed(h,h) + 2*(h+rw) + mmax*(2*h+4*rw+2*h+2*rw+4*h+4*rw)
+    mix = BASE + 512*rw*4
+    qw=mix+6894080
+    iw=qw+packed(qkv,h)
+    part=iw+ix*h*2
+    hh=part+mmax*4*10*336*4
+    rinv=hh+mmax*320*2
+    inj=rinv+mmax*4*4
+    x=inj+mmax*4*4
+    xh=x+mmax*h*2
+    qy=xh+mmax*h*2
+    iy=qy+mmax*qkv*4
+    schedule=[]
+    for m in range(1,mmax+1):
+        schedule.extend([
+            (m,"hc_down.sass",44,1024,(21,10,128),"4QI4x2Q",(mix+20480,mix+3461120,combined,part,m,0,0)),
+            (m,"hc_mid.sass",40,1024,(m,1,512),"12Qi",(part,combined,hh,rinv,inj,0,0,0,0,0,0,0,-1)),
+            (m,"hc_up.sass",62,5376,(80,1,256),"9QI4x3Q",(mix+3514880,mix+6791680,0,0,combined,mix,0,x,xh,m,0,hh,rinv)),
+            (m,"mp-gemv.bin",40,4096,(256,1,160),"2QI4xQI4xQ2I",(qw,qw+qkv*h,h,x,h,qy,qkv,m)),
+            (m,"gate.sass",44,4096,(40,1,256),"QI4xQI4xQIIQ",(iw,h,x,h,iy,ix,m,0))])
+    records=[(m,0x4d4101+i%5,name,*params) for i,(m,name,*params) in enumerate(schedule)]
+    return verify_descriptors(raw,build,records)
+
+
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("guest",type=Path)
     parser.add_argument("--nasm",default=shutil.which("nasm") or "/home/jafa/llm/experiments/dhd-uefi-3090/sysroot/usr/bin/nasm")
+    parser.add_argument("--attention",action="store_true")
     a=parser.parse_args()
-    raw=capture(a.guest.resolve(), (a.guest/"firmware/projection_guest.inc").read_text(), a.nasm)
-    count=verify(raw,a.guest/"firmware/build")
+    raw=capture(a.guest.resolve(), (a.guest/"firmware/projection_guest.inc").read_text(), a.nasm, a.attention)
+    verifier=verify_attention if a.attention else verify
+    count=verifier(raw,a.guest/"firmware/build")
     print(f"PASS {count} native launch descriptors for 1–4 rows, kernel bytes and all arguments")

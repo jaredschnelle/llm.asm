@@ -243,3 +243,29 @@ to the existing host restoration service. Each run saves its guest slot map,
 image and runner hashes, and hashes of all 20 stock reference tensors alongside
 the serial log. Before counting projection passes the runner checks the four
 guest slots and their local compute and DMA bring-up reports on each boot.
+
+## Native draft attention projections
+
+With `--attention-control`, the projection guest also builds the draft
+attention mixer, W8 QKV and W16 index launches. On a headless GPU the
+mixer consumes the live four-channel result from the preceding projection.
+Each rank loads its own QKV weights from the draft disk. Its three mixer
+outputs and two projection outputs are compared byte for byte by copy
+engine readback. Each rank must pass at row counts 1, 2, 3 and 4 on both
+boots before the physical comparison succeeds.
+
+The CPU-only guest booted twice. Its x86 launch builder emitted all 20
+expected attention descriptors, and its rank selector selected the expected
+12 disk extents. A synthetic fixture exercised all 80 rank/row/field
+reference slots. Five kernels matched the November binary byte for byte.
+[Control results](attention-guest-check.json)
+
+```sh
+python3 recipes/mtp/check_projection_launches.py --attention "$CONTROL"
+```
+
+For physical validation, build with `--reference PROJECTION_OUTPUT`,
+`--attention-receipt ATTENTION_COMPLETE_JSON` and `--media DRAFT_VMDK`.
+The builder checks that both captures used the same projection and verifies
+all 44 attention tensor sizes and hashes. Physical draft attention parity
+is pending.

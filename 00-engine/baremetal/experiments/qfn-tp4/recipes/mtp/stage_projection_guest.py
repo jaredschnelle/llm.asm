@@ -88,12 +88,45 @@ def references(source, build):
     return hashes
 
 
-def install_runner(source, output, hardware):
+def attention_references(receipt, projection, build):
+    """Store each tensor once and index its reference by rank, row count and field."""
+    refs=["align 4,db 0", "ma_refs:"]
+    bodies=[]
+    hashes={}
+    if receipt is not None:
+        record=json.loads(receipt.read_bytes())
+        if Path(record["stock_reference"]).resolve()!=projection.resolve() or record["logical_ranks"]!=4:
+            raise ValueError("Draft attention and input projection must use the same stock capture")
+        capture=Path(record["capture"])
+    for rank in range(4):
+        for m in range(1,5):
+            fields=(("mixed","x.bf16",5120),("mixed","xh.f16",5120),("mixed","inject.f32",16),
+                    ("attention",f"MTP-r{rank}-qkv.f32",16384),("attention",f"MTP-r{rank}-index.f32",2560))
+            for group,name,width in fields:
+                if receipt is None:
+                    refs.append("    dd 0")
+                    continue
+                key=f"{group}/rows-{m}/{name}"
+                symbol="ma_"+re.sub(r"[^a-zA-Z0-9]","_",key)
+                refs.append(f"    dd {symbol}-mp_refs")
+                if key in hashes:
+                    continue
+                raw=(capture/key).read_bytes()
+                hashes[key]=digest(raw)
+                if len(raw)!=m*width or hashes[key]!=record["output_sha256"][key]:
+                    raise ValueError(f"Invalid stock draft reference {key}")
+                (build/(symbol+".bin")).write_bytes(raw)
+                bodies.append(f'{symbol}: incbin "build/{symbol}.bin"')
+    (build/"ma_refs.inc").write_text("\n".join(refs+bodies)+"\n")
+    return hashes
+
+
+def install_runner(source, output, hardware, attention=False):
     runner = source.read_text()
     # Keep the established QEMU/VFIO arguments and restore checks in the calling service.
     runner = once(runner, "from hold_guest import", f"import sys\nsys.path.append({str(source.resolve().parent)!r})\nfrom hold_guest import")
     start = '                from verify_guest import verify\n                verify(guest,Path(tmp),args.log,Path(__file__).with_name("verification.json"))'
-    runner = once(runner, start, "                from projection_boot import verify_projection\n                verify_projection(guest)")
+    runner = once(runner, start, f"                from projection_boot import verify_projection\n                verify_projection(guest, attention={attention})")
     if not hardware:
         runner = once(runner, "    devices = []", '    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n    devices = []')
     (output/"pair_3090.py").write_text(runner)
@@ -120,7 +153,7 @@ def install_window(output, media, receipt):
     shutil.copyfile(HERE/"projection-window.sh", output/"pair-window.sh")
 
 
-def stage(parent, runtime, native, inputs, output, reference, runner, media=None):
+def stage(parent, runtime, native, inputs, output, reference, runner, media=None, attention=False, attention_receipt=None):
     output.mkdir()
     fw = output / "firmware"
     overlay(parent/"firmware", fw, {"drivers","build"})
@@ -146,6 +179,16 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
     say pair_fail
     ret
 .projection_disk_ready:""")
+    if attention:
+        if (reference is None) != (attention_receipt is None):
+            raise ValueError("Physical draft attention requires both stock reference captures")
+        known = json.loads((HERE/"attention-guest-check.json").read_text())["verified_stock_kernel_sha256"]
+        for filename, expected_hash in known.items():
+            if digest((build/filename).read_bytes()) != expected_hash:
+                raise ValueError(f"Draft attention kernel differs from pinned Chevron code: {filename}")
+        attention_hashes = attention_references(attention_receipt, reference, build)
+        shutil.copyfile(HERE/"attention_guest.inc",fw/"attention_guest.inc")
+        src = "%define MP_ATTENTION 1\n"+src
     if reference is not None:
         src = once(src, "    say mtp_probe_no_gpu", "    say mp_wrong_devices")
         src = once(src, "    cmp dword [ga102_count],0\n    je .no_gpu", """    cmp dword [ga102_count],GA10X_RANKS
@@ -153,9 +196,11 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
     cmp dword [ga102_count],0
     je .no_gpu""")
     write(pair,src+'\n%include "projection_guest.inc"\n')
-    install_runner(runner, output, reference is not None)
+    install_runner(runner, output, reference is not None, attention)
     assemble(fw,output/"draft-projection.iso")
     record = dict(kernels=hashes, hardware_compare=reference is not None)
+    if attention:
+        record["attention_reference_sha256"] = attention_hashes
     if media is not None:
         if not record["hardware_compare"]:
             raise ValueError("The physical window requires a stock GPU capture")
@@ -172,7 +217,14 @@ if __name__ == "__main__":
     parser.add_argument("--runner", required=True, type=Path, help="Existing two-boot verifier runner with the selected PCI attachment order")
     parser.add_argument("--reference",type=Path,help="Stock GPU capture from mtp_projection_reference")
     parser.add_argument("--media",type=Path,help="Draft VMDK for a physical run under the DHD handoff service")
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument("--attention-control",action="store_true",help="Build the draft attention guest for a CPU-only control")
+    mode.add_argument("--attention-receipt",type=Path,help="Stock mixer and QKV/index capture receipt for the physical comparison")
     a = parser.parse_args()
+    if a.attention_receipt and not a.reference:
+        parser.error("--attention-receipt requires --reference")
+    if a.attention_control and a.reference:
+        parser.error("--attention-control is a CPU-only build")
     if a.media and not a.reference:
         parser.error("--media requires --reference")
-    stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),a.reference,a.runner,a.media)
+    stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),a.reference,a.runner,a.media,a.attention_control or bool(a.attention_receipt),a.attention_receipt)
