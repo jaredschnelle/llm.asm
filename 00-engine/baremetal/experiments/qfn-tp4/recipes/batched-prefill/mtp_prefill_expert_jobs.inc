@@ -55,6 +55,11 @@ fj_window:
     test eax,eax
     jz .failed
 %endif
+%ifdef FD_REPLAY_DOWN
+    call fd_upload_kernels
+    test eax,eax
+    jz .failed
+%endif
     lea rbp,[fj_plan]
 .partition:
     lea rax,[fj_plan_end]
@@ -112,8 +117,15 @@ fj_window:
     test eax,eax
     jz .failed
 %endif
+%ifdef FD_REPLAY_DOWN
+    call fd_partition
+    test eax,eax
+    jz .failed
+%endif
 .next:
-%ifdef FG_REPLAY_GATE
+%ifdef FD_REPLAY_DOWN
+    add rbp,64
+%elifdef FG_REPLAY_GATE
     add rbp,40
 %else
     add rbp,32
@@ -148,4 +160,7 @@ fj_maps: incbin "build/fj_maps.bin"
 %endif
 %ifdef FG_REPLAY_GATE
 %include "drivers/nvidia_ga10x/mtp_prefill_expert_gate.inc"
+%endif
+%ifdef FD_REPLAY_DOWN
+%include "drivers/nvidia_ga10x/mtp_prefill_expert_down.inc"
 %endif

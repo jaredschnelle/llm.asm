@@ -251,6 +251,7 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-expert-jobs",action="store_true",help="verify the draft expert descriptors and token/weight lists after quantization")
     parser.add_argument("--mtp-prefill-expert-weights",action="store_true",help="load the draft expert groups and check both ends of each rank in VRAM")
     parser.add_argument("--mtp-prefill-expert-gate",action="store_true",help="execute the draft gate/up projection and check the last activation row and its guard")
+    parser.add_argument("--mtp-prefill-expert-down",type=Path,metavar="FLASH_CUBIN",help="execute the observed down path and compare individual rank partials")
     parser.add_argument("--mtp-prefill-router",type=Path,metavar="WEIGHTS",help="verify draft router inputs, logits, expert choices and gates")
     parser.add_argument("--mtp-prefill-ffn-mixer",type=Path,metavar="WEIGHTS",help="verify the draft FFN mixer from the live post-attention residual")
     parser.add_argument("--mtp-verify-attention-residual",action="store_true",help="reduce the four draft projections and verify the updated owner residuals")
@@ -267,6 +268,8 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     parser.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     args = parser.parse_args()
+    if args.mtp_prefill_expert_down and not args.mtp_prefill_expert_gate:
+        parser.error("--mtp-prefill-expert-down requires --mtp-prefill-expert-gate")
     if args.mtp_prefill_expert_gate and not args.mtp_prefill_expert_weights:
         parser.error("--mtp-prefill-expert-gate requires --mtp-prefill-expert-weights")
     if args.mtp_prefill_expert_weights and not args.mtp_prefill_expert_jobs:
@@ -326,4 +329,4 @@ if __name__ == "__main__":
             # The downstream verifier shares the established four-rank runtime and media.
             parent=args.output.with_name(args.output.name+"-decode-runtime")
             stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
-        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare,args.mtp_verify_prefill_cache,args.mtp_verify_query_receive,args.mtp_verify_attention_partials,args.mtp_verify_attention_combine,args.mtp_verify_attention_projection,args.mtp_verify_attention_residual,args.mtp_prefill_ffn_mixer,args.mtp_prefill_router,args.mtp_prefill_expert_quant,args.mtp_prefill_expert_jobs,args.mtp_prefill_expert_weights,args.mtp_prefill_expert_gate)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare,args.mtp_verify_prefill_cache,args.mtp_verify_query_receive,args.mtp_verify_attention_partials,args.mtp_verify_attention_combine,args.mtp_verify_attention_projection,args.mtp_verify_attention_residual,args.mtp_prefill_ffn_mixer,args.mtp_prefill_router,args.mtp_prefill_expert_quant,args.mtp_prefill_expert_jobs,args.mtp_prefill_expert_weights,args.mtp_prefill_expert_gate,args.mtp_prefill_expert_down)

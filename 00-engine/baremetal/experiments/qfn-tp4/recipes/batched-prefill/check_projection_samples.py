@@ -265,6 +265,7 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_down = bool(cfg["projection_samples"].get("expert_down"))
     compare_jobs = "expert_jobs_file" in cfg["projection_samples"]
     compare_expert = "expert_quant_file" in cfg["projection_samples"]
     compare_router = "router_file" in cfg["projection_samples"]
@@ -381,6 +382,8 @@ def check(image,capture,nasm):
                         start=row*18240
                         for d,offset,size in ((81,0,5120),(82,5120,2560),(83,7680,320)):
                             expected[case,token,d,rank]=raw[start+offset:start+offset+size]
+                        if compare_down:
+                            expected[case,token,87,rank]=raw[start+8000:start+18240]
         if compare_jobs:
             folder=capture/(name+"-prefill-jobs")
             for part in receipt["cases"][name]["prefill_jobs"]["partitions"]:
@@ -586,6 +589,9 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if depth==87:
+                assert exc.stage=="expert_down" and "draft expert FP32 partial" in str(exc) and guest.sent[-1]==b"!"
+                return
             if depth>=84:
                 assert exc.stage=="expert_jobs" and "draft expert job" in str(exc) and guest.sent[-1]==b"!"
                 return
@@ -627,7 +633,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -648,7 +654,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
@@ -666,6 +672,7 @@ def check(image,capture,nasm):
                 ffn_descriptors=sum(73<=k[2]<=75 for k in original),
                 router_descriptors=sum(76<=k[2]<=80 for k in original),
                 reordered_job_lists=sum(expected[k]!=v for k,v in reordered.items()),
+                expert_partial_descriptors=sum(k[2]==87 for k in original),
                 expert_job_descriptors=sum(84<=k[2]<=86 for k in original),
                 expert_quant_descriptors=sum(81<=k[2]<=83 for k in original),
                 output_descriptors=sum(k[2]==71 for k in original),

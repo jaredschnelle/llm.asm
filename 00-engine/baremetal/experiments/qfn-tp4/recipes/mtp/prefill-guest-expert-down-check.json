@@ -1,0 +1,245 @@
+{
+  "cubin": "221759a4708a8acf34cba3fdcd93ac0b6ea440d93cabab6abbfdb397d69ce603",
+  "kernels": {
+    "aq": {
+      "symbol": "_ZN5flash10k_act_to_qEP6__halfi",
+      "params": [
+        [
+          0,
+          0,
+          8
+        ],
+        [
+          1,
+          8,
+          4
+        ]
+      ],
+      "regs": 30,
+      "shared": 0,
+      "code_bytes": 2816,
+      "code_sha256": "ada91c68d7c1dcd17d739479840f1189965fcf840150f5b61c0f01e3d8c01266",
+      "literal_bytes": 0,
+      "literal_sha256": null
+    },
+    "dn1": {
+      "symbol": "_ZN5flash10k_moe_dn_qILi1EEEvPKNS_5PfJobEPKiPK6__halfNS_7SlotBufE",
+      "params": [
+        [
+          0,
+          0,
+          8
+        ],
+        [
+          1,
+          8,
+          8
+        ],
+        [
+          2,
+          16,
+          8
+        ],
+        [
+          3,
+          24,
+          24
+        ]
+      ],
+      "regs": 138,
+      "shared": 0,
+      "code_bytes": 64000,
+      "code_sha256": "6d21a40da4743963cbf800186c7404130bd38c6cdfeca00403ca6567d85be4e3",
+      "literal_bytes": 28,
+      "literal_sha256": "49cdcdca7a086f3be3984c15a083df3383a877e95525417b833256c54a08245e"
+    },
+    "dn2": {
+      "symbol": "_ZN5flash10k_moe_dn_qILi2EEEvPKNS_5PfJobEPKiPK6__halfNS_7SlotBufE",
+      "params": [
+        [
+          0,
+          0,
+          8
+        ],
+        [
+          1,
+          8,
+          8
+        ],
+        [
+          2,
+          16,
+          8
+        ],
+        [
+          3,
+          24,
+          24
+        ]
+      ],
+      "regs": 254,
+      "shared": 0,
+      "code_bytes": 83712,
+      "code_sha256": "b16f3f851cfb797523a2697c3b13cd3ca23441832d28f571358703793ed491ce",
+      "literal_bytes": 28,
+      "literal_sha256": "df6e8269c49aab826226595edd9ee44a20f8625377d2ce9e367412ac2fa0740b"
+    },
+    "sum": {
+      "symbol": "_ZN5flash9k_moe_sumENS_7SlotBufEPKiiS2_Pf",
+      "params": [
+        [
+          0,
+          0,
+          24
+        ],
+        [
+          1,
+          24,
+          8
+        ],
+        [
+          2,
+          32,
+          4
+        ],
+        [
+          3,
+          40,
+          8
+        ],
+        [
+          4,
+          48,
+          8
+        ]
+      ],
+      "regs": 34,
+      "shared": 48,
+      "code_bytes": 5632,
+      "code_sha256": "1ca293a4c2c754052c7d3a8ba735c8abeeb1943a0f5cbc5af0826f8be991ceec",
+      "literal_bytes": 0,
+      "literal_sha256": null
+    },
+    "down": {
+      "symbol": "_ZN5flash11k_moe_dn_pfILi2EEEvPKNS_5PfJobEPKiS5_PK6__halfPfPy",
+      "params": [
+        [
+          0,
+          0,
+          8
+        ],
+        [
+          1,
+          8,
+          8
+        ],
+        [
+          2,
+          16,
+          8
+        ],
+        [
+          3,
+          24,
+          8
+        ],
+        [
+          4,
+          32,
+          8
+        ],
+        [
+          5,
+          40,
+          8
+        ]
+      ],
+      "regs": 148,
+      "shared": 0,
+      "code_bytes": 20224,
+      "code_sha256": "e0966b6a59292080155431891d948e11041afaa4cae158cf0d8a1abd183081bb",
+      "literal_bytes": 0,
+      "literal_sha256": null
+    },
+    "fx": {
+      "symbol": "_ZN5flash9k_fx_to_fEPyPfm",
+      "params": [
+        [
+          0,
+          0,
+          8
+        ],
+        [
+          1,
+          8,
+          8
+        ],
+        [
+          2,
+          16,
+          8
+        ]
+      ],
+      "regs": 16,
+      "shared": 0,
+      "code_bytes": 768,
+      "code_sha256": "3942dda717509d2f402d59461c6d708f329dd7ffa198a305a40b3d7f030e5d3c",
+      "literal_bytes": 8,
+      "literal_sha256": "d41675a92ae2c3ad9d9d9e3ca9a8075311ecde8bf892b5c261711d7689f3d48e"
+    }
+  },
+  "execution": "Native guest x86 command and DMA controls on CPU with synthetic stock inputs. GPU-absent OVMF checks. Four-card numerical parity pending.",
+  "cases": {
+    "smoke": {
+      "efi_sha256": "ca63db9cd0422efd905e56de1f911962669064c7cc442a31d2680f869ab60b6f",
+      "checked_fp32_partials": 16,
+      "verified_protocol_endpoints": 560,
+      "protocol_faults": 118,
+      "dispatch_faults": 58,
+      "commands": {
+        "down": 0,
+        "fx": 0,
+        "aq": 8,
+        "dn1": 0,
+        "dn2": 8,
+        "sum": 8
+      },
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_sha256": "ce2a1d694c2bde35fa0085be9b931e39fa2d4368f7abdd51442256312c5a5f31"
+    },
+    "full": {
+      "efi_sha256": "c236b5bdfe3ce0c9b06a37fed8a40ee670cb6c024737ebf6d64bd961e305144c",
+      "checked_fp32_partials": 80,
+      "verified_protocol_endpoints": 2092,
+      "protocol_faults": 119,
+      "dispatch_faults": 67,
+      "commands": {
+        "down": 8,
+        "fx": 8,
+        "aq": 4,
+        "dn1": 0,
+        "dn2": 4,
+        "sum": 4
+      },
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_sha256": "ef72ef8a354d848decbafdbb789be4f2d693a1704374d019729fd7a2e986d03d"
+    },
+    "extended": {
+      "efi_sha256": "ffd72bfa553a525e383b8cc48ba5046fb026d6d8c60ce25a311dca41c98c1ece",
+      "checked_fp32_partials": 80,
+      "verified_protocol_endpoints": 2092,
+      "protocol_faults": 119,
+      "dispatch_faults": 68,
+      "commands": {
+        "down": 8,
+        "fx": 4,
+        "aq": 4,
+        "dn1": 2,
+        "dn2": 2,
+        "sum": 4
+      }
+    }
+  }
+}

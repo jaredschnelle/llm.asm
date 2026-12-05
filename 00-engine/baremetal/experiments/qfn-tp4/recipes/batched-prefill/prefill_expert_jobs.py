@@ -54,7 +54,7 @@ class JobLists:
         return None
 
 
-def install(build, capture, stock, expert_gate=False):
+def install(build, capture, stock, expert_gate=False, expert_down=None):
     import numpy as np
     from check_prefill_jobs import validate
     from verify_batch_experts import GROUP_BYTES, GU_Q, GU_S, DN_Q
@@ -68,6 +68,10 @@ def install(build, capture, stock, expert_gate=False):
                              ("bp_gu_cb2.bin","bde9d4280025d3c6c44beb61e3f4e32942f9eadc896d4dcdc1cfd2172d51a0a0")):
             if hashlib.sha256((build/file).read_bytes()).hexdigest() != digest:
                 raise ValueError("Unexpected gate/up kernel or constant bank")
+    if expert_down:
+        from prefill_expert_down import kernels, partition
+        kernels(build,expert_down)
+    tokens = []
     maps, plan, geometry, payload = {}, [], [], bytearray()
     for case in range(2):
         name = f"rank-{case}"
@@ -112,11 +116,18 @@ def install(build, capture, stock, expert_gate=False):
                 if not jobs <= bound <= 0x3fffffff or not 1 <= activation <= rows*11*2:
                     raise ValueError("Invalid draft gate/up launch or activation extent")
                 record.extend((bound,activation))
+            if expert_down:
+                extra, sampled = partition(capture,case,report,part,tokens,payload)
+                record.extend(extra)
+                geometry[-1].append(sampled)
             plan.append("    dd "+",".join(map(str,record)))
     (build/"fj_plan.inc").write_text("\n".join(plan)+"\n")
     # pm_upload transfers complete qwords. Include the final shared-expert index.
     (build/"fj_maps.bin").write_bytes(b"".join(maps[r]+bytes(4) for r in range(4)))
     config = {}
+    if expert_down:
+        (build/"fd_tokens.bin").write_bytes(struct.pack(f"<{len(tokens)}I",*tokens))
+        config["expert_down"] = True
     for key, name, blob in (("expert_jobs", "fj_samples.ref", payload),
                             ("expert_job_counts", "fj_counts.json", json.dumps(geometry).encode())):
         path = build/name
@@ -139,7 +150,10 @@ def references(config):
     length = config["ffn_length"]
     next_pos = {(case, rank): 0 for case in range(2) for rank in range(4)}
     previous = (-1, -1)
-    for case, rank, pos, rows, jobs, slots, counts in geometry:
+    for entry in geometry:
+        if len(entry)!=7+int(bool(config.get("expert_down"))):
+            raise ValueError("Invalid staged draft expert record")
+        case, rank, pos, rows, jobs, slots, counts = entry[:7]
         key = case, rank
         if (key not in next_pos or key < previous or next_pos[key] != pos or not 0 < rows <= length-pos or
                 not 0 < jobs <= MAX_JOBS or type(slots) is not bool):
@@ -156,5 +170,16 @@ def references(config):
                 raise ValueError("Staged draft expert job count disagrees with descriptors")
             yield header, "draft expert job "+name, comparison if depth == 86 else 4, raw
             cursor = end
+        if config.get("expert_down"):
+            tokens = entry[7]
+            if not tokens or tokens!=sorted(set(tokens)) or tokens[0]<pos or tokens[-1]>=pos+rows:
+                raise ValueError("Invalid staged draft partial positions")
+            for token in tokens:
+                header = case,token,87,rank,1,10240
+                end = cursor+HEADER.size+10240
+                if end>len(data) or HEADER.unpack_from(data,cursor)!=header:
+                    raise ValueError("Invalid staged draft expert partial")
+                yield header,"draft expert FP32 partial",4,data[cursor+HEADER.size:end]
+                cursor=end
     if cursor != len(data) or any(pos != length for pos in next_pos.values()):
         raise ValueError("Incomplete staged draft expert job coverage")

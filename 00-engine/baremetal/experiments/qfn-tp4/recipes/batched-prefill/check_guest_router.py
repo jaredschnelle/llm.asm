@@ -47,10 +47,16 @@ def check(image,capture,nasm,on_jobs_read=None):
         constants.update(FJ_VERIFY_JOBS=1,BJ_GROUPS=0x2028000000)
     if expert_weights:
         constants.update(FW_VERIFY_EXPERT_WEIGHTS=1,WEIGHTS_CONTROL=1)
-    act=0x2300000000
+    act=0x2010000000
     gu_code=0x2015000000
     if gate:
         constants.update(FG_REPLAY_GATE=1,BJ_ACT=act,BJ_ACC=act+16*1024*1024,BJ_GU_CODE=gu_code,RED_CBUF=0x123000)
+    down=None
+    if config["projection_samples"].get("expert_down"):
+        from check_down_dispatch import DownControl
+        down=DownControl(fw/"build",0x203f000000,act+16*1024*1024,gu_code)
+        constants.update(FD_REPLAY_DOWN=1,FD_PART=down.output,LP_KQ=gu_code+0x1000000,
+                         M2_VA_SMOKE_VRAM=0x2000000000,PF_ARENA_MIB=1040,BP_FX_REGS=16)
     src="".join(f"%define {key} {v}\n" for key,v in constants.items())
     for file,name in (("ga10x_dn_rec.inc","rec_ptr"),("ga10x_dn_rec.inc","rec_launch_shape"),
                       ("ga10x_batch_deltanet.inc","bd_max_shared"),("ga10x_batch_deltanet.inc","bd_literal"),
@@ -86,6 +92,13 @@ bj_jobs_literal: incbin "build/bp_jobs_cb2.bin"
 bp_gu: incbin "build/bp_gu.sass"
 bp_gu_end:
 bj_gu_literal: incbin "build/bp_gu_cb2.bin"
+%ifdef FD_REPLAY_DOWN
+bp_edown: incbin "build/bp_edown.sass"
+bp_edown_end:
+bp_fx: incbin "build/bp_fx.sass"
+bp_fx_end:
+bp_literal: incbin "build/bp_fx_cb2.bin"
+%endif
 m2_fill_qmd_base:
     mov [resident_code],rsi
     mov [resident_cbuf],rcx
@@ -93,6 +106,16 @@ m2_fill_qmd_base:
     mov [metadata+4],r8d
     mov [metadata+8],r9d
     lea rax,[bp_gu]
+%ifdef FD_REPLAY_DOWN
+    mov rdx,BJ_GU_CODE+0x20000
+    cmp rsi,rdx
+    lea rdx,[fd_dn1]
+    cmove rax,rdx
+    mov rdx,BJ_GU_CODE+0x40000
+    cmp rsi,rdx
+    lea rdx,[fd_dn2]
+    cmove rax,rdx
+%endif
     mov [code],rax
     ret
 %endif
@@ -192,6 +215,8 @@ vf_depth: dd 49''')
                     expected.append(("group-map",rank,(PACK,RAM,10264)))
                     if gate:
                         expected.append(("gate-code",rank,(gu_code,RAM,(fw/"build/bp_gu.sass").stat().st_size)))
+                    if down:
+                        expected.extend(down.uploads(rank,RAM))
                     for p in info["prefill_jobs"]["partitions"]:
                         if p["rank"]!=rank: continue
                         pos,m,nj,slots=(p[k] for k in ("position","rows","jobs","inverse_slots"))
@@ -207,6 +232,8 @@ vf_depth: dd 49''')
                             expected.extend([("gate-poison",rank,(last,RAM,272)),
                                              ("gate",rank,(pos,m,p["grid_bound"])),
                                              ("gate-result",rank,(RAM,last,272))])
+                        if down:
+                            expected.extend(down.partition(rank,p,info,capture/f"rank-{case}-prefill-expert-partials",RAM))
             active=-1
             done=[];errors=[]
             @SELECT
@@ -217,7 +244,11 @@ vf_depth: dd 49''')
             def copy(dst,src,nbytes):
                 try:
                     kind,rank,args=expected[len(done)]
-                    assert kind in ("read-owner","write-peer","weights","group-map","poison-count","load-draft-weights","gate-code","gate-poison","gate-result") and rank==active and args==(dst,src,nbytes)
+                    assert kind in ("read-owner","write-peer","weights","group-map","poison-count","load-draft-weights","gate-code","gate-poison","gate-result","upload-dn1","upload-dn2","clear-down") and rank==active and args==(dst,src,nbytes)
+                    if kind.startswith("upload-dn"):
+                        assert ct.string_at(address("vf_buffer"),nbytes)==down.programs[kind[7:]]
+                    if kind=="clear-down":
+                        assert ct.string_at(address("vf_buffer"),nbytes)==bytes(nbytes)
                     if kind=="gate-code":
                         assert ct.string_at(address("vf_buffer"),nbytes)==(fw/"build/bp_gu.sass").read_bytes()
                     if kind in ("gate-poison","gate-result"):
@@ -271,6 +302,8 @@ vf_depth: dd 49''')
                             descriptors,lists,lists+m*44,count,lists+m*88 if slots else 0))
                     if kind=="gate":
                         spec[kind]=((2*job[2],1,1),256,"7Q",(descriptors,count,lists,lists+m*44,XH+pos*5120,XH+pos*5120+2560,act))
+                    if down and kind in down.programs:
+                        spec[kind]=down.launch(kind,job,descriptors,count,lists,act,PACK)
                     grid,block,fmt,args=spec[kind]
                     d=ct.string_at(address("descriptor"),0x300)
                     assert struct.unpack_from("<6I",d,0x100)==(block,1,1,*grid)
@@ -278,6 +311,17 @@ vf_depth: dd 49''')
                     assert struct.unpack_from("<"+fmt,d,0x260)==args
                     code=ct.c_void_p.in_dll(lib,"code").value
                     size,regs,smem=(ct.c_uint32*3).in_dll(lib,"metadata")
+                    if down and kind in down.programs:
+                        assert ct.string_at(code,size)==down.programs[kind]
+                        assert (regs,smem)==down.metadata[kind]
+                        if kind in down.literals:
+                            lit=down.literals[kind]
+                            assert ct.string_at(address("constant_bank"),len(lit))==lit
+                            assert struct.unpack_from("<I",d,80)[0]&4
+                        if kind in ("dn1","dn2"):
+                            assert ct.c_uint64.in_dll(lib,"resident_code").value==down.code[int(kind[-1])]
+                        done.append(kind)
+                        return int(kind!=fault)
                     pin={"gate":"e3663366ecb9bd8866b9c78a2eb1813adbd74d9741038192014ef707577253bc","jobs":"da358d4aa01b8bbce84d574e983a8aeb80a5b87fb8c6dfa4ca8757df269ec109","xq":KERNEL_SHA}.get(kind) or PINS["bp_"+kind+".sass"]
                     assert hashlib.sha256(ct.string_at(code,size)).hexdigest()==pin
                     if kind=="jobs":
