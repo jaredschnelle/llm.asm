@@ -1,0 +1,15 @@
+{
+  "base_descriptor_sha256": "ab16bdbdb62f69a041a91ed9055e63e84302cdc3aae454040558a7ce3c16310c",
+  "descriptor_sha256": "2567fa4c3dad457546b84c63ba60d91488e10cb574f909a73c7e24e4b72c7257",
+  "logical_suffix_sha256": "badd7d64fa62da831aa723943360f0a7261c717a41ab1a21f2b9e582e7ddabbf",
+  "fields": 26,
+  "field_bytes": 267899520,
+  "suffix_bytes": 267899904,
+  "inherited_extents": 203,
+  "inherited_sectors": 240434810,
+  "inherited_experts": {
+    "sector": 121888801,
+    "bytes": 1300147200
+  },
+  "logical_readback": "QEMU 8.2.2 VMDK block driver, CPU only"
+}

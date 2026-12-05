@@ -81,3 +81,30 @@ stock CUDA fragment address equations and calibrated SM86 reciprocal table.
 The same packing code reproduced the saved Chevron GPU traces for all 48 trunk
 routers. The second command compares the draft matrix with the stock quantizer
 on a selected device. Its physical check is pending.
+
+## Read-only guest media
+
+Build a separate VMDK descriptor using the verified trunk disk as its prefix.
+The command retains every original sector address, including the existing MTP
+expert groups. Its appended extent contains the input projections and norms,
+draft attention projections and norms, expert router, three hyperconnections,
+and four balanced vocabulary heads and token maps.
+
+```sh
+python3 reference/build_mtp_media.py TRUNK_VMDK MODEL INPUTS ATTENTION ROUTER HEAD MIXERS NEW_OUTPUT
+```
+
+Attach `NEW_OUTPUT/draft.vmdk` read-only. For a firmware build that consumes
+these weights, `draft_media.inc` gives each field's absolute 512-byte sector
+and logical byte length. `draft-layout.json` records the same addresses with
+SHA-256 hashes and identifies the inherited expert extent. The draft QSA norm
+field stores BF16 vectors for query, key, indexer query and indexer key, in
+that order, with 256, 256, 128 and 128 elements respectively.
+
+On DHD, QEMU's VMDK block driver read the entire appended extent back on the
+CPU. All 26 field hashes and the sector padding matched. The 203 original
+extent records resolved to the original files at the original offsets, and
+sampled sectors on each side of the inherited draft expert data matched the
+trunk disk. The 26 fields contain 267,899,520 bytes. A flipped router byte
+caused the packer to reject the build before publication. Native guest
+projection and token acceptance require execution tests. [Media verification](media-verification.json)
