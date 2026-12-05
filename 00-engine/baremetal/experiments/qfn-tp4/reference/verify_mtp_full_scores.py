@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from prompt_schedule_reference import idle, sha
 from trace_mtp_steps import FIRST, LIMIT, PROMPT, owned
 from verify_mtp_cache import GUARD, RECIPES, equal
-from verify_mtp_scores import COMBINED, PART, QB, RANKS, SHARED, OpeningReplay
+from verify_mtp_scores import COMBINED, PART, QB, RANKS, SHARED, OpeningReplay, check_output_projection
 from verify_sparse_attention import plan
 
 PLANES=(("k",512),("v",512),("ks",8),("vs",8))
@@ -122,7 +122,6 @@ class FullReplay(OpeningReplay):
         for rank,weight in enumerate(weights):device.put(f"weight-{rank}",weight)
 
     def run_phase(self,pos,m,ranks):
-        from verify_boundary import U
         d=self.d
         owners=[entry["owners"] for entry in ranks]
         partials=[]
@@ -142,11 +141,7 @@ class FullReplay(OpeningReplay):
         for r,entry in enumerate(ranks):
             merged=self.stock_combined(partials,entry["qkv"],m,r,plan(r,entry["stripe"]))
             equal(merged,entry["combined"]+GUARD,f"rank {r} gated BF16 at {pos}")
-            buf=b"\xa5"*(4*10240+len(GUARD))
-            d.put("output",buf)
-            weight=d.mem[f"weight-{r}"]
-            d.kernel("oproject",(160,1),160,U(weight),U(weight+2560*1536),1536,"out",1536,"output",2560,m)
-            equal(d.get("output",len(buf)),entry["output"]+buf[m*10240:],f"rank {r} W8 output at {pos}")
+            check_output_projection(d,r,m,entry["output"],f"rank {r} W8 output at {pos}")
 
 
 def weights_for(packed):
@@ -181,15 +176,24 @@ def capture(args):
     device.load(args.gemv,{"oproject":"14gemv_w8_kernelE"})
     call("cuFuncSetAttribute",device.ops["decode"],8,SHARED)
     replay=FullReplay(device,weights);results={}
+    dense=None
+    if args.guest_kernels:
+        from verify_mtp_dense_scores import DenseReplay
+        dense=DenseReplay(device,*args.guest_kernels)
     for case,calls in work.items():
         results[case]=[]
         for tag,pos,m,ranks in calls:
             replay.run_phase(pos,m,ranks)
+            if dense is not None:
+                dense.run_phase(pos,m,ranks)
             results[case].append(dict(label=tag,position=pos,rows=m,splits=[v["splits"] for v in ranks],
                                       owned_rows=[len(v["positions"]) for v in ranks]))
     if sha(manifest)!=digest:raise ValueError("Trace manifest changed")
     record=dict(execution="stock CUDA replay on 8c4c",trace_sha256=digest,stock_sha256=pinned,
                 gemv_sha256=GEMV,cases=results,physical_uefi_comparison="pending")
+    if dense is not None:
+        record["guest_kernel_comparison"]=dict(execution="CUDA on 8c4c",dense_sha256=sha(args.guest_kernels[0]),
+                                               combine_sha256=sha(args.guest_kernels[1]),compared=["partials","masked causal rows","BF16 combine","FP32 output"])
     with TemporaryDirectory(dir=args.output.parent) as tmp:
         path=Path(tmp)/"scores.json";path.write_text(json.dumps(record,indent=2)+"\n");path.rename(args.output)
 
@@ -197,4 +201,5 @@ def capture(args):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("trace","weights","stock","gemv","output"):p.add_argument(key,type=Path)
+    p.add_argument("--guest-kernels",nargs=2,type=Path,metavar=("DENSE_CUBIN","COMBINE_CUBIN"))
     capture(p.parse_args())

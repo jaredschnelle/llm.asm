@@ -1,0 +1,60 @@
+{
+  "generated_source_sha256": "54866131831ef7c3f1dc89003f991e10343eeb55748cb10ac1441d7a7db6b99d",
+  "boundary_source_sha256": "b88c90f97e7ea4120a2633423d4a7b473d307f30832efe68dcc8db76ff726bc0",
+  "cubin_sha256": "1e428d924334b1af4b863e7916e4deeabe1f671a0385118ba0bbe370bdc5cfdb",
+  "kernels": {
+    "mtp_dense_warps": {
+      "sha256": "a9795a1aacc5d02081794f1da90da00a6518bb7546ec406acfddb1a6020a169a",
+      "code_bytes": 30336,
+      "registers": 250,
+      "shared_bytes": 17024,
+      "threads": 32,
+      "cb0_offsets": [
+        352,
+        360,
+        368,
+        376,
+        384
+      ],
+      "argument_bytes": [
+        8,
+        8,
+        8,
+        4,
+        8
+      ]
+    },
+    "mtp_dense_merge_warps": {
+      "sha256": "36fc37b40c349309fabadd0791f987bd833dbf46fef9db3f073ead844bf976e2",
+      "code_bytes": 1664,
+      "registers": 22,
+      "shared_bytes": 0,
+      "threads": 256,
+      "cb0_offsets": [
+        352,
+        360
+      ],
+      "argument_bytes": [
+        8,
+        8
+      ]
+    },
+    "mtp_dense_merge_splits": {
+      "sha256": "527aea38c288c5f2b8259cd1a2f3c30b5b9c12d85dbfd32c422c2160e5657677",
+      "code_bytes": 2816,
+      "registers": 28,
+      "shared_bytes": 0,
+      "threads": 256,
+      "cb0_offsets": [
+        352,
+        360,
+        368
+      ],
+      "argument_bytes": [
+        8,
+        8,
+        4
+      ]
+    }
+  }
+}

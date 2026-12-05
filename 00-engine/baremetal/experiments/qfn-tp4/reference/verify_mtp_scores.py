@@ -38,6 +38,15 @@ def check_owner_cache(data, m):
             raise ValueError("Invalid opening cache scale")
 
 
+def check_output_projection(device,rank,rows,reference,label):
+    from verify_boundary import U
+    initial=b"\xa5"*(4*10240)+GUARD
+    device.put("output",initial)
+    weight=device.mem[f"weight-{rank}"]
+    device.kernel("oproject",(160,1),160,U(weight),U(weight+2560*1536),1536,"out",1536,"output",2560,rows)
+    equal(device.get("output",len(initial)),reference+initial[rows*10240:],label)
+
+
 def owner_queries(local, m):
     all_heads=np.empty((m,28,256),dtype="<f4")
     all_heads.fill(np.nan)

@@ -1,0 +1,7 @@
+{
+  "execution": "CPU execution of the two generated merge bodies",
+  "bounds_cases": 1440,
+  "merge_cases": 32,
+  "largest_absolute_error_vs_direct_fp64": 3.0667729795652576e-06,
+  "sm86_numerical_replay": "pending"
+}
