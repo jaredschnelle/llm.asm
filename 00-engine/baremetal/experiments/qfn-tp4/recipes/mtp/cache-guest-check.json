@@ -1,0 +1,41 @@
+{
+  "cpu_descriptors": 176,
+  "rank_cases": 28,
+  "fault_offsets": [
+    0,
+    536640,
+    536656,
+    553040,
+    553056,
+    586080,
+    586096,
+    700784,
+    700800,
+    708992,
+    712703
+  ],
+  "synthetic_reference": {
+    "reference_sha256": "2dd28df07edb0123a771c6ee03be41cdfb644965845f10e0a79b0727ffbff676",
+    "case_bytes": 712704,
+    "unique_pages": 114,
+    "page_table_sha256": "a2ec10f0bf8f37ec72845a6b7e2727530464c604086c0adc69b6d36a7e39c78c"
+  },
+  "rejected_controls": [
+    "projection only",
+    "attention only",
+    "missing row",
+    "duplicate row",
+    "early failure",
+    "wrong norm_sha256",
+    "wrong input_receipt_sha256",
+    "wrong cases",
+    "truncated last rank cache",
+    "modified last rank cache",
+    "wrong index norm address in native launch"
+  ],
+  "tcg_boots": 2,
+  "physical_gpus": 0,
+  "firmware_sha256": "4e732b669ac124032c116e134edd4094e007e2135369744f5b1e8be32f1db75e",
+  "serial_sha256": "6890c46d2eb8bd4a5bd662a02a59ede964f7ce728f3d1d62b8d0f780d1011a25",
+  "physical_cache_parity": "pending"
+}

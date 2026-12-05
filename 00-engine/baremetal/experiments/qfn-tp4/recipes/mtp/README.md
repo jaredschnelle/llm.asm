@@ -299,3 +299,28 @@ of position, row count and rank. The one-card capture will run the stock
 batched kernels and the guest’s single-row kernels against the same draft
 inputs, compare the full output buffers and save references for UEFI.
 [Cache checks](cache-prep-check.json)
+
+### Native draft cache check
+
+Build the cache diagnostic with `--cache-control` for CPU-only testing.
+For a hardware build, add `--cache-receipt CACHE_OUTPUT/cache.json` to
+the physical attention build. The builder verifies all 140 reference fields,
+the attention receipt, norm bytes and kernel hashes. The guest loads the
+four draft norms and consumes the QKV and index projections already in each
+rank’s VRAM.
+
+For each case, the guest copies 712,704 bytes back to preallocated system
+RAM with one fenced copy-engine transfer. On the CPU it compares every byte
+of the five output buffers, their guards and unused space against the
+reference. Identical 4 KiB reference pages share storage in the image.
+The page comparison runs entirely in system RAM.
+
+```sh
+python3 recipes/mtp/check_cache_guest.py "$CONTROL"
+```
+
+The x86 test ran all 28 rank/position cases with simulated VRAM. The 176
+kernel launch descriptors matched. Flipping a byte in each field or guard,
+or at the end of the transfer, produced the exact mismatch offset. The
+firmware also booted twice with zero physical cards. The four-GPU numerical
+comparison awaits the stock draft cache capture. [Guest checks](cache-guest-check.json)

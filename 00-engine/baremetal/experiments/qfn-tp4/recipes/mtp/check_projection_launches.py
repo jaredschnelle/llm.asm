@@ -13,9 +13,7 @@ CBUF = 0x100000900
 PACKET = 8 + 1024 + 0x6000
 
 
-def capture(guest, source, nasm, attention=False):
-    fw = guest/"firmware"
-    drv = fw/"drivers/nvidia_ga10x"
+def launch_definitions(drv):
     def macro(filename, name):
         contents = (drv/filename).read_text()
         return re.search(r"^%macro "+name+r" \d+\n.*?^%endmacro", contents, re.M | re.S)[0]
@@ -23,6 +21,15 @@ def capture(guest, source, nasm, attention=False):
     definitions = re.findall(r"^%define (?:M2_GPU_(?:LOCAL|SHARED)_MEM_WINDOW|M2_QMD_(?:DW4_FLAGS|DW5_INVALIDATE|DW11_FLAGS|SASS_SM86))\s+[^\n]+",m2,re.M)
     if len(definitions) != 6:
         raise ValueError("Unexpected QMD definitions")
+    return [*definitions, macro("ga10x_dn_rec.inc","rec_ptr"), macro("ga10x_dn_rec.inc","rec_launch_shape"),
+            macro("ga10x_hc_input.inc","hc_launch"),
+            re.search(r"^m2_zero:.*?^    ret\s*$",m2,re.M|re.S)[0],
+            re.search(r"^m2_fill_qmd_base:.*?^    ret\s*$",m2,re.M|re.S)[0]]
+
+
+def capture(guest, source, nasm, attention=False):
+    fw = guest/"firmware"
+    drv = fw/"drivers/nvidia_ga10x"
     if attention:
         extra=(fw/"attention_guest.inc").read_text()
         kernel_source=extra[extra.index("ma_run_rows:"):extra.index("ma_check_rows:")]
@@ -43,11 +50,8 @@ def capture(guest, source, nasm, attention=False):
         f"%define M2_VA_SMOKE_VRAM {BASE-0x4000000}\n%define VB_GROUP_BYTES 506880",
         source[source.index("%define MP_EW"):source.index("; rdi = allocated local GPU VA")],
         "%macro gpu_addr 2\n lea %1,[rel %2]\n%endmacro",
-        *definitions, macro("ga10x_dn_rec.inc","rec_ptr"), macro("ga10x_dn_rec.inc","rec_launch_shape"),
-        macro("ga10x_hc_input.inc","hc_launch"),
+        *launch_definitions(drv),
         "%macro qs_submit 0\n call record\n%endmacro",
-        re.search(r"^m2_zero:.*?^    ret\s*$",m2,re.M|re.S)[0],
-        re.search(r"^m2_fill_qmd_base:.*?^    ret\s*$",m2,re.M|re.S)[0],
         buffers, kernel_source, f"%define CHECK_RUN {entry}\n%define CHECK_START {poison_start}\n%define CHECK_END {poison_end}",
         """
 _start:

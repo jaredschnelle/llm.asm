@@ -218,6 +218,11 @@ mtp_projection_test:
     test eax,eax
     jz .failed
 %endif
+%ifdef MP_CACHE
+    call mc_load_norm
+    test eax,eax
+    jz .failed
+%endif
 %macro mp_fixture 3
     mov rdi,%1
     lea rsi,[%2]
@@ -242,6 +247,11 @@ mtp_projection_test:
     test eax,eax
     jz .failed
     call ma_check_rows
+    test eax,eax
+    jz .failed
+%endif
+%ifdef MP_CACHE
+    call mc_run_cases
     test eax,eax
     jz .failed
 %endif
@@ -271,7 +281,9 @@ mtp_projection_test:
     ret
 
 mp_wrong_devices: db "QFN MTP projection requires zero or four GPUs",13,10,0
-%ifdef MP_ATTENTION
+%ifdef MP_CACHE
+mp_ok_rank: db "QFN MTP CACHE PASS rank=",0
+%elifdef MP_ATTENTION
 mp_ok_rank: db "QFN MTP ATTENTION PROJECTIONS PASS rank=",0
 %else
 mp_ok_rank: db "QFN MTP PROJECTION PASS rank=",0
@@ -312,4 +324,8 @@ mp_target: incbin "build/mp-target.f32"
 
 %ifdef MP_ATTENTION
 %include "attention_guest.inc"
+%endif
+
+%ifdef MP_CACHE
+%include "cache_guest.inc"
 %endif

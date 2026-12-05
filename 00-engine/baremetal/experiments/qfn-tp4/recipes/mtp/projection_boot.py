@@ -2,11 +2,13 @@
 from pexpect import EOF
 
 
-def check_boot(guest, attention=False):
+def check_boot(guest, attention=False, cache=False):
     errors = [b"QFN MTP PROJECTION FAILED", b"PAIR FAILED", b"QFN EXPERT DISK FAILED", b"m0> ", EOF]
     if guest.expect_exact([b"ExitBootServices OK", *errors]) != 0:
         raise RuntimeError("Projection guest failed before ExitBootServices")
     report = b"QFN MTP ATTENTION PROJECTIONS PASS rank=" if attention else b"QFN MTP PROJECTION PASS rank="
+    if cache:
+        report = b"QFN MTP CACHE PASS rank="
     # Check each device as it comes up so slow initialization cannot consume
     # the timeout for every rank and the first projection combined.
     for rank in range(4):
@@ -29,7 +31,7 @@ def check_boot(guest, attention=False):
         raise RuntimeError("Unexpected report after the final projection")
 
 
-def verify_projection(guest, attention=False):
-    check_boot(guest, attention)
+def verify_projection(guest, attention=False, cache=False):
+    check_boot(guest, attention, cache)
     guest.send(b"reboot\r")
-    check_boot(guest, attention)
+    check_boot(guest, attention, cache)
