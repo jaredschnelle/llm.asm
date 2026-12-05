@@ -93,6 +93,9 @@ vf_buffer: resb 128
 ck_emb_chunks: resq CK_EMB_CHUNKS
 first_sector: resd 1
 md_case: resd 1
+global rs_opening,rs_epoch
+rs_opening: resd 1
+rs_epoch: resd 1
 reads: resd 1
 seeds: resd 1
 disk_bytes: resq 1
@@ -115,6 +118,8 @@ def build_lib(fw, tmp):
     feedback = (fw / "full_feedback_guest.inc").read_text()
     window = (fw / "target_input_guest.inc").read_text().replace("align 8,db 0", "section .data\nalign 8,db 0")
     harness = HARNESS.replace('%include "target_input_guest.inc"',window + "\nsection .text")
+    if (fw/"request_schedule_guest.inc").exists() and "%define MD_TARGET_TRUNK 1" in (fw/"drivers/nvidia_ga10x/ga10x_pair.inc").read_text():
+        harness = "%define MD_TARGET_TRUNK 1\n" + harness
     code = harness + embedding.split("qfn_load_embeddings:")[0] + embedding[embedding.index("qfn_text_embedding:"):]
     code += gather[gather.index("ple_token:"):gather.index("qfn_ple_test:")]
     code += disk[disk.index("dc_row:"):disk.index("dc_input_check:")]
@@ -127,6 +132,12 @@ def build_lib(fw, tmp):
                     "-felf64", asm, "-o", obj], env=env, check=True)
     subprocess.run(["cc", "-shared", "-Wl,-Bsymbolic", obj, "-o", so], check=True)
     return ct.CDLL(str(so))
+
+
+def select_window(lib, phase):
+    ct.c_int.in_dll(lib,"md_case").value = phase
+    ct.c_int.in_dll(lib,"rs_opening").value = (phase//3)%2
+    ct.c_int.in_dll(lib,"rs_epoch").value = 31+phase//3
 
 
 def check_spans(lib, fw, model, runtime, gather, scratch, snapshot):
@@ -162,7 +173,7 @@ def check_spans(lib, fw, model, runtime, gather, scratch, snapshot):
         ct.memmove(destination,rows,stride)
         # The separate replica test exercises the device-copy boundary.
         ct.memmove(state_ptr,raw,128)
-        ct.c_int.in_dll(lib,"md_case").value = 3
+        select_window(lib,3)
         assert lib.tw_prepare() == 1
         assert ct.c_int.in_dll(lib,"tw_commit").value == accepted+1
         assert ct.c_int.in_dll(lib,"tw_position").value == 1095+accepted
@@ -192,12 +203,11 @@ def check(guest, model, descriptor, runtime, gather):
             chunks[:] = [start + i * 1024 * 5120 for i in range(243)]
             ct.c_uint64.in_dll(lib,"disk_ptr").value = ct.addressof(ct.c_char.from_buffer(disk))
             ct.c_uint64.in_dll(lib,"disk_bytes").value = len(disk)
-            case = word("md_case")
             full = (fw / "build/tw_inputs.bin").read_bytes()
             per_opening = len(full) // 4
             windows = []
             def snapshot(phase):
-                case.value = phase
+                select_window(lib,phase)
                 if phase % 6:
                     # End of the preceding third draft call, produced by stock feedback.
                     state = fields[(phase-1)*384 + 256:phase*384]

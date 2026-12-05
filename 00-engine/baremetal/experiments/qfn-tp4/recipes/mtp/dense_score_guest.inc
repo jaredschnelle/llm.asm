@@ -473,6 +473,27 @@ md_run:
     push r13
     push r14
     push r15
+%ifdef MD_TARGET_TRUNK
+    mov dword [rs_request],0
+.request:
+    mov dword [rs_opening],0
+    mov dword [mb_phase],0
+    call rs_trace_index
+    test eax,eax
+    jz .failed
+    ms_phase tw_snapshot
+    call rs_seed
+    test eax,eax
+    jz .failed
+    lea rdi,[md_verified_phase]
+    mov esi,2                       ; the stock trace captured two openings
+    call rs_run
+    cmp eax,2
+    jne .failed
+    inc dword [rs_request]
+    cmp dword [rs_request],2
+    jb .request
+%else
     mov dword [md_case],0
 %ifndef MD_TARGET_HANDOFF
     md_load_rank_weights
@@ -488,25 +509,60 @@ md_run:
     mov ecx,3
     div ecx
     mov [mb_phase],edx
+%endif
+    call md_run_phase
+    test eax,eax
+    jz .failed
+    inc dword [md_case]
+    cmp dword [md_case],12
+    jb .call
+%endif
+    mov eax,1
+    jmp .done
+.failed:
+    show32 md_fail,[md_case]
+    show32 mp_bad_rank,r15d
+    call nl
+    xor eax,eax
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+%ifdef MD_TARGET_TRUNK
+md_verified_phase:
+    call rs_trace_index
+    test eax,eax
+    jz .failed
+    imul eax,[md_case],MD_CALL
+    lea rsi,[md_calls]
+    mov eax,[rsi+rax+4]
+    cmp eax,[mp_rows]               ; recorded width is only an oracle
+    jne .failed
+    jmp md_run_phase
+.failed:
+    xor eax,eax
+    ret
+%endif
+md_run_phase:
+%ifdef MD_FULL_FEEDBACK
 %ifdef MD_TARGET_HANDOFF
-    test edx,edx
-    jnz .draft_ready
+    cmp dword [mb_phase],0
+    jne .draft_ready
 %ifdef MD_TARGET_INPUTS
+%ifdef MD_TARGET_TRUNK
+    cmp dword [rs_opening],0        ; bootstrap already took the first snapshot
+    je .have_snapshot
+%endif
     ms_phase tw_snapshot
+.have_snapshot:
     call tw_prepare
     test eax,eax
     jz .failed
-%ifdef MD_TARGET_TRUNK
-    cmp dword [tw_step],1
-    jne .request_ready
-    mov edi,[tw_state]
-    mov esi,[tw_position]
-    mov edx,[dw_plan]
-    call as_reset
-    test eax,eax
-    jz .failed
-.request_ready:
-%endif
 %endif
 %ifdef MD_TARGET_DN
     call td_run
@@ -604,23 +660,10 @@ md_run:
 %endif
     show32 md_ok,[md_case]
     call nl
-    inc dword [md_case]
-    cmp dword [md_case],12
-    jb .call
     mov eax,1
-    jmp .done
+    ret
 .failed:
-    show32 md_fail,[md_case]
-    show32 mp_bad_rank,r15d
-    call nl
     xor eax,eax
-.done:
-    pop r15
-    pop r14
-    pop r13
-    pop r12
-    pop rbp
-    pop rbx
     ret
 
 %ifdef MS_CPU_SIMULATION
@@ -796,4 +839,8 @@ section .text
 %ifdef MD_TARGET_TRUNK
 %include "target_trunk_guest.inc"
 %include "accepted_stream_guest.inc"
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "request_schedule_guest.inc"
 %endif

@@ -31,6 +31,7 @@ default rel
 %define MD_BOUNDS 200
 global update, upload, prepare, md_blob, md_calls, packet, md_case, checked_bytes
 global submits, seed_bytes, seed_count, published, dw_tables, dw_plan
+global rs_request,rs_opening,mb_phase,seed_pointer,mk_offsets,mk_seeds
 %macro hc_launch 8
     lea rdi,[packet]
     lea rbx,[grid]
@@ -66,6 +67,7 @@ mp_upload:
     je .table
     cmp rdi,MD_KV
     jne .bad
+    mov [seed_pointer],rsi
     mov [seed_bytes],edx
     inc dword [seed_count]
     mov eax,1
@@ -90,6 +92,10 @@ submits: dd 0
 seed_bytes: dd 0
 seed_count: dd 0
 md_case: dd 3
+rs_opening: dd 1
+rs_request: dd 0
+mb_phase: dd 0
+seed_pointer: dq 0
 checked_bytes: dd 0
 mq_position: dd 0
 mp_rows: dd 0
@@ -183,12 +189,24 @@ def check(guest):
         struct.pack_into("<I",rank_plan,12+20*rank+4,cap-1)
         assert not lib.prepare(rank,end-1,1) and saved.raw == previously
         struct.pack_into("<I",rank_plan,12+20*rank+4,cap)
-    for opening in (0,6):
-        integer("md_case").value = opening
-        for rank,(_,cap,*_) in enumerate(shapes):
-            fixture[rank*524+12:(rank+1)*524] = bytes(oracle(rank,prompt,4))
-            assert lib.update(rank,prompt,4) and integer("seed_bytes").value == cap*1040+16
-    assert integer("seed_count").value == 8
+    offsets = struct.unpack("<8I",block("mk_offsets",32))
+    base = ct.addressof(block("mk_seeds",1))
+    for request in (0,1):
+        # Reuse trace record 3 for both requests and all three live phases.
+        integer("rs_request").value = request
+        integer("rs_opening").value = 0
+        for phase in range(3):
+            integer("mb_phase").value = phase
+            for rank,(_,cap,*_) in enumerate(shapes):
+                fixture[rank*524+12:(rank+1)*524] = bytes(oracle(rank,prompt,4))
+                assert lib.update(rank,prompt,4)
+                if phase == 0:
+                    assert integer("seed_bytes").value == cap*1040+16
+                    assert ct.c_uint64.in_dll(lib,"seed_pointer").value == base+offsets[4*request+rank]
+            assert integer("seed_count").value == (request+1)*4
+    integer("mb_phase").value = 0
+    integer("rs_request").value = 2
+    assert not lib.update(0,prompt,4) and integer("seed_count").value == 8
     return dict(execution="assembled guest routines with instrumented cache submissions and bounds uploads",
                 output_budget=budget, last_possible_draft_position=end-1,
                 rank_capacities=[s[1] for s in shapes], validated_rank_windows=checked,

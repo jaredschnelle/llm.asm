@@ -1,0 +1,30 @@
+{
+  "execution": "assembled request and phase loops with instrumented model operators and stock scalar acceptance",
+  "bounded_diagnostic_phase_calls": 12,
+  "archived_streams": [
+    {
+      "outputs": 512,
+      "controlled_openings": 205,
+      "phase_calls": 615,
+      "excess": 3,
+      "output_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94"
+    },
+    {
+      "outputs": 512,
+      "controlled_openings": 205,
+      "phase_calls": 615,
+      "excess": 1,
+      "output_sha256": "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84"
+    }
+  ],
+  "short_budget_and_width_cases": 36,
+  "rejected_phase_or_commit_faults": 5,
+  "rejected_trace_indices": 4,
+  "handoff_ranks": 4,
+  "injected_publish_failures": 8,
+  "numerical_gpu_execution": "pending",
+  "control_efi_sha256": "aa21a566c86ade4666bc7f0bd4c6d0c2a7667761a55b262ee48b81cfbefe14f5",
+  "no_device_boots": 2,
+  "physical_guest_schedule": "two diagnostic openings per request",
+  "target_input_reference_bytes": 737280
+}

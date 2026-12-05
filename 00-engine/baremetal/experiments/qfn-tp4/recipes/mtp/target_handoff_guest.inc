@@ -44,6 +44,11 @@ ht_control:
 
 ; Publish only after both copies complete. A failed copy or replay with a
 ; different opening index cannot authorize consumption of an older result.
+%ifdef MD_TARGET_TRUNK
+%define HT_EPOCH_SOURCE rs_epoch
+%else
+%define HT_EPOCH_SOURCE md_case
+%endif
 ht_publish:
     lea rax,[ht_epoch]
     mov dword [rax+r15*4],-1
@@ -60,7 +65,7 @@ ht_publish:
     test eax,eax
     jz .failed
     lea rdx,[ht_epoch]
-    mov eax,[md_case]
+    mov eax,[HT_EPOCH_SOURCE]
     mov [rdx+r15*4],eax
     mov eax,1
     ret
@@ -70,7 +75,7 @@ ht_publish:
 
 ht_targets:
     lea rdx,[ht_epoch]
-    mov eax,[md_case]
+    mov eax,[HT_EPOCH_SOURCE]
     cmp [rdx+r15*4],eax
     jne .failed
     mov rdi,MV_TARGET
@@ -83,7 +88,7 @@ ht_targets:
 
 ht_residual:
     lea rdx,[ht_epoch]
-    mov eax,[md_case]
+    mov eax,[HT_EPOCH_SOURCE]
     cmp [rdx+r15*4],eax
     jne .failed
     mov dword [rdx+r15*4],-1

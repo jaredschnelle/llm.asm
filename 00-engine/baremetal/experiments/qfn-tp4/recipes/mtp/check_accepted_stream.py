@@ -24,9 +24,8 @@ def build_control(guest, temp):
     constants = "".join(f"{name} equ {value}\n" for name, value in values.items())
     feedback = (fw / "full_feedback_guest.inc").read_text()
     finish = feedback[feedback.index(".check:\n    mov ebp,2*MV_BYTES"):feedback.index("align 16")]
-    schedule = (fw / "dense_score_guest.inc").read_text()
-    start = schedule.index("    cmp dword [tw_step],1")
-    seed = schedule[start:schedule.index(".request_ready:", start)]
+    scheduler = (fw/"request_schedule_guest.inc").read_text()
+    seed = scheduler[scheduler.index("rs_seed:"):scheduler.index("; RDI = phase callback")]
     assembly = """
 bits 64
 default rel
@@ -37,15 +36,9 @@ section .text
 global seed, finish, as_reset
 seed:
     mov [tw_state],edi
-    mov [tw_position],esi
-    mov [tw_step],edx
+    mov [tw_state+MV_POS-MV_STATE],esi
+    jmp rs_seed
 """ + seed + """
-.request_ready:
-    mov eax,1
-    ret
-.failed:
-    xor eax,eax
-    ret
 finish:
     push r15
     push rbp
@@ -64,9 +57,7 @@ post_draft:
 global vf_buffer, as_length, as_position, as_excess, as_steps, as_output, comparison_ok
 comparison_ok: dd 1
 mb_phase: dd 0
-tw_state: dd 0
-tw_position: dd 0
-tw_step: dd 0
+tw_state: times 32 dd 0
 dw_plan: dd 512
 vf_buffer: times MV_BYTES db 0
 """
@@ -141,7 +132,6 @@ def exercise(lib, stock, archive, paired):
             emit = generated[offset:offset+width]
             report = build_report(stock, 1094+offset-1, emit, generated[offset-1])
             before = result()
-            assert lib.seed(0, 0, 2) and result() == before
             for phase in (0, 1):
                 assert feed(0, report, phase) and result() == before
             for rank in range(4):

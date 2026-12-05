@@ -1,10 +1,15 @@
 ; Snapshot the next four trunk tokens on each rank before k_accept advances
 ; position and history. All ranks must agree before any row is generated.
 tw_snapshot:
+%ifdef MD_TARGET_TRUNK
+    cmp dword [rs_opening],0
+    jne .read
+%else
     cmp dword [md_case],0
     je .seed
     cmp dword [md_case],6
     jne .read
+%endif
 .seed:
     call mb_refs_at
     mov rdi,MV_STATE
@@ -36,12 +41,19 @@ tw_snapshot:
 
 tw_prepare:
     push rbx
+%ifdef MD_TARGET_TRUNK
+    cmp dword [rs_opening],0
+    je .reset
+    mov eax,[rs_epoch]
+    dec eax
+%else
     mov eax,[md_case]
     cmp eax,0
     je .reset
     cmp eax,6
     je .reset
     sub eax,3
+%endif
     cmp eax,[tw_epoch]
     jne .failed
     mov edx,[tw_state+MV_POS-MV_STATE+4]
@@ -107,7 +119,11 @@ tw_prepare:
     mov ecx,TW_ROW_BYTES/8
     repe cmpsq
     jne .failed
+%ifdef MD_TARGET_TRUNK
+    mov eax,[rs_epoch]
+%else
     mov eax,[md_case]
+%endif
     mov [tw_epoch],eax
     mov eax,1
     jmp .done

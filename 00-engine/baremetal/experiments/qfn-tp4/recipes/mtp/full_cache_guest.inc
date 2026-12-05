@@ -14,6 +14,16 @@ mk_update:
 %endif
     mov eax,[rsi+4]
     mov [mk_capacity],eax
+%ifdef MD_TARGET_TRUNK
+    cmp dword [rs_opening],0
+    jne .launch
+    cmp dword [mb_phase],0
+    jne .launch
+    mov ecx,[rs_request]
+    cmp ecx,1
+    ja .failed
+    lea eax,[r15+rcx*4]
+%else
     cmp dword [md_case],0
     je .seed
     cmp dword [md_case],6
@@ -24,6 +34,7 @@ mk_update:
     je .seed_index
     add eax,4
 .seed_index:
+%endif
     lea rsi,[mk_offsets]
     mov eax,[rsi+rax*4]
     lea rsi,[mk_seeds]
