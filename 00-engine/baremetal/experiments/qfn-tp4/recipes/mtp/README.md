@@ -131,3 +131,44 @@ verified 267,899,520 bytes in 547 CRC-checked reads and rejected five invalid
 range requests. In a separate control the same firmware rejected chunk 159
 when the last logical byte of the router changed. QEMU used zero physical
 GPUs for these checks. [Guest execution record](guest-media-check.json)
+
+## Draft input projection
+
+Chevron starts a draft from the target token and its saved layer-47 residual.
+For each token it independently RMS-normalizes the embedding and four residual
+channels. Two W8 projections produce one embedding vector and four hidden
+vectors. Adding the embedding vector to each hidden vector produces the draft
+block's four-channel input.
+
+The four-row control uses the saved Chevron target trace. It verifies the head
+maps and 993,280 target logits to recover the per-row greedy IDs, checks the
+last residual slab, and fetches the corresponding checkpoint embeddings. The
+resulting [input hashes](projection-inputs.json) were reproduced in two builds.
+The stock checkpoint loader also checked every embedding byte.
+
+```sh
+python3 reference/prepare_mtp_projection.py HEAD_TRACE MODEL NEW_INPUTS
+cuobjdump --extract-elf flash.sm_86.cubin "$RUNTIME/build/libqflash.so"
+python3 recipes/mtp/build_projection_kernels.py "$RUNTIME" flash.sm_86.cubin NEW_KERNELS
+nvcc -O2 -std=c++17 -arch=sm_86 -Ireference -I"$RUNTIME/src" \
+  reference/mtp_projection_reference.cu -L"$RUNTIME/build" \
+  -Xlinker -rpath -Xlinker "$RUNTIME/build" -lqflash -lcuda -o projection-reference
+./projection-reference --check-inputs MODEL NEW_INPUTS
+```
+
+The text kernel uses the stock normalization arithmetic on compact, gathered
+embedding rows. The stock kernel also supports image tokens through a separate
+constant bank. The text variant and combine kernel use constant bank zero.
+Two builds reproduced their [machine-code hashes and launch parameters](projection-kernels.json).
+The combine kernel's instructions matched the original SM86 cubin byte for byte.
+
+After the four-card stream releases the headless GPUs, the following comparison
+can run on one headless card. It uses the original token IDs for the stock
+kernel and compact row IDs for the text kernel, then compares the two normalized
+buffers and the combined residual bit for bit at row counts one through four.
+It saves both projections, both normalized inputs and the final sum for guest
+comparison. Hardware parity and chained drafting are pending.
+
+```sh
+./projection-reference MODEL NEW_INPUTS flash.sm_86.cubin NEW_KERNELS/draft.sm_86.cubin HEADLESS_BDF NEW_REFERENCE
+```

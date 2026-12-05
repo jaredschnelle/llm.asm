@@ -1,0 +1,30 @@
+{
+  "prep": {
+    "code_bytes": 4480,
+    "code_sha256": "f15c7c570aa50e3d725948fc3b7cf83bfd8e48073f81feb30fec67f681ed66fe",
+    "registers": 32,
+    "shared_bytes": 128,
+    "block_threads": 256,
+    "param_offsets": [
+      352,
+      360,
+      368,
+      376,
+      384,
+      392,
+      400
+    ]
+  },
+  "combine": {
+    "code_bytes": 768,
+    "code_sha256": "859840585de2fad709073bae3088769d6fdf46d92c72c03eae142c320896e5ab",
+    "registers": 22,
+    "shared_bytes": 0,
+    "block_threads": 512,
+    "param_offsets": [
+      352,
+      360,
+      368
+    ]
+  }
+}

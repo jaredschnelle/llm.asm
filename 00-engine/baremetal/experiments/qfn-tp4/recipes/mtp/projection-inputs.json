@@ -1,0 +1,24 @@
+{
+  "rows": 4,
+  "next_token_ids": [
+    846,
+    198,
+    2523,
+    248046
+  ],
+  "residual_layer": 47,
+  "files": {
+    "target-residual.f32": {
+      "bytes": 163840,
+      "sha256": "d681c01d4cda8acab335d02646db966db39f030f2a4ae93c8b30b3e1315521a0"
+    },
+    "tokens.i32": {
+      "bytes": 16,
+      "sha256": "9df9357f8603f4f96eb74cbdb59242a582bc15b15633e551ba6f6c1e76eaacbd"
+    },
+    "embedding.bf16": {
+      "bytes": 20480,
+      "sha256": "353912299f03dead982aeadaa55f45a0615092dad8551820565f520199b2b535"
+    }
+  }
+}
