@@ -186,7 +186,7 @@ class Flow(Replay):
                     if self.fault==key+" "+where:
                         region(addr+offset,1)[0]^=1;self.injected=True
 
-    def run(self):
+    def run(self,failure_at=(BAD_CASE,BAD_RANK)):
         def callback(*args):
             try:return int(self.handle(*args) is not False)
             except Exception as e:
@@ -195,7 +195,7 @@ class Flow(Replay):
         ok=fn(CALL(callback))
         if self.error:raise self.error
         if self.fault:
-            assert self.injected and ok==0 and self.step.value==BAD_CASE and self.stop==(BAD_CASE,BAD_RANK),self.fault
+            assert self.injected and ok==0 and self.step.value==failure_at[0] and self.stop==failure_at,self.fault
             return
         assert ok==1 and self.step.value==12
         order=[]

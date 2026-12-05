@@ -192,8 +192,10 @@ def check_routes(record,label,m,rank,activations):
             raise ValueError("Invalid live or inactive expert activation")
 
 
-def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False,require_routes=False,require_experts=False):
-    expert_fields=require_experts or (folder/"s0-r0-p0-expert-act").is_file()
+def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False,require_routes=False,require_experts=False,require_output=False):
+    output_fields=require_output or (folder/"s0-r0-p0-head-pair").is_file()
+    rank_pairs={}
+    expert_fields=output_fields or require_experts or (folder/"s0-r0-p0-expert-act").is_file()
     route_fields=expert_fields or require_routes or (folder/"s0-r0-p0-route-ids").is_file()
     ffn_fields=route_fields or require_ffn or (folder/"s0-r0-p0-ffn-residual").is_file()
     score_fields=ffn_fields or require_partials or (folder/"s0-r0-p0-score-layout").is_file()
@@ -253,6 +255,16 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 carry=record.tensor(label+"carry",1)
                 same(carry,final[select*ROW:(select+1)*ROW],"selected final residual")
                 drafts.append(ids[select])
+                if output_fields:
+                    import numpy as np
+                    from verify_mtp_head import global_ids
+                    xh=record.bytes(label+"head-xh",m*5120)
+                    pair=record.bytes(label+"head-pair",m*8,common=False)
+                    if (not np.isfinite(np.frombuffer(xh,"<f2")).all() or
+                            any(not math.isfinite(v) or not 0<=token<248320 for v,token in struct.iter_unpack("<fi",pair))):
+                        raise ValueError("Invalid draft-head observation")
+                    parts=rank_pairs.setdefault((step,j),[]);parts.append(pair)
+                    if rank==3:same(global_ids(parts),struct.pack(f"<{m}i",*ids),"distributed draft argmax")
                 if ffn_fields:
                     check_ffn(record,label,m)
                 if route_fields:
@@ -269,7 +281,7 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
     if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(LIMIT)):
         raise ValueError("Incomplete or overlapping KV ownership")
     same(set(record.hashes),{p.name for p in folder.iterdir()},"trace file set")
-    return dict(full_prompt_cache=history_fields,score_partials=score_fields,ffn_fields=ffn_fields,route_fields=route_fields,expert_fields=expert_fields,steps=results,generated_tokens=len(generated),layouts=plans,
+    return dict(full_prompt_cache=history_fields,score_partials=score_fields,ffn_fields=ffn_fields,route_fields=route_fields,expert_fields=expert_fields,output_fields=output_fields,steps=results,generated_tokens=len(generated),layouts=plans,
                 kv_observation=["mapped host mirror" if p[3] else "rank-local KV allocation" for p in plans],
                 file_sha256=record.hashes)
 
@@ -320,7 +332,7 @@ def capture(args):
                            env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
-        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True,require_experts=True)
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True,require_experts=True,require_output=True)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)

@@ -35,17 +35,33 @@ mf_run:
     jz .failed
     mfence
     lea rdi,[vf_buffer]
+    %ifndef MD_FULL_OUTPUT
     lea r12,[mf_refs]
     mov eax,[mp_rows]
     dec eax
     shl eax,4
     lea r14,[r12+rax]
+    %endif
     xor ebp,ebp
 .field:
+%ifdef MD_FULL_OUTPUT
+    mov eax,ebp
+    and eax,1
+    add eax,4
+    call md_output_ref
+    cmp ebp,2
+    jb .full_rows
+    mov r10,rsi
+    call md_output_record
+    imul eax,[rsi],MF_ROW
+    lea rsi,[r10+rax]
+.full_rows:
+%else
     movsxd rax,dword [r14+rbp*4]
     test rax,rax
     jle .failed
     lea rsi,[r12+rax]
+%endif
     mov ecx,MF_ROW
     mov edx,MF_ROW+MF_PAD
     cmp ebp,2

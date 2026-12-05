@@ -24,6 +24,14 @@ mh_load:
 ; Compare live bytes, then check the inactive capacity and guard. rdi
 ; advances to the next field. ebp selects logits, pairs, or merged IDs.
 mh_compare:
+%ifdef MD_FULL_OUTPUT
+    lea eax,[r15+6]
+    cmp ebp,1
+    je .reference
+    mov eax,10
+.reference:
+    call md_output_ref
+%else
     mov eax,[mp_rows]
     lea eax,[r15+rax*4-4]
     imul eax,24
@@ -35,6 +43,7 @@ mh_compare:
     test rax,rax
     jle .bad
     add rsi,rax
+%endif
     sub edx,ecx
     repe cmpsb
     jne .bad
@@ -83,19 +92,26 @@ mh_local:
     rec_ptr 0x178,MH_MAP
     qs_submit
     mov rdi,0x1100000000
+%ifdef MD_FULL_OUTPUT
+    mov rsi,MH_PAIR
+    mov edx,MH_ALL-MH_PAIR
+%else
     mov rsi,MH_LOG
     mov edx,MH_ALL-MH_LOG
+%endif
     call m2_dma_copy
     test eax,eax
     jz .failed
     mfence
     lea rdi,[vf_buffer]
+%ifndef MD_FULL_OUTPUT
     xor ebp,ebp
     imul ecx,[mh_rows],MH_ROW
     mov edx,MH_PAIR-MH_LOG
     call mh_compare
     test eax,eax
     jz .failed
+%endif
     mov ebp,1
     imul ecx,[mh_rows],8
     mov edx,MH_ALL-MH_PAIR
@@ -107,7 +123,11 @@ mh_local:
     imul eax,r15d
     lea rdi,[mh_cpu_pairs]
     add rdi,rax
+%ifdef MD_FULL_OUTPUT
+    lea rsi,[vf_buffer]
+%else
     lea rsi,[vf_buffer+MH_PAIR-MH_LOG]
+%endif
     rep movsq
     mov eax,1
     ret

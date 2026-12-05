@@ -155,10 +155,11 @@ def weights_for(packed):
     return result
 
 
-def verify_trace_binary(trace,meta,require_ffn=False,require_routes=False,require_experts=False):
+def verify_trace_binary(trace,meta,require_ffn=False,require_routes=False,require_experts=False,require_output=False):
     pins=json.loads((RECIPES/"mtp/step-trace-check.json").read_bytes())
     allowed=[pins["trace_library_sha256"]]
-    if require_experts:
+    if not require_output:allowed.extend(pins.get("compatible_expert_trace_sha256",[]))
+    if require_experts or require_output:
         if meta.get("launch_sha256")!=pins["matched_dn32_launch_sha256"]:
             raise ValueError("Expert trace requires the matched November DN32 launch")
     else:

@@ -330,6 +330,13 @@ md_project:
 ; Each call has two replicated inputs followed by the five checked outputs.
 ; mr_check uses rcx for the live byte count and rdi for its readback cursor.
 md_mixer_reference:
+%ifdef MD_FULL_OUTPUT
+    cmp ebp,6
+    jb .attention
+    lea eax,[rbp-5]             ; 6 = expert sum, 7 = final residual
+    jmp md_output_ref
+.attention:
+%endif
     lea eax,[rbp+2]
 md_res_reference:
     imul edx,[md_case],7
@@ -361,6 +368,22 @@ md_apply_residual:
     ret
 %endif
 
+%ifdef MD_FULL_OUTPUT
+; First dword selects the opening carry. The remaining ten dwords are byte offsets.
+; Preserve the caller's readback count, capacity and cursor.
+md_output_record:
+    imul r11d,[md_case],44
+    lea rsi,[md_output_calls]
+    add rsi,r11
+    ret
+md_output_ref:
+    call md_output_record
+    mov eax,[rsi+rax*4]
+    lea rsi,[md_output_blob]
+    add rsi,rax
+    ret
+%endif
+
 md_run:
     push rbx
     push rbp
@@ -374,6 +397,10 @@ md_run:
 %endif
 %ifdef MD_FULL_ROUTE
     ms_phase mt_load
+%endif
+%ifdef MD_FULL_OUTPUT
+    ms_phase mf_load
+    ms_phase mh_load
 %endif
     mov dword [md_case],0
 .call:
@@ -412,6 +439,15 @@ md_run:
 %ifdef MD_FULL_EXPERT
     ms_phase me_run
 %endif
+%ifdef MD_FULL_OUTPUT
+    ms_phase mx_apply
+    ms_phase mf_run
+    mov dword [mh_prefill],0
+    mov eax,[mp_rows]
+    mov [mh_rows],eax
+    ms_phase mh_local
+    ms_phase mh_global
+%endif
     show32 md_ok,[md_case]
     call nl
     inc dword [md_case]
@@ -446,7 +482,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_FULL_EXPERT
+%ifdef MD_FULL_OUTPUT
+md_ok: db "QFN MTP FULL CACHE DRAFT OUTPUT PASS call=",0
+%elifdef MD_FULL_EXPERT
 md_ok: db "QFN MTP FULL CACHE EXPERTS PASS call=",0
 %elifdef MD_FULL_ROUTE
 md_ok: db "QFN MTP FULL CACHE ROUTER PASS call=",0
@@ -484,4 +522,11 @@ md_res_blob: incbin "build/md_res_blob.bin"
 %ifdef MD_FULL_EXPERT
 align 8,db 0
 md_expert_refs: incbin "build/md_expert_refs.bin"
+%endif
+
+%ifdef MD_FULL_OUTPUT
+align 4,db 0
+md_output_calls: incbin "build/md_output_calls.bin"
+times -(($-md_output_calls)!=12*44) db 0
+md_output_blob: incbin "build/md_output_blob.bin"
 %endif

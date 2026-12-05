@@ -13,7 +13,7 @@ from build_projection_kernels import section_data
 from cache_references import pack_cache, pack_chain_cache
 from expert_references import pack_experts, pack_post_expert
 from final_mixer_references import pack_final_mixer
-from draft_head_references import pack_draft_head
+from draft_head_references import CARRY_SHA256, pack_draft_head
 from chain_references import pack_chain, pack_chain_attention
 from feedback_cases import pack_cases
 from router_references import pack_router
@@ -279,7 +279,7 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
                     hashes[name]=digest(kernel)
                     (build/f"mv-{name}.sass").write_bytes(kernel)
         hashes["carry"]=digest(code)
-        if hashes["carry"]!="52773662f25d971c8afccd0451f1cec9d376861f8b0d3323a2f8c61853b333d3":
+        if hashes["carry"]!=CARRY_SHA256:
             raise ValueError("Unexpected stock draft carry kernel")
         (build/"mx_copy.sass").write_bytes(code)
         src="%define MP_POST_EXPERT 1\n"+src

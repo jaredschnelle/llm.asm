@@ -9,12 +9,19 @@ N=16384
 WIDTHS=(N*4,8,4)
 
 
-def pack_draft_head(build,receipt,final):
+CARRY_SHA256 = "52773662f25d971c8afccd0451f1cec9d376861f8b0d3323a2f8c61853b333d3"
+
+
+def verify_head_kernels(build):
     for name,digest in (("head_local.sass","7da858cdbd82c97cfeb56bab0cb566f24669f47df82314e9b1b60ec5eba330fb"),
                         ("head_final.sass","77a850da255eafd4f963f55918ac28bc1ee2d797ebc2781388936d6ed33127fe"),
                         ("mp-gemv.bin","f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67")):
         if sha((build/name).read_bytes())!=digest:
             raise ValueError(f"Unexpected stock draft head kernel {name}")
+
+
+def pack_draft_head(build,receipt,final):
+    verify_head_kernels(build)
     header=["align 4, db 0","mh_refs:"]
     if receipt is None:
         (build/"mh_refs.inc").write_text("\n".join(header+["    times 96 dd 0"])+"\n")

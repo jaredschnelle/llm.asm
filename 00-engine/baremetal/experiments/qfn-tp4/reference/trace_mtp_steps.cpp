@@ -135,6 +135,7 @@ void Worker::mtp_core(int m,bool chain,const int* toks,int* out,const int* selec
     save(phase()+"input",chain?Rmin_:Rsave_,size_t(m)*RW*4,st_);
     cache("in",mtp_,p_,kvmap(mtp_),base,st_);
     stock(this,m,chain,toks,out,selector);
+    save(phase()+"head-pair",pairs_,size_t(m)*8,st_);
     save(phase()+"ids",out,m*4,st_); save(phase()+"carry",Rmin_,RW*4,st_);
     active->high=std::max(active->high,pos+m);
     cache("out",mtp_,p_,kvmap(mtp_),base,st_);
@@ -209,7 +210,9 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
         save(phase()+"ffn-x",x_,size_t(m)*H*sizeof(bf16),st_);
         save(phase()+"ffn-xh",xh_,size_t(m)*H*sizeof(__half),st_);
     }
-    if (active && &weights==&mtp_mixer_)
+    if (active && &weights==&mtp_mixer_) {
         save(phase()+"head-x",x_,size_t(m)*H*sizeof(bf16),st_);
+        save(phase()+"head-xh",xh_,size_t(m)*H*sizeof(__half),st_);
+    }
 }
 }

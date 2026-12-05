@@ -17,6 +17,7 @@ from trace_mtp_steps import LIMIT, validate
 from full_residual_references import pack_full_residual
 from full_route_references import pack_routes
 from full_expert_references import pack_expert_calls
+from full_output_references import pack_output
 from verify_mtp_router_projection import capture as router_projection
 
 
@@ -24,16 +25,16 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def control_inputs(reference,work,ffn=False,router=False,experts=False):
+def control_inputs(reference,work,ffn=False,router=False,experts=False,draft_output=False):
     from check_mtp_step_trace import write_case
     records={}
     for case in ("rank-0","rank-1"):
         folder=work/case;folder.mkdir()
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
         prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
-        write_case(folder,ids,prompt,ffn=ffn,routes=router,experts=experts)
+        write_case(folder,ids,prompt,ffn=ffn,routes=router,experts=experts,output=draft_output)
         log="generated: "+" ".join(map(str,ids[:9]))+"\n"
-        records[case]=validate(folder,log,ids,prompt,require_history=True,require_partials=True,require_ffn=ffn,require_routes=router,require_experts=experts)
+        records[case]=validate(folder,log,ids,prompt,require_history=True,require_partials=True,require_ffn=ffn,require_routes=router,require_experts=experts,require_output=draft_output)
     return records
 
 
@@ -69,8 +70,9 @@ def pack_calls(build,schedule,proof=None):
                 fixture_bytes=len(payload),cases=shapes)
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False):
     hw=trace is not None
+    experts=experts or draft_output
     router=router or experts
     ffn=ffn or router
     if (hw and router)!=(router_weights is not None):
@@ -89,13 +91,14 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if ffn:skip.add("residual_guest.inc")
         if router:skip.add("router_guest.inc")
         if experts:skip.add("expert_guest.inc")
+        if draft_output:skip.update(("final_mixer_guest.inc","draft_head_guest.inc"))
         overlay(parent/"firmware",fw,skip)
         overlay(parent/"firmware/drivers",fw/"drivers",{"nvidia_ga10x"})
         overlay(parent/"firmware"/DRIVER,fw/DRIVER)
         build=fw/"build"
         generated={"BOOTX64_BATCH.EFI","mtp_dense_launch.inc","md_calls.bin","md_blob.bin",
                    "md_res_calls.bin","md_res_blob.bin",*(name+".sass" for name in pin["kernels"])}
-        generated.update(("md_route_refs.inc","md_expert_refs.bin"))
+        generated.update(("md_route_refs.inc","md_expert_refs.bin","md_output_calls.bin","md_output_blob.bin"))
         generated.update(p.name for p in (parent/"firmware/build").glob("md_route_*.bin"))
         overlay(parent/"firmware/build",build,generated)
         gemv=json.loads((HERE/"attention-guest-check.json").read_bytes())["verified_stock_kernel_sha256"]["mp-gemv.bin"]
@@ -113,7 +116,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         record=dict(hardware_compare=hw,kernels=pin["cubin_sha256"])
         if hw:
             raw=(trace/"manifest.json").read_bytes();meta=json.loads(raw);replay=json.loads(score.read_bytes())
-            verify_trace_binary(trace,meta,require_ffn=ffn,require_routes=router,require_experts=experts)
+            verify_trace_binary(trace,meta,require_ffn=ffn,require_routes=router,require_experts=experts,require_output=draft_output)
             guest=replay["guest_kernel_comparison"]
             if (meta["environment"]!="stock Linux eager MTP3" or
                     [u[-4:] for u in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
@@ -130,13 +133,15 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             if experts:
                 record["experts"]=pack_expert_calls(build,trace,meta["cases"],record["router"]["jobs"],media.parent/"mtp.bin")
             if ffn:record["ffn"]=pack_full_residual(build,trace,meta["cases"],sha(raw),residual)
+            if draft_output:record["output"]=pack_output(build,trace,meta["cases"],residual)
         else:
             fixture=base/"fixture";fixture.mkdir()
-            cases=control_inputs(reference,fixture,ffn,router,experts)
+            cases=control_inputs(reference,fixture,ffn,router,experts,draft_output)
             record.update(pack(build,fixture,cases))
             if ffn:record["ffn"]=pack_full_residual(build,fixture,cases)
             if router:record["router"]=pack_routes(build,fixture,cases)
             if experts:record["experts"]=pack_expert_calls(build,fixture,cases,record["router"]["jobs"])
+            if draft_output:record["output"]=pack_output(build,fixture,cases)
         shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
@@ -162,6 +167,9 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if experts:
             shutil.copyfile(HERE/"expert_guest.inc",fw/"expert_guest.inc")
             s="%define MD_FULL_EXPERT 1\n"+s
+        if draft_output:
+            for name in ("final_mixer_guest.inc","draft_head_guest.inc"):shutil.copyfile(HERE/name,fw/name)
+            s="%define MD_FULL_OUTPUT 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
         after_embed='        raise RuntimeError("Resident embedding verification failed")'
@@ -170,7 +178,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -192,6 +200,7 @@ if __name__=="__main__":
     p.add_argument("--router",action="store_true",help="Run the expert router on the computed FFN output")
     p.add_argument("--router-weights",type=Path,help="Packed matched W8 weights for the independent physical trace replay")
     p.add_argument("--experts",action="store_true",help="Run the selected expert groups and compare their activations and DN32 output")
+    p.add_argument("--draft-output",action="store_true",help="Check the selected residual, final mixer, rank winners and distributed draft token IDs")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

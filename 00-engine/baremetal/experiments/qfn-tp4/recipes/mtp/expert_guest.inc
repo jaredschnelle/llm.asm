@@ -276,9 +276,14 @@ mx_apply:
     hc_launch mx_copy,mx_copy_end,10,0,20,1,512,0x4d5801
     rec_ptr 0x160,MX_CARRY
     rec_ptr 0x168,MP_COMBINED
+%ifdef MD_FULL_OUTPUT
+    call md_output_record
+    mov eax,[rsi]                  ; accepted opening row or row zero for a chained call
+%else
     ; The null selector takes defrow, the last active row.
     mov eax,[mp_rows]
     dec eax
+%endif
     mov [rdi+0x178],eax
     qs_submit
     mov rdi,0x1100000000
@@ -288,6 +293,10 @@ mx_apply:
     test eax,eax
     jz .failed
     mfence
+%ifdef MD_FULL_OUTPUT
+    mov eax,3
+    call md_output_ref
+%else
     lea rsi,[mx_refs]
     mov ecx,[mp_rows]
     dec ecx
@@ -297,6 +306,7 @@ mx_apply:
     add rsi,rax
     imul eax,ecx,MP_RW*4
     add rsi,rax
+%endif
     lea rdi,[vf_buffer]
     mov ecx,MP_RW*4
     repe cmpsb

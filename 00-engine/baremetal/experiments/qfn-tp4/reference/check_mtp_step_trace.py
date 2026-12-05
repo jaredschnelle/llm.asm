@@ -12,7 +12,7 @@ def ints(*items):
     return struct.pack(f"<{len(items)}i",*items)
 
 
-def write_case(out, archive, prompt, *, ffn=False,routes=False,experts=False):
+def write_case(out, archive, prompt, *, ffn=False,routes=False,experts=False,output=False):
     pos=PROMPT
     bad=lambda x:(x+1)%248320
     v=[archive[0],archive[1],bad(archive[2]),archive[3]]
@@ -51,6 +51,12 @@ def write_case(out, archive, prompt, *, ffn=False,routes=False,experts=False):
             fields[k+"combined"]=final;fields[k+"final"]=final
             fields[k+"carry"]=carry=final[sel*ROW:(sel+1)*ROW]
             fields[k+"attention-input"]=bytes(5120*m);fields[k+"attention-inject"]=bytes(16*m)
+            if output:
+                fields[k+"head-xh"]=struct.pack("<e",2.)*(m*2560)
+                for rank in range(4):
+                    per[rank][k+"head-pair"]=b"".join(
+                        struct.pack("<fi",4. if rank==(step+j+t)%4 else float(rank),
+                                    tok if rank==(step+j+t)%4 else bad(tok)) for t,tok in enumerate(ids))
             if routes:
                 import numpy as np
                 from verify_mtp_router import job_rows
@@ -128,13 +134,14 @@ def check(reference):
     fail.extend([("s0-r2-p0-route-ids",0),("s1-r3-p0-route-shared",2),("s0-r1-p0-job-count",0),("s1-r2-p1-job-weights",0)])
     # Flip an inactive row of the first selected group to a nonzero subnormal.
     fail.append(("s0-r0-p0-expert-act",256))
+    fail.extend([("s0-r0-p0-head-pair",4),("s1-r0-p2-head-xh",0)])
     coverage={}
     for case in ("rank-0","rank-1"):
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
         prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
         log="generated: "+" ".join(map(str,ids[:9]))+"\n"
         with TemporaryDirectory() as tmp:
-            folder=Path(tmp);write_case(folder,ids,prompt,ffn=True,routes=True,experts=True)
+            folder=Path(tmp);write_case(folder,ids,prompt,ffn=True,routes=True,experts=True,output=True)
             good=validate(folder,log,ids,prompt)
             for name,offset in fail:
                 p=folder/name;raw=p.read_bytes();changed=bytearray(raw);changed[offset]^=1

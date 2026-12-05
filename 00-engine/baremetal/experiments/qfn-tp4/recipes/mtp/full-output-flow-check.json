@@ -1,0 +1,27 @@
+{
+  "execution": "native x86 flow with tagged GPU results",
+  "rank_calls": 48,
+  "head_launches": 144,
+  "opening_rows_checked": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "candidate_readback_bytes": 2304,
+  "token_readback_bytes": 1536,
+  "rejected_faults": [
+    "expert sum",
+    "final residual",
+    "carry guard",
+    "mixer output",
+    "mixer tail",
+    "rank winner",
+    "winner guard",
+    "global token",
+    "global token guard",
+    "lost candidate upload",
+    "wrong accepted row"
+  ],
+  "physical_parity": "pending"
+}
