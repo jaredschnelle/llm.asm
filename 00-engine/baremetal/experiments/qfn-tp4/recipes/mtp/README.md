@@ -23,3 +23,21 @@ and reads the normalization bytes through the stock checkpoint loader.
 ```sh
 ./check-attention --mtp-inputs MODEL OUTPUT 0000:81:00.0
 ```
+
+## Draft attention projections
+
+Use `reference/pack_attention.py --mtp MODEL NEW_OUTPUT sm86-rcp.f32`
+to prepare one rank-local QKV/gate matrix and one output projection for
+each of four tensor-parallel ranks, plus the indexer shared by those ranks.
+The draft uses the same QSA-B head ordering as the trunk. Each rank owns six
+query heads. The stock checkpoint load order selects the BF16 projections
+from the dense file and the indexer from the compact file.
+
+Two CPU builds reproduced all nine [packed file hashes](attention-weights.json).
+The original trunk command also reproduced its 108 previously verified
+files. With the GPU checker built as above, compare all four logical slices
+to the stock SM86 quantizer on an available headless GPU.
+
+```sh
+./check-attention --mtp-qsa MODEL OUTPUT 0000:81:00.0
+```

@@ -1,0 +1,65 @@
+{
+  "MTP-index.bin": {
+    "rows": 640,
+    "columns": 2560,
+    "format": "W16",
+    "bytes": 3276800,
+    "sha256": "75f8e9567ca426b6d4bcebed2f1f5cf59d4a05a7386605c195dbc27eb8211b96"
+  },
+  "MTP-r0-qkv.bin": {
+    "rows": 4096,
+    "columns": 2560,
+    "format": "W8",
+    "bytes": 10649600,
+    "sha256": "ead86142daf5f27206b02793e04a622d5d4d15c9c438173fbac1e66d74d2f6a7"
+  },
+  "MTP-r0-out.bin": {
+    "rows": 2560,
+    "columns": 1536,
+    "format": "W8",
+    "bytes": 3993600,
+    "sha256": "35dba693395840c1addb29a90177987704dff1c1b4963536c41cf0f37a81f9a0"
+  },
+  "MTP-r1-qkv.bin": {
+    "rows": 4096,
+    "columns": 2560,
+    "format": "W8",
+    "bytes": 10649600,
+    "sha256": "09061da8537f6428390ec98611d5fe5701c775aeb4887bdc8e437b8dd2ee2e0c"
+  },
+  "MTP-r1-out.bin": {
+    "rows": 2560,
+    "columns": 1536,
+    "format": "W8",
+    "bytes": 3993600,
+    "sha256": "3e56c665c1e5780c88b07368c34ef1b55f93e64756df1fcce45a046698c53648"
+  },
+  "MTP-r2-qkv.bin": {
+    "rows": 4096,
+    "columns": 2560,
+    "format": "W8",
+    "bytes": 10649600,
+    "sha256": "3ae39bc329bec76082006952a710faa08358bf27106f47d91ff2f8d7501e666f"
+  },
+  "MTP-r2-out.bin": {
+    "rows": 2560,
+    "columns": 1536,
+    "format": "W8",
+    "bytes": 3993600,
+    "sha256": "1b03b02e24daa0e407db0adef4f3f992b2861c4591a17be1eeaa2e9e3dc3d6cd"
+  },
+  "MTP-r3-qkv.bin": {
+    "rows": 4096,
+    "columns": 2560,
+    "format": "W8",
+    "bytes": 10649600,
+    "sha256": "3767dfcb816a06c3e292b5463ce6efa6a086d8d2f6d96e48befc458937006aa5"
+  },
+  "MTP-r3-out.bin": {
+    "rows": 2560,
+    "columns": 1536,
+    "format": "W8",
+    "bytes": 3993600,
+    "sha256": "807488c3c4a3aaf42e72acdd563e3c2e20e354ee073096384ab1a95b5c6f42dc"
+  }
+}
