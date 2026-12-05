@@ -85,6 +85,7 @@ constexpr char prep_kernel[]="_ZN5flash10k_qsa_prepEPKfiPK13__nv_bfloat16S4_PKiP
 
 #include "prefill_query_receive.inc"
 #include "prefill_attention_partials.inc"
+#include "prefill_attention_output.inc"
 
 void prepared_launch(const char* name,std::array<unsigned,7> geometry,void** args,cudaStream_t stream) {
     if (heads.prefix.empty() || stream!=qkv.stream || std::strcmp(name,prep_kernel)!=0) return;
@@ -185,6 +186,12 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args, cuda
     prepared_launch(name,geometry,args,stream);
     observe_query_exchange(name,geometry,args,stream);
     observe_partial(name,geometry,args,stream);
+    observe_combine(name,geometry,args,stream);
+    if (attn_output.projecting) {
+        if (stream==attn_output.stream) attn_output.launches.push_back(decode_launch(name,geometry,args));
+        else attn_output.valid=false;
+        return;
+    }
     if (qkv.output) {
         if (stream==qkv.stream) qkv.launches.push_back(decode_launch(name,geometry,args));
         return;
@@ -268,6 +275,8 @@ void end() {
     heads=PreparedHeads{};
     receiver=QueryReceiver{};
     partial=PartialTrace{};
+    attn_output=OutputTrace{};
+    output_pending={};
 #endif
 }
 
@@ -355,14 +364,9 @@ bool begin_qkv(const void* x,float* y,int rows,cudaStream_t stream,int q0,int q1
     return true;
 }
 
-void finish_qkv() {
-    const float* output=qkv.output;
-    qkv.output=nullptr;
-    heads.qkv_output=output;
-    constexpr size_t stride=4096*sizeof(float);
-    snapshot(qkv.prefix+"qkv",output,stride,qkv.rows,qkv.stream);
+void save_launches(const std::string& path,const std::vector<Launch>& launches,const float* output,size_t stride,int rows) {
     std::string log;
-    for (const auto& op:qkv.launches) {
+    for (const auto& op:launches) {
         log+=op.name;
         for (auto n:op.geometry) log+=" "+std::to_string(n);
         int first=-1;
@@ -370,12 +374,21 @@ void finish_qkv() {
             const auto address=reinterpret_cast<uintptr_t>(op.output);
             const auto base=reinterpret_cast<uintptr_t>(output);
             first=-2;
-            if (address>=base && (address-base)%stride==0 && (address-base)/stride<size_t(qkv.rows))
+            if (address>=base && (address-base)%stride==0 && (address-base)/stride<size_t(rows))
                 first=int((address-base)/stride);
         }
         log+=" "+std::to_string(first)+" "+std::to_string(op.rows)+"\n";
     }
-    write_file(qkv.prefix+"launches",log.data(),log.size());
+    write_file(path,log.data(),log.size());
+}
+
+void finish_qkv() {
+    const float* output=qkv.output;
+    qkv.output=nullptr;
+    heads.qkv_output=output;
+    constexpr size_t stride=4096*sizeof(float);
+    snapshot(qkv.prefix+"qkv",output,stride,qkv.rows,qkv.stream);
+    save_launches(qkv.prefix+"launches",qkv.launches,output,stride,qkv.rows);
     idx.collecting=!idx.prefix.empty();
 }
 
@@ -451,7 +464,70 @@ void bind_attention_partials(const float* output) {
     partial.valid=output!=nullptr;
 }
 
+void bind_attention_output(const float* gates,const void* combined,int slot) {
+    const char* folder=std::getenv("QFN_PREFILL_ATTENTION_OUTPUT");
+    if (!folder || partial.prefix.empty()) return;
+    auto& a=attn_output;
+    a.prefix=std::string(folder)+partial.prefix.substr(partial.prefix.rfind('/'));
+    a.rank=heads.rank; a.rows=qkv.rows; a.slot=slot; a.stream=qkv.stream;
+    a.scores=partial.output; a.gates=gates; a.combined=combined;
+    a.valid=slot>=0 && slot<2 && a.scores && gates && combined;
+}
+
+bool begin_output_rows(const void* x,float* y,int rows,cudaStream_t stream) {
+    auto& a=attn_output;
+    if (a.prefix.empty()) return false;
+    ++a.projections;
+    a.valid &= a.combines==1 && a.projections==1 && !a.projecting && rows==a.rows &&
+               stream==a.stream && x==a.combined && y;
+    if (!a.valid) return false;
+    a.projecting=true;
+    a.output=y;
+    snapshot(a.prefix+"combined",x,1536*sizeof(uint16_t),rows,stream);
+    return true;
+}
+
+void finish_output_rows() {
+    auto& a=attn_output;
+    a.projecting=false;
+    if (!a.valid) return;
+    snapshot(a.prefix+"projected",a.output,flash::H*sizeof(float),a.rows,a.stream);
+    save_launches(a.prefix+"launches",a.launches,a.output,flash::H*sizeof(float),a.rows);
+}
+
+void close_output() {
+    const auto& a=attn_output;
+    const int32_t receipt[]={a.valid && !a.projecting && a.combines==1 && a.projections==1 &&
+                             !a.launches.empty(),a.rank,a.rows,a.width,a.deferred,a.slot};
+    write_file(a.prefix+"layout",receipt,sizeof(receipt));
+    attn_output=OutputTrace{};
+}
+
+bool resume_output(int slot,const float* scores,const float* gates,const void* combined,int rank,int rows,cudaStream_t stream) {
+    if (slot<0 || slot>=2 || output_pending[slot].prefix.empty()) return false;
+    auto& a=attn_output;
+    if (!a.prefix.empty()) { a.valid=false; return false; }
+    a=std::move(output_pending[slot]);
+    output_pending[slot]=OutputTrace{};
+    a.valid &= a.scores==scores && a.gates==gates && a.rows==rows && a.rank==rank && a.stream==stream && combined;
+    a.combined=combined;
+    return true;
+}
+
 void end_qsa(bool deferred) {
+    if (!attn_output.prefix.empty()) {
+        auto& a=attn_output;
+        a.valid &= partial.complete(deferred);
+        if (deferred && a.valid && !a.combines && !a.projections && output_pending[a.slot].prefix.empty()) {
+            a.deferred=true;
+            a.width=partial.send_width;
+            output_pending[a.slot]=std::move(a);
+            a=OutputTrace{};
+        } else {
+            a.valid &= !deferred;
+            close_output();
+        }
+    }
     if (!partial.prefix.empty()) {
         // The combine reads the partials and writes ab_. The output projection
         // then reads ab_ and writes part_. In deferred mode we are still inside
@@ -520,13 +596,29 @@ void finish_mixer(const float* injection, const void* x, const void* xh) {
 
 namespace flash {
 #ifdef QFN_PREFILL_QKV
+#ifdef QFN_CAPTURE_ATTENTION_OUTPUT
+void Worker::qsa_back(int slot) {
+    using Fn=void(*)(Worker*,int);
+    static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker8qsa_backEi"));
+    if (!run) std::abort();
+    const bool selected=pf_ && slot>=0 && slot<2 && qpend_[slot].L==&mtp_ &&
+                        prefill_trace::resume_output(slot,qpend_[slot].ax,qpend_[slot].prow,ab_,
+                                                     p_.rank,qpend_[slot].mr,st_);
+    run(this,slot);
+    if (selected) prefill_trace::close_output();
+}
+#endif
+
 void Worker::rows8(const W8& w,const bf16* x,int ldx,float* y,int ldy,int m,cudaStream_t stream) {
     using Fn=void(*)(Worker*,const W8&,const bf16*,int,float*,int,int,cudaStream_t);
     static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker5rows8ERK2W8PK13__nv_bfloat16iPfiiP11CUstream_st"));
     if (!run) std::abort();
     const bool observe=pf_ && &w==&mtp_.qkv && w.k==H && w.n==4096 && ldx==H && ldy==4096 &&
                        x==x_ && y==proj_ && stream==st_ && prefill_trace::begin_qkv(x,y,m,stream,p_.q0,p_.q1);
+    const bool output=pf_ && &w==&mtp_.o && w.k==1536 && w.n==H && ldx==1536 && ldy==H &&
+                      x==ab_ && y==part_ && stream==st_ && prefill_trace::begin_output_rows(x,y,m,stream);
     run(this,w,x,ldx,y,ldy,m,stream);
+    if (output) prefill_trace::finish_output_rows();
     if (observe) prefill_trace::finish_qkv();
 }
 #endif

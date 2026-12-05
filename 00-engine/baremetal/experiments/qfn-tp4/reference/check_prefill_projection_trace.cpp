@@ -222,16 +222,104 @@ void check_partial_dispatch() {
     }
 }
 
-void mock_partial_exchange(int rank,int pos,int rows,cudaStream_t stream,flash::Plan& plan,float* data) {
+void check_output_dispatch() {
+    float scores=0,gates=0,bad=0;
+    uint16_t combined=0,elsewhere=0;
+    int rows=64,rank=2;
+    auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(3));
+    for (int api=0;api<4;++api) {
+        for (const std::string fault : {"ok","no combine","duplicate","wrong width","wrong stream","wrong grid",
+                "wrong partial","wrong gate","wrong input stride","wrong destination","wrong output stride",
+                "wrong gate offset","wrong rank","wrong row count","null arguments","wrong projection input",
+                "wrong projection rows","wrong projection stream","null projection output"}) {
+            batch=rows;
+            auto& a=attn_output;
+            a.prefix="test";a.rank=rank;a.rows=rows;a.stream=stream;
+            a.scores=&scores;a.gates=&gates;a.combined=&combined;
+            partial.send_width=2;
+            flash::Plan plan{};
+            plan.ngpu=4;plan.rank=fault=="wrong rank"?1:rank;plan.q0=rank*6;plan.q1=plan.q0+6;
+            int ld=fault=="wrong input stride"?1536:4096;
+            int ldo=fault=="wrong output stride"?2560:1536;
+            int off=fault=="wrong gate offset"?0:1536;
+            int n=fault=="wrong row count"?rows-1:rows;
+            const float* src=fault=="wrong partial"?&bad:&scores;
+            const float* gate=fault=="wrong gate"?&bad:&gates;
+            const void* dst=fault=="wrong destination"?&elsewhere:&combined;
+            void* args[]={&src,&n,&gate,&ld,&dst,&ldo,nullptr,&plan,&off};
+            auto submit=[&]{emit(fault=="wrong width"?combine_part:combine_part16,6,rows,
+                fault=="wrong grid"?128:256,fault=="null arguments"?nullptr:args,
+                api,fault=="wrong stream"?nullptr:stream);};
+            if (fault!="no combine") submit();
+            if (fault=="duplicate") submit();
+            if (fault=="ok") {
+                assert(a.valid && a.combines==1 && a.width==2);
+            } else {
+                assert(!begin_output_rows(fault=="wrong projection input"?&elsewhere:&combined,
+                    fault=="null projection output"?nullptr:&bad,fault=="wrong projection rows"?63:rows,
+                    fault=="wrong projection stream"?nullptr:stream));
+            }
+            end();
+        }
+    }
+    // Keep both slots occupied, then resume them in reverse order. A back
+    // with mismatched state must invalidate that slot's receipt.
+    for (const std::string fault : {"ok","scores","gates","rank","rows","stream","destination"}) {
+        for (int slot=0;slot<2;++slot) {
+            auto& a=output_pending[slot];
+            a.prefix=std::to_string(slot);a.slot=slot;a.deferred=true;
+            a.scores=&scores;a.gates=&gates;a.stream=stream;a.rank=rank;a.rows=rows;
+        }
+        for (int slot : {1,0}) {
+            assert(resume_output(slot,fault=="scores"?&bad:&scores,fault=="gates"?&bad:&gates,
+                                 fault=="destination"?nullptr:&combined,fault=="rank"?1:rank,
+                                 fault=="rows"?1:rows,fault=="stream"?nullptr:stream));
+            assert(attn_output.valid==(fault=="ok") && attn_output.slot==slot &&
+                   attn_output.prefix==std::to_string(slot) && output_pending[slot].prefix.empty());
+            attn_output=OutputTrace{};
+        }
+        end();
+    }
+}
+
+void emit_output_combine(int rank,int pos,int rows,cudaStream_t stream,const float* scores,
+                         const float* gates,uint16_t* combined) {
+    flash::Plan plan{};
+    plan.rank=rank; plan.ngpu=4; plan.q0=6*rank; plan.q1=plan.q0+6;
+    plan.period=768; plan.own=192; plan.own0=rank*192;
+    int stride=4096,width=1536,gate=1536;
+    QueryExchangeArgs exchange{};
+    void* args[]={&scores,&rows,&gates,&stride,&combined,&width,&exchange,&plan,&gate};
+    emit(pos==1024?combine_part:combine_part16,6,rows,256,args,rank,stream);
+}
+
+void mock_output_rows(int rank,int pos,int rows,cudaStream_t stream,uint16_t* combined,float* projected) {
+    const bool observing=begin_output_rows(combined,projected,rows,stream);
+    assert(observing);
+    // Change both endpoint inputs after the entry snapshot.
+    for (int off : {0,rows-1}) std::fill_n(combined+off*1536,1536,0xffff);
+    int k=1536,n=2560;
+    void* args[]={nullptr,nullptr,&k,&n,nullptr,nullptr,&projected,&n,&rows};
+    if (pos==512)
+        emit("k_rows_gemmILb1ELi32E",40,(rows+31)/32,128,args,rank,stream);
+    else {
+        emit("k_x_to_r8",rows,1,96,nullptr,rank,stream);
+        emit("k_rows_q",(rows+127)/128,20,256,args,rank,stream,1,101376);
+    }
+    for (int off : {0,rows-1}) for(int j=0;j<2560;++j)
+        projected[off*2560+j]=float(rank*10000+(pos+off)*8-j);
+    finish_output_rows();
+    for (int off : {0,rows-1}) std::fill_n(projected+off*2560,2560,-9999.f);
+}
+
+void mock_partial_exchange(int rank,int pos,int rows,cudaStream_t stream,flash::Plan& plan,float* data,
+                           const float* gates,uint16_t* combined) {
     const bool half=pos!=1024;
     const float* src=data;
     QueryExchangeArgs exchange{};
     void* send[]={&src,&rows,&exchange,&plan};
     emit(half?send_part16:send_part,3,std::min(16,(rows+3)/4),256,send,rank,stream);
-    if (pos!=512) {
-        void* combine[]={&src,&rows,nullptr,nullptr,nullptr,nullptr,&exchange,&plan};
-        emit(half?combine_part16:combine_part,6,rows,256,combine,rank,stream);
-    }
+    if (pos!=512) emit_output_combine(rank,pos,rows,stream,src,gates,combined);
     for (int off : {0,rows-1}) {
         const int length=pos+off+1;
         const int keys=(length/plan.period)*plan.own+
@@ -275,6 +363,14 @@ void observe_attention(int rank) {
             const bool capture_part=std::getenv("QFN_PREFILL_ATTENTION_PARTIALS")!=nullptr;
             std::vector<float> scores(capture_part?rows*24*258:0,-993.f);
             bind_attention_partials(scores.data());
+            const bool capture_out=std::getenv("QFN_PREFILL_ATTENTION_OUTPUT")!=nullptr;
+            const int slot=(rank+pos/512)%2;
+            std::vector<uint16_t> combined(capture_out?rows*1536:0);
+            std::vector<float> projected(capture_out?rows*2560:0);
+            bind_attention_output(output.data(),combined.data(),slot);
+            if (capture_out)
+                for (int off : {0,rows-1}) for (int j=0;j<1536;++j)
+                    combined[off*1536+j]=0x3800+((rank*47+pos+off+j)%1024);
             bind_index(weight,index.data(),640,flash::H);
             assert(!begin_qkv(xh.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
             assert(!begin_qkv(x.data(),output.data(),rows-1,stream,6*rank,6*(rank+1)));
@@ -327,7 +423,7 @@ void observe_attention(int rank) {
                     void* reader[]={&source,&none,&none,&none,&none,&where,outputs.data(),&plan,&exchange,&rows,&none,&none};
                     emit(mode==1?send_query:mode==2?send_half:local_half,3,std::min(16,(rows+3)/4),256,producer,rank,stream);
                     emit(mode==1?tc2_float:tc2_half,12,(rows+31)/32,128,reader,rank,stream,1,50688);
-                    if (capture_part) mock_partial_exchange(rank,pos,rows,stream,plan,scores.data());
+                    if (capture_part) mock_partial_exchange(rank,pos,rows,stream,plan,scores.data(),output.data(),combined.data());
                     ++seq;
                     for (int owner=0;owner<4;++owner) {
                         if (owner!=rank) flags[owner]=seq;
@@ -350,7 +446,17 @@ void observe_attention(int rank) {
                     for (int col=0;col<640;col++) index[row*640+col]=float((pos+row)*640+col);
             }
             std::fill(output.begin(),output.end(),-998.f);
+            if (capture_out && pos!=512)
+                mock_output_rows(rank,pos,rows,stream,combined.data(),projected.data());
             end_qsa(pos==512);
+            if (capture_out && pos==512) {
+                assert(!resume_output(slot^1,scores.data(),output.data(),combined.data(),rank,rows,stream));
+                assert(resume_output(slot,scores.data(),output.data(),combined.data(),rank,rows,stream));
+                emit_output_combine(rank,pos,rows,stream,scores.data(),output.data(),combined.data());
+                mock_output_rows(rank,pos,rows,stream,combined.data(),projected.data());
+                close_output();
+                assert(!resume_output(slot,scores.data(),output.data(),combined.data(),rank,rows,stream));
+            }
             assert(!begin_qkv(x.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
         }
 #endif
@@ -439,6 +545,7 @@ int main(int argc,char** argv) {
     prefill_trace::check_index_split();
     prefill_trace::check_query_dispatch();
     prefill_trace::check_partial_dispatch();
+    prefill_trace::check_output_dispatch();
 #endif
     std::ifstream input(argv[1]);
     std::vector<int> ids; std::string field;

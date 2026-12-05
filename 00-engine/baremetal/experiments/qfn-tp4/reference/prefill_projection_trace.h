@@ -11,6 +11,7 @@ void bind_prepared_heads(int rank,const float* buffer,const float* peer_queries,
                          const void* k_norm,const int* position,const int* row_base);
 void bind_query_receiver(const float* buffer,const unsigned* flags,const unsigned* sequence);
 void bind_attention_partials(const float* output);
+void bind_attention_output(const float* gates,const void* combined,int slot);
 void end_qsa(bool deferred);
 #endif
 void finish_mixer(const float* injection, const void* x, const void* xh);

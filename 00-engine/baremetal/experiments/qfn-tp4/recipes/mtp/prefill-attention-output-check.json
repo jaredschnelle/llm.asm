@@ -1,0 +1,31 @@
+{
+  "execution": "CPU-backed stock observer and endpoint comparisons",
+  "physical_execution": false,
+  "cases": [
+    {
+      "prompt": 0,
+      "rank_chunks": 12,
+      "combined_rows": 24,
+      "projected_rows": 24,
+      "compared_bytes": 319488,
+      "invalid_observations_rejected": 79
+    },
+    {
+      "prompt": 1,
+      "rank_chunks": 12,
+      "combined_rows": 24,
+      "projected_rows": 24,
+      "compared_bytes": 319488,
+      "invalid_observations_rejected": 79
+    }
+  ],
+  "checked_matrix_dispatch_variants": 6,
+  "two_identical_observer_builds": true,
+  "observer_sha256": "cfc86abea1c172df7494d8ed4138d9c0d46f442d3f1f5744cc019a62df8b0afd",
+  "earlier_capture_outputs_byte_identical": true,
+  "rejected_combine_or_projection_faults_per_cupti_api": 18,
+  "cupti_launch_apis": 4,
+  "deferred_slot_mismatch_cases": 6,
+  "checked_both_pending_slots_in_reverse_order": true,
+  "previous_collector_without_deferred_hook": true
+}

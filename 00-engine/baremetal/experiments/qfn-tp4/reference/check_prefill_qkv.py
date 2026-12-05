@@ -6,48 +6,50 @@ import struct
 import numpy as np
 
 
-def verify_launches(raw, rows):
+def verify_launches(raw, rows, input_width=2560, output_width=4096):
+    tiles = output_width//16
+    gemm_rows = 64 if output_width>=4096 else 32
     ops = []
     cursor = 0
     prepare = None
     for line in raw.decode("ascii").splitlines():
         parts = line.split()
         if len(parts) != 10:
-            raise ValueError("Incomplete QKV launch record")
+            raise ValueError("Incomplete W8 launch record")
         kernel = parts[0]
         gx, gy, gz, bx, by, bz, shared, first, count = map(int,parts[1:])
         shape = gx, gy, bx, shared
         if min(shape[:3]) <= 0 or (gz,by,bz) != (1,1,1):
-            raise ValueError(f"Invalid QKV launch dimensions for {kernel}")
+            raise ValueError(f"Invalid W8 launch dimensions for {kernel}")
         op = dict(kernel=kernel,grid=[gx,gy,gz],block=[bx,by,bz],dynamic_shared=shared,
                   first_row=first,rows=count)
         if first == -1:
             if count or prepare is not None:
-                raise ValueError("Unexpected QKV preparation sequence")
+                raise ValueError("Unexpected W8 preparation sequence")
             if "k_x_to_r8" in kernel:
                 prepare = "quant",shape
             elif "xpack_kernel" in kernel:
                 prepare = "pack",shape
             else:
-                raise ValueError(f"Unknown QKV preparation kernel {kernel}")
+                raise ValueError(f"Unknown W8 preparation kernel {kernel}")
         else:
             if first!=cursor or count<1 or count>rows-cursor:
-                raise ValueError("Gap, overlap or wrong destination in QKV projection")
+                raise ValueError("Gap, overlap or wrong destination in W8 projection")
             if "k_rows_q" in kernel:
-                valid = (count>=64 and prepare==("quant",(count,1,160,0)) and
-                         shape==((count+127)//128,32,256,101376))
-            elif "k_rows_gemmILb1ELi64E" in kernel:
-                valid = prepare is None and shape==(64,(count+63)//64,128,0)
+                valid = (count>=64 and prepare==("quant",(count,1,input_width//16,0)) and
+                         shape==((count+127)//128,output_width//128,256,101376))
+            elif f"k_rows_gemmILb1ELi{gemm_rows}E" in kernel:
+                valid = prepare is None and shape==(output_width//64,(count+gemm_rows-1)//gemm_rows,128,0)
             elif "k_rows_gemvILb1ELi4ELi4E" in kernel:
-                valid = prepare is None and shape==(256,(count+31)//32,128,0)
+                valid = prepare is None and shape==(tiles,(count+31)//32,128,0)
             elif "gemv_w8_kernel" in kernel:
-                valid = count<=8 and prepare is None and (gx,gy,shared)==(256,1,0) and bx%32==0 and bx<=256
+                valid = count<=8 and prepare is None and (gx,gy,shared)==(tiles,1,0) and bx%32==0 and bx<=256
             elif "gemv_w8p_kernel" in kernel or "gemv_w8s_kernel" in kernel:
                 nt=(count+7)//8
-                valid = (9<=count<=64 and prepare==("pack",(10*nt,1,256,0)) and
+                valid = (9<=count<=64 and prepare==("pack",(input_width//256*nt,1,256,0)) and
                          f"kernelILi{nt}E" in kernel)
                 if "gemv_w8p_kernel" in kernel:
-                    valid = valid and nt<=4 and (gx,gy,shared)==(256,1,0) and bx%32==0 and bx<=256
+                    valid = valid and nt<=4 and (gx,gy,shared)==(tiles,1,0) and bx%32==0 and bx<=256
                 else:
                     template=re.search(r"gemv_w8s_kernelILi\d+ELi(4|8)ELi1ELi(2|3)E",kernel)
                     if not template:
@@ -55,16 +57,16 @@ def verify_launches(raw, rows):
                     else:
                         warps,stages=map(int,template.groups())
                         valid = (valid and (warps==8 or nt>4) and stages==(3 if nt<=5 else 2) and
-                                 shape==(256//warps,1,32*warps,0))
+                                 shape==(tiles//warps,1,32*warps,0))
             else:
                 valid=False
             if not valid:
-                raise ValueError(f"Unexpected stock QKV kernel or geometry at row {first}: {kernel}")
+                raise ValueError(f"Unexpected stock W8 kernel or geometry at row {first}: {kernel}")
             prepare = None
             cursor += count
         ops.append(op)
     if cursor!=rows or prepare is not None:
-        raise ValueError("Incomplete QKV projection")
+        raise ValueError("Incomplete W8 projection")
     return ops
 
 

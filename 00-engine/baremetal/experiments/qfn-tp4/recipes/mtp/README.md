@@ -1055,3 +1055,19 @@ assembled launch and copy descriptors passed CPU controls, and each
 image booted twice in QEMU with the cards absent. Four-card numerical
 parity awaits the physical run.
 [Guest attention controls](prefill-guest-attention-partials-check.json)
+
+The stock collector's `--prefill-attention-output` option samples the
+input and output of the draft attention output projection. On each rank
+it matches the six-head combine to its scored partials, QKV gate buffer,
+stream, strides and gate offset. It reads the first and last BF16 row on
+entry to the layer's W8 projection and the corresponding FP32 rows when
+that call returns. The receipt records the stock projection dispatches
+and verifies coverage of the chunk's rows. For deferred FP16 combines,
+the observer tracks both pending slots and checks the saved producer
+pointers when the matching slot resumes.
+
+For each sampled token, the projection takes 1,536 BF16 values and writes
+2,560 rank-local FP32 values before reduction. CPU fixtures checked all
+sampled bytes on both prompts, both combine widths, and immediate and
+deferred execution. The hardware capture awaits completion of the
+four-card stream check. [Observer controls](prefill-attention-output-check.json)

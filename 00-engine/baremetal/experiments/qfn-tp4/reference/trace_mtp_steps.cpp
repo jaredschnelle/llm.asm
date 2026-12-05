@@ -227,6 +227,7 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
         prefill_trace::bind_query_receiver(staged?xqrecvd_:xqpr_[p_.rank],
                 staged && xqflagd_?xqflagd_:xqpf_[p_.rank],xqseq_);
         prefill_trace::bind_attention_partials(qsa_split_ && qsa_buf_ ? attnB_ : attn_x_);
+        prefill_trace::bind_attention_output(qsa_split_ && qsa_buf_ ? projB_ : proj_,ab_,qsa_split_?qsa_buf_:0);
 #endif
     }
 #endif

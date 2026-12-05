@@ -357,7 +357,8 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 file_sha256=record.hashes)
 
 
-def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False,prefill_qkv=False):
+def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False,prefill_qkv=False,prefill_attention_output=False):
+    prefill_qkv=prefill_qkv or prefill_attention_output
     prefill_projections = prefill_projections or prefill_qkv
     prefill_handoff = prefill_handoff or prefill_projections
     target_layer3=target_layer3 or target_trunk
@@ -373,6 +374,8 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     if output.exists():raise FileExistsError(output)
     projection_flags = ["-DQFN_PREFILL_PROJECTIONS",source.with_name("prefill_projection_trace.cpp"),
                         "-L/usr/local/cuda/lib64","-lcupti"] if prefill_projections else []
+    if prefill_attention_output:
+        projection_flags.append("-DQFN_CAPTURE_ATTENTION_OUTPUT")
     if prefill_qkv:
         projection_flags.append("-DQFN_PREFILL_QKV")
     subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-Wall","-I"+str(src),"-I"+str(src.parent),
@@ -385,11 +388,16 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     flush="_ZN5flash6Worker7flush_yEi"
     hc_rows = "_ZN5flash6Worker7hc_rowsERKNS_3HcWEPfS4_P13__nv_bfloat16P6__halfiP11CUstream_st"
     rows8 = "_ZN5flash6Worker5rows8ERK2W8PK13__nv_bfloat16iPfiiP11CUstream_st"
+    back="_ZN5flash6Worker8qsa_backEi"
+    if prefill_attention_output:
+        back_asm=subprocess.check_output(["objdump","-d","--disassemble="+back,library],text=True)
+        if "<"+rows8+"@plt>" not in back_asm:
+            raise ValueError("Missing stock deferred QSA call to rows8")
     if prefill_qkv:
         asm=subprocess.check_output(["objdump","-d","--disassemble="+HOOKS[3],library],text=True)
         if "<"+rows8+"@plt>" not in asm:
             raise ValueError("Missing stock QSA call to rows8")
-    for symbol in HOOKS + ((rows8,) if prefill_qkv else ()) + ((hc_rows,) if prefill_projections else ()) + ((gdn,) if target_dn else ()) + ((ple,flush) if target_layer0 else ()):
+    for symbol in HOOKS + ((rows8,) if prefill_qkv else ()) + ((back,) if prefill_attention_output else ()) + ((hc_rows,) if prefill_projections else ()) + ((gdn,) if target_dn else ()) + ((ple,flush) if target_layer0 else ()):
         if not re.search(r" T "+re.escape(symbol)+r"$",symbols,re.M) or not re.search(
                 r"JUMP_SLOT\s+"+re.escape(symbol)+r"(?:@|$)",slots,re.M):
             raise ValueError("Missing stock trace entry point "+symbol)
@@ -427,7 +435,7 @@ def capture(args):
     env.update(FLASH_LOOKUP="0",FLASH_BATCH_LOOKUP="0",QE_LOOKUP="0")
     root=Path(mkdtemp(prefix=args.output.name+".partial-",dir=args.output.parent))
     print("Stock trace working directory",root,flush=True)
-    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections,args.prefill_qkv)
+    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections,args.prefill_qkv,args.prefill_attention_output)
     if args.prefill_handoff or args.prefill_projections:
         from mtp_prefill_handoff import check_link, validate as validate_prefill
         check_link(cli, root/"capture.so")
@@ -440,6 +448,7 @@ def capture(args):
     prepared_errors = {}
     receive_errors = {}
     partial_errors = {}
+    output_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
         folder=root/case;folder.mkdir()
@@ -482,6 +491,10 @@ def capture(args):
                                     partials=root/(case+"-prefill-attention-partials")
                                     partials.mkdir()
                                     capture_env["QFN_PREFILL_ATTENTION_PARTIALS"]=str(partials)
+                                    if args.prefill_attention_output:
+                                        attn_out=root/(case+"-prefill-attention-output")
+                                        attn_out.mkdir()
+                                        capture_env["QFN_PREFILL_ATTENTION_OUTPUT"]=str(attn_out)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -545,12 +558,21 @@ def capture(args):
                                             partials,cases[case]["prefill_query_receive"],cases[case]["layouts"])
                                     except (OSError,ValueError) as error:
                                         partial_errors[case]=str(error)
+                                    if args.prefill_attention_output and case not in partial_errors:
+                                        from check_prefill_attention_output import validate_output
+                                        try:
+                                            cases[case]["prefill_attention_output"]=validate_output(
+                                                attn_out,cases[case]["prefill_attention_partials"])
+                                        except (OSError,ValueError) as error:
+                                            output_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if output_errors:
+        report["prefill_attention_output_errors"]=output_errors
     if partial_errors:
         report["prefill_attention_partial_errors"]=partial_errors
     if receive_errors:
@@ -586,6 +608,8 @@ def capture(args):
         raise ValueError(f"Draft query receive verification failed: {receive_errors}")
     if partial_errors:
         raise ValueError(f"Draft TC2 partial verification failed: {partial_errors}")
+    if output_errors:
+        raise ValueError(f"Draft attention output capture failed: {output_errors}")
 
 
 if __name__=="__main__":
@@ -593,6 +617,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-attention-output",action="store_true",help="capture each draft attention combine and rank-local output projection at their shared buffer")
         sub.add_argument("--prefill-attention-partials",action="store_true",help="capture the first and last rank-local TC2 softmax partials of each draft prefill chunk")
         sub.add_argument("--prefill-query-receive",action="store_true",help="compare stock four-rank TC2 query receive slots with prepared owner heads")
         sub.add_argument("--prefill-prepared",action="store_true",help="also sample the prepared owner query and key/value heads of each draft prefill chunk")
@@ -612,6 +637,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_attention_partials |= a.prefill_attention_output
     a.prefill_query_receive |= a.prefill_attention_partials
     a.prefill_prepared |= a.prefill_query_receive
     a.prefill_index |= a.prefill_prepared
@@ -619,5 +645,5 @@ if __name__=="__main__":
     a.prefill_qsa_inputs |= a.prefill_qkv
     a.prefill_mixer |= a.prefill_qsa_inputs
     a.prefill_projections |= a.prefill_mixer
-    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections,a.prefill_qkv)
+    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections,a.prefill_qkv,a.prefill_attention_output)
     else:capture(a)
