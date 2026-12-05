@@ -1,0 +1,15 @@
+{
+  "environment": "QEMU TCG, x86-64, OVMF, zero physical GPUs",
+  "boots_passed": 2,
+  "fields": 26,
+  "bytes_per_boot": 267899520,
+  "chunks_per_boot": 547,
+  "invalid_requests_rejected_per_boot": 5,
+  "reader": "native virtio-blk after ExitBootServices",
+  "efi_sha256": "9543009bde189c5b95c12908c2974358e4645fbca96e8e32fd05fa3f5a794a28",
+  "serial_sha256": "12641e5f35f2fc76bc051814707c144a0789cc017d6a988e3392a970013ec492",
+  "corrupt_field": "MTP-router.bin",
+  "corrupt_offset_in_field": 1372799,
+  "first_rejected_chunk": 159,
+  "corrupt_serial_sha256": "c4fd47ba7ea0115f6741981f6e80f342f1f44bf1b818f689c9cfa83b8c9044e7"
+}

@@ -108,3 +108,26 @@ sampled sectors on each side of the inherited draft expert data matched the
 trunk disk. The 26 fields contain 267,899,520 bytes. A flipped router byte
 caused the packer to reject the build before publication. Native guest
 projection and token acceptance require execution tests. [Media verification](media-verification.json)
+
+## Guest reader check
+
+The native virtio-blk reader can load a sector-aligned slice of a draft field
+into guest RAM after ExitBootServices. It accepts the exact logical byte count
+for a final partial sector. The next read reuses the same buffer.
+
+Build the probe from the staged 512-output verifier and the separate draft
+disk. Run it using the verifier's CPU-only runner. The runner reboots the VM
+once and shuts it down after the second boot.
+
+```sh
+python3 recipes/mtp/stage_draft_probe.py "$PARENT" "$MTP_MEDIA" "$PROBE"
+python3 "$PARENT/reload/pair_3090.py" --tcg --four --qfn --dn-conv \
+  --iso "$PROBE/draft-probe.iso" --expert-disk "$MTP_MEDIA/draft.vmdk" \
+  --ovmf "$OVMF" --log "$PROBE/guest.serial"
+```
+
+Both boots read all 26 fields through the native virtio queue. Each boot
+verified 267,899,520 bytes in 547 CRC-checked reads and rejected five invalid
+range requests. In a separate control the same firmware rejected chunk 159
+when the last logical byte of the router changed. QEMU used zero physical
+GPUs for these checks. [Guest execution record](guest-media-check.json)
