@@ -46,7 +46,32 @@ void verify_w8(const fs::path& file,const std::vector<bf16>& matrix,int n,int k,
     }
 }
 
+void verify_mtp_inputs(const fs::path& model, const fs::path& packed, const char* bus) {
+    int device;
+    ck(cudaDeviceGetByPCIBusId(&device, bus));
+    ck(cudaSetDevice(device));
+    SafeTensors st;
+    st.open((model/"mtp.safetensors").string());
+    st.open((model/"mtp-int4.safetensors").string());
+    for (const std::string branch : {"embedding", "hidden"}) {
+        const auto* fc = weight(st, "mtp.fc_" + branch + ".weight", hidden, hidden);
+        const std::vector<bf16> matrix(fc, fc + size_t(hidden) * hidden);
+        verify_w8(packed/("fc-" + branch + ".w8"), matrix, hidden, hidden);
+        const long long width = branch == "hidden" ? flash::RW : hidden;
+        const auto& norm = st.get("mtp.pre_fc_norm_" + branch + ".weight");
+        require(norm.dtype == "BF16" && norm.shape == std::vector<long long>{width}, "Unexpected MTP normalization shape");
+        const auto file = packed/("pre-fc-norm-" + branch + ".bf16");
+        const auto bytes = read<char>(file, width * sizeof(bf16));
+        compare(norm.data, bytes.data(), bytes.size(), file);
+    }
+    std::cout << "PASS both draft input W8 projections and both BF16 normalization tensors on " << bus << '\n';
+}
+
 int main(int argc,char** argv) try {
+    if (argc == 5 && std::string(argv[1]) == "--mtp-inputs") {
+        verify_mtp_inputs(argv[2], argv[3], argv[4]);
+        return 0;
+    }
     require(argc==5,"Usage: check MODEL PACKED EMBEDDINGS NEW_GOLDEN");
     const fs::path model=argv[1], packed=argv[2], golden=argv[4];
     require(fs::create_directory(golden),"Golden directory must be new");

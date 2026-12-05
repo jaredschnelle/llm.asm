@@ -1,0 +1,38 @@
+{
+  "fc-embedding.w8": {
+    "bytes": 6656000,
+    "columns": 2560,
+    "format": "W8",
+    "rows": 2560,
+    "sha256": "900f8252adfc43ace46d1c0f8d477628397ee785f68f2de9781e0cdd5eeda370",
+    "source_sha256": "241d6e87ded317a61b1aeb3ca4e28c53f1caba09ad5be66092e91fe5e3e14751",
+    "tensor": "mtp.fc_embedding.weight"
+  },
+  "fc-hidden.w8": {
+    "bytes": 6656000,
+    "columns": 2560,
+    "format": "W8",
+    "rows": 2560,
+    "sha256": "e1a26d172c81b84691293c10d45b606aa4058655762d209b26306bbb7013c2e1",
+    "source_sha256": "97c8e427ad0177e2c713ed24a397d815b523eda15ef453f1ae6463f6c70a8f96",
+    "tensor": "mtp.fc_hidden.weight"
+  },
+  "pre-fc-norm-embedding.bf16": {
+    "bytes": 5120,
+    "format": "BF16",
+    "sha256": "04c4a570850e06f2d8913da8220d54d4c7f87db6eb6d45480b938e8ba41d6a86",
+    "shape": [
+      2560
+    ],
+    "tensor": "mtp.pre_fc_norm_embedding.weight"
+  },
+  "pre-fc-norm-hidden.bf16": {
+    "bytes": 20480,
+    "format": "BF16",
+    "sha256": "b933b44559879449b1baf2af8385c5c237347307e3fd452394870cb53e6eab6d",
+    "shape": [
+      10240
+    ],
+    "tensor": "mtp.pre_fc_norm_hidden.weight"
+  }
+}
