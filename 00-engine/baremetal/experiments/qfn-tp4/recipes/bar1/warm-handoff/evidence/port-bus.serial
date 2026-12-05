@@ -1,0 +1,19 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HWARM stage=send cards=1 boot=7102e258-a9a1-4606-bf53-66cea183c984
+WARM port stage=send scope_cards=1
+nvidia.ko: OK
+[    1.268806] 
+WARM sender R610 srcversion=CF35BFAB788A843184011E5
+0000:01:00.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26040000 bytes=8192 inside_static_window=yes
+WARM sender GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6040000-26040000-20000000-5e9a00000-8192 sha256=6be43041a8cda21a5dd644cf079b60c4920d046af84dae7bc53535210206528d
+WARM guest kexec loaded
+WARM stage=receive cards=1 boot=656d3532-f732-424a-8257-654e579faed6
+WARM port stage=receive scope_cards=1
+WARM receiver PCI 0000:01:00.0 command=0403 memory=1 bus_master=0
+WARM receiver GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6040000-26040000-20000000-5e9a00000-8192 sha256=6be43041a8cda21a5dd644cf079b60c4920d046af84dae7bc53535210206528d result=MATCH
+WARM endpoint methods=flr bus
+sh: write error: Invalid argument
+WARM isolated port reset rejected
+WARM receiver complete
+[    1.047854] pci 0000:01:00.0: Unsupported reset method 'bus'
+[    1.051546] reboot: Power down

@@ -14,7 +14,8 @@
 int main(int argc, char **argv)
 {
     enum { bytes = 8192 };
-    if (argc != 4 || (strcmp(argv[1], "0000:00:06.0") && strcmp(argv[1], "0000:00:08.0")))
+    if (argc != 4 || (strcmp(argv[1], "0000:00:06.0") && strcmp(argv[1], "0000:00:08.0") &&
+                      strcmp(argv[1], "0000:01:00.0") && strcmp(argv[1], "0000:02:00.0")))
         return 2;
     char directory[80], extra;
     snprintf(directory, sizeof directory, "/sys/bus/pci/devices/%s", argv[1]);

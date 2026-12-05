@@ -36,3 +36,11 @@ The paired sender comparison uses directories named `stock` and `installed` belo
 The native tests establish local retention and CPU access to the original device memory. Post-handoff GPU command submission and direct GPU-to-GPU DMA await separate evidence. The first paired standalone attempt stopped at the Linux sender on d09c. DHD recovered after a reboot, completed the paired repeat and sender comparison, and restored all five GPUs. The diagnostic receiver’s `reset methods=none` applies to the guest PCI function in this configuration.
 
 [Standalone serials, driver comparison, diagnostics and image checksums](evidence/)
+
+### Dedicated PCIe root ports and a receiving Linux driver
+
+Placing each GPU and its audio function under a dedicated virtual PCIe root port exposed endpoint FLR. The bridge reset failed and the no-reset control reproduced the GSP timeout. Endpoint FLR allowed the receiving stock R610 driver to reopen the device. After reset, driver initialization and reallocation, the same local 8 KiB range read back as zeros. The trial does not distinguish which operation cleared the bytes.
+
+On the two-card run the receiver verified each sender digest before reset. After per-device FLR, stock R610 and its matching UVM module ran a cubin on both devices. Each GPU transformed and verified 256 fresh 32-bit inputs. The RM pair query returned flags 0 and status 5 for read, write, PCI and BAR1. CUDA reported peer access unavailable in both directions. No direct peer payload was submitted. The five host GPUs returned to Linux.
+
+To repeat, pass the path to the matching stock nvidia-uvm.ko as the fifth argument to `build.sh`. Run `vm.py --port flr --cards 2 --require-compute` in the built stage with its OVMF and fresh log arguments. [Physical serial](evidence/port-pair.serial) · [Guest images](evidence/port-pair-images.sha256) · [Host restoration](evidence/port-pair-restoration.txt).

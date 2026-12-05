@@ -18,6 +18,7 @@ cp "$stock/vmlinuz" vmlinuz
 cc -static -O2 -Wall -Wextra -Werror "$here/local_read.c" -o receiver/local-read
 pack() { (cd "$1" && find . -print0 | LC_ALL=C sort -z | cpio --null -o --quiet -H newc --owner=0:0) | gzip -1 > "$2"; }
 cp -al receiver/. sender/
+if [[ -n "${5:-}" ]]; then bash "$here/add-cuda-probe.sh" receiver "$5"; fi
 pack receiver receive.gz
 cp vmlinuz sender/next-kernel
 cp receive.gz sender/next-initrd

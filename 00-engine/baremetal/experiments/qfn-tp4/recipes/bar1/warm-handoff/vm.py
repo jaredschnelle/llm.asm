@@ -16,6 +16,8 @@ def run(args):
         raise RuntimeError("the QEMU process runs as the test user")
     subprocess.run(["sha256sum", "-c", "warm.sha256"], cwd=HERE, check=True)
     count = args.cards
+    if args.port and count == 2 and args.port != "flr":
+        raise ValueError("the paired receiver control uses per-function FLR")
     with tempfile.TemporaryDirectory() as tmp, args.log.open("xb") as log:
         vars_file = Path(tmp) / "vars.fd"
         shutil.copyfile(args.ovmf / "OVMF_VARS_4M.fd", vars_file)
@@ -35,6 +37,10 @@ def run(args):
             cmd[-1] += " warm.reopen=1"
         elif args.reset_reopen:
             cmd[-1] += " warm.reopen=reset"
+        elif args.port:
+            cmd[-1] += f" warm.port={args.port} warm.reopen=1"
+            for chassis, (_, slot, _) in enumerate(TARGETS[:max(count, 1)], 1):
+                cmd += ["-device", f"pcie-root-port,id=warm{slot},bus=pcie.0,addr={slot},chassis={chassis},slot={slot},pref64-reserve=64G"]
         if hw:
             for bdf, slot, _ in TARGETS[:count]:
                 dev = Path("/sys/bus/pci/devices") / bdf
@@ -42,7 +48,17 @@ def run(args):
                         (dev / field).read_text().strip() for field in ("vendor", "device", "boot_vga")
                 ] != ["0x10de", "0x2204", "0"]:
                     raise RuntimeError(f"unexpected device assignment for {bdf}")
-                cmd += ["-device", f"vfio-pci,host={bdf},bus=pcie.0,addr={slot},rombar=0"]
+                if args.port:
+                    audio = dev.with_name(bdf[:-1] + "1")
+                    subtree = sorted(p.name for p in dev.resolve().parent.glob("0000:??:??.?") if p.is_dir())
+                    if (subtree != [dev.name, audio.name] or (audio / "driver").resolve().name != "vfio-pci"
+                            or (audio / "device").read_text().strip() != "0x1aef"
+                            or (dev / "iommu_group").resolve() != (audio / "iommu_group").resolve()):
+                        raise RuntimeError(f"the physical reset domain must contain only {bdf} and its audio function")
+                    cmd += ["-device", f"vfio-pci,host={bdf},bus=warm{slot},addr=0.0,multifunction=on,rombar=0",
+                            "-device", f"vfio-pci,host={audio.name},bus=warm{slot},addr=0.1,rombar=0"]
+                else:
+                    cmd += ["-device", f"vfio-pci,host={bdf},bus=pcie.0,addr={slot},rombar=0"]
         proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=240)
     serial = args.log.read_bytes().decode(errors="replace").replace("\r", "")
     serial = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", serial)
@@ -85,6 +101,33 @@ def run(args):
         if a[2] != b[2] or b[4] != expected or a[3] == "none":
             raise RuntimeError(f"inconsistent retention verdict for {suffix}")
         print(suffix, expected)
+    if args.port:
+        for stage in ("send", "receive"):
+            if serial.count(f"WARM port stage={stage} scope_cards={count}\n") != 1:
+                raise RuntimeError("missing verified guest port inventory")
+        if count:
+            if expected != "MATCH":
+                raise RuntimeError("input failed before the port experiment")
+            reset = re.findall(r"^WARM isolated port reset (completed|unavailable|rejected)$", serial, re.M)
+            if len(reset) != count * int(args.port != "control"):
+                raise RuntimeError("missing or unexpected reset disposition")
+            status = re.findall(r"^WARM stock reopen (unavailable|range=changed|range=same sha256=[a-f0-9]{64})$", serial, re.M)
+            if len(status) != (count if all(x == "completed" for x in reset) else 0):
+                raise RuntimeError("missing or unexpected driver reopen disposition")
+            print("Isolated port", args.port, reset, status)
+            if count == 2 and len(status) == 2 and "unavailable" not in status:
+                caps = re.findall(r"^WARM receiver RM capability\n(RM pair 0000:01:00.0 0000:02:00.0 [^\n]+)$", serial, re.M)
+                if len(caps) != 1:
+                    raise RuntimeError("missing receiving RM capability")
+                print(caps[0])
+                if args.require_compute:
+                    buses = ["0000:01:00.0", "0000:02:00.0"]
+                    verified = re.findall(r"^WARM CUDA local (\S+) verified=256 fresh_words$", serial, re.M)
+                    directions = re.findall(r"^WARM CUDA peer from=(\S+) to=(\S+) available=([01])$", serial, re.M)
+                    if verified != buses or [(a, b) for a, b, _ in directions] != list(zip(buses, reversed(buses))):
+                        raise RuntimeError("incomplete CUDA compute or directional peer query")
+            elif args.require_compute:
+                raise RuntimeError("both receiver GPU opens are required for compute qualification")
 
 
 if __name__ == "__main__":
@@ -96,6 +139,11 @@ if __name__ == "__main__":
     mode.add_argument("--bad-manifest", action="store_true")
     mode.add_argument("--reopen", action="store_true", help="probe clean stock driver initialization after verifying local VRAM")
     mode.add_argument("--reset-reopen", action="store_true", help="probe stock reopen after an advertised function-level reset")
+    mode.add_argument("--port", choices=("control", "reset", "flr", "bus"), help="give each GPU and its audio function a dedicated guest root port")
+    parser.add_argument("--require-compute", action="store_true", help="require two post-handoff CUDA kernels and both directional capability reports")
     parser.add_argument("--log", required=True, type=Path)
     parser.add_argument("--ovmf", required=True, type=Path)
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.require_compute and (args.port != "flr" or args.cards != 2 or args.missing):
+        parser.error("--require-compute requires a physical two-card FLR run")
+    run(args)

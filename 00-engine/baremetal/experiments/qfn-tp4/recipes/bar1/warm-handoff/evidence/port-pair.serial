@@ -1,0 +1,44 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HWARM stage=send cards=2 boot=23315d8e-5c5f-4eb4-8da1-01be124d1945
+WARM port stage=send scope_cards=2
+nvidia.ko: OK
+[    1.886505] 
+WARM sender R610 srcversion=CF35BFAB788A843184011E5
+0000:01:00.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26040000 bytes=8192 inside_static_window=yes
+WARM sender GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6040000-26040000-20000000-5e9a00000-8192 sha256=2b5164c9269fd383461c97c7668242c73053872a1c6006af242848e676318f60
+0000:02:00.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26040000 bytes=8192 inside_static_window=yes
+WARM sender GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c bytes=8192 range=6040000-26040000-20000000-5e9a00000-8192 sha256=fc5ca1a77bf2a8722000b538b69475d8b66afbf8ab00411fd6582dd43b36feaf
+RM pair 0000:01:00.0 0000:02:00.0 flags=0 read=5 write=5 pci=5 pci_bar1=5 nvlink=5
+WARM guest kexec loaded
+WARM stage=receive cards=2 boot=e75d9edc-d0e1-426f-8335-8f96624563d7
+WARM CUDA receiver libraries loaded
+WARM port stage=receive scope_cards=2
+WARM receiver PCI 0000:01:00.0 command=0403 memory=1 bus_master=0
+WARM receiver GPU-b658ef60-e095-82d4-624d-215071cd8c4c bytes=8192 range=6040000-26040000-20000000-5e9a00000-8192 sha256=2b5164c9269fd383461c97c7668242c73053872a1c6006af242848e676318f60 result=MATCH
+WARM receiver PCI 0000:02:00.0 command=0403 memory=1 bus_master=0
+WARM receiver GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c bytes=8192 range=6040000-26040000-20000000-5e9a00000-8192 sha256=fc5ca1a77bf2a8722000b538b69475d8b66afbf8ab00411fd6582dd43b36feaf result=MATCH
+WARM endpoint methods=flr bus
+WARM isolated port reset completed
+WARM endpoint methods=flr bus
+WARM isolated port reset completed
+nvidia.ko: OK
+[    3.394905] 
+0000:01:00.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26040000 bytes=8192 inside_static_window=yes
+WARM stock reopen range=same sha256=9f1dcbc35c350d6027f98be0f5c8b43b42ca52b7604459c0c42be3aa88913d47
+0000:02:00.0 enabled=1 write_combined=1 start=0x20000000 size=0x5e9a00000
+owner aperture_offset=0x26040000 bytes=8192 inside_static_window=yes
+WARM stock reopen range=same sha256=9f1dcbc35c350d6027f98be0f5c8b43b42ca52b7604459c0c42be3aa88913d47
+WARM receiver RM capability
+RM pair 0000:01:00.0 0000:02:00.0 flags=0 read=5 write=5 pci=5 pci_bar1=5 nvlink=5
+nvidia-uvm.ko: OK
+gpu-probe: OK
+probe.cubin: OK
+lib/x86_64-linux-gnu/libcuda.so.1: OK
+WARM CUDA local 0000:01:00.0 verified=256 fresh_words
+WARM CUDA local 0000:02:00.0 verified=256 fresh_words
+WARM CUDA peer from=0000:01:00.0 to=0000:02:00.0 available=0
+WARM CUDA peer from=0000:02:00.0 to=0000:01:00.0 available=0
+WARM receiver complete
+[   15.174062] reboot: Power down
