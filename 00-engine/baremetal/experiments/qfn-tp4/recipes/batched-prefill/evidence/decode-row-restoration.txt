@@ -1,0 +1,14 @@
+Physical run /home/jafa/llm/experiments/dhd-uefi-3090/runs/pair-vfio-Od6jlY
+Service invocation 10430258388e4064ad67f326f80ee8e6
+8f8afa610272181844850f6a90d3891d8bce143a03bb4db55cc871df480029c6  /home/jafa/llm/experiments/dhd-uefi-3090/runs/pair-vfio-Od6jlY/boot-1.serial
+da0830b0d7c25eb8c186344cc0110c1845126aa37b2d5bab2f8fe2bc64f95512  /mnt/llm-experiments/staging/qfn-row-diff-7PotlU/dn32-row/ga10x-batch.iso
+The second token matched on every rank for both prompts and both boots.
+All 448 recorded intermediate buffers matched per boot.
+The display manager is active. The five GPU rows below were checked after host restoration.
+GPU-b658ef60-e095-82d4-624d-215071cd8c4c, 00000000:81:00.0, Enabled, 225.00 W, Disabled
+GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c, 00000000:82:00.0, Enabled, 225.00 W, Disabled
+GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d, 00000000:83:00.0, Enabled, 225.00 W, Disabled
+GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369, 00000000:C1:00.0, Enabled, 225.00 W, Disabled
+GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7, 00000000:C2:00.0, Enabled, 225.00 W, Disabled
+GNOME runs on GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369. Connected monitor: card0-HDMI-A-1.
+Host restoration PASS.

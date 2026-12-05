@@ -686,3 +686,19 @@ recipe now launches the archived one-warp SM86 kernel for these rows.
 The physical two-boot result for that change is tracked separately.
 [Intermediate comparisons](recipes/batched-prefill/evidence/decode-expert-legacy.serial.gz)
 and [Linux control receipt](recipes/batched-prefill/evidence/decode-expert-control.txt).
+
+### Second greedy token from the full prompts
+
+On each of two UEFI boots, all four RTX 3090s agreed on the first two
+tokens for both 1,094-token prompts. Prompt A produced 71093 followed by
+12305. Prompt B produced 2 followed by 417. Both pairs match the archived
+Chevron continuations. Each second token was computed from the preceding
+prediction and the live prefill state.
+
+On each boot, 384 layer/rank comparisons covered the 2,560 BF16 attention
+inputs at every layer. All 448 intermediate buffer comparisons in layers
+0 through 6 also matched, including every rank's local expert output.
+Decompress the [physical serial](recipes/batched-prefill/evidence/decode-row.serial.gz)
+and run `check_decode_row.py --details <serial>` to verify both boots.
+DHD then restored all five GPUs at 225 W with GNOME on the card ending in
+6369. [Host restoration record](recipes/batched-prefill/evidence/decode-row-restoration.txt).
