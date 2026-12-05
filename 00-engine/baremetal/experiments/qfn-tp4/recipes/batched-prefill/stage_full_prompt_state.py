@@ -247,6 +247,7 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     parser.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
     parser.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
+    parser.add_argument("--mtp-verify-prefill-cache",action="store_true",help="compare the completed rank-local K/V and scale planes against the stock capture")
     parser.add_argument("--mtp-prefill-prepare",type=Path,nargs=2,metavar=("KERNEL_DIR","DRAFT_MEDIA"),help="prepare the six owned queries and four K/V heads and update the persistent draft cache")
     parser.add_argument("--mtp-prefill-index",action="store_true",help="add the replicated W16 index projection to --mtp-prefill-qkv and compare sampled outputs")
     parser.add_argument("--mtp-prefill-qkv",type=Path,metavar="WEIGHTS_DIR",help="run captured draft W8A8 QKV projections on gathered inputs and compare sampled outputs")
@@ -255,6 +256,8 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     parser.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     args = parser.parse_args()
+    if args.mtp_verify_prefill_cache and not args.mtp_prefill_prepare:
+        parser.error("--mtp-verify-prefill-cache requires --mtp-prefill-prepare")
     args.mtp_prefill_index |= bool(args.mtp_prefill_prepare)
     if args.mtp_prefill_index and not args.mtp_prefill_qkv:
         parser.error("--mtp-prefill-index requires --mtp-prefill-qkv WEIGHTS_DIR")
@@ -290,4 +293,4 @@ if __name__ == "__main__":
             # The downstream verifier shares the established four-rank runtime and media.
             parent=args.output.with_name(args.output.name+"-decode-runtime")
             stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
-        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare,args.mtp_verify_prefill_cache)

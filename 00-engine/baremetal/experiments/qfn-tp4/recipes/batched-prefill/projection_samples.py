@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -173,6 +173,13 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
             install_prepared(fw/"build",prepared,stock,capture,length,outputs)
             extra["prepared_file"],extra["prepared_sha256"]=write_masked_samples(
                 fw/"build/pp_samples.ref",consumer_order,head_samples)
+            if verify_cache:
+                from prefill_cache_reference import pack_cache
+                from verify_mtp_live_cache import reply_horizon
+                build=fw/"build"
+                extra["cache_file"],extra["cache_sha256"]=pack_cache(
+                    build/"pp_cache.ref",stock,capture,build/"pp_layout.bin",length,outputs)
+                extra.update(cache_length=length,cache_horizon=reply_horizon(length,outputs))
         if replay_index and index_samples.keys()!=consumers.keys():
             raise ValueError("Draft index samples differ from the observed input rows")
         if qkv_samples.keys()!=consumers.keys():
@@ -223,6 +230,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "cache_file" in config and "prepared_file" not in config:
+        raise ValueError("Prefill cache verification requires prepared heads")
     if "prepared_file" in config and "index_file" not in config:
         raise ValueError("Prepared head references require index references")
     if "index_file" in config and "qkv_file" not in config:
@@ -238,7 +247,7 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,rank,depth>=55,pos,depth)
+        return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
     if "qsa_file" in config:
@@ -249,6 +258,9 @@ def references(config):
         streams.append(_references(config["index_file"],config["index_sha256"],INDEX_FIELDS,1))
     if "prepared_file" in config:
         streams.append(_references(config["prepared_file"],config["prepared_sha256"],PREPARED_FIELDS,3))
+    if "cache_file" in config:
+        from prefill_cache_reference import cache_references
+        streams.append(cache_references(config))
     yield from heapq.merge(*streams,key=order)
 
 
@@ -258,6 +270,8 @@ def difference(actual, expected, item):
     if actual==expected:
         return None
     byte=next(i for i,(x,y) in enumerate(zip(actual,expected)) if x!=y)
+    if not isinstance(item,int):
+        return item.describe(byte,actual[byte],expected[byte])
     start=byte-byte%item
     want=int.from_bytes(expected[start:start+item],"little")
     got=int.from_bytes(actual[start:start+item],"little")

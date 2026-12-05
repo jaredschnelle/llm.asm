@@ -136,6 +136,11 @@ pc_window:
     call pp_read_window
     test eax,eax
     jz .failed
+%ifdef PP_VERIFY_CACHE
+    call pp_read_cache
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

@@ -114,3 +114,7 @@ pp_norm: incbin "build/pp_norm.bin"
     times -(($-pp_norm)!=1536) db 0
 pp_layout: incbin "build/pp_layout.bin"
     times -(($-pp_layout)!=2*4*16) db 0
+
+%ifdef PP_VERIFY_CACHE
+%include "drivers/nvidia_ga10x/mtp_prefill_cache.inc"
+%endif

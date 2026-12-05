@@ -960,3 +960,19 @@ The CPU dispatch controls checked eight preparation launches for the
 Physical prepared-head parity, the contents of the GPU-written cache
 planes and four-card throughput still require hardware measurements.
 [Guest prepared-head controls](prefill-guest-prepared-check.json)
+
+Add `--mtp-verify-prefill-cache` to a prepared-head guest to compare the
+completed draft cache with Chevron. Each rank makes one fenced transfer
+from VRAM to guest RAM after the final prefill window. The host compares
+the two FP8 data planes, both FP32 scale planes and any spare slots.
+The reference comes from Chevron's cache before its first speculative
+call. Staging also re-encodes the observed K/V endpoints to check that
+they agree with the corresponding stock cache rows. A discrepancy names
+the rank, plane, token or spare slot, and byte within the row.
+
+On CPU-backed fixtures, the two requests accounted for 146,640 bytes
+across eight transfers at 64 prompt tokens and 2,289,040 bytes across
+eight transfers at 1,094 tokens. These counts include the unused slots
+reserved for each reply. The host records cache DMA and comparison times
+separately. The physical guest comparison awaits the matched stock capture.
+[Prefill cache controls](prefill-guest-cache-check.json)
