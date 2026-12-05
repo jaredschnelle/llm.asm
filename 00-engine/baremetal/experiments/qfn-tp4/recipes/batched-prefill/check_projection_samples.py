@@ -12,7 +12,7 @@ import verify_guest as v
 from test_verify_guest import Transcript,record
 
 # Deliberately independent from the packer's field table and generated include.
-LAYOUT=(("en",5120),("hn",20480),("fe",10240),("fh",40960),("combined",40960),("inj",16),("x",5120),("xh",5120),("x",5120),("xh",5120),("qkv",16384))
+LAYOUT=(("en",5120),("hn",20480),("fe",10240),("fh",40960),("combined",40960),("inj",16),("x",5120),("xh",5120),("x",5120),("xh",5120),("qkv",16384),("index",2560))
 WRAPPER="""
 default rel
 section .text
@@ -26,6 +26,13 @@ sample_window:
     mov r15d,ecx
     mov [vf_depth],r8d
     mov [sink],r9
+%ifdef PI_REPLAY_INDEX
+    cmp ecx,6
+    jne .before_index
+    call pi_read_window
+    jmp .done
+.before_index:
+%endif
 %ifdef PV_REPLAY_QKV
     cmp ecx,5
     jne .before_qkv
@@ -90,6 +97,7 @@ section .text
 %define BP_X 0x2600000000
 %define BP_XH 0x2700000000
 %define BG_OUTPUT 0x2800000000
+%define PI_OUTPUT 0x2900000000
 %include "drivers/nvidia_ga10x/mtp_prefill_samples.inc"
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
@@ -124,6 +132,7 @@ def check(image,capture,nasm):
     assert hashlib.sha256((capture/"manifest.json").read_bytes()).hexdigest()==cfg["projection_samples"]["stock_manifest_sha256"]
     compare_qsa = "qsa_file" in cfg["projection_samples"]
     compare_qkv = "qkv_file" in cfg["projection_samples"]
+    compare_index = "index_file" in cfg["projection_samples"]
     expected={}
     for case in range(2):
         name=f"rank-{case}"
@@ -133,7 +142,9 @@ def check(image,capture,nasm):
         if compare_qsa:
             sections.append(("prefill_qsa_inputs","-qsa-inputs",58,LAYOUT[8:10]))
         if compare_qkv:
-            sections.append(("prefill_qkv","-prefill-qkv",60,LAYOUT[10:]))
+            sections.append(("prefill_qkv","-prefill-qkv",60,LAYOUT[10:11]))
+        if compare_index:
+            sections.append(("prefill_index","-prefill-index",61,LAYOUT[11:]))
         for key,suffix,first_depth,layout in sections:
             folder=capture/(name+suffix)
             for tile in receipt["cases"][name][key]["tiles"]:
@@ -163,7 +174,7 @@ def check(image,capture,nasm):
             return 0
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
-        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+WRAPPER)
+        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+WRAPPER)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",root/"check.asm","-o",root/"check.o"],cwd=image/"firmware",check=True)
         subprocess.run(["cc","-shared",root/"check.o","-o",root/"check.so"],check=True)
         run=ct.CDLL(str(root/"check.so")).sample_window
@@ -177,6 +188,8 @@ def check(image,capture,nasm):
                     assert run(case,pos,n,4,49,emit)==1 and not errors,errors
                 if compare_qkv:
                     assert run(case,pos,n,5,49,emit)==1 and not errors,errors
+                if compare_index:
+                    assert run(case,pos,n,6,49,emit)==1 and not errors,errors
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -185,15 +198,17 @@ def check(image,capture,nasm):
             assert run(case,pos,min(512,length),4,24,emit)==1 and trace==original
         if compare_qkv:
             assert run(case,pos,min(512,length),5,24,emit)==1 and trace==original
-        for first_depth in (50,55,58,60):
+        if compare_index:
+            assert run(case,pos,min(512,length),6,24,emit)==1 and trace==original
+        for first_depth in (50,55,58,60,61):
             selected=next((k for k in original if k[2]>=first_depth),None)
             if selected is None:
                 continue
             case,token,_,rank=selected
             pos=token//512*512
-            slot = {58:4,60:5}.get(first_depth,rank)
+            slot = {58:4,60:5,61:6}.get(first_depth,rank)
             job=[k for k in original if k[0]==case and k[1]//512==pos//512
-                 and ((slot==4 and 58<=k[2]<60) or (slot==5 and k[2]==60) or
+                 and ((slot==4 and 58<=k[2]<60) or (slot==5 and k[2]==60) or (slot==6 and k[2]==61) or
                       (slot<4 and k[2]<58 and k[3]==rank))]
             for attempts in (0,1):
                 before=len(trace)
@@ -263,12 +278,12 @@ def check(image,capture,nasm):
             case,token,depth,rank=fault
             field,size=LAYOUT[depth-50]
             width=2 if depth in (50,51,56,57,58,59) else 4
-            assert exc.stage==("qkv" if depth==60 else "attention_input" if depth>=58 else "mixer" if depth>=55 else "projection")
+            assert exc.stage==("index" if depth==61 else "qkv" if depth==60 else "attention_input" if depth>=58 else "mixer" if depth>=55 else "projection")
             assert f"prompt {case}, rank {rank}, token {token}, {field}, element {size//width-1}" in str(exc),exc
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -287,7 +302,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
@@ -302,6 +317,9 @@ def check(image,capture,nasm):
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),
                 rejected_attention_reference_faults=(check_masked_reference(cfg["projection_samples"],"qsa",2) if compare_qsa else 0),
+                index_descriptors=sum(k[2]==61 for k in original),
+                index_bytes=sum(len(buf) for k,buf in expected.items() if k[2]==61),
+                rejected_index_reference_faults=(check_masked_reference(cfg["projection_samples"],"index",2) if compare_index else 0),
                 qkv_descriptors=sum(k[2]==60 for k in original),
                 qkv_bytes=sum(len(buf) for k,buf in expected.items() if k[2]==60),
                 rejected_qkv_reference_faults=(check_masked_reference(cfg["projection_samples"],"qkv",2) if compare_qkv else 0),

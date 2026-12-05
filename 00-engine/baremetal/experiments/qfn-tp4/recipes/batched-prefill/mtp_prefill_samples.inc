@@ -35,7 +35,9 @@
     sub eax,[bp_position]
     cmp eax,r14d
     jae .skip
-%if %2 == 3
+%if %2 == 4
+    pc_emit_field 61,PI_OUTPUT,2560
+%elif %2 == 3
     pc_emit_field 60,BG_OUTPUT,16384
 %elif %2 == 2
     pc_emit_field 58,BP_X,5120
@@ -114,6 +116,10 @@ pc_read_phase pq_read_samples,2,pq_sample_plan
 %ifdef PV_REPLAY_QKV
 pq_rank_samples pv_read_window,pv_read_samples
 pc_read_phase pv_read_samples,3,pq_sample_plan
+%ifdef PI_REPLAY_INDEX
+pq_rank_samples pi_read_window,pi_read_samples
+pc_read_phase pi_read_samples,4,pq_sample_plan
+%endif
 %endif
 align 4,db 0
 pq_sample_plan:

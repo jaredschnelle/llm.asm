@@ -914,3 +914,14 @@ reads that output on the same stream. Before QSA returns its temporary
 storage to the caller, the collector saves the first and last row of the
 chunk. The report compares all 640 columns across ranks with matching
 sampled inputs and dispatches. [Stock draft index observer controls](prefill-index-trace-check.json)
+
+Add `--mtp-prefill-index` to a guest `--mtp-prefill-qkv WEIGHTS_DIR` build
+to replay the observed stock W16 index GEMM. Each rank loads the same
+3,276,800-byte checkpoint once per guest window. For each captured chunk
+it projects the gathered BF16 rows into a separate 640-column FP32 buffer
+after QKV. Staging checks the captured input, kernel, geometry and row
+coverage. The verifier transfers the first and last index rows with the
+copy engine and reports index readback and host comparison times. The
+64- and 1,094-token controls exercise the assembled guest, including
+nonzero chunk offsets and retries. Physical numerical parity is pending.
+[Guest draft index controls](prefill-guest-index-check.json)

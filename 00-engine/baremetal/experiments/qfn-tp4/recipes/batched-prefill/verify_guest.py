@@ -15,7 +15,7 @@ import zlib
 CAPACITY=512*5120
 SHARD=62080
 SAMPLE_STAGE = {**dict.fromkeys(range(50,55),"projection"), **dict.fromkeys(range(55,58),"mixer"),
-                58:"attention_input", 59:"attention_input", 60:"qkv"}
+                58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index"}
 HEX=rb"([0-9a-fA-F]{16})"
 READY=rb"VERIFY READY gpa="+HEX
 CAL=rb"FOUR calibration cycles="+HEX+rb" pm_ticks="+HEX
@@ -296,7 +296,7 @@ def verify(guest,directory,serial,configuration):
         result["mtp_gather_transport"]=cfg["mtp_gather_transport"]
     if cfg.get("projection_samples"):
         result["projection_policy"]="captured" if cfg.get("mtp_replay_fc") else "uniform W8A8"
-        result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k not in ("file","mixer_file","qsa_file","qkv_file")}
+        result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k not in ("file","mixer_file","qsa_file","qkv_file","index_file")}
     path=serial.with_suffix(".verification.json")
     def save():
         tmp=path.with_suffix(".partial")

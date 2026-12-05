@@ -8,6 +8,7 @@
 %define PC_EMBED_FC BD_PART
 %define PC_HIDDEN_FC (PC_EMBED_FC+BP_ROWS*PC_WIDTH*4)
 %define PC_COMBINED (PC_HIDDEN_FC+BP_ROWS*4*PC_WIDTH*4)
+%define PI_OUTPUT (BG_OUTPUT+BP_ROWS*4096*4)
 %define PC_PACK BT_PACK
 %define PC_SCALES (PC_PACK+BP_ROWS*4*PC_WIDTH)
 %define PC_DMA_BYTES (512*5120)
@@ -123,6 +124,11 @@ pc_window:
     call pv_read_window
     test eax,eax
     jz .failed
+%ifdef PI_REPLAY_INDEX
+    call pi_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

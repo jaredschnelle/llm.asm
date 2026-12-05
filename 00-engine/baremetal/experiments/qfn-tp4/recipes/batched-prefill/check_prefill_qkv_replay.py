@@ -19,6 +19,9 @@ CAPACITY=512*5120
 WRAPPER="""
 default rel
 %include "build/bt_kernels.inc"
+%ifdef PI_REPLAY_INDEX
+%include "build/bp_sparse_kernels.inc"
+%endif
 section .text
 global run
 run:
@@ -45,6 +48,10 @@ bp_router: incbin "build/bp_router.sass"
 bp_router_end:
 bp_r8: incbin "build/bp_r8.sass"
 bp_r8_end:
+%ifdef PI_REPLAY_INDEX
+bp_sindex: incbin "build/bp_sindex.sass"
+bp_sindex_end:
+%endif
 %include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"
 section .bss
 global descriptor,metadata,code,vf_buffer
@@ -69,6 +76,10 @@ def check(image,capture,nasm):
     pins=json.loads((Path(__file__).resolve().parents[1]/"mtp/attention-weights.json").read_bytes())
     constants=dict(PC_WIDTH=2560,BP_ROWS=512,PC_DMA_BYTES=CAPACITY,BP_X=X,BG_OUTPUT=OUT,
                    PC_EMBED_WEIGHT=WEIGHT,PC_PACK=PACK,PC_SCALES=SCALE)
+    index="index_file" in config["projection_samples"]
+    index_bytes=640*2560*2
+    if index:
+        constants.update(PI_REPLAY_INDEX=1,PI_OUTPUT=OUT+512*16384)
     src="".join(f"%define {name} {value}\n" for name,value in constants.items())
     for name,file in (("rec_ptr","ga10x_dn_rec.inc"),("rec_launch_shape","ga10x_dn_rec.inc"),
                       ("bd_max_shared","ga10x_batch_deltanet.inc"),("pc_w8a8","mtp_prefill_fc.inc")):
@@ -80,22 +91,32 @@ def check(image,capture,nasm):
     launch_type=ct.CFUNCTYPE(ct.c_int)
     counts=Counter()
     binaries={name:(fw/"build"/(name+".sass")).read_bytes() for name in ("bp_r8","bp_router")}
+    if index:
+        binaries["bp_sindex"]=(fw/"build/bp_sindex.sass").read_bytes()
     with tempfile.TemporaryDirectory() as temp:
         lib=assemble(fw,Path(temp)/"check",src,nasm)
         lib.run.argtypes=[ct.c_uint32,ct.c_uint32,select_type,copy_type,launch_type]
-        bank=[bytearray(WEIGHT_BYTES) for _ in range(4)]
+        bank=[bytearray(WEIGHT_BYTES+(index_bytes if index else 0)) for _ in range(4)]
         dma=ct.addressof(ct.c_char.in_dll(lib,"vf_buffer"))
         desc=ct.addressof(ct.c_char.in_dll(lib,"descriptor"))
         def run_window(case,start,failure=None):
-            tiles=cases[f"rank-{case}"]["prefill_qkv"]["tiles"]
+            report=cases[f"rank-{case}"]
+            tiles=report["prefill_qkv"]["tiles"]
+            index_tiles={(t["rank"],t["position"]):t for t in report["prefill_index"]["tiles"]} if index else {}
             expected=[]
             for rank in range(4):
                 for off in range(0,WEIGHT_BYTES,CAPACITY):
                     expected.append(("upload",rank,off,min(CAPACITY,WEIGHT_BYTES-off)))
+                if index:
+                    for off in range(0,index_bytes,CAPACITY):
+                        expected.append(("index_upload",rank,WEIGHT_BYTES+off,min(CAPACITY,index_bytes-off)))
                 for t in tiles:
                     if t["rank"]==rank and t["position"]//512==start//512:
                         for op in t["launches"]:
                             expected.append(("quant" if op["first_row"]<0 else "matmul",rank,t,op))
+                        if index:
+                            t=index_tiles[rank,t["position"]]
+                            expected.append(("index",rank,t,t["launches"][0]))
             calls=0
             active=-1
             errors=[]
@@ -108,12 +129,14 @@ def check(image,capture,nasm):
                 nonlocal calls
                 try:
                     kind,rank,off,size=expected[calls]
-                    assert (kind,rank,dst,src,n)==("upload",active,WEIGHT+off,0x1100000000,size)
+                    assert kind in ("upload","index_upload") and (rank,dst,src,n)==(active,WEIGHT+off,0x1100000000,size)
                     calls+=1
                     if calls-1==failure:return 0
                     bank[rank][off:off+n]=ct.string_at(dma,n)
                     if off+n==WEIGHT_BYTES:
-                        assert hashlib.sha256(bank[rank]).hexdigest()==pins[f"MTP-r{rank}-qkv.bin"]["sha256"]
+                        assert hashlib.sha256(bank[rank][:WEIGHT_BYTES]).hexdigest()==pins[f"MTP-r{rank}-qkv.bin"]["sha256"]
+                    if kind=="index_upload" and off+n==len(bank[rank]):
+                        assert hashlib.sha256(bank[rank][WEIGHT_BYTES:]).hexdigest()==pins["MTP-index.bin"]["sha256"]
                     return 1
                 except Exception as error:
                     errors.append(repr(error))
@@ -131,6 +154,11 @@ def check(image,capture,nasm):
                     if kind=="quant":
                         name,regs,shared,fmt="bp_r8",27,9344,"<QIIQQ"
                         args=(X+pos*5120,2560,2560,PACK,SCALE)
+                    elif kind=="index":
+                        name,regs,shared="bp_sindex",96,18432
+                        # The stock ABI aligns the destination pointer to 8 bytes.
+                        fmt="<QQIIQI4xQII"
+                        args=(WEIGHT+WEIGHT_BYTES,0,2560,640,X+pos*5120,2560,OUT+512*16384+pos*2560,640,n)
                     else:
                         assert kind=="matmul" and (struct.unpack_from("<I",data,68)[0]>>18)&63==26
                         name,regs,shared,fmt="bp_router",230,102400,"<QQIIQQQII"
@@ -155,12 +183,14 @@ def check(image,capture,nasm):
             for start in range(0,config["length"],512):
                 counts.update(run_window(case,start))
         ops=run_window(0,0)
-        for kind in ("upload","quant","matmul"):
+        kinds=tuple(dict.fromkeys(ops))
+        for kind in kinds:
             stop=max(i for i,v in enumerate(ops) if v==kind)
             run_window(0,0,stop)
             run_window(0,0)
     return dict(length=config["length"],uploads=counts["upload"],quantizations=counts["quant"],
-                matrix_submissions=counts["matmul"],retried_failures=3,physical_execution=False)
+                matrix_submissions=counts["matmul"],index_uploads=counts["index_upload"],
+                index_submissions=counts["index"],retried_failures=len(kinds),physical_execution=False)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)

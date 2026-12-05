@@ -1,0 +1,103 @@
+{
+  "execution": "Assembled x86 guest dispatch and fenced row-readback controls with CPU-backed rank-local buffers. Hardware execution and paired throughput pending.",
+  "staging_faults_rejected": [
+    "inconsistent rows",
+    "inconsistent input_sha256",
+    "inconsistent position",
+    "inconsistent rank",
+    "unsupported index grid",
+    "unsupported index block",
+    "unsupported index kernel",
+    "unsupported index rows",
+    "unsupported index first_row",
+    "unsupported index dynamic_shared",
+    "multiple index launches per chunk",
+    "duplicate index tile",
+    "missing prompt",
+    "unmatched index tile",
+    "missing bp_sindex.sass",
+    "corrupt bp_sindex.sass",
+    "missing MTP-index.bin",
+    "corrupt MTP-index.bin",
+    "failed stock index",
+    "missing stock index",
+    "replaced input hash",
+    "mismatched replica count",
+    "changed replica sample"
+  ],
+  "qkv_only_64_token_efi_identical_to_prior_release": true,
+  "verifier_unit_tests_passed": 10,
+  "physical_execution": false,
+  "controls": [
+    {
+      "guest_dispatch": {
+        "length": 64,
+        "uploads": 40,
+        "quantizations": 8,
+        "matrix_submissions": 8,
+        "index_uploads": 16,
+        "index_submissions": 8,
+        "retried_failures": 5,
+        "physical_execution": false
+      },
+      "sample_protocol": {
+        "prompt_tokens": 64,
+        "verified_sample_descriptors": 172,
+        "verified_sample_bytes": 2259104,
+        "rejected_stage_faults": 12,
+        "rejected_protocol_faults": 28,
+        "rejected_mixer_reference_faults": 5,
+        "rejected_attention_reference_faults": 5,
+        "index_descriptors": 16,
+        "index_bytes": 40960,
+        "rejected_index_reference_faults": 5,
+        "qkv_descriptors": 16,
+        "qkv_bytes": 262144,
+        "rejected_qkv_reference_faults": 5,
+        "attention_descriptors": 32,
+        "attention_bytes": 163840,
+        "mixer_descriptors": 38,
+        "mixer_bytes": 143520,
+        "physical_execution": false
+      },
+      "two_identical_builds": true,
+      "no_gpu_boots": 2,
+      "efi_sha256": "ef0fd52792ff1a5f513bf0ecce3d1e2b28c8e035c3b222f85d40fb4522d638cf"
+    },
+    {
+      "guest_dispatch": {
+        "length": 1094,
+        "uploads": 120,
+        "quantizations": 40,
+        "matrix_submissions": 40,
+        "index_uploads": 48,
+        "index_submissions": 40,
+        "retried_failures": 5,
+        "physical_execution": false
+      },
+      "sample_protocol": {
+        "prompt_tokens": 1094,
+        "verified_sample_descriptors": 556,
+        "verified_sample_bytes": 6349248,
+        "rejected_stage_faults": 12,
+        "rejected_protocol_faults": 29,
+        "rejected_mixer_reference_faults": 5,
+        "rejected_attention_reference_faults": 5,
+        "index_descriptors": 80,
+        "index_bytes": 204800,
+        "rejected_index_reference_faults": 5,
+        "qkv_descriptors": 80,
+        "qkv_bytes": 1310720,
+        "rejected_qkv_reference_faults": 5,
+        "attention_descriptors": 152,
+        "attention_bytes": 778240,
+        "mixer_descriptors": 84,
+        "mixer_bytes": 287168,
+        "physical_execution": false
+      },
+      "two_identical_builds": true,
+      "no_gpu_boots": 2,
+      "efi_sha256": "9c4068bd2d65dd9797aa622594cee1bd24e38d4f48986d816cf67d3c883423bf"
+    }
+  ]
+}
