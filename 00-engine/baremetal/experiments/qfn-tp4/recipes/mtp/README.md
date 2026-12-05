@@ -733,3 +733,17 @@ python3 check_embedding_rows.py GUEST_DIR MODEL_DIR/base.safetensors NOVEMBER_RE
 The next chained draft pass needs the model-selected token and its matching
 residual row. Physical execution and acceptance measurements are pending.
 [Embedding verification results](embedding-rows-check.json)
+
+### Select the speculative token and carry
+
+The four-rank draft-head diagnostic exercises Chevron’s acceptance kernel
+after the balanced head produces its candidate IDs. Each rank checks both
+end tokens and every possible accepted-prefix length for batches of one
+to four rows. The GPU uses the accepted index to select a live head ID and
+copy its matching 40,960-byte residual into the carry buffer. The guest
+checks the emitted span, positions, history, selected ID, residual and guard
+bytes. Inputs to the acceptance test are directed proposals.
+
+The CPU replay executes the assembled guest and the original scalar kernel
+bodies against modelled device buffers. Native GPU execution awaits the
+stock captures. [Selected-token and carry checks](feedback-guest-check.json)

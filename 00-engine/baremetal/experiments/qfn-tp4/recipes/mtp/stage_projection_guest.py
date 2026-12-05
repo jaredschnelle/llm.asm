@@ -14,6 +14,7 @@ from cache_references import pack_cache
 from expert_references import pack_experts, pack_post_expert
 from final_mixer_references import pack_final_mixer
 from draft_head_references import pack_draft_head
+from feedback_cases import pack_cases
 from router_references import pack_router
 from score_references import pack_residual, pack_scores
 from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
@@ -258,6 +259,14 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
             subprocess.run(["/usr/local/cuda/bin/cuobjdump","-xelf",cubin.name,runtime/"build/libqflash.so"],
                            cwd=tmp,check=True,capture_output=True)
             code=section_data(cubin,"_ZN5flash10k_copy_rowEPfPKfPKii")
+            if head:
+                pinned=json.loads((HERE/"accept-check.json").read_bytes())["kernels"]
+                for name,symbol in (("accept","_ZN5flash8k_acceptEPKiS1_iPiS2_S2_S2_S2_"),("draft0","_ZN5flash8k_draft0EPKiS1_Pi")):
+                    kernel=section_data(cubin,symbol)
+                    if digest(kernel)!=pinned[name]["sha256"]:
+                        raise ValueError(f"Unexpected stock feedback kernel {name}")
+                    hashes[name]=digest(kernel)
+                    (build/f"mv-{name}.sass").write_bytes(kernel)
         hashes["carry"]=digest(code)
         if hashes["carry"]!="52773662f25d971c8afccd0451f1cec9d376861f8b0d3323a2f8c61853b333d3":
             raise ValueError("Unexpected stock draft carry kernel")
@@ -274,7 +283,9 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
             raise ValueError("Draft head requires the matching stock final mixer capture")
         head_info=pack_draft_head(build,head_receipt,final_receipt)
         shutil.copyfile(HERE/"draft_head_guest.inc",fw/"draft_head_guest.inc")
-        src="%define MP_DRAFT_HEAD 1\n"+src
+        pack_cases(build)
+        shutil.copyfile(HERE/"feedback_guest.inc",fw/"feedback_guest.inc")
+        src="%define MP_FEEDBACK 1\n%define MP_DRAFT_HEAD 1\n"+src
     if reference is not None:
         src = once(src, "    say mtp_probe_no_gpu", "    say mp_wrong_devices")
         src = once(src, "    cmp dword [ga102_count],0\n    je .no_gpu", """    cmp dword [ga102_count],GA10X_RANKS

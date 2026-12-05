@@ -1,0 +1,19 @@
+{
+  "directed_cases_per_rank": 16,
+  "ranks": 4,
+  "selected_rows": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "feedback_launches": 192,
+  "total_checked_descriptors": 560,
+  "detected_corruptions": 13,
+  "carried_bytes_per_case": 40960,
+  "execution": "Native guest x86 with host-compiled Chevron scalar kernel bodies and modelled device memory",
+  "hardware_acceptance_and_carry": "pending",
+  "chained_draft_forward": "pending",
+  "no_device_boots": 2,
+  "efi_sha256": "31a74ca21cda52ed17f5486b082fa505609bebed81a65916c365be4233d8d4b8"
+}

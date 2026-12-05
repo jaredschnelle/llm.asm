@@ -26,7 +26,8 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
     post_report=b"QFN MTP FOUR-RANK EXPERT RESIDUAL PASS rows="
     final_report=b"QFN MTP FOUR-RANK FINAL MIXER PASS rows="
     head_report=b"QFN MTP FOUR-RANK DRAFT HEAD PASS rows="
-    all_phases=(score_report,residual_report,router_report,expert_report,post_report,final_report,head_report)
+    feedback_report=b"QFN MTP FOUR-RANK ACCEPT AND CARRY PASS rows="
+    all_phases=(feedback_report,score_report,residual_report,router_report,expert_report,post_report,final_report,head_report)
     for rank in range(4):
         for rows in range(1, 5):
             if guest.expect_exact([report, *all_phases, *errors]) != 0:
@@ -49,7 +50,7 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
             if final_mixer:
                 markers.append(final_report)
             if head:
-                markers.append(head_report)
+                markers.extend((head_report,feedback_report))
             for expected in markers:
                 others=[marker for marker in all_phases if marker!=expected]
                 if guest.expect_exact([expected, *others, report, *errors])!=0:

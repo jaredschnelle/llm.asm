@@ -278,6 +278,11 @@ ms_run:
 .head_done:
     show32 mh_pass_rows,[mp_rows]
     call nl
+%ifdef MP_FEEDBACK
+    ms_phase mv_check_cases
+    show32 mv_pass,[mp_rows]
+    call nl
+%endif
 %endif
 %endif
 %endif

@@ -260,4 +260,11 @@ global mh_symbols
 mh_symbols: dq MH_W,MH_MAP,MH_LOG,MH_PAIR,MH_ALL,MH_IDS,MH_PREF_IDS,MH_END
 global mh_table
 mh_table: dq mh_extents
+%ifdef MP_FEEDBACK
+section .text
+%include "feedback_guest.inc"
+section .data.rel.ro
+global mv_state_address
+mv_state_address: dq MV_STATE
+%endif
 %endif

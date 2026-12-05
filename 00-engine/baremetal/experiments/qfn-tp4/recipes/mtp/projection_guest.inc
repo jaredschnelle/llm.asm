@@ -428,4 +428,7 @@ mp_target: incbin "build/mp-target.f32"
 
 %ifdef MP_DRAFT_HEAD
 %include "draft_head_guest.inc"
+%ifdef MP_FEEDBACK
+%include "feedback_guest.inc"
+%endif
 %endif
