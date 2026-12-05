@@ -65,6 +65,52 @@ struct IndexTrace {
 };
 thread_local IndexTrace idx;
 
+struct PreparedHeads {
+    std::string prefix;
+    int rank=0;
+    const float* buffer=nullptr;
+    const float* peer_queries=nullptr;
+    const void* q_norm=nullptr;
+    const void* k_norm=nullptr;
+    const int* position=nullptr;
+    const int* row_base=nullptr;
+    const float* qkv_output=nullptr;
+    int primary=0, peer_mask=0;
+    bool valid=true;
+    std::vector<int32_t> launches;
+};
+thread_local PreparedHeads heads;
+constexpr char prep_kernel[]="_ZN5flash10k_qsa_prepEPKfiPK13__nv_bfloat16S4_PKiPfPhS8_S7_S7_NS_4PlanEiiS6_S6_S6_NS_5KvMapE";
+
+void prepared_launch(const char* name,std::array<unsigned,7> geometry,void** args,cudaStream_t stream) {
+    if (heads.prefix.empty() || stream!=qkv.stream || std::strcmp(name,prep_kernel)!=0) return;
+    if (!args) { heads.valid=false; return; }
+    auto ptr=[&](int i){return *static_cast<const void* const*>(args[i]);};
+    auto integer=[&](int i){return *static_cast<const int*>(args[i]);};
+    const int first=integer(12);
+    heads.launches.insert(heads.launches.end(),{integer(1),first,integer(11)});
+    heads.launches.insert(heads.launches.end(),geometry.begin(),geometry.end());
+    const bool primary=first==6*heads.rank;
+    const auto& plan=*static_cast<const flash::Plan*>(args[10]);
+    heads.valid &= plan.ngpu==4 && plan.rank==heads.rank && plan.q0==6*heads.rank && plan.q1==plan.q0+6 &&
+                   heads.qkv_output && ptr(2)==heads.q_norm && ptr(3)==heads.k_norm &&
+                   ptr(4)==heads.position && ptr(5)==heads.buffer && !ptr(13) &&
+                   ptr(14)==heads.row_base && !ptr(15) && integer(11)==6 &&
+                   geometry==std::array<unsigned,7>{primary?10u:6u,unsigned(qkv.rows),1,256,1,1,0};
+    if (primary) {
+        ++heads.primary;
+        heads.valid &= heads.primary==1 && !heads.peer_mask && integer(1)==4096 && ptr(0)==heads.qkv_output;
+        return;
+    }
+    if (first<0 || first>=flash::NQ || first%6) { heads.valid=false; return; }
+    const int peer=first/6;
+    const int packed_head=first-(peer>heads.rank ? 6 : 0);
+    heads.valid &= heads.primary==1 && !(heads.peer_mask & (1<<peer)) && heads.peer_queries &&
+                   integer(1)==18*flash::HD && ptr(0)==heads.peer_queries+packed_head*flash::HD;
+    heads.peer_mask |= 1<<peer;
+}
+
+
 int index_offset(const void* pointer,const void* base,size_t stride) {
     const auto addr=reinterpret_cast<uintptr_t>(pointer), start=reinterpret_cast<uintptr_t>(base);
     if (addr<start || (addr-start)%stride || (addr-start)/stride>=size_t(idx.rows)) return -1;
@@ -132,6 +178,7 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args, cuda
     if (!batch || !name) return;
 #ifdef QFN_PREFILL_QKV
     index_launch(name,geometry,args,stream);
+    prepared_launch(name,geometry,args,stream);
     if (qkv.output) {
         if (stream==qkv.stream) qkv.launches.push_back(decode_launch(name,geometry,args));
         return;
@@ -182,11 +229,11 @@ void write_file(const std::string& name, const void* data, size_t bytes) {
     auto* f = std::fopen(name.c_str(),"wbx");
     if (!f || std::fwrite(data,1,bytes,f)!=bytes || std::fclose(f)) std::abort();
 }
-void snapshot(const std::string& path, const void* src, size_t width, int rows, cudaStream_t stream) {
+void snapshot(const std::string& path, const void* src, size_t width, int rows, cudaStream_t stream, size_t source_stride=0) {
     std::vector<unsigned char> host(width * (rows==1 ? 1 : 2));
     CUDA_CHECK(cudaMemcpyAsync(host.data(),src,width,cudaMemcpyDeviceToHost,stream));
     if (rows > 1) {
-        const auto* last = static_cast<const unsigned char*>(src) + size_t(rows-1)*width;
+        const auto* last = static_cast<const unsigned char*>(src) + size_t(rows-1)*(source_stride ? source_stride : width);
         CUDA_CHECK(cudaMemcpyAsync(host.data()+width,last,width,cudaMemcpyDeviceToHost,stream));
     }
     CUDA_CHECK(cudaStreamSynchronize(stream));
@@ -212,6 +259,7 @@ void end() {
 #ifdef QFN_PREFILL_QKV
     qkv=QkvObservation{};
     idx=IndexTrace{};
+    heads=PreparedHeads{};
 #endif
 }
 
@@ -302,6 +350,7 @@ bool begin_qkv(const void* x,float* y,int rows,cudaStream_t stream,int q0,int q1
 void finish_qkv() {
     const float* output=qkv.output;
     qkv.output=nullptr;
+    heads.qkv_output=output;
     constexpr size_t stride=4096*sizeof(float);
     snapshot(qkv.prefix+"qkv",output,stride,qkv.rows,qkv.stream);
     std::string log;
@@ -329,7 +378,30 @@ void bind_index(const void* weights,const float* output,int width,int columns) {
          qkv.rows,qkv.stream,false,false,weights && output && width==640 && columns==flash::H,0,{}};
 }
 
+void bind_prepared_heads(int rank,const float* buffer,const float* peer_queries,const void* q_norm,
+                         const void* k_norm,const int* position,const int* row_base) {
+    const char* folder=std::getenv("QFN_PREFILL_PREPARED");
+    if (!folder || qkv.prefix.empty()) return;
+    heads={std::string(folder)+qkv.prefix.substr(qkv.prefix.rfind('/')),rank,buffer,peer_queries,
+           q_norm,k_norm,position,row_base};
+    heads.valid=rank>=0 && rank<4 && buffer && q_norm && k_norm && position;
+}
+
 void end_qsa() {
+    if (!heads.prefix.empty()) {
+        const bool complete=heads.valid && heads.primary==1 && qkv.calls==1 && qkv.q0==6*heads.rank &&
+                            qkv.q1==qkv.q0+6 && (!heads.peer_mask || heads.peer_mask==(15^(1<<heads.rank)));
+        const int32_t layout[]={complete,heads.primary,qkv.q0,qkv.q1,heads.peer_mask};
+        write_file(heads.prefix+"layout",layout,sizeof(layout));
+        write_file(heads.prefix+"launches",heads.launches.data(),heads.launches.size()*sizeof(int32_t));
+        if (complete) {
+            constexpr size_t head_bytes=flash::HD*sizeof(float);
+            constexpr size_t stride=(flash::NQ+4)*head_bytes;
+            snapshot(heads.prefix+"prepared-q",heads.buffer+qkv.q0*flash::HD,6*head_bytes,qkv.rows,qkv.stream,stride);
+            snapshot(heads.prefix+"prepared-kv",heads.buffer+flash::NQ*flash::HD,4*head_bytes,qkv.rows,qkv.stream,stride);
+        }
+        heads=PreparedHeads{};
+    }
     if (!idx.prefix.empty()) {
         const int32_t layout[]={idx.valid && idx.reached_prep,idx.consumers};
         write_file(idx.prefix+"layout",layout,sizeof(layout));

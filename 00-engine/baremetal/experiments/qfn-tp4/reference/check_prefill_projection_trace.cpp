@@ -106,6 +106,18 @@ void mock_activations(int token,uint16_t* x,uint16_t* xh) {
     }
 }
 
+#ifdef QFN_PREFILL_QKV
+void emit_preparation(int rank,int owner,int rows,cudaStream_t stream,const void* src,
+                      const void* qn,const void* kn,const int* position,float* buffer) {
+    flash::Plan plan;
+    plan.rank=rank; plan.ngpu=4; plan.q0=6*rank; plan.q1=plan.q0+6;
+    int ld=owner==rank?4096:4608, count=6, first=6*owner;
+    const void* none=nullptr;
+    void* args[]={&src,&ld,&qn,&kn,&position,&buffer,&none,&none,&none,&none,&plan,&count,&first,&none,&none,&none};
+    emit(prep_kernel,owner==rank?10:6,rows,256,args,rank,stream);
+}
+#endif
+
 void observe_attention(int rank) {
     auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(1+rank));
     expected_stream=stream;
@@ -124,6 +136,9 @@ void observe_attention(int rank) {
             std::vector<float> output(rows*4096,-999.f);
             std::vector<float> index(rows*640,-999.f);
             const void* weight=&rows;
+            std::vector<float> qb(rows*28*256,-777.f), extras(18*256);
+            uint16_t qn=1, kn=2;
+            bind_prepared_heads(rank,qb.data(),extras.data(),&qn,&kn,&pos,nullptr);
             bind_index(weight,index.data(),640,flash::H);
             assert(!begin_qkv(xh.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
             assert(!begin_qkv(x.data(),output.data(),rows-1,stream,6*rank,6*(rank+1)));
@@ -144,11 +159,23 @@ void observe_attention(int rank) {
                 void* matrix[]={&weight,&scales,&k,&ld,&input,&k,&result,&ld,&rows};
                 emit("off_stream",1,1,1,nullptr,rank);
                 emit("k_rows_gemmILb0ELi32E",10,(rows+31)/32,128,matrix,rank,stream);
-                emit("k_qsa_prep",1,rows,256,nullptr,rank,stream);
+                emit_preparation(rank,rank,rows,stream,output.data(),&qn,&kn,&pos,qb.data());
                 void* reader[]={&result,&ld};
                 emit("k_idx_prep_rows",rows,1,128,reader,rank,stream);
-                for (int peer=0;peer<4;++peer)
-                    if (peer!=rank) emit("k_qsa_prep",6,rows,256,nullptr,rank,stream);
+                // Exercise both actual policies. Later query-only launches
+                // fill foreign heads; the owner slice and replicated K/V stay live.
+                if (pos!=512) for (int peer=0;peer<4;++peer) {
+                    if (peer==rank) continue;
+                    const float* src=extras.data()+(peer-(peer>rank))*6*256;
+                    emit_preparation(rank,peer,rows,stream,src,&qn,&kn,&pos,qb.data());
+                }
+                for (int row : {0,rows-1}) {
+                    float* dest=qb.data()+row*28*256;
+                    for (int i=0;i<1536;++i)
+                        dest[rank*1536+i]=float(4*((pos+row)*4096+i)+rank+1);
+                    for (int i=0;i<1024;++i)
+                        dest[24*256+i]=output[row*4096+3072+i]+(i<512 ? 0.5f : 0.f);
+                }
                 for (int row : {0,rows-1})
                     for (int col=0;col<640;col++) index[row*640+col]=float((pos+row)*640+col);
             }

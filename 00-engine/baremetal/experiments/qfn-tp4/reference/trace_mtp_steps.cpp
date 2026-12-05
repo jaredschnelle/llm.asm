@@ -222,6 +222,7 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
         prefill_trace::sample_qsa(p_.rank,curpos_,m,x_,xh_,st_);
 #ifdef QFN_PREFILL_QKV
         prefill_trace::bind_index(layer.idx.w,proj2_,layer.idx.n,layer.idx.k);
+        prefill_trace::bind_prepared_heads(p_.rank,qbuf_,qxb_,layer.q_norm,layer.k_norm,curpos_,rbcur_);
 #endif
     }
 #endif

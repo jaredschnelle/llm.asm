@@ -1,0 +1,39 @@
+{
+  "execution": "CPU-backed stock observer and CUPTI callback fixtures. GPU preparation and guest parity pending.",
+  "cases": [
+    {
+      "prompt": 0,
+      "prompt_length": 1094,
+      "sampled_rank_rows": 24,
+      "checked_value_rows": 24,
+      "compared_kv_replica_rows": 18,
+      "owner_query_bytes": 147456,
+      "prepared_kv_bytes": 98304,
+      "owner_only_chunks": 4,
+      "owner_plus_peer_chunks": 8,
+      "rejected_file_or_dispatch_faults": 25
+    },
+    {
+      "prompt": 1,
+      "prompt_length": 1094,
+      "sampled_rank_rows": 24,
+      "checked_value_rows": 24,
+      "compared_kv_replica_rows": 18,
+      "owner_query_bytes": 147456,
+      "prepared_kv_bytes": 98304,
+      "owner_only_chunks": 4,
+      "owner_plus_peer_chunks": 8,
+      "rejected_file_or_dispatch_faults": 25
+    }
+  ],
+  "checked_short_chunk_lengths": [
+    1,
+    64
+  ],
+  "native_launch_faults_per_callback_api": 21,
+  "checked_cupti_launch_apis": 4,
+  "earlier_capture_files_identical": true,
+  "repeat_builds_identical": true,
+  "stock_observer_sha256": "d61fe7ddeb915235728b6b5370f635cc9bdac4f345d9877b6aff3b8776e07e30",
+  "physical_execution": false
+}

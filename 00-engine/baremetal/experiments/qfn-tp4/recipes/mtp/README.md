@@ -925,3 +925,14 @@ copy engine and reports index readback and host comparison times. The
 64- and 1,094-token controls exercise the assembled guest, including
 nonzero chunk offsets and retries. Physical numerical parity is pending.
 [Guest draft index controls](prefill-guest-index-check.json)
+
+The stock collector’s `--prefill-prepared` flag samples the first and last
+rows of each draft attention chunk after query and key preparation. Each
+rank contributes its six owned query heads and the two key and two value
+heads. The collector checks the producer’s projection, norm and position
+pointers, output buffer, head range and launch geometry. It also records
+whether Chevron prepared other ranks’ queries locally. The validator
+checks each sampled V against the original projection bit for bit and
+compares prepared K/V across ranks that started from identical K/V at the
+same position. The rank-local query samples provide the reference for a
+guest comparison. [Prepared head observer controls](prefill-prepared-trace-check.json)

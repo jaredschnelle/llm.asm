@@ -7,6 +7,8 @@ bool sample(int rank, const int* batch_tokens, const float* residual, int rows, 
 void sample_qsa(int rank, const int* position, int rows, const void* x, const void* xh, cudaStream_t stream);
 #ifdef QFN_PREFILL_QKV
 void bind_index(const void* weights,const float* output,int width,int columns);
+void bind_prepared_heads(int rank,const float* buffer,const float* peer_queries,const void* q_norm,
+                         const void* k_norm,const int* position,const int* row_base);
 void end_qsa();
 #endif
 void finish_mixer(const float* injection, const void* x, const void* xh);
