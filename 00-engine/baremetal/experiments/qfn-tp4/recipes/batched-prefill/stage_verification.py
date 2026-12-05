@@ -1,0 +1,271 @@
+"""Build the default final-logit two-boot verifier from the staged 48-layer guest."""
+import argparse
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+DRIVER = Path("drivers/nvidia_ga10x")
+ROOT = Path("/home/jafa/llm/experiments/dhd-uefi-3090")
+BASE = ROOT/"two-card/00-engine/baremetal"
+
+def once(source, old, new):
+    if source.count(old) != 1:
+        raise ValueError(f"unexpected parent source at {old[:90]!r}")
+    return source.replace(old, new)
+
+def overlay(src, dest, skip=()):
+    dest.mkdir()
+    for item in src.iterdir():
+        if item.name not in skip:
+            (dest/item.name).symlink_to(item.resolve(strict=True))
+
+def write(path, content):
+    if path.is_symlink():
+        path.unlink()
+    path.write_text(content)
+
+def patch(path, old, new):
+    write(path, once(path.read_text(), old, new))
+
+def empty_macro(source, name):
+    return re.sub(r"(?ms)^(%macro "+name+r" [^\n]+\n).*?^%endmacro",r"\1%endmacro",source,count=1)
+
+def emit(depth, rank, source="BP_X", prefill=True):
+    position="[bp_position]" if prefill else "[seq_position]"
+    # Local NASM macro labels prevent interfering with parent routine's .labels.
+    return f"""    vf_checkpoint {depth},{rank},{source},{position}
+"""
+
+def build(parent, out, refs, length, outputs, atol, rtol):
+    if length not in (64,1094) or not 1<=outputs<=512 or (length==64 and outputs!=1):
+        raise ValueError("64-token smoke emits one prediction; full runs permit 1 to 512")
+    if not all(math.isfinite(x) and x>=0 for x in (atol,rtol)):
+        raise ValueError("invalid logit tolerances")
+    prior=parent/"firmware"
+    out.mkdir()
+    fw=out/"firmware"
+    overlay(prior,fw,{"drivers","build","state.inc"})
+    overlay(prior/"drivers",fw/"drivers",{"nvidia_ga10x"})
+    driver=fw/DRIVER
+    overlay(prior/DRIVER,driver)
+    overlay(prior/"build",fw/"build",{"BOOTX64_BATCH.EFI"})
+    (out/"media").symlink_to((parent/"media").resolve(strict=True))
+    def file(name):
+        return driver/("ga10x_"+name+".inc")
+    write(fw/"state.inc",once((prior/"state.inc").read_text(),"pair_stage_page: resb 4096",
+          "pair_stage_page: resb 4096\nreserve_align 4096\nvf_buffer: resb 512*5120"))
+    anchor="    ; Map 2 MiB of REAL GDDR6X VRAM"
+    patch(file("m2"),anchor,"""    ; Coherent RAM supplied by the guest for a single fenced tensor DMA.
+    mov rdi,0x1100000000
+    lea rsi,[vf_buffer]
+    mov edx,512*5120/4096
+    mov ecx,2
+    mov r8d,1
+    call m2_map_pages_4k
+    test eax,eax
+    jz .err10
+
+"""+anchor)
+    # Only suppress legacy fixture comparisons inside the batched inference test.
+    patch(file("dn_conv"),"dn_check_words:\n","dn_check_words:\n    cmp dword [vf_depth],-1\n    je .legacy\n    mov eax,1\n    ret\n.legacy:\n")
+    patch(file("batch_deltanet"),"bd_disk_compare:\n","bd_disk_compare:\n    mov eax,1\n    ret\n")
+    for name in ("batch_mixer","batch_deltanet"):
+        path=file(name)
+        s=path.read_text()
+        for macro in ("bd_guard","bp_check_guard","bp_say_result","bp_show_window"):
+            s=empty_macro(s,macro)
+        write(path,s)
+    # Functional checks (launches, fences, expert job bounds, agreement) remain.
+    for path in driver.glob("ga10x_batch*.inc"):
+        s=path.read_text()
+        s=re.sub(r"(?m)^    bp_show_window [^\n]+\n    show32 bp_rank,[^\n]+\n    bp_say_result [^\n]+\n","",s)
+        write(path,s)
+    patch(file("batch_experts"),"    bp_stream_jump .valid_jobs","    jmp .valid_jobs")
+    p=file("batch_ple")
+    s=p.read_text()
+    # Each prompt gathers its own live PLE input inside its forward timer.
+    s=once(s,"    xor r13d,r13d\n    lea rbp,[bp_ids]","    mov r13d,[bp_prompt_no]\n    imul eax,r13d,3*512*4\n    lea rbp,[bp_ids]\n    add rbp,rax")
+    s=once(s,"    lea r12,[bp_ple_rows]","    imul eax,r13d,1094*5120\n    lea r12,[bp_ple_rows]\n    add r12,rax")
+    s=once(s,"    mov rdi,r12\n    mov rsi,r14\n    mov ecx,5120/4\n    repe cmpsd\n    jne .failed\n","")
+    s=s.replace("    lea r14,[bp_ple_reference]\n","").replace("    add r14,5120\n","")
+    s=s[:s.index('bp_ple_reference: incbin')]
+    s=once(s,"    cmp ebx,1094",f"    cmp ebx,{length}")
+    write(p,s[:s.index("    add rbp,3*512*4")]+s[s.index("    mov eax,1",s.index("    say bp_ple_pass")):])
+    patch(fw/"qfn_virtio_experts.inc","    call bp_gather_ple\n    test eax,eax\n    jz .fail\n","")
+    patch(file("pair"),"    call ga10x_measure_edges\n    test eax,eax\n    jz .fail\n","")
+    # Only the head shard or the explicitly selected diagnostic depth is exported.
+    macro="""%macro vf_checkpoint 4
+    mov r8d,%1
+    cmp r8d,[vf_depth]
+    jne %%skip
+    mov ecx,%2
+    mov rsi,%3
+    mov r9d,%4
+%ifidni %4,[bp_position]
+    bp_select r10d,512,VF_TAIL
+%else
+    mov r10d,1
+%endif
+    imul edx,r10d,5120
+%ifidni %3,HD_LOGITS
+    mov edx,HD_ROWS*4
+%endif
+    call vf_emit
+    test eax,eax
+    jz .failed
+%%skip:
+%endmacro
+"""
+    # Macros must be visible even to includes emitted before the batch driver.
+    write(fw/"loader.asm",macro+(prior/"loader.asm").read_text())
+    p=file("batch_mixer")
+    s=p.read_text()
+    s=once(s,"    xor r13d,r13d\n%ifdef QFN_BATCH_DELTANET","    call vf_begin\n    test eax,eax\n    jz .failed\n    imul r13d,[vf_case],3\n%ifdef QFN_BATCH_DELTANET")
+    s=once(s,"    sete [bp_short]",("    sete [bp_short]" if length==1094 else "    mov byte [bp_short],1")+"\n    test edx,edx\n    jnz .window_started\n    call vf_start\n    call bp_gather_ple\n    test eax,eax\n    jz .failed\n.window_started:")
+    s=once(s,"    mov r15,r14\n%macro bp_check",emit(0,"r12d")+"    mov r15,r14\n%macro bp_check")
+    # Remove comparisons and their embedded golden tensors together. All weights,
+    # token IDs and buffers needed by the forward pass remain in the runtime.
+    start=s.index("    mov r15,r14\n%macro bp_check")
+    s=s[:start]+s[s.index("%ifdef QFN_BATCH_PROJECTION\n    call bg_project",start):]
+    s=once(s,"    imul eax,r13d,bp_ref_bytes\n    lea r14,[bp_refs]\n    add r14,rax\n","")
+    s=once(s,'bp_refs: incbin "build/bp_refs.bin"\nbp_ref_bytes equ ($-bp_refs)/BP_WINDOWS\n',"")
+    s=once(s,"    lea eax,[r13*4+r12]\n    imul eax,BG_BYTES\n    lea r15,[bg_refs]\n    add r15,rax\n","")
+    start=s.index(".matrix_done:\n")
+    s=s[:start]+".matrix_done:\n"+s[s.index("    mov eax,1\n    jmp .done",start):]
+    s=once(s,'bg_refs: incbin "build/bg_refs.bin"\n',"")
+    s=once(s,"    inc r13d\n    cmp r13d,BP_WINDOWS","    cmp byte [bp_short],0\n    je .advance_window\n    call vf_finish\n.advance_window:\n    add r13d,"+str(3 if length==64 else 1)+"\n    cmp r13d,BP_WINDOWS")
+    s=once(s,".failed:\n    show32 bp_fail,r13d",".failed:\n    cmp byte [vf_cancel],0\n    je .runtime_failure\n    mov eax,1\n    jmp .done\n.runtime_failure:\n    show32 bp_fail,r13d")
+    write(p,once(s,"    say bp_complete","    say vf_complete_label")+'\nvf_complete_label: db "VERIFY COMPLETE",13,10,0\n%include "drivers/nvidia_ga10x/verify_dma.inc"\n')
+    shutil.copyfile(HERE/"verify_dma.inc",driver/"verify_dma.inc")
+    p=file("batch_ple_gpu")
+    s=p.read_text()
+    for depth, anchor in [(1,"    bl_check BP_X,7,"),(2,"    imul esi,r13d,5120\n    add esi,LN_FIRST_SECTOR"),(3,"    imul esi,r13d,5120\n    add esi,BS_NEXT_FIRST")]:
+        s=once(s,anchor,emit(depth,"ebp")+anchor)
+    write(p,s)
+    p=file("batch_sparse_attention")
+    s=p.read_text()
+    anchor="%if BP_THROUGH_LAYER == 47\n    imul eax,r13d,44"
+    s=once(s,anchor,emit("[bl_layer]","ebp")+anchor)
+    start=s.index("    mov ecx,[bp_prompt_no]\n    lea rdx,[bsa_first_ids]")
+    end=s.index("    jmp .complete",start)
+    s=s[:start]+(s[s.index("    call bp_check_decode_state",start):end] if outputs>1 else "")+s[end:]
+    write(p,s)
+    p=file("full_prompt_state")
+    s=p.read_text()
+    start=s.index("    xor ebp,ebp\n.rank:",s.index("    call dc_inputs"))
+    end=s.index("    mov eax,1",start)
+    write(p,s[:start]+s[end:])
+    p=file("continuation_ops")
+    s=p.read_text()
+    s=once(s,"    cmp byte [bp_row_checking],0\n    je .reduce\n    call bp_verify_decode_mixer","    call bp_verify_decode_mixer")
+    for depth,src,anchor in ((48,"HC_X","    seq_hc_check HC_X,[r15],(QFN_X_BYTES/4)\n    xor r14d,r14d"),
+                            (49,"HD_LOGITS","    seq_hc_check HD_LOGITS,[r15+(QFN_X_BYTES/4)],HD_ROWS*4")):
+        s=once(s,anchor,emit(depth,"r13d",src,False)+anchor)
+    write(p,s)
+    p=file("full_decode_row")
+    s=p.read_text()
+    start=s.index("bp_verify_decode_mixer:\n")
+    end=s.index("bp_row_checking: db",start)
+    s=s[:start]+"""bp_verify_decode_mixer:
+    mov eax,[fm_desc]
+    cmp eax,[vf_depth]
+    jne .skip
+    push rbp
+    xor ebp,ebp
+.rank:
+    mov edi,ebp
+    call red_select
+    vf_checkpoint [fm_desc],ebp,HC_X,[seq_position]
+    inc ebp
+    cmp ebp,4
+    jb .rank
+    pop rbp
+.skip:
+    mov eax,1
+    ret
+.failed:
+    pop rbp
+    xor eax,eax
+    ret
+"""+s[end:]
+    start=s.index("    mov ecx,[bp_prompt_no]\n    lea rdx,[bp_second_ids]")
+    end=s.index("%ifdef QFN_STREAM_OUTPUTS\n.advance:",start)
+    write(p,s[:start]+s[end:])
+    if length==64:
+        for path in driver.glob("ga10x_batch*.inc"):
+            s=path.read_text()
+            s=re.sub(r"\b70\b","64",s)
+            s=s.replace("BP_R+69*HC_ROW","BP_R+63*HC_ROW").replace("add eax,69","add eax,63")
+            for old,new in [("3,16,3","3,16,2"),("2,9,1","2,8,1"),("7,1,1","6,1,1"),("10,5,1","10,4,1"),("12,2,1","12,1,1"),("12,3,1","12,2,1"),("10,3,1","10,2,1")]:
+                s=s.replace("bp_tail_grid "+old,"bp_tail_grid "+new)
+            s=s.replace("],8,2\n","],8,1\n").replace(",80*640",",64*640")
+            write(path,s)
+        # These existing kernels place one CTA per output tile. For 64 input
+        # rows the 32-row tiles use two groups and the 64-row tiles use one.
+        for name, replacements in {
+            "batch_mixer":[("bg_tail_launch 48,","bg_tail_launch 32,"),("],246,48","],246,32")],
+            "batch_deltanet":[("bg_tail_launch 30,","bg_tail_launch 20,"),("],160,30","],160,20")],
+            "batch_ple_gpu":[("),160,1,256,0x424c01","),80,1,256,0x424c01"),
+                             ("BL_KEY,640,160,1","BL_KEY,640,80,1"),
+                             ("bp_tail_grid 40,1,1","bp_tail_grid 20,1,1"),("BL_VALUE,160,40,2","BL_VALUE,160,20,2")]
+        }.items():
+            for old,new in replacements: patch(file(name),old,new)
+    opts="GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV".split()
+    opts.append(f"VF_TAIL={64 if length==64 else 70}")
+    if outputs>2: opts.append(f"QFN_STREAM_OUTPUTS={outputs}")
+    opts += ["QFN_BATCH_"+s for s in "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK".split()]
+    env=dict(os.environ,PATH=f"{ROOT}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
+    efi=fw/"build/BOOTX64_BATCH.EFI"
+    subprocess.run(["nasm","-Wall","-Werror",f"-I{BASE}/",*("-D"+o for o in opts),"-f","bin","loader.asm","-o",efi],cwd=fw,env=env,check=True)
+    gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
+    mib=(efi.stat().st_size+gsp.stat().st_size+1048575)//1048576+12
+    iso=out/"ga10x-batch.iso"
+    media=once((BASE/"tests/pair_media.sh").read_text(),"truncate -s 112M",f"truncate -s {mib}M")
+    subprocess.run(["bash","-s","--",gsp,efi,iso],input=media,text=True,cwd=fw,env=env,check=True)
+    reload=out/"reload"
+    overlay(parent/"reload",reload,{"ga10x-batch.iso","pair_3090.py","pair-window.sh"})
+    (reload/iso.name).symlink_to(iso)
+    shutil.copyfile(HERE/"verify_guest.py",reload/"verify_guest.py")
+    tokens=(fw/"build/bp_ids.bin").read_bytes()
+    if len(tokens)!=6*512*4:
+        raise ValueError("Unexpected parent prompt layout")
+    prompts=[hashlib.sha256(tokens[start:start+length*4]).hexdigest() for start in (0,3*512*4)]
+    (reload/"verification.json").write_text(json.dumps(dict(reference=str(refs),length=length,outputs=outputs,
+                    atol=atol,rtol=rtol,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
+    runner=(parent/"reload/pair_3090.py").read_text()
+    first=runner.index('    if dn_conv and guest.expect_exact([b"QFN PLE INPUT PASS')
+    runner=runner[:first]+runner[runner.index("    failures =",first):]
+    anchor="            current=args.iso"
+    runner=once(runner,anchor,"""            if args.gpus:
+                from verify_guest import verify
+                verify(guest,Path(tmp),args.log,Path(__file__).with_name("verification.json"))
+                guest.send(b"shutdown\\r")
+                guest.expect_exact(b"ACPI S5 shutdown")
+                guest.expect(EOF,timeout=10)
+                if guest.proc.wait(timeout=10): raise RuntimeError("QEMU shutdown failed")
+                return
+"""+anchor)
+    write(reload/"pair_3090.py",runner)
+    window=(parent/"reload/pair-window.sh").read_text()
+    window=re.sub(r'(?m)^    if \[\[ \$last == 0 \]\]; then python3 "\$control/check_decode_.*?\n',"",window)
+    # Preserve the headless rank map, declare 8bb7 first (known-good attach order).
+    window=window.replace('pair_3090.py" --reverse-declarations','pair_3090.py"')
+    write(reload/"pair-window.sh",window)
+    (reload/"pair-window.sh").chmod(0o755)
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    for key in ("parent","output","reference"):
+        p.add_argument(key,type=lambda s:Path(s).resolve())
+    p.add_argument("--length",choices=(64,1094),type=int,default=1094)
+    p.add_argument("--outputs",type=int)
+    p.add_argument("--atol",type=float,default=1e-5)
+    p.add_argument("--rtol",type=float,default=1e-5)
+    a=p.parse_args()
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol)

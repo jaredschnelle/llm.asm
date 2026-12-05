@@ -1,0 +1,98 @@
+"""Regression controls for numerical tolerances, checkpoint search, and two-boot coverage."""
+import re
+import struct
+import unittest
+import zlib
+from unittest.mock import Mock
+import verify_guest as v
+
+def record(template,*values):
+    labels=re.findall(rb"([a-z_]+)=",template)
+    prefix=template.split(labels[0]+b"=")[0]
+    return prefix+b" ".join(k+b"="+f"{value:016X}".encode() for k,value in zip(labels,values))
+
+class Transcript:
+    def __init__(self,lines): self.lines=iter(lines); self.sent=[]
+    def send(self,data): self.sent.append(data)
+    def expect(self,patterns,timeout):
+        line=next(self.lines)
+        for idx,pattern in enumerate(patterns):
+            self.match=re.search(pattern,line)
+            if self.match: return idx
+        raise AssertionError(line)
+    def expect_exact(self,pattern,timeout):
+        assert next(self.lines)==pattern
+
+def smoke_lines():
+    yield record(v.CAL,300000000,357954)
+    yield record(v.READY,0x100000)
+    for case in range(2):
+        for rank in range(4):
+            yield record(v.DATA,case,63,49,rank,1,v.SHARD*4,5000)
+        yield record(v.TIME,case,3_000_000_000)
+    yield v.FINISH
+    yield b"m0> "
+
+class VerificationTest(unittest.TestCase):
+    def test_tolerances_and_unselected_logit(self):
+        ref=struct.pack("<f",1)*v.SHARD
+        got=bytearray(ref)
+        struct.pack_into("<f",got,80,1.00001)
+        self.assertEqual(v.compare_logits(got,ref,0,0.00002)["mismatches"],0)
+        for value in (0.5,float("nan"),float("inf")):
+            struct.pack_into("<f",got,80,value)
+            result=v.compare_logits(got,ref,1e-5,1e-5)
+            self.assertEqual((result["mismatches"],result["first"]["index"]),(1,20))
+        with self.assertRaises(ValueError): v.compare_logits(ref[4:],ref,0,0)
+    def test_crc_and_binary_search(self):
+        raw=bytearray(2*5120)
+        ref=struct.pack("<II",*([zlib.crc32(bytes(5120))]*2))
+        self.assertEqual(v.compare_rows(raw,ref,2)["mismatches"],0)
+        raw[-1]=1
+        self.assertEqual(v.compare_rows(raw,ref,2)["first"],1)
+        for boundary in range(50):
+            visited=[]
+            def mismatch(depth):
+                visited.append(depth)
+                return depth>=boundary
+            result=v.bisect_depth(mismatch)
+            self.assertEqual(result["first_bad_boundary"],boundary if boundary<49 else "logits")
+            self.assertLessEqual(len(visited),8)
+    def boot(self,lines):
+        guest=Transcript(lines)
+        buf=bytes(v.SHARD*4)
+        ram=Mock()
+        ram.tensor.return_value=buf
+        ref=Mock()
+        ref.read.return_value=buf
+        records=[]
+        results=v.run_boot(guest,ram,dict(length=64,outputs=1,atol=0,rtol=0),ref,49,records)
+        self.assertEqual(guest.sent,[b"r"]+[b"+"]*8)
+        self.assertEqual([t["dma_submissions"] for t in results],[4,4])
+        self.assertEqual(len(records),8)
+    def test_smoke_protocol(self):
+        self.boot(smoke_lines())
+    def test_incomplete_duplicate_and_bad_depth(self):
+        lines=list(smoke_lines())
+        with self.assertRaises(ValueError): self.boot(lines[:4]+lines[5:])
+        with self.assertRaises(ValueError): self.boot(lines[:4]+[lines[3]]+lines[4:])
+        with self.assertRaises(ValueError): self.boot(lines[:2]+[record(v.DATA,0,63,48,0,1,5120,1)]+lines[3:])
+    def test_full_geometry(self):
+        self.assertEqual(len(v.expected_keys(1094,2,49)),16)
+        self.assertEqual(len(v.expected_keys(1094,2,24)),32)
+        self.assertEqual(len(v.expected_keys(64,1,49)),8)
+    def test_bad_diagnostic_stops_after_first_mismatching_rank(self):
+        guest=Transcript([record(v.CAL,300000000,357954),record(v.READY,0x100000),
+                          record(v.DATA,1,0,24,0,64,64*5120,7000),
+                          record(v.STOP,1,10000),b"m0> "])
+        ref=Mock()
+        ref.read.return_value=bytes(64*4)
+        ram=Mock()
+        ram.tensor.return_value=bytes(64*5120)
+        events=[]
+        totals=v.run_boot(guest,ram,dict(length=64,outputs=1),ref,24,events,(1,63))
+        self.assertEqual(guest.sent,[b"Y1",b"!"])
+        self.assertEqual(totals[0]["dma_submissions"],1)
+        self.assertEqual(events[0]["mismatches"],64)
+
+if __name__=="__main__": unittest.main()

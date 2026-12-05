@@ -221,11 +221,32 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--decode-prefix", action="store_true", help="execute the first self-fed row through the layer-three mixer")
     mode.add_argument("--decode-row", action="store_true", help="execute the first self-fed row through the distributed vocabulary head")
-    parser.add_argument("--output-tokens", type=int, default=2, help="total greedy output IDs per prompt, including the prefill prediction")
+    parser.add_argument("--output-tokens", type=int, help="predictions per prompt, including the prefill prediction (smoke 1, full 2)")
+    parser.add_argument("--smoke", action="store_true", help="run a 64-token prefix of each prompt through all 48 layers")
+    parser.add_argument("--logits-reference", type=Path, help="capture_logits.py output directory, required for final-logit verification")
+    parser.add_argument("--exhaustive", action="store_true", help="use the legacy intermediate-tensor verifier")
+    parser.add_argument("--atol", type=float, default=1e-5)
+    parser.add_argument("--rtol", type=float, default=1e-5)
     parser.add_argument("--archive", type=Path, help="verified November fixtures for 3–512 outputs")
     parser.add_argument("--compare-intermediates", action="store_true", help="compare FP32 residuals, rank partials and mixer inputs in layers 0–6")
     parser.add_argument("--decode-library", type=Path, default=NOVEMBER_LIBRARY, help="archived Chevron library containing the SM86 one-warp expert down-projection")
     for field in ("parent","capture","output"):
         parser.add_argument(field,type=lambda value: Path(value).resolve())
     args = parser.parse_args()
-    stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row,args.output_tokens,args.archive,args.compare_intermediates,args.decode_library)
+    outputs=args.output_tokens if args.output_tokens is not None else (1 if args.smoke else 2)
+    if args.smoke and (args.decode_prefix or args.compare_intermediates or args.exhaustive or outputs!=1):
+        parser.error("--smoke requires final-logit mode and one prediction")
+    if args.decode_prefix or args.exhaustive or args.compare_intermediates:
+        if args.logits_reference:
+            parser.error("--logits-reference applies to final-logit verification")
+        stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row,outputs,args.archive,args.compare_intermediates,args.decode_library)
+    else:
+        from stage_verification import build
+        if not args.logits_reference or not 1<=outputs<=512:
+            parser.error("provide --logits-reference and 1 to 512 predictions")
+        parent=args.parent
+        if not (parent/"firmware/drivers/nvidia_ga10x/ga10x_full_decode_row.inc").exists():
+            # The downstream verifier shares the established four-rank runtime and media.
+            parent=args.output.with_name(args.output.name+"-decode-runtime")
+            stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol)
