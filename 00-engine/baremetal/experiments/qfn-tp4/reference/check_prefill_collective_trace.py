@@ -88,12 +88,15 @@ def check_ffn_modes(driver, root, reducer):
     return dict(cases=summary,observer_faults=list(errors),corrupt_receipts=4)
 
 
-def check(runtime, root, ffn_mixer=False, router=False, jobs=False):
+def check(runtime, root, ffn_mixer=False, router=False, jobs=False, experts=False):
     src = Path(__file__).with_suffix(".cpp")
     stub, driver = root/"control-stock.so", root/"control"
     flags = ["c++", "-O2", "-std=gnu++20", "-I"+str(runtime/"src/flash"),
              "-I"+str(runtime/"src"), "-isystem", "/usr/local/cuda/include"]
     subprocess.run([*flags, "-shared", "-fPIC", "-DQFN_STOCK_COLLECTIVE_STUB", src, "-o", stub], check=True)
+    if experts:
+        flags.append("-DQFN_CAPTURE_EXPERT_PARTIALS")
+        jobs=True
     if jobs:
         flags.append("-DQFN_CAPTURE_JOBS")
         router=True
@@ -141,6 +144,9 @@ def check(runtime, root, ffn_mixer=False, router=False, jobs=False):
     if jobs:
         from check_prefill_jobs_fixture import check as check_jobs
         report["jobs"]=check_jobs(driver,root,reducer)
+    if experts:
+        from check_prefill_expert_fixture import check as check_experts
+        report["expert_partials"]=check_experts(driver,root,reducer)
     return report
 
 
@@ -150,6 +156,7 @@ if __name__ == "__main__":
     parser.add_argument("--ffn-mixer",action="store_true")
     parser.add_argument("--router",action="store_true")
     parser.add_argument("--jobs",action="store_true")
+    parser.add_argument("--expert-partials",action="store_true")
     args = parser.parse_args()
     with TemporaryDirectory() as temp:
-        print(json.dumps(check(args.runtime.resolve(), Path(temp),args.ffn_mixer,args.router,args.jobs), indent=2))
+        print(json.dumps(check(args.runtime.resolve(), Path(temp),args.ffn_mixer,args.router,args.jobs,args.expert_partials), indent=2))

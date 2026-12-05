@@ -357,7 +357,8 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 file_sha256=record.hashes)
 
 
-def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False,prefill_qkv=False,prefill_attention_output=False,prefill_attention_residual=False,prefill_ffn_mixer=False,prefill_router=False,prefill_jobs=False):
+def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False,prefill_qkv=False,prefill_attention_output=False,prefill_attention_residual=False,prefill_ffn_mixer=False,prefill_router=False,prefill_jobs=False,prefill_expert_partials=False):
+    prefill_jobs |= prefill_expert_partials
     prefill_router |= prefill_jobs
     prefill_ffn_mixer |= prefill_router
     prefill_attention_residual |= prefill_ffn_mixer
@@ -378,6 +379,8 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     if output.exists():raise FileExistsError(output)
     projection_flags = ["-DQFN_PREFILL_PROJECTIONS",source.with_name("prefill_projection_trace.cpp"),
                         "-L/usr/local/cuda/lib64","-lcupti"] if prefill_projections else []
+    if prefill_expert_partials:
+        projection_flags.append("-DQFN_CAPTURE_EXPERT_PARTIALS")
     if prefill_jobs:
         projection_flags.append("-DQFN_CAPTURE_JOBS")
     if prefill_router:
@@ -468,7 +471,7 @@ def capture(args):
     env.update(FLASH_LOOKUP="0",FLASH_BATCH_LOOKUP="0",QE_LOOKUP="0")
     root=Path(mkdtemp(prefix=args.output.name+".partial-",dir=args.output.parent))
     print("Stock trace working directory",root,flush=True)
-    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections,args.prefill_qkv,args.prefill_attention_output,args.prefill_attention_residual,args.prefill_ffn_mixer,args.prefill_router,args.prefill_jobs)
+    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections,args.prefill_qkv,args.prefill_attention_output,args.prefill_attention_residual,args.prefill_ffn_mixer,args.prefill_router,args.prefill_jobs,args.prefill_expert_partials)
     if args.prefill_handoff or args.prefill_projections:
         from mtp_prefill_handoff import check_link, validate as validate_prefill
         check_link(cli, root/"capture.so")
@@ -485,6 +488,7 @@ def capture(args):
     residual_errors = {}
     router_errors = {}
     job_errors = {}
+    expert_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -548,6 +552,10 @@ def capture(args):
                                                         jobs=root/(case+"-prefill-jobs")
                                                         jobs.mkdir()
                                                         capture_env["QFN_PREFILL_JOBS"]=str(jobs)
+                                                        if args.prefill_expert_partials:
+                                                            experts=root/(case+"-prefill-expert-partials")
+                                                            experts.mkdir()
+                                                            capture_env["QFN_PREFILL_EXPERT_PARTIALS"]=str(experts)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -649,12 +657,23 @@ def capture(args):
                                                             cases[case]["prefill_jobs"]=validate_jobs(jobs,router,cases[case]["prefill_router"])
                                                         except (OSError,ValueError) as error:
                                                             job_errors[case]=str(error)
+                                                        if args.prefill_expert_partials and case not in job_errors:
+                                                            from check_prefill_expert_partials import validate as validate_experts
+                                                            state=cases[case]
+                                                            try:
+                                                                state["prefill_expert_partials"]=validate_experts(
+                                                                    experts,ffn_mixer,state["prefill_ffn_mixer"],
+                                                                    state["prefill_router"],state["prefill_jobs"])
+                                                            except (OSError,ValueError) as error:
+                                                                expert_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if expert_errors:
+        report["prefill_expert_partial_errors"]=expert_errors
     if job_errors:
         report["prefill_job_errors"]=job_errors
     if router_errors:
@@ -706,6 +725,8 @@ def capture(args):
         raise ValueError(f"Draft attention residual capture failed: {residual_errors}")
     if ffn_mixer_errors:
         raise ValueError(f"Draft FFN mixer capture failed: {ffn_mixer_errors}")
+    if expert_errors:
+        raise ValueError(f"Draft expert input or partial capture failed: {expert_errors}")
     if job_errors:
         raise ValueError(f"Draft prefill jobs failed: {job_errors}")
     if router_errors:
@@ -717,6 +738,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-expert-partials",action="store_true",help="capture packed expert inputs, in-place quantization and rank-local down outputs")
         sub.add_argument("--prefill-jobs",action="store_true",help="verify the draft expert jobs against every routed row and weight")
         sub.add_argument("--prefill-router",action="store_true",help="verify draft prefill router inputs, top-10 routes and gates")
         sub.add_argument("--prefill-ffn-mixer",action="store_true",help="observe the draft FFN mixer consuming the accepted prefill attention residuals")
@@ -741,6 +763,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_jobs |= a.prefill_expert_partials
     a.prefill_router |= a.prefill_jobs
     a.prefill_ffn_mixer |= a.prefill_router
     a.prefill_attention_residual |= a.prefill_ffn_mixer
@@ -753,5 +776,5 @@ if __name__=="__main__":
     a.prefill_qsa_inputs |= a.prefill_qkv
     a.prefill_mixer |= a.prefill_qsa_inputs
     a.prefill_projections |= a.prefill_mixer
-    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections,a.prefill_qkv,a.prefill_attention_output,a.prefill_attention_residual,a.prefill_ffn_mixer,a.prefill_router,a.prefill_jobs)
+    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections,a.prefill_qkv,a.prefill_attention_output,a.prefill_attention_residual,a.prefill_ffn_mixer,a.prefill_router,a.prefill_jobs,a.prefill_expert_partials)
     else:capture(a)

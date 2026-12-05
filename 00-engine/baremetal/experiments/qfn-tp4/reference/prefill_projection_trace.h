@@ -12,6 +12,10 @@ void end_ffn();
 bool begin_router(int rank,const float* residual,const void* x,const float* logits,const int* ids,
                   const float* weights,const float* shared,int rows,cudaStream_t stream,bool prerouted);
 #ifdef QFN_CAPTURE_JOBS
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+void bind_experts(const void* xh,const void* activation,const void* partial,const void* fixed,
+                  const void* slots,int slot_rows,const void* extra_slots);
+#endif
 void bind_jobs(int capacity,int grid_bound,int ncold,const void* jobs,const void* count,const void* tokens,
                const void* weights,const void* map,const void* groups,const void* optional_slots);
 #endif

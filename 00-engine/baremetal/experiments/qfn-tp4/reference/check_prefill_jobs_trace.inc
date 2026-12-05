@@ -1,13 +1,24 @@
 // The fixture emits the stock launch ABI and queues its row-list writes on
 // the simulated worker stream. Alternate resident groups with cold storage.
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+#include "check_expert_partials_trace.inc"
+#endif
 struct JobFixture {
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    ExpertFixture expert;
+    bool audit_experts=std::getenv("QFN_CONTROL_EXPERTS");
+#endif
     int cap=3072,count=0,ndev=300;
     std::vector<int> map,tokens,inverse;
     std::vector<float> weights;
     std::vector<uintptr_t> cold;
     std::vector<flash::PfJob> jobs;
     const char* groups=reinterpret_cast<const char*>(0x800000000ULL);
-    JobFixture(int rank,int length):map(513*5,-1),tokens(length*11),inverse(length*10),weights(length*11),
+    JobFixture(int rank,int length):
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        expert(rank,length),
+#endif
+        map(513*5,-1),tokens(length*11),inverse(length*10),weights(length*11),
                                     cold(342),jobs(cap) {
         for (int g=rank;g<513*5;g+=4) map[g]=g/4;
         for (size_t i=0;i<cold.size();++i) cold[i]=(0x200000000ULL+i*flash::GRP_BYTES)|1;
@@ -59,9 +70,21 @@ struct JobFixture {
         int bound=router_fault=="job-bound"?cap+1:cap;
         void* trap[]={&cnt,&bound};
         launch("_ZN5flash9k_jobtrapEPKii",{1,1,1,1,1,1,0},trap,ffn_stream);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        void *x=nullptr,*scale=nullptr,*act=nullptr;
+        if (audit_experts) {
+            expert.quantize(); x=expert.xh.data();scale=static_cast<char*>(x)+2560;act=expert.scratch;
+            if (router_fault=="gate-scale") scale=x;
+        }
+        void* gu[]={&jb,&cnt,router_fault=="job-source"?&cnt:&tl,&wl,&x,&scale,&act};
+#else
         void* gu[]={&jb,&cnt,router_fault=="job-source"?&cnt:&tl,&wl};
+#endif
         if (router_fault!="job-missing-consumer")
             launch("_ZN5flash10k_moe_gu_qILi64ELi1EEEvPKNS_5PfJobEPKiS5_PKfPKaPK6float2P6__half",
                    {2u*unsigned(bound),1,1,256,1,1,0},gu,ffn_stream);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        if (audit_experts) expert.down(jb,cnt,tl,inv,gm,bound);
+#endif
     }
 };

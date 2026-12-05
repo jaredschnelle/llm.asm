@@ -9,6 +9,9 @@ bool allreduce_add_hc(float* residual,const float*,const float*,int rows,int wid
 #else
 #include "prefill_projection_trace.cpp"
 #include <cassert>
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+#include <cmath>
+#endif
 #include <filesystem>
 #include <functional>
 
@@ -187,6 +190,12 @@ int main(int argc,char** argv) {
             if (std::getenv("QFN_CONTROL_JOBS")) {
                 fs::create_directories(dir/"jobs");
                 start_jobs((dir/"jobs").c_str(),length);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+                if (std::getenv("QFN_CONTROL_EXPERTS")) {
+                    fs::create_directories(dir/"experts");
+                    start_experts((dir/"experts").c_str());
+                }
+#endif
             }
 #endif
         }

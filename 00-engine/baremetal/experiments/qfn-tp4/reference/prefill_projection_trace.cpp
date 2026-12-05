@@ -189,6 +189,9 @@ Launch decode_launch(const char* name, std::array<unsigned,7> geometry, void** a
 #ifdef QFN_CAPTURE_ROUTER
 #ifdef QFN_CAPTURE_JOBS
 void watch_jobs(const char*,std::array<unsigned,7>,void**,cudaStream_t);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+void watch_experts(const char*,std::array<unsigned,7>,void**,cudaStream_t);
+#endif
 #endif
 void router_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
 #endif
@@ -202,6 +205,9 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args, cuda
     router_launch(name,geometry,args,stream);
 #ifdef QFN_CAPTURE_JOBS
     watch_jobs(name,geometry,args,stream);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    watch_experts(name,geometry,args,stream);
+#endif
 #endif
 #endif
 #endif
@@ -275,6 +281,9 @@ void write_file(const std::string& name, const void* data, size_t bytes) {
 #include "prefill_router_trace.inc"
 #ifdef QFN_CAPTURE_JOBS
 #include "prefill_jobs_trace.inc"
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+#include "prefill_expert_partials.inc"
+#endif
 #endif
 #endif
 #endif
@@ -311,6 +320,9 @@ void begin(int pos, int rows, int rank) {
         start_router(std::getenv("QFN_PREFILL_ROUTER"));
 #ifdef QFN_CAPTURE_JOBS
         start_jobs(std::getenv("QFN_PREFILL_JOBS"),rows);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        start_experts(std::getenv("QFN_PREFILL_EXPERT_PARTIALS"));
+#endif
 #endif
 #endif
 #endif
@@ -323,6 +335,9 @@ void end() {
 #ifdef QFN_CAPTURE_FFN_MIXER
 #ifdef QFN_CAPTURE_ROUTER
 #ifdef QFN_CAPTURE_JOBS
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    finish_experts();
+#endif
     finish_jobs();
 #endif
     finish_router();
@@ -679,6 +694,22 @@ bool begin_router(int rank,const float* residual,const void* x,const float* logi
     return open_router(rank,residual,x,logits,ids,weights,shared,rows,stream,prerouted);
 }
 #ifdef QFN_CAPTURE_JOBS
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+void bind_experts(const void* xh,const void* activation,const void* partial,const void* fixed,
+                  const void* slots,int slot_rows,const void* extra_slots) {
+    if (experts.folder.empty() || !experts.error.empty()) return;
+    if (experts.active || !jobtrace.active || !jobtrace.error.empty() || !xh || !activation || !partial) {
+        experts.error="unbound draft expert inputs"; return;
+    }
+    auto& r=router.parts.back();
+    if (r.tokens.size()>experts.capacity-experts.used) { experts.error="expert row capacity exceeded"; return; }
+    experts.parts.push_back({r.pos,r.rows,r.stream,static_cast<const char*>(xh),activation,partial,fixed,
+                             {slots,slot_rows,extra_slots},r.tokens,experts.used});
+    experts.used+=r.tokens.size();
+    experts.active=true;
+    expert_copy(experts.parts.back(),true);
+}
+#endif
 void bind_jobs(int capacity,int grid_bound,int ncold,const void* jobs,const void* count,const void* tokens,
                const void* weights,const void* map,const void* groups,const void* optional_slots) {
     if (jobtrace.folder.empty() || !jobtrace.error.empty()) return;
@@ -695,6 +726,9 @@ void bind_jobs(int capacity,int grid_bound,int ncold,const void* jobs,const void
 void end_router() {
 #ifdef QFN_CAPTURE_JOBS
     capture_jobs();
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    capture_experts();
+#endif
 #endif
     close_router();
 }

@@ -29,6 +29,9 @@ void simulate_router(int rank,int length,bool owned,float* residual,uint16_t* mi
                                    ffn_stream,router_fault=="prerouted");
 #ifdef QFN_CAPTURE_JOBS
         if (selected && audit_jobs) jobs.bind();
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        if (selected && audit_jobs && jobs.audit_experts) jobs.expert.bind(pos,rows,length==64 || pos>0);
+#endif
 #endif
         auto issue=[&](const char* name,std::array<unsigned,7> dims,std::array<void*,10> args) {
             launch(name,dims,args.data(),router_fault=="wrong-stream"?compute_stream:ffn_stream);

@@ -1,0 +1,72 @@
+{
+  "execution": "CPU stock-ABI fixture with simulated worker streams",
+  "linked_cli_sha256": "7a9d1d0d27819b289ed4c52d93e98db10eb977d40230c1b35faafa678988a028",
+  "capture_library_sha256": "d568d2680a358302d5eb81c7d4a371fbdf172749cf41b1b13d817eb647dd84d1",
+  "identical_builds": 2,
+  "matched_sm86_cubin_sha256": "221759a4708a8acf34cba3fdcd93ac0b6ea440d93cabab6abbfdb397d69ce603",
+  "resolved_expert_kernel_symbols": [
+    "_ZN5flash10k_act_to_qEP6__halfi",
+    "_ZN5flash10k_moe_dn_qILi1EEEvPKNS_5PfJobEPKiPK6__halfNS_7SlotBufE",
+    "_ZN5flash10k_moe_dn_qILi2EEEvPKNS_5PfJobEPKiPK6__halfNS_7SlotBufE",
+    "_ZN5flash10k_moe_gu_qILi64ELi1EEEvPKNS_5PfJobEPKiS5_PKfPKaPK6float2P6__half",
+    "_ZN5flash11k_moe_dn_pfILi2EEEvPKNS_5PfJobEPKiS5_PK6__halfPfPy",
+    "_ZN5flash9k_fx_to_fEPyPfm",
+    "_ZN5flash9k_moe_sumENS_7SlotBufEPKiiS2_Pf",
+    "_ZN5flash9k_xh_to_qILi64EEEvPK6__halfPaP6float2"
+  ],
+  "physical_four_card_result": "pending",
+  "cases": {
+    "owned": {
+      "rank_rows": 32,
+      "producer_checked": 32,
+      "down_paths": [
+        [
+          "ordered-slots",
+          2
+        ]
+      ]
+    },
+    "no-xh": {
+      "rank_rows": 8,
+      "producer_checked": 0,
+      "down_paths": [
+        [
+          "ordered-slots",
+          2
+        ]
+      ]
+    },
+    "floating": {
+      "rank_rows": 64,
+      "producer_checked": 64,
+      "down_paths": [
+        [
+          "fixed-point",
+          0
+        ]
+      ]
+    },
+    "separate": {
+      "rank_rows": 16,
+      "producer_checked": 16,
+      "down_paths": [
+        [
+          "floating-point",
+          0
+        ],
+        [
+          "ordered-slots",
+          1
+        ]
+      ]
+    }
+  },
+  "corrupt_receipts": 4,
+  "observer_faults": [
+    "quant-alias",
+    "gate-scale",
+    "stale-slot",
+    "wrong-partial",
+    "missing-convert"
+  ]
+}

@@ -350,6 +350,9 @@ void Worker::moe(Layer& layer,int m) {
         int bound=std::min(maxjob_pf_,maxjob_+maxlg_*chunks);
         prefill_trace::bind_jobs(maxjob_pf_,bound,layer.ncold,pfjobs_,njobs_,pftl_,pfwl_,
                                 layer.gmap,layer.groups,pfinv_);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        prefill_trace::bind_experts(xh_,pfact_,part_,detpart_,moe_slots_,moe_slot_rows_,moe_slots2_);
+#endif
     }
 #endif
 #endif
