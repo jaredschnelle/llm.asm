@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from check_mtp_step_trace import write_case
-from trace_mtp_steps import PROMPT, validate
+from trace_mtp_steps import validate
 from verify_mtp_cache import encode_fp8, equal
 from verify_mtp_full_scores import PLANES, phases
 from verify_mtp_live_cache import prepare

@@ -98,7 +98,7 @@ class Flow(Replay):
         self.fault=fault
         self.step=ct.c_uint32.in_dll(lib,"md_case")
         self.cache,self.bounds,self.warp,self.split=(ct.c_uint64*4).in_dll(lib,"md_buffers")
-        self.extra=[{addr:bytearray(n) for addr,n in ((self.cache,1106*1040),(self.bounds,512),
+        self.extra=[{addr:bytearray(n) for addr,n in ((self.cache,1106*1040+16),(self.bounds,512),
                      (self.warp,32),(self.split,32))} for _ in range(4)]
         self.weights={}
         self.injected=False
