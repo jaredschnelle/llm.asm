@@ -149,6 +149,9 @@ def install_runner(source, output, hardware, attention=False, cache=False, score
     runner = once(runner, start, f"                from projection_boot import verify_projection\n                verify_projection(guest, attention={attention}, cache={cache}{extra})")
     if not hardware:
         runner = once(runner, "    devices = []", '    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n    devices = []')
+    runner = once(runner, "    if ple or dn_conv:", """    if dn_conv and guest.expect_exact([b"QFN MTP EMBEDDINGS PASS 4 resident rows", b"QFN MTP EMBEDDINGS FAILED", *failures]) != 0:
+        raise RuntimeError("Resident embedding verification failed")
+    if ple or dn_conv:""")
     (output/"pair_3090.py").write_text(runner)
     shutil.copyfile(HERE/"projection_boot.py",output/"projection_boot.py")
 
@@ -183,13 +186,14 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
     overlay(parent/"firmware/build", build, {"BOOTX64_BATCH.EFI"})
     hashes = kernels(runtime, native, build)
     expected = json.loads((HERE/"projection-inputs.json").read_text())["files"]
-    for source, filename in (("target-residual.f32","mp-target.f32"),("embedding.bf16","mp-embedding.bf16")):
+    for source, filename in (("target-residual.f32","mp-target.f32"),("embedding.bf16","mp-embedding.bf16"),("tokens.i32","mp-tokens.i32")):
         data = (inputs/source).read_bytes()
         if digest(data) != expected[source]["sha256"]:
             raise ValueError(f"Unexpected fixture {source}")
         (build/filename).write_bytes(data)
     reference_hashes = references(reference, build)
-    shutil.copyfile(HERE/"projection_guest.inc",fw/"projection_guest.inc")
+    for name in ("projection_guest.inc", "embedding_rows.inc"):
+        shutil.copyfile(HERE/name,fw/name)
     pair = fw/DRIVER/"ga10x_pair.inc"
     src = once(pair.read_text(),"    call bp_probe\n", "    call mtp_projection_test\n")
     # vb_init runs before the GPU branch saves the original GS base on the stack.
@@ -198,7 +202,13 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
     jnz .projection_disk_ready
     say pair_fail
     ret
-.projection_disk_ready:""")
+.projection_disk_ready:
+    call mp_check_embeddings
+    test eax,eax
+    jnz .projection_embeddings_ready
+    say pair_fail
+    ret
+.projection_embeddings_ready:""")
     if attention:
         if (reference is None) != (attention_receipt is None):
             raise ValueError("Physical draft attention requires both stock reference captures")

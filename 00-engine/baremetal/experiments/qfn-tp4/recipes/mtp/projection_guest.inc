@@ -30,6 +30,45 @@ mp_upload:
     mov rsi,0x1100000000             ; same coherent guest buffer used by vf_emit
     jmp m2_dma_copy
 
+%include "embedding_rows.inc"
+
+; rsi = host token IDs, ecx = rows. Upload the compact batch to the current rank.
+mp_upload_embeddings:
+    push rcx
+    lea rdx,[vf_buffer]
+    call mp_gather_embeddings
+    pop rdx
+    test eax,eax
+    jz .done
+    imul edx,MP_H*2
+    sfence
+    mov rdi,MP_EM
+    mov rsi,0x1100000000
+    jmp m2_dma_copy
+.done:
+    ret
+
+; Run the actual resident checkpoint lookup even on a boot without assigned GPUs.
+mp_check_embeddings:
+    lea rsi,[mp_token_ids]
+    mov ecx,4
+    lea rdx,[vf_buffer]
+    call mp_gather_embeddings
+    test eax,eax
+    jz .bad
+    lea rsi,[mp_embedding_ref]
+    lea rdi,[vf_buffer]
+    mov ecx,4*MP_H*2/8
+    repe cmpsq
+    jne .bad
+    say mp_embedding_ok
+    mov eax,1
+    ret
+.bad:
+    say mp_embedding_bad
+    xor eax,eax
+    ret
+
 mp_load_weights:
     lea r12,[mp_extents]
     lea r14,[mp_extents_end]
@@ -256,7 +295,11 @@ mtp_projection_test:
     test eax,eax
     jz .failed
 %endmacro
-    mp_fixture MP_EM,mp_embeddings,4*MP_H*2
+    lea rsi,[mp_token_ids]
+    mov ecx,4
+    call mp_upload_embeddings
+    test eax,eax
+    jz .failed
     mp_fixture MP_R,mp_target,4*MP_RW*4
     mp_fixture MP_IDS,mp_compact_ids,16
     mov dword [mp_rows],1
@@ -347,7 +390,10 @@ mp_outputs:
     dd MP_RW*4
 mp_rows: dd 0
 mp_compact_ids: dd 0,1,2,3
-mp_embeddings: incbin "build/mp-embedding.bf16"
+mp_embedding_ok: db "QFN MTP EMBEDDINGS PASS 4 resident rows",13,10,0
+mp_embedding_bad: db "QFN MTP EMBEDDINGS FAILED",13,10,0
+mp_token_ids: incbin "build/mp-tokens.i32"
+mp_embedding_ref: incbin "build/mp-embedding.bf16"
 mp_target: incbin "build/mp-target.f32"
 %include "build/mp_code.inc"
 %include "build/mp_refs.inc"

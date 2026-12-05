@@ -6,6 +6,8 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
     errors = [b"QFN MTP PROJECTION FAILED", b"PAIR FAILED", b"QFN EXPERT DISK FAILED", b"m0> ", EOF]
     if guest.expect_exact([b"ExitBootServices OK", *errors]) != 0:
         raise RuntimeError("Projection guest failed before ExitBootServices")
+    if guest.expect_exact([b"QFN MTP EMBEDDINGS PASS 4 resident rows", b"QFN MTP EMBEDDINGS FAILED", *errors]) != 0:
+        raise RuntimeError("Resident checkpoint rows differ from the stock projection inputs")
     report = b"QFN MTP ATTENTION PROJECTIONS PASS rank=" if attention else b"QFN MTP PROJECTION PASS rank="
     if cache:
         report = b"QFN MTP CACHE PASS rank="

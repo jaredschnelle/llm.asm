@@ -1,0 +1,20 @@
+{
+  "archived_tokens": 1024,
+  "archived_batches": 411,
+  "directed_batches": 4,
+  "rejected_batches": 6,
+  "rows_per_batch": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "bytes_per_row": 5120,
+  "device_copy": "CPU checks one H2D descriptor per valid batch; physical upload pending",
+  "tcg_boots": 2,
+  "tcg_verified_rows_per_boot": 4,
+  "negative_control": "Changing one bit in reference row 2 failed the guest check and the runner",
+  "efi_sha256": "45dfa53846b010b55be180266c74bf2668c2502a91985dd450bf7dc2e4cf95e2",
+  "serial_sha256": "e1c58f48fa0c65c3e5ddbf59dec33c578c6259cb2af51fa489f81920fb743e0b",
+  "negative_serial_sha256": "0cbc440f85f352c04c039844d7700c8e72ef5426cc0022865efa52b2eaef8afe"
+}

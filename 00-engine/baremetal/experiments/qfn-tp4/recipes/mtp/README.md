@@ -712,3 +712,24 @@ tokens. These proposal schedules measure correctness only. The
 `--stock-gpu` option repeats the cases on idle 8c4c. Native guest feedback,
 model-generated draft chains and acceptance rates remain pending.
 [Acceptance controls](accept-check.json)
+
+### Runtime token embeddings for the draft projection
+
+The projection guest takes one to four token IDs, looks up their BF16 rows
+in the resident checkpoint, and submits a single host-to-device copy of the
+compact batch. The opening check uses the four archived target IDs. Each
+boot compares their 20,480 bytes against Chevron’s reference before GPU
+bring-up. A no-device run also exercises this lookup after ExitBootServices.
+
+The CPU replay uses the same assembled lookup and upload routine. It compares
+both 512-token archives with direct reads from the checkpoint, checks the
+copy arguments and rejects invalid IDs and batch sizes. To repeat it, place
+NASM on PATH and run the following from this directory.
+
+```sh
+python3 check_embedding_rows.py GUEST_DIR MODEL_DIR/base.safetensors NOVEMBER_REFERENCE_DIR
+```
+
+The next chained draft pass needs the model-selected token and its matching
+residual row. Physical execution and acceptance measurements are pending.
+[Embedding verification results](embedding-rows-check.json)
