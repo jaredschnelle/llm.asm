@@ -1,0 +1,78 @@
+{
+  "execution": "CPU execution of the actual guest x86 loader with mapped draft checkpoint data and simulated GPU DMA. GPU-absent OVMF controls.",
+  "media": {
+    "first_sector": 121888801,
+    "sectors": 2539350,
+    "group_bytes": 506880,
+    "sha256": "d8d2119f802d6d9816c22c8253c7bc765e48b95c1976aff06c0d29b2d66b9fc8",
+    "rejected_extents": 5
+  },
+  "cases": {
+    "64": {
+      "guest_sha256": "b48c9d38a7e6b2f83e9863bd392e3e90273b51eab97a2e8c4f57087853e7388b",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_prior_guest_sha256": "6139558b82be4fb315bea917f25c46984856e4f4870e37aa1f59a6425f965c5e",
+      "disk_control": {
+        "first_lba": 121888801,
+        "group_bytes": 506880,
+        "rank_uploads_and_readbacks": [
+          [
+            642,
+            2
+          ],
+          [
+            641,
+            2
+          ],
+          [
+            641,
+            2
+          ],
+          [
+            641,
+            2
+          ]
+        ],
+        "injected_failures": 24,
+        "physical_execution": false
+      },
+      "guest_calls": 8,
+      "checked_protocol_endpoints": 544,
+      "injected_dispatch_failures": 32
+    },
+    "1094": {
+      "guest_sha256": "103407dfe532cdba96838e0db0d7f0396b91867740e3cbc759d9daf1a916369d",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_prior_guest_sha256": "979b2c0c0f9758d5cc87d6b786cac6bd6d5cb8a9dd44d7656297fdb2e15090c1",
+      "disk_control": {
+        "first_lba": 121888801,
+        "group_bytes": 506880,
+        "rank_uploads_and_readbacks": [
+          [
+            642,
+            2
+          ],
+          [
+            641,
+            2
+          ],
+          [
+            641,
+            2
+          ],
+          [
+            641,
+            2
+          ]
+        ],
+        "injected_failures": 24,
+        "physical_execution": false
+      },
+      "guest_calls": 8,
+      "checked_protocol_endpoints": 2012,
+      "injected_dispatch_failures": 38
+    }
+  }
+}

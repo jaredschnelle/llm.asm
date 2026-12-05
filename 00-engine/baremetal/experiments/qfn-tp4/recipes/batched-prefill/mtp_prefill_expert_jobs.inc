@@ -34,6 +34,11 @@ fj_window:
 .rank:
     mov edi,r15d
     call red_select
+%ifdef FW_VERIFY_EXPERT_WEIGHTS
+    call fw_load_groups
+    test eax,eax
+    jz .failed
+%endif
     imul eax,r15d,FJ_MAP_STRIDE
     lea rsi,[fj_maps]
     add rsi,rax
@@ -121,3 +126,6 @@ fj_plan:
 fj_plan_end:
 fj_maps: incbin "build/fj_maps.bin"
     times -(($-fj_maps)!=4*FJ_MAP_STRIDE) db 0
+%ifdef FW_VERIFY_EXPERT_WEIGHTS
+%include "drivers/nvidia_ga10x/mtp_prefill_expert_weights.inc"
+%endif

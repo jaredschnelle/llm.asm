@@ -29,6 +29,7 @@ def check(image,capture,nasm,on_jobs_read=None):
     n=config["length"]
     expert_quant="expert_quant_file" in config["projection_samples"]
     expert_jobs="expert_jobs_file" in config["projection_samples"]
+    expert_weights="expert_weights" in config["projection_samples"]
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     scale=(PACK+n*2560+255)&~255
     log=(scale+n*160+255)&~255
@@ -43,6 +44,8 @@ def check(image,capture,nasm,on_jobs_read=None):
     lists=descriptors+3072*48
     if expert_jobs:
         constants.update(FJ_VERIFY_JOBS=1,BJ_GROUPS=0x2028000000)
+    if expert_weights:
+        constants.update(FW_VERIFY_EXPERT_WEIGHTS=1,WEIGHTS_CONTROL=1)
     src="".join(f"%define {key} {v}\n" for key,v in constants.items())
     for file,name in (("ga10x_dn_rec.inc","rec_ptr"),("ga10x_dn_rec.inc","rec_launch_shape"),
                       ("ga10x_batch_deltanet.inc","bd_max_shared"),("ga10x_batch_deltanet.inc","bd_literal"),
@@ -86,6 +89,14 @@ callback emit_row,sample_sink
     ret
 %endmacro
 %endif
+%ifdef WEIGHTS_CONTROL
+; Exercise the caller and early exit. The disk-backed loader has its own control.
+fw_load_groups:
+    mov rdi,0x4657
+    xor esi,esi
+    xor edx,edx
+    jmp m2_dma_copy
+%endif
 %include "drivers/nvidia_ga10x/mtp_prefill_router.inc"
 section .data
 global constant_bank
@@ -94,6 +105,15 @@ sample_sink: dq 0
 vf_depth: dd 49''')
     counts=Counter()
     with TemporaryDirectory() as tmp:
+        if expert_weights:
+            src=src.replace('%include "drivers/nvidia_ga10x/mtp_prefill_router.inc"',
+                (driver/"mtp_prefill_router.inc").read_text()).replace(
+                '%include "drivers/nvidia_ga10x/mtp_prefill_expert_quant.inc"',
+                (driver/"mtp_prefill_expert_quant.inc").read_text()).replace(
+                '%include "drivers/nvidia_ga10x/mtp_prefill_expert_jobs.inc"',
+                (driver/"mtp_prefill_expert_jobs.inc").read_text()).replace(
+                '%include "drivers/nvidia_ga10x/mtp_prefill_expert_weights.inc"',
+                "; disk-backed group loader checked separately")
         lib=assemble(fw,Path(tmp)/"guest",src,nasm)
         lib.run.argtypes=[ct.c_uint32,ct.c_uint32,SELECT,COPY,KERNEL,READ]
         def address(name):
@@ -137,6 +157,8 @@ vf_depth: dd 49''')
             if expert_jobs:
                 folder=capture/f"rank-{case}-prefill-jobs"
                 for rank in range(4):
+                    if expert_weights:
+                        expected.append(("load-draft-weights",rank,(0x4657,0,0)))
                     expected.append(("group-map",rank,(PACK,RAM,10264)))
                     for p in info["prefill_jobs"]["partitions"]:
                         if p["rank"]!=rank: continue
@@ -158,7 +180,7 @@ vf_depth: dd 49''')
             def copy(dst,src,nbytes):
                 try:
                     kind,rank,args=expected[len(done)]
-                    assert kind in ("read-owner","write-peer","weights","group-map","poison-count") and rank==active and args==(dst,src,nbytes)
+                    assert kind in ("read-owner","write-peer","weights","group-map","poison-count","load-draft-weights") and rank==active and args==(dst,src,nbytes)
                     if kind=="group-map":
                         assert ct.string_at(address("vf_buffer"),nbytes)==(folder/f"r{rank}-p0-map").read_bytes()+bytes(4)
                     if kind=="poison-count":
