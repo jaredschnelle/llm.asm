@@ -563,3 +563,22 @@ launch descriptors. Simulated kernel outputs tested the byte comparisons.
 The EFI booted twice without GPUs. Physical draft expert parity, peer DMA
 and four-card throughput still require hardware results.
 [Guest checks](expert-guest-check.json)
+
+### Residual after the expert down projection
+
+After the four expert partials return, Chevron reduces them and updates all
+four residual channels with the feed-forward injection gates. On the default
+draft path it copies the last updated row into the next chain input. A CPU
+audit reproduced the archived expert sum and layer exit at all 48 trunk
+layers for row counts one through four. Across the distinct rows, 491,520
+sum words and 1,966,080 residual words matched bit for bit.
+
+```sh
+python3 reference/verify_mtp_expert_residual.py audit REDUCER TRACED_TRUNK
+python3 reference/verify_mtp_expert_residual.py emit REDUCER EXPERTS_JSON RESIDUAL_JSON NEW_OUTPUT
+```
+
+The draft command takes each rank's matched DN32 output, saves the four-rank
+sum, updated residual, and default last-row chain input for each batch size.
+These are CPU references for the next guest comparison.
+[Residual checks](expert-residual-check.json)

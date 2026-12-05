@@ -1,0 +1,16 @@
+{
+  "layers": 48,
+  "rank_partials_per_layer": 4,
+  "row_counts": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "distinct_sum_words": 491520,
+  "distinct_residual_words": 1966080,
+  "archived_bytes": "bit-identical",
+  "fixture_output_fields_checked": 12,
+  "rejected_fixture_changes": 4,
+  "physical_draft_collective": "pending"
+}
