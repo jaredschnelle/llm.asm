@@ -37,7 +37,7 @@ def goldens(schedule,table,refresh_attention=None):
     inputs={};combined={};opening=bytearray()
     for request,(case,phases) in enumerate(schedule.items()):
         proposal=[248044 if request==0 else 19,248046,27]
-        for phase,(_,_,m,ranks) in enumerate(phases):
+        for phase,(_,pos,m,ranks) in enumerate(phases):
             step,j=divmod(phase,3)
             selected=2*step+request if j==0 else 0
             if j==0:
@@ -50,7 +50,7 @@ def goldens(schedule,table,refresh_attention=None):
                 tokens=[proposal[-1]];residual=carry
             embeddings=table[tokens].tobytes()
             before=projections(embeddings,residual,m)
-            if refresh_attention is not None:refresh_attention(m,ranks,before)
+            if refresh_attention is not None:refresh_attention(m,ranks,before,pos)
             inputs[case,phase]=(tokens,embeddings,residual)
             combined[case,phase]=before
             _,_,_,ffn,gate,x,xh=expected(m,f"{case}:{phase}".encode(),ranks,before)
@@ -176,13 +176,18 @@ class InputFlow(FeedbackFlow):
         self.kernel_events.append((phase,rank,op))
 
 
-def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False):
+def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prepare_queries=False):
+    attention_projection=attention_projection or prepare_queries
     flow=InputFlow
     refresh=None
     if attention_projection:
         from check_full_attention_flow import AttentionFlow, refresh_projections, setup_attention
         flow=AttentionFlow
         refresh=refresh_projections
+    if prepare_queries:
+        from check_full_query_flow import QueryFlow, refresh_queries, setup_queries
+        flow=QueryFlow
+        refresh=refresh_queries
     positions=((1094,1095,1096,1095,1098,1099),(1094,1096,1097,1096,1100,1101))
     schedule=fixture((4,1,1,4,1,1),positions)
     calls=[call for phases in schedule.values() for call in phases]
@@ -193,6 +198,7 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False):
             flags=setup_feedback(fw,root,build,receipts,layer0,schedule,combined)
             (build/"mi_opening.bin").write_bytes(opening);simulation(fw,root,build)
             if attention_projection:flags+="\n"+setup_attention(fw,root,build,schedule)
+            if prepare_queries:flags+="\n"+setup_queries(fw,root,build)
             return flags+"\n%define MD_INPUT_PROJECTION 1"
         with TemporaryDirectory() as tmp,extent.open("rb") as stream:
             root=Path(tmp);stock=host_kernel_lib(runtime/"src/flash/flash_kernels.cuh",root)
@@ -215,6 +221,9 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False):
             if attention_projection:
                 extra=good.verify_attention()
                 faults.update(good.attention_faults)
+            if prepare_queries:
+                extra.update(good.verify_queries())
+                faults.update(good.query_faults)
             for fault,p in faults.items():run(fault).run(failure_at=(p,BAD_RANK))
             return dict(execution="native guest x86 with real checkpoint lookup, stock scalar feedback and tagged model arithmetic",
                         rank_calls=48,projection_descriptors=len(good.kernel_events),live_chained_carry_copies=good.carry_copies,
@@ -230,4 +239,5 @@ if __name__=="__main__":
     for name in ("guest","layer0","extent","runtime","model"):p.add_argument(name,type=Path)
     p.add_argument("--nasm",default=shutil.which("nasm") or "/home/jafa/llm/experiments/dhd-uefi-3090/sysroot/usr/bin/nasm")
     p.add_argument("--attention-projection",action="store_true")
-    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm,a.attention_projection),indent=2))
+    p.add_argument("--prepare-queries",action="store_true")
+    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm,a.attention_projection,a.prepare_queries),indent=2))

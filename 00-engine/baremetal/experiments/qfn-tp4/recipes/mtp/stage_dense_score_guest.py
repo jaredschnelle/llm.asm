@@ -89,7 +89,8 @@ def pack_attention(build,fields):
     return dict(calls=12,rows=24,offsets_sha256=sha(offsets),payload_sha256=sha(payload))
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False):
+    attention_projection=attention_projection or prepare_queries
     input_projection=input_projection or attention_projection
     feedback=feedback_kernels is not None
     if input_projection and not feedback:raise ValueError("Live projection requires feedback kernels")
@@ -111,6 +112,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
+        if prepare_queries:skip.add("full_query_guest.inc")
         if attention_projection:skip.add("full_attention_guest.inc")
         if feedback:skip.add("full_feedback_guest.inc")
         if input_projection:skip.add("full_input_guest.inc")
@@ -193,6 +195,11 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             calls=attention_calls(trace,meta) if hw else attention_calls(fixture,{"cases":cases})
             record["attention_projection"]=pack_attention(build,((m,fields["mixed/x.bf16"],fields["attention/MTP-r0-index.f32"]) for _,m,fields in calls))
             shutil.copyfile(HERE/"full_attention_guest.inc",fw/"full_attention_guest.inc")
+        if prepare_queries:
+            pin=json.loads((HERE/"cache-prep-check.json").read_bytes())["kernels"]["bs_prep"]
+            if sha((build/"bs_prep.sass").read_bytes())!=pin:raise ValueError("Wrong query preparation kernel")
+            shutil.copyfile(HERE/"full_query_guest.inc",fw/"full_query_guest.inc")
+            record["prepared_queries"]=dict(source="computed rank-local QKV",heads_per_rank=6,kv_source="matched trace")
         shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
@@ -224,6 +231,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if feedback:s="%define MD_FULL_FEEDBACK 1\n"+s
         if input_projection:s="%define MD_INPUT_PROJECTION 1\n"+s
         if attention_projection:s="%define MD_ATTENTION_PROJECTION 1\n"+s
+        if prepare_queries:s="%define MD_QUERY_PREP 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
         after_embed='        raise RuntimeError("Resident embedding verification failed")'
@@ -232,7 +240,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -258,6 +266,7 @@ if __name__=="__main__":
     p.add_argument("--feedback-kernels",type=Path,help="Verify two consecutive acceptance and proposal updates using the pinned stock next.sass")
     p.add_argument("--input-projection",action="store_true",help="Compute opening and chained projections from live token IDs and selected carries")
     p.add_argument("--attention-projection",action="store_true",help="Compute attention mixer, QKV and index projections from the live draft residual")
+    p.add_argument("--prepare-queries",action="store_true",help="Normalize and rotate live QKV and gather six computed query heads per rank")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

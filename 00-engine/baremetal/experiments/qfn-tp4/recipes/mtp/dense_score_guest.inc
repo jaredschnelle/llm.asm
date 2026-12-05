@@ -406,6 +406,9 @@ md_run:
 %ifdef MD_ATTENTION_PROJECTION
     ms_phase ma_load_weights
 %endif
+%ifdef MD_QUERY_PREP
+    ms_phase mc_load_norm
+%endif
     ms_phase ms_load_weights
 %ifdef MD_FULL_RESIDUAL
     ms_phase mr_load_weights
@@ -437,6 +440,9 @@ md_run:
     mov eax,-1
     mov ecx,(4*MS_QROW+16*MS_PART_ROW)/4
     rep stosd
+%ifdef MD_QUERY_PREP
+    ms_phase mq_gather
+%else
     xor r15d,r15d
 .gather:
     md_field 16
@@ -453,6 +459,7 @@ md_run:
     inc r15d
     cmp r15d,4
     jb .gather
+%endif
     ms_phase md_partial
     ms_phase md_project
 %ifdef MD_FULL_RESIDUAL
@@ -510,7 +517,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_ATTENTION_PROJECTION
+%ifdef MD_QUERY_PREP
+md_ok: db "QFN MTP FULL CACHE QUERY PREPARATION PASS call=",0
+%elifdef MD_ATTENTION_PROJECTION
 md_ok: db "QFN MTP FULL CACHE ATTENTION PROJECTION PASS call=",0
 %elifdef MD_INPUT_PROJECTION
 md_ok: db "QFN MTP FULL CACHE INPUT PROJECTION PASS call=",0
@@ -583,4 +592,11 @@ section .text
 section .text
 %endif
 %include "full_attention_guest.inc"
+%endif
+
+%ifdef MD_QUERY_PREP
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "full_query_guest.inc"
 %endif

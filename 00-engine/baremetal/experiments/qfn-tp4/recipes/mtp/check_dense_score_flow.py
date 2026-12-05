@@ -34,6 +34,16 @@ def projected_outputs(m,ranks):
         entry["output"]=tagged(m*OUT,"output projection",entry["combined"],bytes([rank]))
 
 
+def score_partials(pos,m,ranks):
+    query=b"".join(b"".join(e["owners"][row*OWN:(row+1)*OWN] for e in ranks)+b"\xff"*(QROW-4*OWN)
+                   for row in range(m))
+    for entry in ranks:
+        bounds=tile_bounds(entry["stripe"],pos,m,entry["splits"],max(1,len(entry["positions"])))
+        warps=tagged(32,"score tiles",query,entry["cache"],bounds)
+        merged=tagged(32,"warp merge",warps)
+        entry["partial"]=tagged(m*PART,"rank partial",merged)
+
+
 def fixture(row_counts=(4,1,1,2,3,1),positions_by_prompt=None):
     result={}
     for case in range(2):
@@ -51,13 +61,7 @@ def fixture(row_counts=(4,1,1,2,3,1),positions_by_prompt=None):
                 cache=tagged(max(1,len(positions))*1040,"kv",key)
                 ranks.append(dict(stripe=stripe, splits=splits, positions=positions, cache=cache,
                                   owners=tagged(m*OWN,"owned queries",key),qkv=tagged(m*GATE,"projection",key)))
-            query=b"".join(b"".join(e["owners"][row*OWN:(row+1)*OWN] for e in ranks)+b"\xff"*(QROW-4*OWN)
-                           for row in range(m))
-            for entry in ranks:
-                bounds=tile_bounds(entry["stripe"],pos,m,entry["splits"],max(1,len(entry["positions"])))
-                warps=tagged(32,"score tiles",query,entry["cache"],bounds)
-                merged=tagged(32,"warp merge",warps)
-                entry["partial"]=tagged(m*PART,"rank partial",merged)
+            score_partials(pos,m,ranks)
             projected_outputs(m,ranks)
             calls.append((f"phase-{phase}",pos,m,ranks))
         result[f"rank-{case}"]=calls

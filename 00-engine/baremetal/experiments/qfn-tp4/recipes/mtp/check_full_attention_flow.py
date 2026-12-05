@@ -22,12 +22,14 @@ def heads(x, m, rank):
     return b"".join(rows), tagged(m*2560, "attention index", x)
 
 
-def refresh_projections(m, ranks, residual):
+def refresh_projections(m, ranks, residual, pos, prepare=None):
     x, _, gate = mixer(residual, m)
     for rank, entry in enumerate(ranks):
         entry["qkv"], entry["attention_index"] = heads(x, m, rank)
         entry["attention_x"] = x
         entry["attention_gate"] = gate
+    if prepare:
+        prepare(pos, m, ranks)
     projected_outputs(m, ranks)
 
 
