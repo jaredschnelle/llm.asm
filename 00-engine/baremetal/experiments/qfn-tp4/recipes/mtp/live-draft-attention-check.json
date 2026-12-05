@@ -1,0 +1,25 @@
+{
+  "execution": "assembled draft attention and feedback with tagged rank-local producer data",
+  "rank_windows": 192,
+  "coherent_tensor_copies": 576,
+  "tensor_bytes": 20127744,
+  "phases_per_window": [
+    4,
+    1,
+    1
+  ],
+  "rejected_faults": 19,
+  "corrupted_final_reply_checks": 48,
+  "model_arithmetic": "physical run pending",
+  "control_efi_sha256": "82235b7d95b9f2456c37fb9e5dc70c9207f0da790798c5610b61ec09d1074879",
+  "no_device_boots": 2,
+  "rank_cache_windows": 8232,
+  "tensor_readbacks_per_rank_phase": [
+    "owned query span",
+    "active attention partials",
+    "active output projection"
+  ],
+  "bounded_diagnostic": "two target openings per request, final committed words verified",
+  "transport": "shared guest RAM",
+  "measured_device_throughput": "pending"
+}

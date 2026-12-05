@@ -16,6 +16,9 @@
 %endmacro
 
 mo_run:
+%ifdef MD_STREAM_ATTENTION
+    jmp ma_run_rows.compute
+%else
     call ma_run_rows
     test eax,eax
     jz .failed
@@ -47,6 +50,7 @@ mo_run:
 .failed:
     xor eax,eax
     ret
+%endif
 
 align 4,db 0
 mo_offsets: incbin "build/mo_offsets.bin"

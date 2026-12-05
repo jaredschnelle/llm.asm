@@ -101,6 +101,7 @@ ma_run_rows:
     call m2_dma_copy
     test eax,eax
     jz .failed
+.compute:
     ma_mixer MA_MIX,0x4d4100
     ma_project_heads MA_X,MA_QY,MA_IY,[mp_rows],0x4d4100
     mov eax,1

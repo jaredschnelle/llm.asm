@@ -1,12 +1,14 @@
 ; Blocks 0..5 in the existing prep kernel normalize and rotate this rank's
 ; six query heads. Blocks 6..9 produce K/V and are outside this launch.
 mq_gather:
+%ifndef MD_STREAM_ATTENTION
     mov rdi,MC_Q
     mov edx,4*MS_QROW
     mov al,0xff
     call mr_fill
     test eax,eax
     jz .failed
+%endif
 %ifdef MD_LIVE_CACHE
     call mk_update
     test eax,eax
@@ -25,6 +27,34 @@ mq_gather:
     mov [rdi+0x184],eax
     qs_submit
 %endif
+%ifdef MD_STREAM_ATTENTION
+    ; Each rank produces six adjacent heads per row. One contiguous CE read
+    ; spans its first to last owned slice; only those slices enter the all-gather.
+    imul eax,r15d,MS_OWN
+    mov rsi,MC_Q
+    add rsi,rax
+    mov edx,[mp_rows]
+    dec edx
+    imul edx,MS_QROW
+    add edx,MS_OWN
+    call md_read_live
+    test eax,eax
+    jz .failed
+    lea r12,[vf_buffer]
+    lea r13,[ms_queries_cpu]
+    imul eax,r15d,MS_OWN
+    add r13,rax
+    mov r14d,[mp_rows]
+.row:
+    mov rsi,r12
+    mov rdi,r13
+    mov ecx,MS_OWN/8
+    rep movsq
+    add r12,MS_QROW
+    add r13,MS_QROW
+    dec r14d
+    jnz .row
+%else
     mov rdi,0x1100000000
     mov rsi,MC_Q
     mov edx,4*MS_QROW
@@ -77,6 +107,7 @@ mq_gather:
     repe scasd
     jne .failed
 .pass:
+%endif
     mov eax,1
     ret
 .failed:

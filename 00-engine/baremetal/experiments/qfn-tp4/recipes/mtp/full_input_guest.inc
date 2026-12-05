@@ -53,7 +53,11 @@ mi_project:
 .project:
     test eax,eax
     jz .failed
+%ifdef MD_STREAM_ATTENTION
+    jmp mp_run_rows.compute
+%else
     jmp mp_run_rows
+%endif
 .failed:
     xor eax,eax
     ret

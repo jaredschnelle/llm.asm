@@ -120,6 +120,7 @@ mp_run_rows:
     call m2_dma_copy
     test eax,eax
     jz .failed
+.compute:
     mp_prepare MP_EM,MP_R,MP_EN,MP_HN,[mp_rows],0x4d5001
     mp_dense MP_EW,MP_EN,MP_FE,1,0x4d5002
     cmp dword [mp_rows],2

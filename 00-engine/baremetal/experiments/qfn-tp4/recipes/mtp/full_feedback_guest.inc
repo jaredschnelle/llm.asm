@@ -39,10 +39,12 @@ mb_begin:
     jz .failed
 .entry:
 %endif
+%ifndef MD_STREAM_ATTENTION
     xor ebp,ebp
     call mb_compare
     test eax,eax
     jz .failed
+%endif
     cmp dword [mp_rows],4
     jne .chain
 %ifdef MD_TARGET_HANDOFF
@@ -69,6 +71,35 @@ mb_begin:
     mov [rdi+0x170],eax
     qs_submit
 .ready:
+%ifdef MD_STREAM_ATTENTION
+    call mv_read_state
+    test eax,eax
+    jz .failed
+    mov ecx,[vf_buffer+MV_ACC-MV_STATE]
+    cmp ecx,3
+    ja .failed
+    inc ecx
+    cmp ecx,[vf_buffer+MV_POS-MV_STATE+4]
+    jne .failed
+    cmp dword [mb_phase],0
+    jne .same_count
+    test r15d,r15d
+    jnz .same_count
+    mov [mb_live_count],ecx
+.same_count:
+    cmp ecx,[mb_live_count]
+    jne .failed
+    mov eax,[as_position]
+    add ecx,eax
+    jo .failed
+    cmp ecx,[vf_buffer+MV_POS-MV_STATE]
+    jne .failed
+    mov edx,[mb_phase]
+    test edx,edx
+    jz .position
+    lea eax,[rcx+rdx-1]
+.position:
+%else
     mov ebp,MV_BYTES
     call mb_compare
     test eax,eax
@@ -77,6 +108,7 @@ mb_begin:
     imul eax,[md_case],MD_CALL
     lea rsi,[md_calls]
     mov eax,[rsi+rax]
+%endif
     cmp [vf_buffer+MV_MPOS-MV_STATE],eax
     jne .failed
 %ifdef MD_QUERY_PREP
@@ -125,7 +157,13 @@ mb_finish:
 .check:
     mov ebp,2*MV_BYTES
 %ifdef MD_TARGET_TRUNK
+%ifdef MD_STREAM_ATTENTION
+    cmp dword [mb_phase],2
+    jne .pass
+    call mv_read_state
+%else
     call mb_compare
+%endif
     test eax,eax
     jz as_discard
     cmp dword [mb_phase],2
@@ -135,12 +173,51 @@ mb_finish:
     jmp as_offer
 .done:
     ret
+%ifdef MD_STREAM_ATTENTION
+.pass:
+    mov eax,1
+    ret
+%endif
 %else
     jmp mb_compare
 %endif
 .failed:
     xor eax,eax
     ret
+
+%ifdef MD_STREAM_ATTENTION
+; The bounded diagnostic adapter verifies published words after the last rank
+; has committed them. The live phase callback has no need for a captured state.
+mb_check_reply:
+    call mb_refs_at
+    add rsi,2*MV_BYTES
+    mov eax,[rsi+MV_POS-MV_STATE]
+    cmp eax,[as_position]
+    jne .bad
+    mov ecx,[rsi+MV_EM-MV_STATE]
+    lea eax,[rcx-1]
+    cmp eax,3
+    ja .bad
+    mov edx,[rs_before]
+    mov eax,[as_limit]
+    sub eax,edx
+    jbe .bad
+    cmp ecx,eax
+    cmova ecx,eax
+    lea eax,[rdx+rcx]
+    cmp eax,[as_length]
+    jne .bad
+    lea rdi,[as_output]
+    lea rdi,[rdi+rdx*4]
+    add rsi,MV_EM-MV_STATE+4
+    repe cmpsd
+    jne .bad
+    mov eax,1
+    ret
+.bad:
+    xor eax,eax
+    ret
+%endif
 
 align 16,db 0
 mb_setpos: incbin "build/mv-setpos.sass"
@@ -154,3 +231,6 @@ times -(($-mb_refs)!=12*3*MV_BYTES) db 0
 section .data
 %endif
 mb_phase: dd 0
+%ifdef MD_STREAM_ATTENTION
+mb_live_count: dd 0
+%endif

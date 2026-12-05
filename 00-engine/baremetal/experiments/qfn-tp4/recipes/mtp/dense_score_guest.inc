@@ -294,9 +294,11 @@ md_partial:
     imul eax,1040
     mov [md_kv_bytes],eax
 %ifdef MD_LIVE_CACHE
+%ifndef MD_STREAM_ATTENTION
     call mk_check
     test eax,eax
     jz .failed
+%endif
 %else
     md_upload 8,MD_KV,[md_kv_bytes]
 %endif
@@ -319,11 +321,21 @@ md_partial:
     call mp_upload
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_ATTENTION
     md_poison MS_PART,MS_PART_ROW
+%endif
     call md_dispatch
     test eax,eax
     jz .failed
+%ifdef MD_STREAM_ATTENTION
+    mov rsi,MS_PART
+    imul edx,[mp_rows],MS_PART_ROW
+    call md_read_live
+    test eax,eax
+    jz .failed
+%else
     md_check MS_PART,MS_PART_ROW,24
+%endif
     lea rsi,[vf_buffer]
     imul eax,r15d,4*MS_PART_ROW
     lea rdi,[ms_partials_cpu]
@@ -335,6 +347,15 @@ md_partial:
 .failed:
     xor eax,eax
     ret
+
+%ifdef MD_STREAM_ATTENTION
+; The CPU only consumes this coherent buffer after the copy engine completes.
+md_read_live:
+    mov rdi,0x1100000000
+    call m2_dma_copy
+    mfence
+    ret
+%endif
 
 md_project:
 %ifndef MD_ATTENTION_PROJECTION
@@ -348,7 +369,9 @@ md_project:
     call mp_upload
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_ATTENTION
     md_poison MS_AB,MS_AB_ROW
+%endif
     hc_launch qs_comb_code,qs_comb_end,QS_COMBINE_REGS,QS_COMBINE_SHARED,6,1,256,0x4d4404
     ms_grid_rows
     rec_ptr 0x160,MS_ALL
@@ -356,8 +379,10 @@ md_project:
     rec_ptr 0x170,MS_AB
     mov [rdi+0x178],r15d
     qs_submit
+%ifndef MD_STREAM_ATTENTION
     md_check MS_AB,MS_AB_ROW,28
     md_poison MS_OUT,MS_OUT_ROW
+%endif
     hc_launch mp_gemv,mp_gemv_end,40,4096,160,1,160,0x4d4405
     rec_ptr 0x160,MS_W
     rec_ptr 0x168,MS_W+2560*1536
@@ -369,9 +394,23 @@ md_project:
     mov eax,[mp_rows]
     mov [rdi+0x194],eax
     qs_submit
+%ifdef MD_STREAM_ATTENTION
+    mov rsi,MS_OUT
+    imul edx,[mp_rows],MS_OUT_ROW
+    call md_read_live
+    test eax,eax
+    jz .failed
+    imul eax,r15d,MR_STRIDE
+    lea rdi,[mr_projections]
+    add rdi,rax
+    lea rsi,[vf_buffer]
+    imul ecx,[mp_rows],MS_OUT_ROW/8
+    rep movsq
+%else
     md_check MS_OUT,MS_OUT_ROW,32
 %ifdef MD_FULL_RESIDUAL
     jmp mr_save_output
+%endif
 %endif
     mov eax,1
     ret
@@ -401,6 +440,9 @@ md_res_reference:
     ret
 
 md_apply_residual:
+%ifdef MD_STREAM_ATTENTION
+    jmp mr_apply                     ; MP_COMBINED and MA_INJ already reside on this rank
+%else
 %ifdef MD_INPUT_PROJECTION
     call mi_check
 %else
@@ -422,6 +464,7 @@ md_apply_residual:
     jz .failed
 %endif
     jmp mr_apply
+%endif
 .failed:
     xor eax,eax
     ret
@@ -543,7 +586,23 @@ md_verified_phase:
     mov eax,[rsi+rax+4]
     cmp eax,[mp_rows]               ; recorded width is only an oracle
     jne .failed
+%ifdef MD_STREAM_ATTENTION
+    call md_run_phase
+    test eax,eax
+    jz .failed
+    cmp dword [mb_phase],2
+    jne .report
+    call mb_check_reply
+    test eax,eax
+    jz .failed
+.report:
+    show32 md_ok,[md_case]
+    call nl
+    mov eax,1
+    ret
+%else
     jmp md_run_phase
+%endif
 .failed:
     xor eax,eax
     ret
@@ -658,8 +717,10 @@ md_run_phase:
 %endif
 %endif
 %endif
+%ifndef MD_STREAM_ATTENTION
     show32 md_ok,[md_case]
     call nl
+%endif
     mov eax,1
     ret
 .failed:
@@ -679,7 +740,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_TARGET_TRUNK
+%ifdef MD_STREAM_ATTENTION
+md_ok: db "QFN MTP LIVE DRAFT ATTENTION PASS call=",0
+%elifdef MD_TARGET_TRUNK
 md_ok: db "QFN MTP LIVE TARGET TRUNK PASS call=",0
 %elifdef MD_TARGET_LAYER3
 md_ok: db "QFN MTP TARGET LAYERS ZERO TO THREE PASS call=",0

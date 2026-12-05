@@ -5,9 +5,11 @@ mk_update:
     call dw_prepare
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_ATTENTION
     call dw_check
     test eax,eax
     jz .failed
+%endif
     call dw_rank_shape
 %else
     call md_record

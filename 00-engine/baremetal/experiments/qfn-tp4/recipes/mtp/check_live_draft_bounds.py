@@ -12,7 +12,7 @@ from check_target_layout import ROOT
 from verify_mtp_live_cache import reply_horizon
 
 
-def build(guest, temp):
+def build(guest, temp, stream):
     fw = guest / "firmware"
     dense = (fw / "dense_score_guest.inc").read_text()
     cache = (fw / "full_cache_guest.inc").read_text()
@@ -109,7 +109,7 @@ md_blob: times 4*(512+12) db 0
 md_calls: times 12*MD_CALL db 0
 """
     src = temp / "draft.asm"
-    src.write_text(glue + record + calculate + partial + "    ret\n.failed:\n    xor eax,eax\n    ret\n" +
+    src.write_text(("%define MD_STREAM_ATTENTION 1\n" if stream else "") + glue + record + calculate + partial + "    ret\n.failed:\n    xor eax,eax\n    ret\n" +
                    update + tables + data)
     obj = temp / "draft.o"
     env = dict(os.environ,LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
@@ -121,8 +121,9 @@ md_calls: times 12*MD_CALL db 0
 
 
 def check(guest):
+    stream = "live_draft_attention" in json.loads((guest/"projection-build.json").read_bytes())
     with TemporaryDirectory() as work:
-        lib = build(guest,Path(work))
+        lib = build(guest,Path(work),stream)
     def block(name, length):
         return (ct.c_char * length).in_dll(lib,name)
     def integer(name):
@@ -173,13 +174,13 @@ def check(guest):
                 batch.append(expect)
             for rank,expected in enumerate(batch):
                 assert lib.upload(rank,pos,rows) and submitted.raw == expected
-                assert integer("checked_bytes").value == shapes[rank][1]*1040
+                assert integer("checked_bytes").value == (0 if stream else shapes[rank][1]*1040)
                 checked += 1
     assert integer("submits").value == checked and integer("seed_count").value == 0
     # A broken verification record must stop the cache submission before writes.
     for rank in range(4):
-        assert not lib.update(rank,prompt,4)
-    assert integer("submits").value == checked
+        assert bool(lib.update(rank,prompt,4)) == stream
+    assert integer("submits").value == checked+(4 if stream else 0)
     for rank in range(4):
         previously = saved.raw
         for pos,rows in [(prompt-1,1),(end,1),(end-1,2),(prompt,0),(prompt,5),(-1,1),
@@ -210,7 +211,8 @@ def check(guest):
     return dict(execution="assembled guest routines with instrumented cache submissions and bounds uploads",
                 output_budget=budget, last_possible_draft_position=end-1,
                 rank_capacities=[s[1] for s in shapes], validated_rank_windows=checked,
-                rejected_invalid_windows=32, rejected_corrupt_references=4, verified_seed_uploads=8)
+                rejected_invalid_windows=32, ignored_corrupt_references=4 if stream else 0,
+                rejected_corrupt_references=0 if stream else 4, verified_seed_uploads=8)
 
 
 def compare_packed_cache(guest, compact):
