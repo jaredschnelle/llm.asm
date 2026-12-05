@@ -164,13 +164,18 @@ def score_inputs(trace, cases):
                 yield position,rank,splits,bytes(query),bytes(record[-CACHE:]),partial
 
 
-def replay_scores(dense, inputs):
+def replay_scores(dense, inputs, outputs=None):
     from verify_mtp_full_scores import poison_future
     from verify_mtp_scores import PART, QB
     from verify_mtp_cache import equal
 
     count = 0
+    contributions = []
+    if outputs is not None and len(outputs)!=4:
+        raise ValueError("Expected two target openings for each prompt")
     for pos,rank,splits,query,cache,expected in inputs:
+        if rank!=count%4:
+            raise ValueError("Target score producers are out of order")
         stripe = (2048, rank*512, 512)
         # Include all 516 physical slots. The last four map into the next period.
         addresses = [(i//512)*2048 + rank*512 + i%512 for i in range(ROWS)]
@@ -180,6 +185,12 @@ def replay_scores(dense, inputs):
             masked = poison_future(cache,addresses,pos+row)
             single = dense.partial(query[row*QB:(row+1)*QB],masked,stripe,pos+row,1,splits)
             equal(single,expected[row*PART:(row+1)*PART],f"masked target rank {rank} at {pos+row}")
+        if outputs is not None:
+            from target_sparse_output import replay_output
+            contributions.append(full)
+            if rank==3:
+                replay_output(dense.d, contributions, outputs[count//4])
+                contributions.clear()
         count += 1
     if count != 16:
         raise ValueError("Incomplete target layer-three replay")

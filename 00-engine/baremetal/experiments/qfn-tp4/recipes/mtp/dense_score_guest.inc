@@ -577,7 +577,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_TARGET_SCORES
+%ifdef MD_TARGET_OUT
+md_ok: db "QFN MTP TARGET LAYER THREE OUTPUT PASS call=",0
+%elifdef MD_TARGET_SCORES
 md_ok: db "QFN MTP TARGET LAYER THREE SCORES PASS call=",0
 %elifdef MD_TARGET_INDEX
 md_ok: db "QFN MTP TARGET LAYER THREE INDEX PASS call=",0

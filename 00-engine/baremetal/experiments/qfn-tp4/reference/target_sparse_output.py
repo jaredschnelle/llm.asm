@@ -1,0 +1,83 @@
+"""Verify the four-row layer-three gated attention output from the target model packet."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import struct
+
+from verify_mtp_full_scores import source
+from verify_mtp_scores import COMBINED, PART, check_output_projection
+from verify_mtp_cache import GUARD, equal
+
+PACKET_OFFSET = 63058432
+WEIGHT_BYTES = 2560 * 1536 * 65 // 64
+RESULT_BYTES = 4 * 2560 * 4
+PIN = Path(__file__).resolve().parents[1]/"recipes/mtp/target-output-weights.json"
+
+
+def weights(descriptor):
+    matches = re.findall(r'^RW (\d+) FLAT "opening-L03.bin" (\d+)$', descriptor.read_text(), re.M)
+    if len(matches) != 1:
+        raise ValueError("Missing unique layer-three opening packet")
+    sectors, first = map(int, matches[0])
+    with descriptor.with_name("opening-L03.bin").open("rb") as f:
+        f.seek(512*first)
+        header = f.read(24)
+        if len(header)!=24 or struct.unpack("<8sIIII", header)!=(b"QFNTRNK1",1,3,1,sectors*512):
+            raise ValueError("Unexpected layer-three packet header")
+        if PACKET_OFFSET+4*WEIGHT_BYTES > sectors*512:
+            raise ValueError("Output projection extends beyond layer packet")
+        f.seek(512*first+PACKET_OFFSET)
+        result = [f.read(WEIGHT_BYTES) for _ in range(4)]
+    hashes = [hashlib.sha256(v).hexdigest() for v in result]
+    if hashes != json.loads(PIN.read_bytes())["rank_sha256"]:
+        raise ValueError("Layer-three projection differs from the matched SM86 packet")
+    return result
+
+
+def openings(trace, cases):
+    batches = []
+    for case in ("rank-0","rank-1"):
+        for step in range(2):
+            ranks = []
+            for rank in range(4):
+                prefix = f"s{step}-r{rank}-qsa3-p0-"
+                def read(field, n):
+                    return source(trace/case, cases[case]["file_sha256"], prefix+field, n)
+                ranks.append((read("qkv-projection",4*16384), read("attention-output",4*COMBINED),
+                              read("output-partial",RESULT_BYTES)))
+            batches.append(ranks)
+    return batches
+
+
+def install(fw, descriptor, trace, cases):
+    constants = (fw/"build/tr_constants.inc").read_text()
+    for name,expected in (("TR_QS_OUT",PACKET_OFFSET),("TR_QS_REFS",PACKET_OFFSET+4*WEIGHT_BYTES)):
+        match = re.search(r"^%define "+name+r" (\d+)$",constants,re.M)
+        if not match or int(match[1])!=expected:
+            raise ValueError("Unexpected projection offset in guest firmware")
+    weights(descriptor)
+    binaries = {"qs_combine.sass":"db4d9e19c687e341009356498d57b4aff7924873504b6d40e317c2614ff0688d",
+                "qsa_w8.sass":"f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67"}
+    if any(hashlib.sha256((fw/"build"/k).read_bytes()).hexdigest()!=v for k,v in binaries.items()):
+        raise ValueError("Unexpected target combine or projection kernel")
+    # OD_PART feeds the following layer's collective. Its check covers exactly
+    # four output rows. MS_AB has a separately allocated trailing guard.
+    if trace is None:
+        refs = bytes(16*(4*COMBINED+16+RESULT_BYTES))
+    else:
+        refs = b"".join(combined+b"\xa5"*16+output for ranks in openings(trace,cases) for _,combined,output in ranks)
+    (fw/"build/to_refs.bin").write_bytes(refs)
+    return dict(bytes=len(refs), reference="matched stock MTP3" if trace else "absent-device control")
+
+
+def replay_output(device, partials, ranks):
+    if len(partials)!=4 or len(ranks)!=4 or any(len(p)!=4*PART for p in partials):
+        raise ValueError("Missing target producer partial")
+    device.put("partials",b"".join(partials))
+    for rank,(projection,combined,output) in enumerate(ranks):
+        device.put("proj",projection)
+        device.put("out",b"\xa5"*(4*COMBINED)+GUARD)
+        device.kernel("guest-combine",(6,4),256,"partials","proj","out",rank)
+        equal(device.get("out",4*COMBINED+len(GUARD)),combined+GUARD,f"target rank {rank} gated heads")
+        check_output_projection(device,rank,4,output,f"target layer 3 W8 rank {rank}")

@@ -161,6 +161,13 @@ if __name__=="__main__":
     if scores:
         intervals["score_partial"]=("MS_PART","MS_PART+4*MS_PART_ROW+16")
         intervals["score_queries"]=("QS_QB","QS_QB+4*MS_QROW")
+    output=(a.draft/"firmware/target_output_guest.inc").is_file()
+    if output:
+        intervals.update(output_gather=("MS_ALL","MS_ALL+16*MS_PART_ROW"),
+                         gated_heads=("MS_AB","MS_AB+4*MS_AB_ROW+16"),
+                         output_weights=("HC_W","HC_W+QS_OUT_BYTES+QS_OUT_BYTES/64"),
+                         projected_rows=("OD_PART","OD_PART+4*MS_OUT_ROW"),
+                         live_injection=("HC_INJ","HC_INJ+4*16"))
     fields=extent_fields(intervals)
     if ple:fields.update(ple_state_lo="LP_HIST",ple_state_hi="LP_COMMIT+4")
     if sparse:fields.update(sparse_cache="CT_CACHE",sparse_end="CT_CACHE+TQ_CACHE_BYTES",sparse_tail="CT_CACHE+CT_TAIL")
@@ -182,6 +189,13 @@ if __name__=="__main__":
             if max(ranges[name+"_lo"],draft["saved_res"]) < min(ranges[name+"_hi"],draft["end"]):
                 raise ValueError("PLE scratch overlaps the saved draft handoff")
         result["ple_handoff_pairs_checked"]=len(PLE_WORK)
+    if output:
+        live=("output_gather","gated_heads","sparse_qkv_output","output_weights","projected_rows","live_injection","target_rows","persistent_handoff")
+        for i,left in enumerate(live):
+            for right in live[i+1:]:
+                if max(ranges[left+"_lo"],ranges[right+"_lo"])<min(ranges[left+"_hi"],ranges[right+"_hi"]):
+                    raise ValueError(f"Target attention output overlaps {left} and {right}")
+        result["output_scratch_pairs_checked"]=len(live)*(len(live)-1)//2
     if scores:
         # Score kernels overwrite the warp/split arena and their rank partial.
         # Queries and the original projection are still needed for later ranks and the gate.

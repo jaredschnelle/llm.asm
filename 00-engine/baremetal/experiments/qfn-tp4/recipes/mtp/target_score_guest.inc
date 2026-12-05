@@ -6,6 +6,9 @@ ts_run:
     mov [ts_opening],eax
     ms_phase ts_publish
     ms_phase ts_score_rank
+%ifdef MD_TARGET_OUT
+    ms_phase to_rank
+%endif
     mov eax,1
     ret
 .failed:
@@ -141,6 +144,11 @@ ts_score_rank:
     mov rsi,MS_PART
     mov edx,TS_RESULT_BYTES
     call td_compare
+%ifdef MD_TARGET_OUT
+    test eax,eax
+    jz .failed
+    call to_collect
+%endif
 .done:
     ret
 .failed:
@@ -159,3 +167,7 @@ ts_shapes: incbin "build/ts_shapes.bin"
 times -(($-ts_shapes)!=16*TS_SHAPE_BYTES) db 0
 ts_partials: incbin "build/ts_partials.bin"
 times -(($-ts_partials)!=16*TS_RESULT_BYTES) db 0
+
+%ifdef MD_TARGET_OUT
+%include "target_output_guest.inc"
+%endif

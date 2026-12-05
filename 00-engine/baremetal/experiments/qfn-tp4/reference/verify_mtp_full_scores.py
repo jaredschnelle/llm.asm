@@ -189,7 +189,7 @@ def capture(args):
     manifest=args.trace/"manifest.json"
     digest=sha(manifest);meta=json.loads(manifest.read_bytes())
     pinned=json.loads((RECIPES/"mtp/score-check.json").read_bytes())["kernels"]["stock"]
-    target_scores=args.target_scores
+    target_scores=args.target_scores or args.target_output is not None
     if target_scores and not args.guest_kernels:
         raise ValueError("Target scores require the guest dense kernels")
     verify_trace_binary(args.trace,meta,require_target_index=target_scores)
@@ -202,6 +202,11 @@ def capture(args):
     weights=weights_for(args.weights)
     # Validate the complete input before requesting the reference GPU.
     work={case:list(phases(args.trace/case,meta["cases"][case])) for case in meta["cases"]}
+    target_outputs=None
+    if args.target_output is not None:
+        from target_sparse_output import weights as output_weights, openings
+        target_weights=output_weights(args.target_output)
+        target_outputs=openings(args.trace,meta["cases"])
     if target_scores:
         from target_sparse_references import score_inputs,replay_scores
         target_inputs=list(score_inputs(args.trace,meta["cases"]))
@@ -228,7 +233,12 @@ def capture(args):
         record["guest_kernel_comparison"]=dict(execution="CUDA on 8c4c",dense_sha256=sha(args.guest_kernels[0]),
                                                combine_sha256=sha(args.guest_kernels[1]),compared=["partials","masked causal rows","BF16 combine","FP32 output"])
     if target_scores:
-        record["target_score_comparison"]=replay_scores(dense,target_inputs)
+        if target_outputs is not None:
+            for rank,weight in enumerate(target_weights):
+                device.put(f"weight-{rank}",weight)
+        record["target_score_comparison"]=replay_scores(dense,target_inputs,target_outputs)
+        if target_outputs is not None:
+            record["target_output_comparison"]=dict(layer=3,rank_outputs=16,gated_bf16_words=98304,projected_fp32_words=163840)
     if sha(manifest)!=digest:raise ValueError("Trace manifest changed during score replay")
     with TemporaryDirectory(dir=args.output.parent) as tmp:
         path=Path(tmp)/"scores.json";path.write_text(json.dumps(record,indent=2)+"\n");path.rename(args.output)
@@ -237,6 +247,7 @@ def capture(args):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("trace","weights","stock","gemv","output"):p.add_argument(key,type=Path)
+    p.add_argument("--target-output",type=Path,metavar="VMDK",help="Replay the target gated heads and verify all four output weight packets")
     p.add_argument("--target-scores",action="store_true",help="Replay gathered target queries with all four causal rows and masked future keys")
     p.add_argument("--guest-kernels",nargs=2,type=Path,metavar=("DENSE_CUBIN","COMBINE_CUBIN"))
     capture(p.parse_args())

@@ -34,6 +34,9 @@ def build(guest, work):
     sparse = (drv / "ga10x_open_sparse.inc").read_text()
     reduce = (drv / "ga10x_pair_reduce.inc").read_text()
     keys = "MS_OWN MS_QROW MS_PART_ROW MS_PART MD_WARP MD_BOUNDS MD_SPLIT QS_QB CT_CACHE M2_VA_PAIR_STAGE PAIR_BYTES QFN_CODE RED_CBUF".split()
+    has_output=(fw/"target_output_guest.inc").is_file()
+    if has_output:
+        keys.extend("MS_ALL MS_AB MS_AB_ROW MS_OUT_ROW OD_PART QSA_QY HC_W QS_OUT_BYTES QS_COMBINE_REGS QS_COMBINE_SHARED".split())
     va = image_symbols(guest, {k:k for k in keys})
     fragments = ["bits 64", "default rel", "section .text", '%include "build/mtp_dense_launch.inc"',
                  *(f"%define {k} {v}" for k,v in va.items()), f"TQ_REF_BYTES equ {REF}",
@@ -47,6 +50,19 @@ def build(guest, work):
                  "md_make_bounds:", section(dense,".for_window:","md_preflight:"),
                  section(dense,"align 128,db 0\nmd_warp:","align 16,db 0\nmd_calls:"),
                  section((fw/"target_score_guest.inc").read_text(),"ts_run:","align 8,db 0")]
+    if has_output:
+        fragments.insert(0,"%define MD_TARGET_OUT 1")
+        fragments.extend([section(sparse,"%macro qs_upload","%macro qs_submit"),
+                          section((fw/"target_output_guest.inc").read_text(),"to_collect:","align 8,db 0"),
+                          'qs_comb_code: incbin "build/qs_combine.sass"\nqs_comb_end:',
+                          'qsa_w8: incbin "build/qsa_w8.sass"\nqsa_w8_end:',
+                          """TO_RECORD equ 4*MS_AB_ROW+16+4*MS_OUT_ROW
+section .bss
+global qs_out,ms_partials_cpu,to_refs
+qs_out: resb 4*(QS_OUT_BYTES+QS_OUT_BYTES/64)
+ms_partials_cpu: resb 16*MS_PART_ROW
+to_refs: resb 16*TO_RECORD
+section .text"""])
     fragments.append("""
 global run,md_case,tw_position,tq_refs,ts_shapes,ts_partials,md_bounds_cpu,vf_buffer
 run:
@@ -148,6 +164,11 @@ def check(guest):
         # Different words on each rank/row, including the rank with no keys.
         return b"".join(struct.pack("<2I",rank,position+t)*(PART//8) for t in range(4))
 
+    layer_output=None
+    if "MS_ALL" in v:
+        from check_target_output_flow import OutputProbe,FAULTS
+        layer_output=OutputProbe(v,addr,put,partial,guest/"firmware")
+
     def bounds(rank,position,splits):
         buf=bytearray(b"\xff"*512)
         for t in range(4):
@@ -158,6 +179,7 @@ def check(guest):
         return buf
 
     def run(opening,position,splits,fault=None):
+        if layer_output:layer_output.reset(opening,position)
         gpu.clear();output.clear();sent.clear();received.clear();launches.clear()
         for r in range(4):
             gpu[r]=bytearray([0xef])*(4*ROW)
@@ -172,6 +194,9 @@ def check(guest):
             put("ts_partials",(opening*4+r)*RESULT,partial(r,position)+bytes([0xa5])*16)
         def event(tag,r,a,b,n):
             try:
+                if layer_output:
+                    handled=layer_output.event(tag,r,a,b,n,fault)
+                    if handled is not None:return handled
                 if tag==3:
                     if a==stage_addr:
                         off=b-v["QS_QB"];t,lane=divmod(off,ROW);owner_rank,sub=divmod(lane,OWN)
@@ -220,6 +245,7 @@ def check(guest):
         value=lib.run(cb,opening*3,position)
         assert not errors,errors
         if not fault:
+            if layer_output:layer_output.finish()
             assert value==1 and sorted(received)==sorted((a,b,t,u) for a in range(4) for b in range(4) if a!=b for t in range(4) for u in (0,4096))
             assert launches==[(r,i) for r in range(4) for i in range(2+int(splits>1))]
         else:
@@ -228,10 +254,14 @@ def check(guest):
 
     count=sum(run(i%4,1094+i%5,i+1) for i in range(8))
     faults=("bounds","local KV","lost peer byte","producer copy","recipient copy","partial","guard",2,*tags)
+    if layer_output:faults+=FAULTS
     for fault in faults:run(2,1094,8,fault)
-    return dict(execution="assembled guest with instrumented GPU and DMA",split_counts=list(range(1,9)),
+    summary=dict(execution="assembled guest with instrumented GPU and DMA",split_counts=list(range(1,9)),
                 rank_openings=32,logical_transfers=8*48,staged_chunks=8*96,
                 kernel_descriptors=count,exact_partial_readbacks=32,negative_cases=len(faults))
+    if layer_output:
+        summary.update(output_kernel_descriptors=64,combined_and_projected_readbacks=64,rank_major_gathers=32)
+    return summary
 
 
 if __name__=="__main__":

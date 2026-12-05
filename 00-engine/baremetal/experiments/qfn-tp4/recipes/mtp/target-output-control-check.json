@@ -1,0 +1,88 @@
+{
+  "execution": "assembled guest with instrumented GPU and DMA",
+  "split_counts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "rank_openings": 32,
+  "logical_transfers": 384,
+  "staged_chunks": 768,
+  "kernel_descriptors": 92,
+  "exact_partial_readbacks": 32,
+  "negative_cases": 18,
+  "output_kernel_descriptors": 64,
+  "combined_and_projected_readbacks": 64,
+  "rank_major_gathers": 32,
+  "stock_format_fixtures": {
+    "reference": "constructed stock-format fixtures",
+    "shape_bytes": 8448,
+    "partial_bytes": 1585408,
+    "local_capacity": 516,
+    "output_pack": {
+      "bytes": 852224,
+      "reference": "constructed stock-format fixture"
+    },
+    "rejected_weight_substitutions": 4,
+    "replay_fixture": {
+      "execution": "stock-format fixture with instrumented score replay",
+      "layer": 3,
+      "rank_openings": 16,
+      "masked_rows": 64,
+      "local_capacity": 516,
+      "gated_combinations": 16,
+      "output_projections": 16
+    },
+    "rank_openings": 16,
+    "table_entries": 512,
+    "negative_cases": 4
+  },
+  "archived_projection": {
+    "execution": "FP64 CPU dot product from packed W8 weights and archived four-token stock opening",
+    "layer": 3,
+    "ranks": [
+      {
+        "rank": 0,
+        "words": 10240,
+        "absolute_max": 5.504898581421003e-08,
+        "max_error_over_absolute_dot": 2.4155113786853318e-08,
+        "input_sha256": "9ebfdea5a3bd3537de393de48943ec0424daab4b4e12bef2e9b2efbed8f1065b",
+        "stock_sha256": "9351a082573268ad4f1595fca752ac0cb7a8bb8e8bc7b4f608bc748d574b45a0"
+      },
+      {
+        "rank": 1,
+        "words": 10240,
+        "absolute_max": 5.030051397625357e-08,
+        "max_error_over_absolute_dot": 2.9865689660807004e-08,
+        "input_sha256": "7687323b9110bb66040d192acf7d0d59954a8b98e75bc61a1021b981eecef933",
+        "stock_sha256": "419170c698e7ab94d6f6556cd021a4541c16293e60470c30cb3317ac480240ce"
+      },
+      {
+        "rank": 2,
+        "words": 10240,
+        "absolute_max": 5.943911673966795e-08,
+        "max_error_over_absolute_dot": 4.034344827997343e-08,
+        "input_sha256": "7b003cd8f2806fada5a62436d1a684785a1d6e67b3301efaadf2035af629b1f5",
+        "stock_sha256": "ae82a3b1462038aa254e4a1591c2c919bc02d48ccb3554bd3c6e6cb7225b0e96"
+      },
+      {
+        "rank": 3,
+        "words": 10240,
+        "absolute_max": 1.0936491889879107e-07,
+        "max_error_over_absolute_dot": 4.292957623927772e-08,
+        "input_sha256": "5dbee625615ea2539ceaa80d769bd81913fcb8ba55ce63c5de1e56bebe09fef5",
+        "stock_sha256": "889bcae2df91f416ab4f51fe7712f3bff876a7c4c08fef52ad49aceb50596698"
+      }
+    ]
+  },
+  "output_overlap_checks": 28,
+  "no_device_boots": 2,
+  "serial_parser_cases": 441,
+  "physical_target_attention_output_parity": "pending",
+  "control_efi_sha256": "c8977d275fcc323470495c6ef473cb5c9980fbfc03dc1a12fda762a28058f209"
+}
