@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "length": 1094,
+  "outputs": 512,
+  "rank_order": [
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+  ],
+  "shard": 62080,
+  "library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "manifest_sha256": "5b56713edf43bf3026026beabd9682ad84a9b63633b236dc3296d26d512fdbab",
+  "prompts": [
+    {
+      "case": 0,
+      "prompt_ids_sha256": "6af690ff79ec2ad90bd3bf9062ec8769b8c566ea5ecefa42d0a6cf75891a1b4c",
+      "output_ids_le_i32_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+      "logits_f32_position_then_rank_sha256": "0faa6d9ddd24734a940e213d0b678bbb8ee48f48e51a2603eaebf69f29972d07"
+    },
+    {
+      "case": 1,
+      "prompt_ids_sha256": "bebc39e569a6ed2db7abf3cd466d2529fae835f04620122adc7469b809c60396",
+      "output_ids_le_i32_sha256": "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84",
+      "logits_f32_position_then_rank_sha256": "01fb5c9cc8a9d2bfd07e50c0aa3bd29d54a51474eb3e236053ed1cccbea445b3"
+    }
+  ]
+}

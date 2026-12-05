@@ -1,0 +1,26 @@
+{
+  "gpu": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+  "bdf": "0000:81:00.0",
+  "stock_library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "checks": [
+    {
+      "mode": "inputs",
+      "files": 4,
+      "bytes": 13337600,
+      "checker_sha256": "703cd40d044799f237eeb718ee8d4be8b721433cf68f89594ffdd180b41d2cbc",
+      "stdout": [
+        "PASS both draft input W8 projections and both BF16 normalization tensors on 0000:81:00.0"
+      ]
+    },
+    {
+      "mode": "qsa",
+      "files": 9,
+      "bytes": 61849600,
+      "checker_sha256": "7cd0e05c282f9ff3e99d12f5119ff14ba0e01ff3f3be2eaea7cc8647848429ca",
+      "stdout": [
+        "PASS MTP all four rank-local QKV/gate and output matrices plus replicated indexer",
+        "PASS all 61849600 draft attention bytes across four logical rank slices on 0000:81:00.0"
+      ]
+    }
+  ]
+}
