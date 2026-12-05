@@ -1,0 +1,38 @@
+{
+  "generated_source_sha256": "6e4bbe6a729c97eee9c1c2a7beb376e24cc25ad3c45e536a33b4a8de8ea7cb40",
+  "boundary_source_sha256": "b88c90f97e7ea4120a2633423d4a7b473d307f30832efe68dcc8db76ff726bc0",
+  "cubin_sha256": "1d3a6b940f8dffc494f4e2a08e0ee9c2f7575be0dcfd71d1fa2351b040f5ff0c",
+  "kernels": {
+    "mtp_cache_update": {
+      "sha256": "e56c0dbbd98e4d827f7634c3776b3fed89b011b183b9bca4b2f7f15c1a5fa0c8",
+      "code_bytes": 4736,
+      "registers": 26,
+      "shared_bytes": 1152,
+      "threads": 256,
+      "cb0_offsets": [
+        352,
+        360,
+        368,
+        376,
+        384,
+        388,
+        392,
+        396,
+        400,
+        404
+      ],
+      "argument_bytes": [
+        8,
+        8,
+        8,
+        8,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ]
+    }
+  }
+}

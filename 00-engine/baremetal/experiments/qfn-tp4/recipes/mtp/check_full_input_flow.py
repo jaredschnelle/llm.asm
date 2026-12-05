@@ -176,7 +176,8 @@ class InputFlow(FeedbackFlow):
         self.kernel_events.append((phase,rank,op))
 
 
-def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prepare_queries=False):
+def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prepare_queries=False,live_cache=False):
+    prepare_queries=prepare_queries or live_cache
     attention_projection=attention_projection or prepare_queries
     flow=InputFlow
     refresh=None
@@ -191,6 +192,11 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prep
     positions=((1094,1095,1096,1095,1098,1099),(1094,1096,1097,1096,1100,1101))
     schedule=fixture((4,1,1,4,1,1),positions)
     calls=[call for phases in schedule.values() for call in phases]
+    if live_cache:
+        from check_full_cache_flow import CacheFixture, CacheFlow
+        cache_fixture=CacheFixture(schedule)
+        flow=CacheFlow
+        refresh=cache_fixture.refresh
     ck=Tensors(model/"base.safetensors");table=ck.array("model.language_model.embed_tokens.weight","BF16")
     try:
         refs,combined,opening=goldens(schedule,table,refresh)
@@ -199,6 +205,7 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prep
             (build/"mi_opening.bin").write_bytes(opening);simulation(fw,root,build)
             if attention_projection:flags+="\n"+setup_attention(fw,root,build,schedule)
             if prepare_queries:flags+="\n"+setup_queries(fw,root,build)
+            if live_cache:flags+="\n"+cache_fixture.setup(fw,root,build)
             return flags+"\n%define MD_INPUT_PROJECTION 1"
         with TemporaryDirectory() as tmp,extent.open("rb") as stream:
             root=Path(tmp);stock=host_kernel_lib(runtime/"src/flash/flash_kernels.cuh",root)
@@ -224,6 +231,9 @@ def check(guest,layer0,extent,runtime,model,nasm,attention_projection=False,prep
             if prepare_queries:
                 extra.update(good.verify_queries())
                 faults.update(good.query_faults)
+            if live_cache:
+                extra.update(good.verify_cache())
+                faults.update(good.cache_faults)
             for fault,p in faults.items():run(fault).run(failure_at=(p,BAD_RANK))
             return dict(execution="native guest x86 with real checkpoint lookup, stock scalar feedback and tagged model arithmetic",
                         rank_calls=48,projection_descriptors=len(good.kernel_events),live_chained_carry_copies=good.carry_copies,
@@ -240,4 +250,5 @@ if __name__=="__main__":
     p.add_argument("--nasm",default=shutil.which("nasm") or "/home/jafa/llm/experiments/dhd-uefi-3090/sysroot/usr/bin/nasm")
     p.add_argument("--attention-projection",action="store_true")
     p.add_argument("--prepare-queries",action="store_true")
-    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm,a.attention_projection,a.prepare_queries),indent=2))
+    p.add_argument("--live-cache",action="store_true")
+    a=p.parse_args();print(json.dumps(check(a.guest.resolve(),a.layer0.resolve(),a.extent.resolve(),a.runtime.resolve(),a.model.resolve(),a.nasm,a.attention_projection,a.prepare_queries,a.live_cache),indent=2))

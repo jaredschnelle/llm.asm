@@ -19,11 +19,15 @@ KERNELS = {
 }
 
 
-def source(path):
+def checked_boundary(path):
     raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=BOUNDARY:
         raise ValueError("Unexpected generated boundary.cu from the sparse-boundary build")
-    text=raw.decode()
+    return raw.decode()
+
+
+def source(path):
+    text=checked_boundary(path)
     attn=function(text,'extern "C" __global__ void bs_attention(')
     # Keep the deployed per-warp MMA body. Supply packed four-rank Q and a flat
     # local KV allocation. One z-plane is one causal query in the batch.
@@ -58,17 +62,42 @@ def source(path):
     return text[:text.index("constexpr int HD=")]+"constexpr int HD=256, NQ=24, NKV=2;\n"+helpers+attn+"\n"+mw+"\n"+ms+"\n"
 
 
-def build(boundary, output):
+def cache_source(path):
+    text=checked_boundary(path)
+    signature='extern "C" __global__ void bs_prep('
+    prep=function(text,signature)
+    # Retain the matched normalization, rotary and FP8 operations. The dense
+    # score kernel accepts four planes with a common rank-local slot capacity.
+    changes={
+        "void bs_prep(":"void mtp_cache_update(",
+        "int rank,int pos0)":"int rank,int pos0,int period,int first,int width,int slots)",
+        "2048,rank*512,512};":"period,first,width};",
+        "516*512":"slots*512",
+        "ks+516*2":"ks+slots*2",
+        "    qb[":"    if (h < NQ) qb[",
+        "if (row < 0) return;":"if (row < 0 || row >= slots) return;",
+    }
+    for old,new in changes.items():
+        if prep.count(old)!=(2 if old=="516*512" else 1):
+            raise ValueError("Unexpected cache preparation source: "+old)
+        prep=prep.replace(old,new)
+    return text[:text.index(signature)]+prep+"\n"
+
+
+def build(boundary, output, cache_update=False):
+    stem="cache" if cache_update else "dense"
+    kernels={"mtp_cache_update":([8,8,8,8,4,4,4,4,4,4],256)} if cache_update else KERNELS
     with TemporaryDirectory(dir=output.parent) as tmp:
         work=Path(tmp)/"kernels";work.mkdir()
-        (work/"dense.cu").write_text(source(boundary))
-        cubin=work/"dense.sm_86.cubin"
-        subprocess.run([TOOLS/"nvcc","-arch=sm_86","--use_fast_math","-O3","--cubin","dense.cu","-o",cubin],cwd=work,check=True)
+        cu=work/(stem+".cu")
+        cu.write_text(cache_source(boundary) if cache_update else source(boundary))
+        cubin=work/(stem+".sm_86.cubin")
+        subprocess.run([TOOLS/"nvcc","-arch=sm_86","--use_fast_math","-O3","--cubin",cu.name,"-o",cubin],cwd=work,check=True)
         elf=subprocess.check_output([TOOLS/"cuobjdump","-elf",cubin],text=True)
         sections=subprocess.check_output(["objdump","-h",cubin],text=True)
         metadata={}
         launch=[]
-        for name,(sizes,threads) in KERNELS.items():
+        for name,(sizes,threads) in kernels.items():
             asm=subprocess.check_output([TOOLS/"cuobjdump","-sass","-fun",name,cubin],text=True)
             code=section_data(cubin,name)
             calls=[line for line in asm.splitlines() if re.search(r"\b(?:CALL|JCAL)\b",line)]
@@ -100,8 +129,8 @@ def build(boundary, output):
             metadata[name]=dict(sha256=hashlib.sha256(code).hexdigest(),code_bytes=len(code),
                                 registers=regs,shared_bytes=shared,threads=threads,
                                 cb0_offsets=[0x160+x for x in offsets],argument_bytes=sizes)
-        (work/"mtp_dense_launch.inc").write_text("\n".join(launch)+"\n")
-        report=dict(generated_source_sha256=hashlib.sha256((work/"dense.cu").read_bytes()).hexdigest(),
+        (work/("mtp_"+stem+"_launch.inc")).write_text("\n".join(launch)+"\n")
+        report=dict(generated_source_sha256=hashlib.sha256(cu.read_bytes()).hexdigest(),
                     boundary_source_sha256=BOUNDARY,cubin_sha256=hashlib.sha256(cubin.read_bytes()).hexdigest(),
                     kernels=metadata)
         (work/"manifest.json").write_text(json.dumps(report,indent=2)+"\n")
@@ -114,5 +143,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("boundary_source",type=Path)
     p.add_argument("output",type=Path)
+    p.add_argument("--cache-update",action="store_true",help="Build the rank-local Q and persistent KV update kernel")
     a=p.parse_args()
-    print(json.dumps(build(a.boundary_source,a.output.resolve()),indent=2))
+    print(json.dumps(build(a.boundary_source,a.output.resolve(),a.cache_update),indent=2))

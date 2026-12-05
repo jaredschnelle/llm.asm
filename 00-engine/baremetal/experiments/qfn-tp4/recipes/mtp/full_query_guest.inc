@@ -7,6 +7,11 @@ mq_gather:
     call mr_fill
     test eax,eax
     jz .failed
+%ifdef MD_LIVE_CACHE
+    call mk_update
+    test eax,eax
+    jz .failed
+%else
     hc_launch bs_prep,bs_prep_end,BS_PREP_REGS,BS_PREP_SHARED,6,1,256,0x4d5101
     mov eax,[mp_rows]
     mov [rbx+13*4],eax
@@ -19,6 +24,7 @@ mq_gather:
     mov eax,[mq_position]
     mov [rdi+0x184],eax
     qs_submit
+%endif
     mov rdi,0x1100000000
     mov rsi,MC_Q
     mov edx,4*MS_QROW

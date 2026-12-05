@@ -12,6 +12,7 @@ from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
 from stage_projection_guest import install_window
 sys.path.insert(0,str(HERE.parents[1]/"reference"))
 from verify_mtp_full_scores import GEMV, phases, verify_trace_binary
+from verify_mtp_live_cache import prepare as prepare_cache
 from verify_mtp_full_attention import attention_calls
 from verify_mtp_full_projection import inputs as projection_inputs
 from verify_mtp_dense_scores import tile_bounds
@@ -41,8 +42,26 @@ def control_inputs(reference,work,ffn=False,router=False,experts=False,draft_out
     return records
 
 
-def pack(build,folder,cases,proof=None):
+def pack_seeds(build,seeds):
+    offsets=bytearray()
+    payload=bytearray()
+    for case in ("rank-0","rank-1"):
+        for data in seeds[case]:
+            offsets.extend(struct.pack("<I",len(payload)))
+            payload.extend(data)
+            payload.extend(b"\xa5"*16)
+    if len(offsets)!=32:raise ValueError("Expected one cache seed per rank and prompt")
+    (build/"mk_offsets.bin").write_bytes(offsets)
+    (build/"mk_seeds.bin").write_bytes(payload)
+    return dict(prefix_uploads=8,seed_sha256=sha(payload),offsets_sha256=sha(offsets))
+
+
+def pack(build,folder,cases,proof=None,live_cache=False):
     schedule={case:phases(folder/case,cases[case]) for case in ("rank-0","rank-1")}
+    if live_cache:
+        schedule={case:list(calls) for case,calls in schedule.items()}
+        seeds={case:prepare_cache(calls) for case,calls in schedule.items()}
+        return dict(**pack_calls(build,schedule,proof),live_cache=pack_seeds(build,seeds))
     return pack_calls(build,schedule,proof)
 
 
@@ -60,8 +79,8 @@ def pack_calls(build,schedule,proof=None):
             shapes[case].append(dict(label=label,position=pos,rows=m,splits=[e["splits"] for e in ranks],
                                      owned_rows=[len(e["positions"]) for e in ranks]))
             for entry in ranks:
-                n=len(entry["positions"]);slots=max(1,n);splits=entry["splits"]
-                if slots>LIMIT or len(entry["cache"])!=slots*1040:raise ValueError("Cache exceeds rank workspace")
+                n=len(entry["positions"]);slots=entry.get("capacity",max(1,n));splits=entry["splits"]
+                if not max(1,n)<=slots<=LIMIT or len(entry["cache"])!=slots*1040:raise ValueError("Cache exceeds rank workspace")
                 stripe=entry["stripe"]
                 bounds=struct.pack("<3i",*stripe)+tile_bounds(stripe,pos,m,splits,slots)
                 data=[entry["cache"],bounds,entry["owners"],entry["qkv"],entry["partial"],entry["combined"],entry["output"]]
@@ -89,7 +108,9 @@ def pack_attention(build,fields):
     return dict(calls=12,rows=24,offsets_sha256=sha(offsets),payload_sha256=sha(payload))
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None):
+    live_cache=cache_kernels is not None
+    prepare_queries=prepare_queries or live_cache
     attention_projection=attention_projection or prepare_queries
     input_projection=input_projection or attention_projection
     feedback=feedback_kernels is not None
@@ -112,6 +133,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
+        if live_cache:skip.add("full_cache_guest.inc")
         if prepare_queries:skip.add("full_query_guest.inc")
         if attention_projection:skip.add("full_attention_guest.inc")
         if feedback:skip.add("full_feedback_guest.inc")
@@ -131,6 +153,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if feedback:generated.update(("mv-next.sass","md_feedback.bin"))
         if input_projection:generated.add("mi_opening.bin")
         if attention_projection:generated.update(("mo_offsets.bin","mo_blob.bin"))
+        if live_cache:generated.update(("mk_offsets.bin","mk_seeds.bin","mtp_cache_update.sass","mtp_cache_launch.inc"))
         overlay(parent/"firmware/build",build,generated)
         gemv=json.loads((HERE/"attention-guest-check.json").read_bytes())["verified_stock_kernel_sha256"]["mp-gemv.bin"]
         if sha((build/"mp-gemv.bin").read_bytes())!=gemv:raise ValueError("Mismatched W8 projection kernel")
@@ -159,7 +182,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                     guest["compared"]!=["partials","masked causal rows","BF16 combine","FP32 output"]):
                 raise ValueError("Unmatched physical trace or numerical replay")
             record.update(trace_sha256=sha(raw),score_sha256=sha(score.read_bytes()))
-            record.update(pack(build,trace,meta["cases"],replay["cases"]))
+            record.update(pack(build,trace,meta["cases"],replay["cases"],live_cache))
             if router:
                 record["router_projection"]=router_projection(trace,router_weights)
                 record["router"]=pack_routes(build,trace,meta["cases"])
@@ -170,7 +193,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         else:
             fixture=base/"fixture";fixture.mkdir()
             cases=control_inputs(reference,fixture,ffn,router,experts,draft_output)
-            record.update(pack(build,fixture,cases))
+            record.update(pack(build,fixture,cases,live_cache=live_cache))
             if ffn:record["ffn"]=pack_full_residual(build,fixture,cases)
             if router:record["router"]=pack_routes(build,fixture,cases)
             if experts:record["experts"]=pack_expert_calls(build,fixture,cases,record["router"]["jobs"])
@@ -200,6 +223,17 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             if sha((build/"bs_prep.sass").read_bytes())!=pin:raise ValueError("Wrong query preparation kernel")
             shutil.copyfile(HERE/"full_query_guest.inc",fw/"full_query_guest.inc")
             record["prepared_queries"]=dict(source="computed rank-local QKV",heads_per_rank=6,kv_source="matched trace")
+        if live_cache:
+            cache_pin=json.loads((HERE/"full-cache-kernel.json").read_bytes())
+            op=cache_pin["kernels"]["mtp_cache_update"]
+            code=(cache_kernels/"mtp_cache_update.sass").read_bytes()
+            if sha(code)!=op["sha256"] or json.loads((cache_kernels/"manifest.json").read_bytes())!=cache_pin:
+                raise ValueError("Unexpected persistent cache kernel")
+            (build/"mtp_cache_update.sass").write_bytes(code)
+            (build/"mtp_cache_launch.inc").write_text(f"%define MTP_CACHE_UPDATE_REGS {op['registers']}\n%define MTP_CACHE_UPDATE_SHARED {op['shared_bytes']}\n")
+            shutil.copyfile(HERE/"full_cache_guest.inc",fw/"full_cache_guest.inc")
+            record["prepared_queries"]["kv_source"]="computed rank-local updates after prompt prefix load"
+            record["live_cache"]["kernel_sha256"]=sha(code)
         shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
@@ -232,6 +266,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if input_projection:s="%define MD_INPUT_PROJECTION 1\n"+s
         if attention_projection:s="%define MD_ATTENTION_PROJECTION 1\n"+s
         if prepare_queries:s="%define MD_QUERY_PREP 1\n"+s
+        if live_cache:s="%define MD_LIVE_CACHE 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
         after_embed='        raise RuntimeError("Resident embedding verification failed")'
@@ -240,7 +275,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -267,6 +302,7 @@ if __name__=="__main__":
     p.add_argument("--input-projection",action="store_true",help="Compute opening and chained projections from live token IDs and selected carries")
     p.add_argument("--attention-projection",action="store_true",help="Compute attention mixer, QKV and index projections from the live draft residual")
     p.add_argument("--prepare-queries",action="store_true",help="Normalize and rotate live QKV and gather six computed query heads per rank")
+    p.add_argument("--cache-kernels",type=Path,help="Keep the prompt KV prefix resident and compute each speculative cache update")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

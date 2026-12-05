@@ -252,7 +252,13 @@ md_partial:
     mov [md_slots],eax
     imul eax,1040
     mov [md_kv_bytes],eax
+%ifdef MD_LIVE_CACHE
+    call mk_check
+    test eax,eax
+    jz .failed
+%else
     md_upload 8,MD_KV,[md_kv_bytes]
+%endif
     call md_make_bounds
     test eax,eax
     jz .failed
@@ -517,7 +523,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_QUERY_PREP
+%ifdef MD_LIVE_CACHE
+md_ok: db "QFN MTP FULL CACHE LIVE KV PASS call=",0
+%elifdef MD_QUERY_PREP
 md_ok: db "QFN MTP FULL CACHE QUERY PREPARATION PASS call=",0
 %elifdef MD_ATTENTION_PROJECTION
 md_ok: db "QFN MTP FULL CACHE ATTENTION PROJECTION PASS call=",0
@@ -599,4 +607,11 @@ section .text
 section .text
 %endif
 %include "full_query_guest.inc"
+%endif
+%ifdef MD_LIVE_CACHE
+%include "build/mtp_cache_launch.inc"
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%include "full_cache_guest.inc"
 %endif

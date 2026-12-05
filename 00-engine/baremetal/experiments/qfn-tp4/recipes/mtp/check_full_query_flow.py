@@ -50,6 +50,12 @@ class QueryFlow(AttentionFlow):
         self.prepared = []
         self.norm_loads = []
 
+    def query_descriptor(self,rank,pos,entry,m):
+        args=self.qy_out,self.norm,self.queries,self.kv_target,rank,pos
+        return "bs_prep.sass",26,1152,(6,m,256),"4Q2I",args
+
+    query_tag = 0x4d5101
+
     def handle(self, tag, rank, a, b, c):
         p, m = self.step.value, self.rows.value
         if tag == 9 and a == self.norm_table:
@@ -64,12 +70,12 @@ class QueryFlow(AttentionFlow):
             return False
         if tag == 6 and a == HOST and b == self.queries and fault("failed prepared query readback"):
             return False
-        if tag != 8 or c != 0x4d5101:
+        if tag != 8 or c != self.query_tag:
             return super().handle(tag,rank,a,b,c)
         packet = ct.string_at(a,1024)
         pos = self.calls[p][1]
-        args = self.qy_out,self.norm,self.queries,self.kv_target,rank,pos
-        assert struct.unpack_from("<4Q2I",packet,0x260) == args
+        desc = self.query_descriptor(rank,pos,self.calls[p][3][rank],m)
+        assert struct.unpack_from("<"+desc[-2],packet,0x260) == desc[-1]
         qkv = bytes(self.region(rank,self.qy_out,m*16384))
         if fault("stale query position"):
             pos += 1
@@ -82,7 +88,7 @@ class QueryFlow(AttentionFlow):
             if fault(name):
                 self.region(rank,dest,1)[0] ^= 1
         if self.fault is None:
-            self.records.append((m,c,"bs_prep.sass",26,1152,(6,m,256),"4Q2I",args))
+            self.records.append((m,c,*desc))
             self.packets.extend(struct.pack("<II",m,c)+packet+ct.string_at(b,0x9000))
         self.prepared.append((p,rank))
 
