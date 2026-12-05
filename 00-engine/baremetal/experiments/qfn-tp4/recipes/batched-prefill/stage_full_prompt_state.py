@@ -21,7 +21,7 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def stage(parent, capture, output):
+def stage(parent, capture, output, decode_prefix=False):
     output.mkdir()
     fw = output/"firmware"
     driver = Path("drivers/nvidia_ga10x")
@@ -34,7 +34,13 @@ def stage(parent, capture, output):
     overlay(prior/"build", fw/"build", {"BOOTX64_BATCH.EFI","dc_constants.inc"})
     attn = (prior/driver/"ga10x_batch_sparse_attention.inc").read_text()
     hook = "    say bsa_first_pass\n"
-    attn = replace(attn, hook, hook+"    call bp_check_decode_state\n    test eax,eax\n    jz .failed\n")
+    checks = ["bp_check_decode_state"]
+    if decode_prefix:
+        checks.append("bp_decode_prefix")
+        name = "ga10x_full_decode_prefix.inc"
+        (fw/driver/name).write_bytes(Path(__file__).with_name(name).read_bytes())
+        attn += f'\n%include "drivers/nvidia_ga10x/{name}"\n'
+    attn = replace(attn, hook, hook+"".join(f"    call {fn}\n    test eax,eax\n    jz .failed\n" for fn in checks))
     (fw/driver/"ga10x_batch_sparse_attention.inc").write_text(attn+'\n%include "drivers/nvidia_ga10x/ga10x_full_prompt_state.inc"\n')
     (fw/driver/"ga10x_full_prompt_state.inc").write_bytes(Path(__file__).with_name("ga10x_full_prompt_state.inc").read_bytes())
     descriptor = (parent/"media/deltanet.vmdk").read_text()
@@ -50,6 +56,7 @@ def stage(parent, capture, output):
     start = sum(int(n) for n,_ in extents)
     sector = start
     tables = []
+    input_tables = []
     manifest = json.loads((capture/"manifest.json").read_text())
     if manifest["position"] != 1094 or len(set(manifest["ranks"])) != 4:
         raise ValueError("unexpected trace geometry")
@@ -61,6 +68,9 @@ def stage(parent, capture, output):
                 for li in range(48):
                     if li%4 != 3:
                         tensors.extend([(li,"history.f32",3*2560*4),(li,"state.f32",12*128*128*4)])
+                state_count = len(tensors)
+                if decode_prefix:
+                    tensors.extend((li, "input.bf16", 5120) for li in range(4))
                 sectors = []
                 for li,field,size in tensors:
                     name = f"l{li}-r{rank}-{field}"
@@ -70,7 +80,11 @@ def stage(parent, capture, output):
                     sectors.append(sector)
                     sector += size//512
                     disk.write(data)
-                tables.append("dd "+",".join(map(str,sectors)))
+                tables.append("dd "+",".join(map(str,sectors[:state_count])))
+                if decode_prefix:
+                    input_tables.append("dd "+",".join(map(str,sectors[state_count:])))
+    if decode_prefix:
+        (fw/"build/full_prefix_sectors.inc").write_text("\n".join(input_tables)+"\n")
     (fw/"build/full_prompt_sectors.inc").write_text("\n".join(tables)+"\n")
     (media/"deltanet.vmdk").write_text(replace(descriptor,"ddb.adapterType",f'RW {sector-start} FLAT "decode-state.bin" 0\nddb.adapterType'))
     constants = (prior/"build/dc_constants.inc").read_text()
@@ -91,13 +105,19 @@ def stage(parent, capture, output):
     (reload_dir/"pair_3090.py").write_bytes((parent/"reload/pair_3090.py").read_bytes())
     (reload_dir/"hold_guest.py").write_bytes((parent/"reload/hold_guest.py").read_bytes())
     window = replace((parent/"reload/pair-window.sh").read_text(),str(parent/"media/deltanet.vmdk"),str(media/"deltanet.vmdk"))
+    if decode_prefix:
+        for checker in ("check_batch_mixer.py", "check_full_prompt_state.py", "check_decode_prefix.py"):
+            (reload_dir/checker).write_bytes(Path(__file__).with_name(checker).read_bytes())
+        result = '    printf \'%s\\n\' "$last" > "$session/attempt-$attempt.exit"'
+        window = replace(window, result, '    if [[ $last == 0 ]]; then python3 "$control/check_decode_prefix.py" "$log" || last=$?; fi\n'+result)
     (reload_dir/"pair-window.sh").write_text(window)
     (reload_dir/"pair-window.sh").chmod(0o755)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--decode-prefix", action="store_true", help="execute the first self-fed row through the layer-three mixer")
     for field in ("parent","capture","output"):
         parser.add_argument(field,type=lambda value: Path(value).resolve())
     args = parser.parse_args()
-    stage(args.parent,args.capture,args.output)
+    stage(args.parent,args.capture,args.output,args.decode_prefix)
