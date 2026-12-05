@@ -1,0 +1,25 @@
+{
+  "execution": "CPU callback, sampler and numerical controls",
+  "checks": [
+    {
+      "request": 0,
+      "tiles": 8,
+      "sampled_rank_rows": 16,
+      "rejected_faults": 11
+    },
+    {
+      "request": 1,
+      "tiles": 8,
+      "sampled_rank_rows": 16,
+      "rejected_faults": 11
+    }
+  ],
+  "single_row_without_injection_or_fp16": true,
+  "off_stream_decoy_excluded": true,
+  "projections_only_files_unchanged": true,
+  "reproducible_build": true,
+  "matched_cli_loader_verified": true,
+  "observer_sha256": "cbd8e6b4616247094e9fbb74c1c6bd1a25007824c559fa0e3cc8bcf721590d42",
+  "stock_hardware_capture": "pending",
+  "uefi_mixer_parity": "pending"
+}

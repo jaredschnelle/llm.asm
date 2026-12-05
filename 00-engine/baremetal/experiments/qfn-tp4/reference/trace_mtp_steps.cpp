@@ -354,7 +354,7 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
     using Fn=void(*)(Worker*,const HcW&,int,bool);
     static auto stock=original<Fn>("_ZN5flash6Worker7hc_readERKNS_3HcWEib");
 #ifdef QFN_PREFILL_PROJECTIONS
-    if (&weights==&mtp_.hca) prefill_trace::sample(p_.rank,mtok_,R_,m,st_,false);
+    const bool observe=&weights==&mtp_.hca && prefill_trace::sample(p_.rank,mtok_,R_,m,st_,false);
 #endif
     if (active && &weights==&mtp_.hca)
         save(phase()+"combined",R_,size_t(m)*RW*4,st_);
@@ -372,6 +372,9 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
         std::abort();
 #endif
     stock(this,weights,m,inject);
+#ifdef QFN_PREFILL_PROJECTIONS
+    if (observe) prefill_trace::finish_mixer(inject ? inj_ : nullptr,x_,xh_);
+#endif
 #ifdef QFN_TARGET_LAYER3
     if (layer3_exit) {
         if (ypend_) std::abort();

@@ -2,6 +2,8 @@
 // reference host arrays. Link the two copy operations locally for this test only.
 #include "prefill_projection_trace.cpp"
 #include <cassert>
+#include <bit>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 
@@ -13,16 +15,17 @@ extern "C" cudaError_t cudaMemcpyAsync(void* dst,const void* src,size_t n,cudaMe
 extern "C" cudaError_t cudaStreamSynchronize(cudaStream_t) { return cudaSuccess; }
 
 namespace prefill_trace {
-void emit(const char* name, int x,int y,int threads,void** args,int api) {
+void emit(const char* name, int x,int y,int threads,void** args,int api,cudaStream_t stream=nullptr,unsigned z=1) {
     CUpti_CallbackData call{};
     call.callbackSite=CUPTI_API_ENTER;
     call.symbolName=name;
     unsigned smem=0;
     auto X=unsigned(x),Y=unsigned(y),T=unsigned(threads);
-    cuLaunchKernel_params regular{nullptr,X,Y,1,T,1,1,smem,nullptr,args,nullptr};
-    cuLaunchKernel_ptsz_params ptsz{nullptr,X,Y,1,T,1,1,smem,nullptr,args,nullptr};
+    cuLaunchKernel_params regular{nullptr,X,Y,z,T,1,1,smem,stream,args,nullptr};
+    cuLaunchKernel_ptsz_params ptsz{nullptr,X,Y,z,T,1,1,smem,stream,args,nullptr};
     CUlaunchConfig config{};
-    config.gridDimX=X; config.gridDimY=Y; config.gridDimZ=1;
+    config.hStream=stream;
+    config.gridDimX=X; config.gridDimY=Y; config.gridDimZ=z;
     config.blockDimX=T; config.blockDimY=config.blockDimZ=1;
     cuLaunchKernelEx_params ex{&config,nullptr,args,nullptr};
     cuLaunchKernelEx_ptsz_params exptsz{&config,nullptr,args,nullptr};
@@ -85,14 +88,57 @@ void observe(int rank,int pos,int n,const std::vector<int>& tokens,bool owned) {
     emit("k_rows_q",(matrix_rows+127)/128,20,256,product_args,rank);
     ptrs[0]=fe.data(); ptrs[1]=fh.data(); ptrs[2]=out.data();
     emit("k_mtp_comb",n,1,512,args,rank);
-    sample(rank,tokens.data()+start,out.data(),n,nullptr,owned);
+    auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(1+rank));
+    if (sample(rank,tokens.data()+start,out.data(),n,stream,owned)) {
+        // The production wrapper calls finish_mixer only after the stock work returns.
+        std::vector<float> injection(n*flash::HC);
+        std::vector<uint16_t> x(n*flash::H),xh(n*flash::H);
+        for (int i : {0,n-1}) {
+            for(int lane=0;lane<flash::HC;lane++) injection[i*flash::HC+lane]=float(pos+i+lane);
+            for(int col=0;col<flash::H;col++) {
+                float v=float((pos+i+col)%181-90)/8;
+                x[i*flash::H+col]=uint16_t(std::bit_cast<uint32_t>(v)>>16);
+                int perm=(col&~63)|(col&1)|((col>>2)&14)|((col&6)<<3);
+                xh[i*flash::H+perm]=std::bit_cast<uint16_t>(static_cast<_Float16>(v/16));
+            }
+        }
+        emit("off_stream",1,1,1,nullptr,rank);
+        emit("k_hcd_pf2",3,16,224,nullptr,rank,stream,(n+31)/32);
+        if (owned) {
+            emit("k_fx_to_f",256,1,256,nullptr,rank,stream);
+            emit("k_fx_to_f",64,1,256,nullptr,rank,stream);
+        }
+        emit("k_hc_mid_pf",n,1,352,nullptr,rank,stream);
+        emit("k_hcu_pf2",80,1,256,nullptr,rank,stream);
+        finish_mixer(injection.data(),x.data(),xh.data());
+        assert(mixer.rows==0);
+    }
     assert(tile.rows==0);
     end();
 }
 }
 
+// A one-row dispatch may have only the required BF16 destination.
+void check_optional_mixer(const std::string& directory) {
+    using namespace prefill_trace;
+    const std::string prefix=directory+"/single-";
+    std::vector<uint16_t> x(flash::H,0x4000);
+    mixer={prefix,1,nullptr,{}};
+    finish_mixer(nullptr,x.data(),nullptr);
+    std::ifstream geometry(prefix+"launches");
+    std::string fields;
+    assert(std::getline(geometry,fields) && fields=="outputs x");
+    std::ifstream stored(prefix+"x",std::ios::binary);
+    std::vector<uint16_t> actual(x.size());
+    assert(stored.read(reinterpret_cast<char*>(actual.data()),actual.size()*2) && actual==x);
+    assert(stored.peek()==std::ifstream::traits_type::eof());
+    assert(!std::ifstream(prefix+"xh") && !std::ifstream(prefix+"inj"));
+}
+
 int main(int argc,char** argv) {
-    if (argc!=4) return 2;
+    if (argc<4 || argc>6) return 2;
+    if (argc==6) check_optional_mixer(argv[5]);
+    if (argc>=5) setenv("QFN_PREFILL_MIXER",argv[4],1);
     prefill_trace::check_small_launches();
     std::ifstream input(argv[1]);
     std::vector<int> ids; std::string field;

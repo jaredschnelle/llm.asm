@@ -10,6 +10,7 @@
 #include <dlfcn.h>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace prefill_trace {
@@ -28,9 +29,20 @@ struct Tile {
 };
 thread_local int start = 0, batch = 0;
 thread_local Tile tile;
+struct Mixer {
+    std::string prefix;
+    int rows = 0;
+    cudaStream_t stream = nullptr;
+    std::vector<Launch> launches;
+};
+thread_local Mixer mixer;
 
-void launch(const char* name, std::array<unsigned,7> geometry, void** args) {
+void launch(const char* name, std::array<unsigned,7> geometry, void** args, cudaStream_t stream) {
     if (!batch || !name) return;
+    if (mixer.rows) {
+        if (stream==mixer.stream) mixer.launches.push_back({name,geometry,nullptr,0});
+        return;
+    }
     if (std::strstr(name,"k_mtp_prep")) {
         if (tile.rows || !args) return;
         tile.rows = geometry[0];
@@ -60,13 +72,13 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args) {
 template<class Params> void simple(const CUpti_CallbackData* call) {
     const auto* p = static_cast<const Params*>(call->functionParams);
     launch(call->symbolName,{p->gridDimX,p->gridDimY,p->gridDimZ,p->blockDimX,p->blockDimY,p->blockDimZ,
-                             p->sharedMemBytes},p->kernelParams);
+                             p->sharedMemBytes},p->kernelParams,p->hStream);
 }
 template<class Params> void extended(const CUpti_CallbackData* call) {
     const auto* p = static_cast<const Params*>(call->functionParams);
     const auto* c = p->config;
     launch(call->symbolName,{c->gridDimX,c->gridDimY,c->gridDimZ,c->blockDimX,c->blockDimY,c->blockDimZ,
-                             c->sharedMemBytes},p->kernelParams);
+                             c->sharedMemBytes},p->kernelParams,c->hStream);
 }
 void CUPTIAPI callback(void*, CUpti_CallbackDomain, CUpti_CallbackId id, const void* raw) {
     const auto* call = static_cast<const CUpti_CallbackData*>(raw);
@@ -105,13 +117,13 @@ void begin(int pos, int rows) {
     }();
     if (subscribed) { start=pos; batch=rows; }
 }
-void end() { tile=Tile{}; batch=0; }
+void end() { tile=Tile{}; mixer=Mixer{}; batch=0; }
 
-void sample(int rank, const int* batch_tokens, const float* residual, int rows, cudaStream_t stream, bool sharded) {
-    if (!batch || !tile.rows) return;
-    if (rows!=tile.rows || tile.combined!=residual || !tile.tokens) { tile=Tile{}; return; }
+bool sample(int rank, const int* batch_tokens, const float* residual, int rows, cudaStream_t stream, bool sharded) {
+    if (!batch || !tile.rows) return false;
+    if (rows!=tile.rows || tile.combined!=residual || !tile.tokens) { tile=Tile{}; return false; }
     uintptr_t base = reinterpret_cast<uintptr_t>(batch_tokens), addr = reinterpret_cast<uintptr_t>(tile.tokens);
-    if (addr<base || (addr-base)%sizeof(int) || (addr-base)/sizeof(int)+rows>size_t(batch)) { tile=Tile{}; return; }
+    if (addr<base || (addr-base)%sizeof(int) || (addr-base)/sizeof(int)+rows>size_t(batch)) { tile=Tile{}; return false; }
     int pos = start + (addr-base)/sizeof(int);
     std::string prefix = std::string(std::getenv("QFN_PREFILL_PROJECTIONS"))+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-";
     std::vector<int> ids(rows);
@@ -144,6 +156,33 @@ void sample(int rank, const int* batch_tokens, const float* residual, int rows, 
     }
     write_file(prefix+"launches",launches.data(),launches.size());
     tile=Tile{};
+    const char* folder=std::getenv("QFN_PREFILL_MIXER");
+    if (!folder) return false;
+    mixer={std::string(folder)+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-",rows,stream,{}};
+    return true;
+}
+
+void finish_mixer(const float* injection, const void* x, const void* xh) {
+    // Disarm before copying so the collector cannot record its own inspection.
+    Mixer observed=std::move(mixer);
+    mixer=Mixer{};
+    if (!observed.rows || !x) std::abort();
+    std::string log="outputs";
+    auto output=[&](const char* field,const void* ptr,size_t width) {
+        if (!ptr) return;
+        snapshot(observed.prefix+field,ptr,width,observed.rows,observed.stream);
+        log+=" "; log+=field;
+    };
+    output("inj",injection,flash::HC*sizeof(float));
+    output("x",x,flash::H*2);
+    output("xh",xh,flash::H*2);
+    log+="\n";
+    for (const auto& op : observed.launches) {
+        log+=op.name;
+        for (auto dim : op.geometry) log+=" "+std::to_string(dim);
+        log+="\n";
+    }
+    write_file(observed.prefix+"launches",log.data(),log.size());
 }
 }
 
@@ -152,7 +191,8 @@ void Worker::hc_rows(const HcW& weights,float* residual,float* injection,bf16* x
     using Fn=void(*)(Worker*,const HcW&,float*,float*,bf16*,__half*,int,cudaStream_t);
     static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker7hc_rowsERKNS_3HcWEPfS4_P13__nv_bfloat16P6__halfiP11CUstream_st"));
     if (!run) std::abort();
-    if (&weights==&mtp_.hca) prefill_trace::sample(p_.rank,mtok_,residual,m,stream,true);
+    const bool observe=&weights==&mtp_.hca && prefill_trace::sample(p_.rank,mtok_,residual,m,stream,true);
     run(this,weights,residual,injection,x,xh,m,stream);
+    if (observe) prefill_trace::finish_mixer(injection,x,xh);
 }
 }

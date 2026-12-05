@@ -827,3 +827,12 @@ Capture uses the matched four headless ranks, the original Chevron library,
 MTP width three and two 1,094-token prompts. Run it after host restoration.
 The trace adds synchronization and readbacks. Use the separate untraced
 baseline for throughput. [Collector checks](step-trace-check.json)
+
+Add `--prefill-mixer` to the capture command to sample the first and last
+row of each draft prefill tile. The collector records the two input
+projections, then follows the stream that consumes their sum. Each tile
+includes launch geometry, the BF16 activation and, when requested by the
+stock kernel, the FP32 injection coefficients and packed FP16 activation.
+The validator checks the two activation encodings and compares replicated
+tiles across ranks. The manifest records the fixed-point or floating-point
+PF2 dispatch when observed. [CPU sampler controls](prefill-mixer-trace-check.json)
