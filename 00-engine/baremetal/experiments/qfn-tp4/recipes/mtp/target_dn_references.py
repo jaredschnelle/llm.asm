@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import zlib
 
-from verify_mtp_full_scores import source
 
 HERE = Path(__file__).resolve().parent
 HIST, MATRIX = 3 * 2560 * 4, 12 * 128 * 128 * 4
@@ -57,6 +56,7 @@ def open_prefill_state(build, descriptor):
 
 
 def pack(fw, descriptor, trace, cases):
+    from verify_mtp_full_scores import source
     build = fw / "build"
     pinned = json.loads((HERE / "target-dn-seeds.json").read_bytes())
     sectors, refs = [], bytearray()

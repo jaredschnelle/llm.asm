@@ -1,0 +1,13 @@
+{
+  "execution": "model disk compared with archived stock CUDA hashes",
+  "layers": 36,
+  "prompts": 2,
+  "ranks": 4,
+  "tensors": 576,
+  "seed_bytes": 235339776,
+  "table_bytes": 4608,
+  "table_sha256": "812e343a5751cb1aaf38566083a67fb30019f7ee5286ceb8b4a33c562266cc9e",
+  "compiled_rank_slot_checks": 144,
+  "independent_archived_crcs": 576,
+  "rejected_faults": 4
+}

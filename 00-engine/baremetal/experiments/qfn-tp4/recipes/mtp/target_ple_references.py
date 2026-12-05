@@ -3,7 +3,6 @@ import hashlib
 import zlib
 
 from target_dn_references import open_prefill_state
-from verify_mtp_full_scores import source
 
 ROW = 10240*4
 FIELDS = (("exit",4*ROW),("pending",4*ROW),("history",9*ROW))
@@ -21,6 +20,7 @@ KERNELS = {
 
 
 def install(fw,descriptor,trace,cases):
+    from verify_mtp_full_scores import source
     build=fw/"build"
     for name,digest in KERNELS.items():
         if hashlib.sha256((build/name).read_bytes()).hexdigest()!=digest:
