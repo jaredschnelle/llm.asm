@@ -1,0 +1,28 @@
+0	0000:00:05.0	0000:c2:00.0
+1	0000:00:06.0	0000:81:00.0
+2	0000:00:07.0	0000:83:00.0
+3	0000:00:08.0	0000:82:00.0
+PAIR inaccessible GPU BDF=0000000000000040 reason=0000000000000004
+PAIR FAILED
+{
+  "status": "failed",
+  "length": 1094,
+  "outputs": 512,
+  "atol": 1e-05,
+  "rtol": 1e-05,
+  "boots": [
+    {
+      "boot": 1,
+      "status": "interrupted",
+      "prompts": [],
+      "shards": 0,
+      "failures": []
+    }
+  ],
+  "diagnostics": [],
+  "error": "Guest failed to initialize the verifier"
+}
+Missing GPU GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c
+Host restoration FAILED.
+Reboot requested after failed GPU restoration.
+Restored host boot 51ee29a5-6051-4b89-af8f-7bea7f8d804d. All five PCI addresses and UUIDs were verified in Linux with persistence enabled and 225 W before retry. GDM was active. No compute PIDs.
