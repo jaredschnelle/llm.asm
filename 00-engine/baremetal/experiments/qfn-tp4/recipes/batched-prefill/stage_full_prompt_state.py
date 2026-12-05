@@ -232,11 +232,14 @@ if __name__ == "__main__":
     parser.add_argument("--decode-library", type=Path, default=NOVEMBER_LIBRARY, help="archived Chevron library containing the SM86 one-warp expert down-projection")
     for field in ("parent","capture","output"):
         parser.add_argument(field,type=lambda value: Path(value).resolve())
+    parser.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     args = parser.parse_args()
     outputs=args.output_tokens if args.output_tokens is not None else (1 if args.smoke else 2)
     if args.smoke and (args.decode_prefix or args.compare_intermediates or args.exhaustive or outputs!=1):
         parser.error("--smoke requires final-logit mode and one prediction")
     if args.decode_prefix or args.exhaustive or args.compare_intermediates:
+        if args.mtp_prefill_inputs:
+            parser.error("--mtp-prefill-inputs uses the final-logit verifier")
         if args.logits_reference:
             parser.error("--logits-reference applies to final-logit verification")
         stage(args.parent,args.capture,args.output,args.decode_prefix,args.decode_row,outputs,args.archive,args.compare_intermediates,args.decode_library)
@@ -249,4 +252,4 @@ if __name__ == "__main__":
             # The downstream verifier shares the established four-rank runtime and media.
             parent=args.output.with_name(args.output.name+"-decode-runtime")
             stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
-        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs)

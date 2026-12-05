@@ -80,7 +80,32 @@ def emit(depth, rank, source="BP_X", prefill=True):
     return f"""    vf_checkpoint {depth},{rank},{source},{position}
 """
 
-def build(parent, out, refs, length, outputs, atol, rtol):
+def install_mtp_inputs(fw, driver, sources, length):
+    weights, projection = sources
+    mtp = HERE.parent/"mtp"
+    pins = json.loads((mtp/"input-weights.json").read_bytes())
+    kernel_pin = json.loads((mtp/"projection-kernels.json").read_bytes())["prep"]["code_sha256"]
+    def pinned(path, expected):
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != expected:
+            raise ValueError(f"Unexpected draft input artifact {path.name}")
+        return raw
+    names = ("pre-fc-norm-embedding.bf16", "pre-fc-norm-hidden.bf16")
+    (fw/"build/pw_norms.bin").write_bytes(b"".join(pinned(weights/name, pins[name]["sha256"]) for name in names))
+    (fw/"build/pw_prep.sass").write_bytes(pinned(projection/"mp-prep.bin", kernel_pin))
+    shutil.copyfile(HERE/"mtp_prefill_inputs.inc", driver/"mtp_prefill_inputs.inc")
+    path = driver/"ga10x_batch_sparse_attention.inc"
+    source = path.read_text()
+    hook = "    call pw_prepare_window\n    test eax,eax\n    jz .failed\n"
+    # Full windows have no head. The tail needs the head's generated token.
+    branch = "    cmp byte [bp_short],0\n    je .complete\n"
+    source = once(source, branch, "    cmp byte [bp_short],0\n    jne .prefill_head\n"+hook+"    jmp .complete\n.prefill_head:\n")
+    head = "    call ct_head\n    pop rcx\n    mov [seq_position],ecx\n    test eax,eax\n    jz .failed\n"
+    source = once(source, head, head+hook)
+    write(path, source+f'\n%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
+
+
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None):
     if length not in (64,1094) or not 1<=outputs<=512 or (length==64 and outputs!=1):
         raise ValueError("64-token smoke emits one prediction; full runs permit 1 to 512")
     if not all(math.isfinite(x) and x>=0 for x in (atol,rtol)):
@@ -256,6 +281,8 @@ def build(parent, out, refs, length, outputs, atol, rtol):
         install_smoke_projection(fw,driver)
         patch(file("batch_deltanet"),"bg_tail_launch 30,","bg_tail_launch 20,")
         patch(file("batch_deltanet"),"],160,30","],160,20")
+    if mtp_prefill:
+        install_mtp_inputs(fw, driver, mtp_prefill, length)
     opts="GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV".split()
     opts.append(f"VF_TAIL={64 if length==64 else 70}")
     if outputs>2: opts.append(f"QFN_STREAM_OUTPUTS={outputs}")
@@ -276,7 +303,7 @@ def build(parent, out, refs, length, outputs, atol, rtol):
     if len(tokens)!=6*512*4:
         raise ValueError("Unexpected parent prompt layout")
     prompts=[hashlib.sha256(tokens[start:start+length*4]).hexdigest() for start in (0,3*512*4)]
-    (reload/"verification.json").write_text(json.dumps(dict(reference=str(refs),length=length,outputs=outputs,
+    (reload/"verification.json").write_text(json.dumps(dict(reference=str(refs),length=length,outputs=outputs,**({"mtp_prefill_inputs":True} if mtp_prefill else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()
     # Map QEMU and the verifier onto the same tmpfs pages. Opening a host
@@ -323,5 +350,6 @@ if __name__=="__main__":
     p.add_argument("--outputs",type=int)
     p.add_argument("--atol",type=float,default=1e-5)
     p.add_argument("--rtol",type=float,default=1e-5)
+    p.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs)

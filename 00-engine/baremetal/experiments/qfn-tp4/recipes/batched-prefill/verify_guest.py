@@ -23,6 +23,7 @@ STOP=rb"VERIFY DIAGNOSTIC STOP prompt="+HEX+rb" ticks="+HEX
 FAIL=rb"(?:QFN BATCH FAILED|PAIR FAILED|REDUCE FAILED|m0> )"
 CONFIG_KEYS=("length","outputs")
 FINISH=b"VERIFY COMPLETE"
+PREFILL_INPUTS=rb"MTP PREFILL INPUTS prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
 
 class GuestMemory:
     def __init__(self, directory):
@@ -152,14 +153,27 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     guest.send(bytes([65+depth])+(str(target[0]).encode() if target is not None else b""))
     totals=[Counter(),Counter()]
     done=set()
+    watch_inputs = config.get("mtp_prefill_inputs", False) and depth==49
+    input_cursor = [0, 0]
+    markers = [DATA,TIME,FINISH,FAIL]+([PREFILL_INPUTS] if watch_inputs else [])
     while True:
-        hit=guest.expect([DATA,TIME,FINISH,FAIL],timeout=1200)
+        hit=guest.expect(markers,timeout=1200)
+        if hit==4:
+            case,pos,rows=fields(guest)
+            if (case!=len(done) or case not in (0,1) or pos!=input_cursor[case] or
+                pos>=config["length"] or rows!=min(512, config["length"]-pos)):
+                raise ValueError("Missing, duplicated or out-of-order MTP prefill window")
+            input_cursor[case]+=rows
+            totals[case]["mtp_prepared_rows"]=input_cursor[case]
+            continue
         if hit==3: raise RuntimeError("Guest stopped before completing verification")
         if hit==2: break
         if hit==1:
             case,ticks=fields(guest)
             if case not in (0,1) or case in done or any(k[0]==case for k in need):
                 raise ValueError("Premature or duplicate prompt completion")
+            if watch_inputs and input_cursor[case]!=config["length"]:
+                raise ValueError("Incomplete MTP prefill input coverage")
             done.add(case)
             totals[case]["forward_s"]=ticks/hz
             if on_prompt is not None:

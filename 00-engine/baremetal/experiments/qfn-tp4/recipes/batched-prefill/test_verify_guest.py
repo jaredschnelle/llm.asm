@@ -63,7 +63,7 @@ class VerificationTest(unittest.TestCase):
             result=v.bisect_depth(mismatch)
             self.assertEqual(result["first_bad_boundary"],boundary if boundary<49 else "logits")
             self.assertLessEqual(len(visited),8)
-    def boot(self,lines):
+    def boot(self,lines,**options):
         guest=Transcript(lines)
         buf=bytes(v.SHARD*4)
         ram=Mock()
@@ -71,10 +71,26 @@ class VerificationTest(unittest.TestCase):
         ref=Mock()
         ref.read.return_value=buf
         records=[]
-        results=v.run_boot(guest,ram,dict(length=64,outputs=1,atol=0,rtol=0),ref,49,records)
+        results=v.run_boot(guest,ram,dict(length=64,outputs=1,atol=0,rtol=0,**options),ref,49,records)
         self.assertEqual(guest.sent,[b"r"]+[b"+"]*8)
         self.assertEqual([t["dma_submissions"] for t in results],[4,4])
         self.assertEqual(len(records),8)
+        return results
+
+    def test_mtp_window_coverage(self):
+        base=list(smoke_lines())
+        def marked(first,second):
+            return base[:6]+first+base[6:11]+second+base[11:]
+        a=record(v.PREFILL_INPUTS,0,0,64)
+        b=record(v.PREFILL_INPUTS,1,0,64)
+        times=self.boot(marked([a],[b]),mtp_prefill_inputs=True)
+        self.assertEqual([t["mtp_prepared_rows"] for t in times],[64,64])
+        for invalid in (marked([], [b]), marked([a,a],[b]), marked([b],[a]),
+                        marked([record(v.PREFILL_INPUTS,0,0,63)],[b]),
+                        marked([a],[record(v.PREFILL_INPUTS,1,1,64)])):
+            with self.assertRaises(ValueError):
+                self.boot(invalid,mtp_prefill_inputs=True)
+
     def test_smoke_protocol(self):
         self.boot(smoke_lines())
     def test_completed_prompt_survives_guest_interruption(self):

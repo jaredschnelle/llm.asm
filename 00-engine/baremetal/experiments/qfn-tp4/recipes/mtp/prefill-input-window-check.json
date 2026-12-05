@@ -1,0 +1,35 @@
+{
+  "validation": "Assembled guest loops with instrumented GPU calls; real checkpoint embedding table",
+  "live_inputs": "Shifted prompt tokens, live target prediction on final row, and live rank-local layer-47 residual",
+  "prepared_outputs": "One BF16 embedding row and four BF16 hidden rows per prompt position",
+  "kernel_sha256": "f15c7c570aa50e3d725948fc3b7cf83bfd8e48073f81feb30fec67f681ed66fe",
+  "normalization_weights_sha256": "22c0b52ef12901893c85cb093834444807eb8b5e0c0dee77c0efca50c08b42d5",
+  "full_efi_sha256": "790930edc834f24dc3378a3bfab077231fa4f5bee19c8eb952047171179bcca9",
+  "smoke_efi_sha256": "3fc33600dcd5182ef579ccf6fab59292eec29c5972f09e95c926e180bd5f0344",
+  "default_efi_sha256": "821f6790bad86e9c78a603c0b633038f96de87e69b6b9d318b1fbf9f68cf0b9a",
+  "reproducible_full_builds": 2,
+  "absent_device_boots_per_mode": 2,
+  "scratch_bytes": 14444544,
+  "target_residual_overlap_bytes": 0,
+  "protected_ranges_checked": 7,
+  "controls": [
+    {
+      "prompt_tokens": 64,
+      "requests": 2,
+      "windows": 2,
+      "rank_tile_dispatches": 8,
+      "staged_embedding_bytes": 2621440,
+      "device_execution": "pending"
+    },
+    {
+      "prompt_tokens": 1094,
+      "requests": 2,
+      "windows": 6,
+      "rank_tile_dispatches": 40,
+      "staged_embedding_bytes": 44810240,
+      "device_execution": "pending"
+    }
+  ],
+  "physical_normalized_output_parity": "pending",
+  "physical_full_reply": "pending"
+}
