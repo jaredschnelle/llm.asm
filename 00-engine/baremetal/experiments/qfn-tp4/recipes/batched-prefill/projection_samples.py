@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -197,7 +197,7 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                         extra["expert_quant_file"],extra["expert_quant_sha256"]=install_quant(fw/"build",capture,stock,length)
                         if expert_jobs:
                             from prefill_expert_jobs import install as install_jobs
-                            extra.update(install_jobs(fw/"build",capture,stock))
+                            extra.update(install_jobs(fw/"build",capture,stock,expert_gate))
             if verify_attention_projection:
                 from prefill_attention_combine import install_projection
                 extra["attention_projection_file"],extra["attention_projection_sha256"] = install_projection(fw/"build",qkv_weights,capture,stock)

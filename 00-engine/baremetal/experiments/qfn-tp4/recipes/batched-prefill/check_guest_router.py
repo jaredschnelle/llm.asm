@@ -30,6 +30,7 @@ def check(image,capture,nasm,on_jobs_read=None):
     expert_quant="expert_quant_file" in config["projection_samples"]
     expert_jobs="expert_jobs_file" in config["projection_samples"]
     expert_weights="expert_weights" in config["projection_samples"]
+    gate=config["projection_samples"].get("expert_gate",False)
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     scale=(PACK+n*2560+255)&~255
     log=(scale+n*160+255)&~255
@@ -46,6 +47,10 @@ def check(image,capture,nasm,on_jobs_read=None):
         constants.update(FJ_VERIFY_JOBS=1,BJ_GROUPS=0x2028000000)
     if expert_weights:
         constants.update(FW_VERIFY_EXPERT_WEIGHTS=1,WEIGHTS_CONTROL=1)
+    act=0x2300000000
+    gu_code=0x2015000000
+    if gate:
+        constants.update(FG_REPLAY_GATE=1,BJ_ACT=act,BJ_ACC=act+16*1024*1024,BJ_GU_CODE=gu_code,RED_CBUF=0x123000)
     src="".join(f"%define {key} {v}\n" for key,v in constants.items())
     for file,name in (("ga10x_dn_rec.inc","rec_ptr"),("ga10x_dn_rec.inc","rec_launch_shape"),
                       ("ga10x_batch_deltanet.inc","bd_max_shared"),("ga10x_batch_deltanet.inc","bd_literal"),
@@ -53,6 +58,8 @@ def check(image,capture,nasm,on_jobs_read=None):
         src+=macro(driver/file,name)
     upload=(driver/"mtp_prefill_mixer.inc").read_text().split("pm_upload:\n",1)[1].split("\n    ret\n",1)[0]
     src+=QMD_CONTROL+"\nsection .text\npm_upload:\n"+upload+"\n    ret\n"
+    if gate:
+        src+=macro(driver/"ga10x_batch_mixer.inc","bp_large_shared")+(driver/"mtp_gate_qmd.inc").read_text()
     if expert_quant:
         src+="%define FQ_VERIFY_EXPERT_QUANT 1\n"+macro(driver/"mtp_ffn_reads.inc","final_reads")
     src+=WRAPPER.replace('jmp pv_window','mov [sample_sink],r9\n    jmp fr_window').replace('%include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"','''
@@ -63,7 +70,11 @@ bp_top: incbin "build/bp_top.sass"
 bp_top_end:
 bt_top_literal: incbin "build/bp_top_cb2.bin"
 %macro gpu_addr 2
+%ifidni %2,m2_qmd_buf+0x800
+    lea %1,[descriptor]
+%else
     lea %1,[constant_bank]
+%endif
 %endmacro
 %ifdef FQ_VERIFY_EXPERT_QUANT
 %include "build/bj_kernels.inc"
@@ -71,6 +82,20 @@ bt_top_literal: incbin "build/bp_top_cb2.bin"
 bp_jobs: incbin "build/bp_jobs.sass"
 bp_jobs_end:
 bj_jobs_literal: incbin "build/bp_jobs_cb2.bin"
+%ifdef FG_REPLAY_GATE
+bp_gu: incbin "build/bp_gu.sass"
+bp_gu_end:
+bj_gu_literal: incbin "build/bp_gu_cb2.bin"
+m2_fill_qmd_base:
+    mov [resident_code],rsi
+    mov [resident_cbuf],rcx
+    mov [metadata],edx
+    mov [metadata+4],r8d
+    mov [metadata+8],r9d
+    lea rax,[bp_gu]
+    mov [code],rax
+    ret
+%endif
 %endif
 bp_xq: incbin "build/bp_xq.sass"
 bp_xq_end:
@@ -100,9 +125,14 @@ fw_load_groups:
 %include "drivers/nvidia_ga10x/mtp_prefill_router.inc"
 section .data
 global constant_bank
-constant_bank: dq 0
+constant_bank: times 6 dq 0
+global resident_code,resident_cbuf
+resident_code: dq 0
+resident_cbuf: dq 0
+hc_step_no: dd 0
 sample_sink: dq 0
 vf_depth: dd 49''')
+    src=src.replace("descriptor: resb 0x300","descriptor: resb 0x400")
     counts=Counter()
     with TemporaryDirectory() as tmp:
         if expert_weights:
@@ -160,6 +190,8 @@ vf_depth: dd 49''')
                     if expert_weights:
                         expected.append(("load-draft-weights",rank,(0x4657,0,0)))
                     expected.append(("group-map",rank,(PACK,RAM,10264)))
+                    if gate:
+                        expected.append(("gate-code",rank,(gu_code,RAM,(fw/"build/bp_gu.sass").stat().st_size)))
                     for p in info["prefill_jobs"]["partitions"]:
                         if p["rank"]!=rank: continue
                         pos,m,nj,slots=(p[k] for k in ("position","rows","jobs","inverse_slots"))
@@ -170,6 +202,11 @@ vf_depth: dd 49''')
                             ("count-read",rank,(count,4,84,pos)),
                             ("descriptor-read",rank,(descriptors,48*nj,85,pos)),
                             ("list-read",rank,(lists,m*(128 if slots else 88),86,pos))])
+                        if gate:
+                            last=act+(p["activation_rows"]-1)*256
+                            expected.extend([("gate-poison",rank,(last,RAM,272)),
+                                             ("gate",rank,(pos,m,p["grid_bound"])),
+                                             ("gate-result",rank,(RAM,last,272))])
             active=-1
             done=[];errors=[]
             @SELECT
@@ -180,7 +217,18 @@ vf_depth: dd 49''')
             def copy(dst,src,nbytes):
                 try:
                     kind,rank,args=expected[len(done)]
-                    assert kind in ("read-owner","write-peer","weights","group-map","poison-count","load-draft-weights") and rank==active and args==(dst,src,nbytes)
+                    assert kind in ("read-owner","write-peer","weights","group-map","poison-count","load-draft-weights","gate-code","gate-poison","gate-result") and rank==active and args==(dst,src,nbytes)
+                    if kind=="gate-code":
+                        assert ct.string_at(address("vf_buffer"),nbytes)==(fw/"build/bp_gu.sass").read_bytes()
+                    if kind in ("gate-poison","gate-result"):
+                        ptr=address("vf_buffer")
+                        sentinel=struct.pack("<2Q",0x975eda661b2cf843,0x5927c1d3be0564af)
+                        assert ct.string_at(ptr,272)==struct.pack("<128H",*([0x7e00]*128))+(sentinel if kind=="gate-poison" else bytes(16))
+                        if kind=="gate-result":
+                            values=bytearray(struct.pack("<128e",*range(128))+sentinel)
+                            if fault=="nonfinite":values[240:242]=b"\x00\x7c"
+                            if fault=="overrun":values[-1]^=1
+                            if fault!="stale":ct.memmove(ptr,bytes(values),272)
                     if kind=="group-map":
                         assert ct.string_at(address("vf_buffer"),nbytes)==(folder/f"r{rank}-p0-map").read_bytes()+bytes(4)
                     if kind=="poison-count":
@@ -221,6 +269,8 @@ vf_depth: dd 49''')
                         spec[kind]=((1,1,1),512,"I4x4QI4x8Q",(
                             m,PACK,0x2028000000,0,0,ndev,ids+pos*40,weights+pos*40,shared+pos*4,
                             descriptors,lists,lists+m*44,count,lists+m*88 if slots else 0))
+                    if kind=="gate":
+                        spec[kind]=((2*job[2],1,1),256,"7Q",(descriptors,count,lists,lists+m*44,XH+pos*5120,XH+pos*5120+2560,act))
                     grid,block,fmt,args=spec[kind]
                     d=ct.string_at(address("descriptor"),0x300)
                     assert struct.unpack_from("<6I",d,0x100)==(block,1,1,*grid)
@@ -228,11 +278,17 @@ vf_depth: dd 49''')
                     assert struct.unpack_from("<"+fmt,d,0x260)==args
                     code=ct.c_void_p.in_dll(lib,"code").value
                     size,regs,smem=(ct.c_uint32*3).in_dll(lib,"metadata")
-                    pin={"jobs":"da358d4aa01b8bbce84d574e983a8aeb80a5b87fb8c6dfa4ca8757df269ec109","xq":KERNEL_SHA}.get(kind) or PINS["bp_"+kind+".sass"]
+                    pin={"gate":"e3663366ecb9bd8866b9c78a2eb1813adbd74d9741038192014ef707577253bc","jobs":"da358d4aa01b8bbce84d574e983a8aeb80a5b87fb8c6dfa4ca8757df269ec109","xq":KERNEL_SHA}.get(kind) or PINS["bp_"+kind+".sass"]
                     assert hashlib.sha256(ct.string_at(code,size)).hexdigest()==pin
                     if kind=="jobs":
                         assert (regs,smem)==(64,13568)
                         assert ct.string_at(address("constant_bank"),8)==(fw/"build/bp_jobs_cb2.bin").read_bytes()
+                    if kind=="gate":
+                        assert (regs,smem)==(128,37888) and ct.c_uint64.in_dll(lib,"resident_code").value==gu_code
+                        assert ct.c_uint64.in_dll(lib,"resident_cbuf").value==0x123000
+                        assert ct.string_at(address("constant_bank"),48)==(fw/"build/bp_gu_cb2.bin").read_bytes()
+                        assert struct.unpack_from("<I",d,68)[0]>>18&63==17 and struct.unpack_from("<I",d,200)[0]==64
+                        assert struct.unpack_from("<Q",d,0x128)[0]==0x1000000
                     if kind=="xq": assert (regs,smem)==(29,0)
                     if kind=="router":
                         assert (regs,smem)==(230,102400) and struct.unpack_from("<I",d,68)[0]>>18&63==26
@@ -248,13 +304,13 @@ vf_depth: dd 49''')
             rc=lib.run(case,(n-1)//512*512,select,copy,kernel,read)
             assert not errors and rc==int(fault is None),(case,fault,errors,done)
             if fault is None: assert len(done)==len(expected)
-            else: assert done[-1]==fault
+            else: assert done[-1]==("gate-result" if fault in ("stale","overrun","nonfinite") else fault)
             return done
         faults=0
         for case in range(2):
             events=exercise(case)
             counts.update(events)
-            for target in sorted(set(events)):
+            for target in sorted(set(events) | ({"stale","overrun","nonfinite"} if gate else set())):
                 exercise(case,target)
                 faults+=1
     return dict(rows=n,events=dict(counts),injected_failures=faults,physical_parity="pending")

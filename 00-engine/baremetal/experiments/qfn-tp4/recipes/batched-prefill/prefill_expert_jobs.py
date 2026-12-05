@@ -54,7 +54,7 @@ class JobLists:
         return None
 
 
-def install(build, capture, stock):
+def install(build, capture, stock, expert_gate=False):
     import numpy as np
     from check_prefill_jobs import validate
     from verify_batch_experts import GROUP_BYTES, GU_Q, GU_S, DN_Q
@@ -63,6 +63,11 @@ def install(build, capture, stock):
                          ("bp_jobs_cb2.bin", "a02ae51509464de11084e34346a86574191b861de2cb5cf064661b459c9bc9e4")):
         if hashlib.sha256((build/name).read_bytes()).hexdigest() != digest:
             raise ValueError("Changed draft expert job kernel or literal")
+    if expert_gate:
+        for file, digest in (("bp_gu.sass","e3663366ecb9bd8866b9c78a2eb1813adbd74d9741038192014ef707577253bc"),
+                             ("bp_gu_cb2.bin","bde9d4280025d3c6c44beb61e3f4e32942f9eadc896d4dcdc1cfd2172d51a0a0")):
+            if hashlib.sha256((build/file).read_bytes()).hexdigest() != digest:
+                raise ValueError("Unexpected gate/up kernel or constant bank")
     maps, plan, geometry, payload = {}, [], [], bytearray()
     for case in range(2):
         name = f"rank-{case}"
@@ -101,7 +106,13 @@ def install(build, capture, stock):
             geometry.append([case, rank, pos, rows, jobs, slots, counts])
             for (depth, _), raw in zip(FIELDS, (struct.pack("<I", jobs), descriptors, lists), strict=True):
                 payload.extend(HEADER.pack(case,pos,depth,rank,1,len(raw))+raw)
-            plan.append(f"    dd {case},{rank},{pos},{rows},{jobs},{int(slots)},{len(lists)},{int((local>=0).sum())}")
+            record = [case,rank,pos,rows,jobs,int(slots),len(lists),int((local>=0).sum())]
+            if expert_gate:
+                bound, activation = part["grid_bound"], part["activation_rows"]
+                if not jobs <= bound <= 0x3fffffff or not 1 <= activation <= rows*11*2:
+                    raise ValueError("Invalid draft gate/up launch or activation extent")
+                record.extend((bound,activation))
+            plan.append("    dd "+",".join(map(str,record)))
     (build/"fj_plan.inc").write_text("\n".join(plan)+"\n")
     # pm_upload transfers complete qwords. Include the final shared-expert index.
     (build/"fj_maps.bin").write_bytes(b"".join(maps[r]+bytes(4) for r in range(4)))

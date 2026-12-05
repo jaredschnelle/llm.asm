@@ -114,7 +114,9 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False):
+    if expert_gate and not expert_weights:
+        raise ValueError("--mtp-prefill-expert-gate requires --mtp-prefill-expert-weights")
     if expert_weights and not expert_jobs:
         raise ValueError("--mtp-prefill-expert-weights requires --mtp-prefill-expert-jobs")
     if expert_jobs and not expert_quant:
@@ -332,7 +334,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     sample_config=None
     if projection_capture:
         from projection_samples import pack
-        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache,query_kernels,partial_kernels,combine_programs,verify_attention_projection,verify_attention_residual,ffn_weights,router_weights,expert_quant,expert_jobs)
+        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache,query_kernels,partial_kernels,combine_programs,verify_attention_projection,verify_attention_residual,ffn_weights,router_weights,expert_quant,expert_jobs,expert_gate)
         shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
@@ -346,6 +348,20 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if gather:
         opts.append("PG_GATHER_XH")
         shutil.copyfile(HERE/"mtp_prefill_gather.inc",driver/"mtp_prefill_gather.inc")
+    if expert_gate:
+        # Reuse the target's resident-code launch including its shared-memory
+        # configuration and 48-byte constant bank. The draft supplies its own grid and buffers.
+        target = file("batch_experts")
+        source = target.read_text()
+        begin = source.index("    gpu_addr rbx,m2_qmd_buf+0x800",source.index("; This 78 KiB kernel"))
+        end = source.index("    rec_ptr 0x160,BJ_JOBS",begin)
+        setup = source[begin:end]
+        macro = "%macro fg_prepare_qmd 1\n"+once(setup,"mov r12d,0x424a03","mov r12d,%1")+"%endmacro\n"
+        write(driver/"mtp_gate_qmd.inc",macro)
+        write(target,'%include "drivers/nvidia_ga10x/mtp_gate_qmd.inc"\n'+once(source,setup,"    fg_prepare_qmd 0x424a03\n"))
+        shutil.copyfile(HERE/"mtp_prefill_expert_gate.inc",driver/"mtp_prefill_expert_gate.inc")
+        opts.append("FG_REPLAY_GATE")
+        sample_config["expert_gate"]=True
     if expert_weights:
         from prefill_expert_weights import check_disk
         sample_config["expert_weights"] = check_disk(out/"media/deltanet.vmdk")
@@ -499,6 +515,7 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-expert-quant",action="store_true",help="verify the draft expert input before and after in-place INT8 quantization")
     p.add_argument("--mtp-prefill-expert-jobs",action="store_true",help="verify the draft expert descriptors and token/weight lists after quantization")
     p.add_argument("--mtp-prefill-expert-weights",action="store_true",help="load the draft expert groups and check both ends of each rank in VRAM")
+    p.add_argument("--mtp-prefill-expert-gate",action="store_true",help="execute the draft gate/up projection and check the last activation row and its guard")
     p.add_argument("--mtp-prefill-router",type=Path,metavar="WEIGHTS",help="verify draft router inputs, logits, expert choices and gates")
     p.add_argument("--mtp-prefill-ffn-mixer",type=Path,metavar="WEIGHTS",help="verify the draft FFN mixer from the live post-attention residual")
     p.add_argument("--mtp-verify-attention-residual",action="store_true",help="reduce the four draft projections and verify the updated owner residuals")
@@ -515,4 +532,4 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     p.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache,a.mtp_verify_query_receive,a.mtp_verify_attention_partials,a.mtp_verify_attention_combine,a.mtp_verify_attention_projection,a.mtp_verify_attention_residual,a.mtp_prefill_ffn_mixer,a.mtp_prefill_router,a.mtp_prefill_expert_quant,a.mtp_prefill_expert_jobs,a.mtp_prefill_expert_weights)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache,a.mtp_verify_query_receive,a.mtp_verify_attention_partials,a.mtp_verify_attention_combine,a.mtp_verify_attention_projection,a.mtp_verify_attention_residual,a.mtp_prefill_ffn_mixer,a.mtp_prefill_router,a.mtp_prefill_expert_quant,a.mtp_prefill_expert_jobs,a.mtp_prefill_expert_weights,a.mtp_prefill_expert_gate)

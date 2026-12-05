@@ -47,6 +47,14 @@ fj_window:
     call pm_upload
     test eax,eax
     jz .failed
+%ifdef FG_REPLAY_GATE
+    mov rdi,BJ_GU_CODE
+    lea rsi,[bp_gu]
+    mov edx,bp_gu_end-bp_gu
+    call pm_upload
+    test eax,eax
+    jz .failed
+%endif
     lea rbp,[fj_plan]
 .partition:
     lea rax,[fj_plan_end]
@@ -99,8 +107,17 @@ fj_window:
     imul eax,[rbp+16],48
     fj_read FJ_JOBS,eax,85
     fj_read FJ_LIST,[rbp+24],86
+%ifdef FG_REPLAY_GATE
+    call fg_partition
+    test eax,eax
+    jz .failed
+%endif
 .next:
+%ifdef FG_REPLAY_GATE
+    add rbp,40
+%else
     add rbp,32
+%endif
     jmp .partition
 .next_rank:
     inc r15d
@@ -128,4 +145,7 @@ fj_maps: incbin "build/fj_maps.bin"
     times -(($-fj_maps)!=4*FJ_MAP_STRIDE) db 0
 %ifdef FW_VERIFY_EXPERT_WEIGHTS
 %include "drivers/nvidia_ga10x/mtp_prefill_expert_weights.inc"
+%endif
+%ifdef FG_REPLAY_GATE
+%include "drivers/nvidia_ga10x/mtp_prefill_expert_gate.inc"
 %endif
