@@ -108,7 +108,8 @@ def pack_attention(build,fields):
     return dict(calls=12,rows=24,offsets_sha256=sha(offsets),payload_sha256=sha(payload))
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False,target_head=False,target_inputs=None,ple_reference=None,target_dn=None,target_layer0=None,target_ple=False,target_prefix=None,target_sparse=None,target_index=False,target_scores=False,target_output=False,target_layer3=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False,target_head=False,target_inputs=None,ple_reference=None,target_dn=None,target_layer0=None,target_ple=False,target_prefix=None,target_sparse=None,target_index=False,target_scores=False,target_output=False,target_layer3=False,target_trunk=False):
+    target_layer3=target_layer3 or target_trunk
     target_output=target_output or target_layer3
     if target_output and not target_scores:raise ValueError("Target attention output requires four live score contributions")
     if target_scores and not target_index:raise ValueError("Layer-three scores require the target index and prepared queries")
@@ -148,6 +149,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
+        if target_trunk:skip.add("target_trunk_guest.inc")
         if target_output:skip.add("target_output_guest.inc")
         if target_scores:skip.add("target_score_guest.inc")
         if target_index:skip.add("target_index_guest.inc")
@@ -176,6 +178,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                    "md_res_calls.bin","md_res_blob.bin",*(name+".sass" for name in pin["kernels"])}
         generated.update(("md_route_refs.inc","md_expert_refs.bin","md_output_calls.bin","md_output_blob.bin"))
         generated.update(p.name for p in (parent/"firmware/build").glob("md_route_*.bin"))
+        if target_trunk:generated.update(("tt_seeds.bin","tt_logits.bin"))
         if target_layer3:generated.add("t3_refs.bin")
         if target_output:generated.add("to_refs.bin")
         if target_scores:generated.update(("ts_shapes.bin","ts_partials.bin"))
@@ -208,7 +211,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             install_feedback_kernels(build,feedback_kernels)
         if hw:
             raw=(trace/"manifest.json").read_bytes();meta=json.loads(raw);replay=json.loads(score.read_bytes())
-            verify_trace_binary(trace,meta,require_ffn=ffn,require_routes=router,require_experts=experts,require_output=draft_output,require_target_dn=bool(target_dn),require_target_layer0=bool(target_layer0),require_target_ple=target_ple,require_target_prefix=bool(target_prefix),require_target_sparse=bool(target_sparse),require_target_index=target_index,require_target_layer3=target_layer3)
+            verify_trace_binary(trace,meta,require_ffn=ffn,require_routes=router,require_experts=experts,require_output=draft_output,require_target_dn=bool(target_dn),require_target_layer0=bool(target_layer0),require_target_ple=target_ple,require_target_prefix=bool(target_prefix),require_target_sparse=bool(target_sparse),require_target_index=target_index,require_target_layer3=target_layer3,require_target_trunk=target_trunk)
             if target_output and replay.get("target_output_comparison")!=dict(layer=3,rank_outputs=16,gated_bf16_words=98304,projected_fp32_words=163840):
                 raise ValueError("Missing numerical target output replay")
             if target_scores and replay.get("target_score_comparison")!=dict(layer=3,rank_openings=16,masked_rows=64,local_capacity=516):
@@ -314,7 +317,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                                           transport="rank-local DMA",target_forward="pending")
         if target_head:
             from target_head_guest import install
-            record["target_head"]=install(fw)
+            record["target_head"]=install(fw,live_trunk=target_trunk)
             record["target_handoff"]["producer"]=record["target_head"]["producer"]
             s="%define MD_TARGET_HEAD 1\n"+s
         if target_inputs:
@@ -369,6 +372,12 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             record["target_layer3"]=dict(reference="matched stock MTP3" if hw else "absent-device control",
                                          reference_bytes=len(refs),reference_sha256=hashlib.sha256(refs).hexdigest())
             s="%define MD_TARGET_LAYER3 1\n"+s
+        if target_trunk:
+            record["target_handoff"]["target_forward"]="48 live layers; physical verification pending"
+            from target_trunk_cache import install as install_trunk_state
+            record["target_trunk"]=install_trunk_state(build,trace,meta["cases"] if hw else None)
+            shutil.copyfile(HERE/"target_trunk_guest.inc",fw/"target_trunk_guest.inc")
+            s="%define MD_TARGET_TRUNK 1\n"+s
         if live_cache:s="%define MD_LIVE_CACHE 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
@@ -378,7 +387,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        mode=",target_layer3=True" if target_layer3 else ",target_output=True" if target_output else ",target_scores=True" if target_scores else ",target_index=True" if target_index else ",target_sparse=True" if target_sparse else ",target_prefix=True" if target_prefix else ",target_ple=True" if target_ple else ",target_layer0=True" if target_layer0 else ",target_dn=True" if target_dn else ",target_inputs=True" if target_inputs else ",target_head=True" if target_head else ",target_handoff=True" if target_handoff else ",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
+        mode=",target_trunk=True" if target_trunk else ",target_layer3=True" if target_layer3 else ",target_output=True" if target_output else ",target_scores=True" if target_scores else ",target_index=True" if target_index else ",target_sparse=True" if target_sparse else ",target_prefix=True" if target_prefix else ",target_ple=True" if target_ple else ",target_layer0=True" if target_layer0 else ",target_dn=True" if target_dn else ",target_inputs=True" if target_inputs else ",target_head=True" if target_head else ",target_handoff=True" if target_handoff else ",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
         runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
@@ -411,6 +420,7 @@ if __name__=="__main__":
     p.add_argument("--target-inputs",type=Path,metavar="MODEL",help="Prepare four target embedding and n-gram rows from live proposals and history")
     p.add_argument("--ple-reference",type=Path,help="Matched stock host n-gram gather executable")
     p.add_argument("--target-dn",type=Path,metavar="DISK",help="Run four-row target layer zero using the committed prefill state on the model disk")
+    p.add_argument("--target-trunk",action="store_true",help="Run all 48 target layers and publish the live four-row vocabulary result")
     p.add_argument("--target-layer3",action="store_true",help="Run the target expert block on live attention outputs and check the exit residual")
     p.add_argument("--target-output",action="store_true",help="Verify layer-three gated heads and rank-local output projections")
     p.add_argument("--target-scores",action="store_true",help="Exchange live target queries and compare four causal partials per rank")
@@ -420,5 +430,5 @@ if __name__=="__main__":
     p.add_argument("--target-ple",action="store_true",help="Apply layer-one PLE to the live target residual and retain its pending and committed rows")
     p.add_argument("--target-layer0",type=Path,metavar="DISK",help="Run and check the complete four-row target layer zero before the captured trunk handoff")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control,target_head=a.target_head,target_inputs=a.target_inputs,ple_reference=a.ple_reference,target_dn=a.target_dn,target_layer0=a.target_layer0,target_ple=a.target_ple,target_prefix=a.target_prefix,target_sparse=a.target_sparse,target_index=a.target_index,target_scores=a.target_scores,target_output=a.target_output,target_layer3=a.target_layer3)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control,target_head=a.target_head,target_inputs=a.target_inputs,ple_reference=a.ple_reference,target_dn=a.target_dn,target_layer0=a.target_layer0,target_ple=a.target_ple,target_prefix=a.target_prefix,target_sparse=a.target_sparse,target_index=a.target_index,target_scores=a.target_scores,target_output=a.target_output,target_layer3=a.target_layer3,target_trunk=a.target_trunk)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

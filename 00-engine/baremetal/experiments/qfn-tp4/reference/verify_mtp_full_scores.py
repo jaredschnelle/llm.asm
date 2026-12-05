@@ -155,7 +155,8 @@ def weights_for(packed):
     return result
 
 
-def verify_trace_binary(trace,meta,require_ffn=False,require_routes=False,require_experts=False,require_output=False,require_target_dn=False,require_target_layer0=False,require_target_ple=False,require_target_prefix=False,require_target_sparse=False,require_target_index=False,require_target_layer3=False):
+def verify_trace_binary(trace,meta,require_ffn=False,require_routes=False,require_experts=False,require_output=False,require_target_dn=False,require_target_layer0=False,require_target_ple=False,require_target_prefix=False,require_target_sparse=False,require_target_index=False,require_target_layer3=False,require_target_trunk=False):
+    require_target_layer3=require_target_layer3 or require_target_trunk
     require_target_index=require_target_index or require_target_layer3
     require_target_sparse=require_target_sparse or require_target_index
     require_target_prefix=require_target_prefix or require_target_sparse
@@ -183,6 +184,8 @@ def verify_trace_binary(trace,meta,require_ffn=False,require_routes=False,requir
     if require_target_index:allowed=[pins["target_index_trace_sha256"]]
     allowed.append(pins["target_layer3_trace_sha256"])
     if require_target_layer3:allowed=[pins["target_layer3_trace_sha256"]]
+    allowed.append(pins["target_trunk_trace_sha256"])
+    if require_target_trunk:allowed=[pins["target_trunk_trace_sha256"]]
     if meta["trace_sha256"] not in allowed or sha(trace/"capture.so")!=meta["trace_sha256"]:
         raise ValueError("Unmatched MTP3 trace binary")
 

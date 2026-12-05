@@ -6,7 +6,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def install(fw):
+def install(fw,live_trunk=False):
     source = fw / "drivers/nvidia_ga10x/ga10x_output_head.inc"
     pins = json.loads((HERE / "target-head-inputs.json").read_bytes())
     for name, digest in pins.items():
@@ -38,6 +38,10 @@ def install(fw):
     jne .failed
 """+op[end:]
     op = op.replace("    mov edi,r13d\n    call red_select", "    mov r15d,r13d\n    mov edi,r13d\n    call red_select")
+    if live_trunk:
+        anchor="    jb .tile\n"
+        if op.count(anchor)!=1:raise ValueError("Missing completed target vocabulary tile loop")
+        op=op.replace(anchor,anchor+"    call tt_check_logits\n    test eax,eax\n    jz .failed\n")
     (fw / "target_head_guest.inc").write_text(op)
-    return dict(producer="captured trunk residual and computed target IDs",
+    return dict(producer="live trunk residual, logits and target IDs" if live_trunk else "captured trunk residual and computed target IDs",
                 pinned_inputs=pins, vocabulary_rows_per_rank=62080, tiles_per_rank=40)

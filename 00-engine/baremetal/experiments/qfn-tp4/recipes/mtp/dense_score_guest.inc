@@ -56,7 +56,15 @@ md_record:
     hc_launch md_warp,md_warp_end,MTP_DENSE_WARPS_REGS,MTP_DENSE_WARPS_SHARED,2,1,32,0x4d4401
     md_grid [md_warp_count],%3
     rec_ptr 0x160,%1
+%ifidni %2,CT_CACHE
+%ifdef MD_TARGET_TRUNK
+    ct_cache_ptr 0x168,0
+%else
     rec_ptr 0x168,%2
+%endif
+%else
+    rec_ptr 0x168,%2
+%endif
     rec_ptr 0x170,MD_WARP
     mov eax,[md_slots]
     mov [rdi+0x178],eax
@@ -481,7 +489,13 @@ md_run:
     test eax,eax
     jz .failed
 %endif
+%ifdef MD_TARGET_TRUNK
+    call tt_run
+    test eax,eax
+    jz .failed
+%else
     ms_phase ht_control
+%endif
 %ifdef MD_TARGET_HEAD
     call th_head
     test eax,eax
@@ -577,7 +591,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_TARGET_LAYER3
+%ifdef MD_TARGET_TRUNK
+md_ok: db "QFN MTP LIVE TARGET TRUNK PASS call=",0
+%elifdef MD_TARGET_LAYER3
 md_ok: db "QFN MTP TARGET LAYERS ZERO TO THREE PASS call=",0
 %elifdef MD_TARGET_OUT
 md_ok: db "QFN MTP TARGET LAYER THREE OUTPUT PASS call=",0
@@ -730,4 +746,8 @@ section .text
 
 %ifdef MD_TARGET_SPARSE
 %include "target_sparse_guest.inc"
+%endif
+
+%ifdef MD_TARGET_TRUNK
+%include "target_trunk_guest.inc"
 %endif

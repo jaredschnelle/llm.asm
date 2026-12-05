@@ -120,9 +120,16 @@ ts_bounds:
     jmp md_make_bounds.bad
 
 ts_score_rank:
+%ifdef MD_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .bounds
+%endif
     call ts_queries
     test eax,eax
     jz .done
+%ifdef MD_TARGET_TRUNK
+.bounds:
+%endif
     call ts_bounds
     test eax,eax
     jz .done
@@ -132,10 +139,30 @@ ts_score_rank:
     call red_upload
     test eax,eax
     jz .done
+%ifdef MD_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .dispatch
+%endif
     md_poison MS_PART,MS_PART_ROW
+%ifdef MD_TARGET_TRUNK
+.dispatch:
+%endif
     call ts_dispatch
     test eax,eax
     jz .done
+%ifdef MD_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    je .reference
+    mov rdi,0x1100000000
+    mov rsi,MS_PART
+    mov edx,4*MS_PART_ROW
+    call m2_dma_copy
+    test eax,eax
+    jz .done
+    mfence
+    jmp to_collect
+.reference:
+%endif
     mov eax,[ts_opening]
     lea eax,[r15+rax*4]
     imul eax,TS_RESULT_BYTES

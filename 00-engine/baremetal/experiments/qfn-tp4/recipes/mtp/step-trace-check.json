@@ -62,5 +62,6 @@
   "target_prefix_trace_sha256": "474f04932d2195f835d4bda1d9271ca3ce60188447d590811fab35f40c0a78ee",
   "target_sparse_trace_sha256": "286dc3c37bb7ef716258b4a64e4fb9b215fa1ca30a6677a7d0f7de3c23440d5b",
   "target_index_trace_sha256": "b76074cce97bf869f8875c213df6f021482eea1d890ed0df402c0f09f8785c53",
-  "target_layer3_trace_sha256": "fcab6990630bcaf3f474cb27830480e5ae779e91eed500dae310406e2661023c"
+  "target_layer3_trace_sha256": "fcab6990630bcaf3f474cb27830480e5ae779e91eed500dae310406e2661023c",
+  "target_trunk_trace_sha256": "daaf61e8cb57e849394b050c6d91a3ee836306cbddbce8bd17771676c8442ae4"
 }

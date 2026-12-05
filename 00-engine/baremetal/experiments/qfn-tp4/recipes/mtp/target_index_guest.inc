@@ -9,6 +9,10 @@ ti_rank:
     push rbx
     push r12
     push r14
+%ifdef MD_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .prepare
+%endif
     mov eax,[md_case]
     test eax,eax
     jz .seed
@@ -40,8 +44,13 @@ ti_rank:
     mov rdx,QS_IQ
     add rax,rdx
     mov [rdi+0x170],rax
+%ifdef MD_TARGET_TRUNK
+    ct_cache_ptr 0x178,CT_TAIL
+    ct_cache_ptr 0x180,CT_POOL
+%else
     rec_ptr 0x178,CT_CACHE+CT_TAIL
     rec_ptr 0x180,CT_CACHE+CT_POOL
+%endif
     mov [rdi+0x188],r13d
     mov eax,[tw_position]
     add eax,r14d
@@ -50,6 +59,11 @@ ti_rank:
     inc r14d
     cmp r14d,4
     jb .row
+%ifdef MD_TARGET_TRUNK
+    mov eax,1
+    cmp dword [fm_desc],3
+    jne .done
+%endif
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3

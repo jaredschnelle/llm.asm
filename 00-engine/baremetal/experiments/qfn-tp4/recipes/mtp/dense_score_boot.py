@@ -16,6 +16,7 @@ HANDOFF_PASS = b"QFN MTP TARGET HANDOFF CONTROL PASS call="
 HEAD_PASS = b"QFN MTP TARGET HEAD PASS call="
 TARGET_INPUT_PASS = b"QFN MTP TARGET INPUTS PASS call="
 TARGET_DN_PASS = b"QFN MTP TARGET DELTANET PASS call="
+TARGET_TRUNK_PASS = b"QFN MTP LIVE TARGET TRUNK PASS call="
 TARGET_LAYER3_PASS = b"QFN MTP TARGET LAYERS ZERO TO THREE PASS call="
 TARGET_ATTENTION_OUT_PASS = b"QFN MTP TARGET LAYER THREE OUTPUT PASS call="
 TARGET_SCORES_PASS = b"QFN MTP TARGET LAYER THREE SCORES PASS call="
@@ -28,9 +29,9 @@ ERRORS = [b"QFN MTP FULL CACHE BOUNDS FAILED", b"QFN MTP FULL CACHE SCORES FAILE
           b"PAIR FAILED", b"QFN MTP EMBEDDINGS FAILED"]
 
 
-def check(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False,target_head=False,target_inputs=False,target_dn=False,target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_scores=False,target_output=False,target_layer3=False):
-    marker=TARGET_LAYER3_PASS if target_layer3 else TARGET_ATTENTION_OUT_PASS if target_output else TARGET_SCORES_PASS if target_scores else TARGET_INDEX_PASS if target_index else TARGET_SPARSE_PASS if target_sparse else TARGET_PREFIX_PASS if target_prefix else TARGET_PLE_PASS if target_ple else TARGET_LAYER0_PASS if target_layer0 else TARGET_DN_PASS if target_dn else TARGET_INPUT_PASS if target_inputs else HEAD_PASS if target_head else HANDOFF_PASS if target_handoff else CACHE_PASS if live_cache else QUERY_PASS if prepare_queries else ATTENTION_PASS if attention_projection else INPUT_PASS if input_projection else FEEDBACK_PASS if feedback else OUTPUT_PASS if draft_output else EXPERT_PASS if experts else ROUTE_PASS if router else FFN_PASS if ffn else PASS
-    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS,EXPERT_PASS,OUTPUT_PASS,FEEDBACK_PASS,INPUT_PASS,ATTENTION_PASS,QUERY_PASS,CACHE_PASS,HANDOFF_PASS,HEAD_PASS,TARGET_INPUT_PASS,TARGET_DN_PASS,TARGET_LAYER0_PASS,TARGET_PLE_PASS,TARGET_PREFIX_PASS,TARGET_SPARSE_PASS,TARGET_INDEX_PASS,TARGET_SCORES_PASS,TARGET_ATTENTION_OUT_PASS,TARGET_LAYER3_PASS) if item!=marker]
+def check(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False,target_head=False,target_inputs=False,target_dn=False,target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_scores=False,target_output=False,target_layer3=False,target_trunk=False):
+    marker=TARGET_TRUNK_PASS if target_trunk else TARGET_LAYER3_PASS if target_layer3 else TARGET_ATTENTION_OUT_PASS if target_output else TARGET_SCORES_PASS if target_scores else TARGET_INDEX_PASS if target_index else TARGET_SPARSE_PASS if target_sparse else TARGET_PREFIX_PASS if target_prefix else TARGET_PLE_PASS if target_ple else TARGET_LAYER0_PASS if target_layer0 else TARGET_DN_PASS if target_dn else TARGET_INPUT_PASS if target_inputs else HEAD_PASS if target_head else HANDOFF_PASS if target_handoff else CACHE_PASS if live_cache else QUERY_PASS if prepare_queries else ATTENTION_PASS if attention_projection else INPUT_PASS if input_projection else FEEDBACK_PASS if feedback else OUTPUT_PASS if draft_output else EXPERT_PASS if experts else ROUTE_PASS if router else FFN_PASS if ffn else PASS
+    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS,EXPERT_PASS,OUTPUT_PASS,FEEDBACK_PASS,INPUT_PASS,ATTENTION_PASS,QUERY_PASS,CACHE_PASS,HANDOFF_PASS,HEAD_PASS,TARGET_INPUT_PASS,TARGET_DN_PASS,TARGET_LAYER0_PASS,TARGET_PLE_PASS,TARGET_PREFIX_PASS,TARGET_SPARSE_PASS,TARGET_INDEX_PASS,TARGET_SCORES_PASS,TARGET_ATTENTION_OUT_PASS,TARGET_LAYER3_PASS,TARGET_TRUNK_PASS) if item!=marker]
     failures=[*ERRORS,*wrong,b"m0> ",EOF]
     def expect(item):
         if guest.expect_exact([item,*failures])!=0:
@@ -49,7 +50,7 @@ def check(guest,ffn=False,router=False,experts=False,draft_output=False,feedback
         raise RuntimeError("Unexpected full-cache verification result")
 
 
-def verify_projection(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False,target_head=False,target_inputs=False,target_dn=False,target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_scores=False,target_output=False,target_layer3=False):
-    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff,target_head,target_inputs,target_dn,target_layer0,target_ple,target_prefix,target_sparse,target_index,target_scores,target_output,target_layer3)
+def verify_projection(guest,ffn=False,router=False,experts=False,draft_output=False,feedback=False,input_projection=False,attention_projection=False,prepare_queries=False,live_cache=False,target_handoff=False,target_head=False,target_inputs=False,target_dn=False,target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_scores=False,target_output=False,target_layer3=False,target_trunk=False):
+    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff,target_head,target_inputs,target_dn,target_layer0,target_ple,target_prefix,target_sparse,target_index,target_scores,target_output,target_layer3,target_trunk)
     guest.send(b"reboot\r")
-    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff,target_head,target_inputs,target_dn,target_layer0,target_ple,target_prefix,target_sparse,target_index,target_scores,target_output,target_layer3)
+    check(guest,ffn,router,experts,draft_output,feedback,input_projection,attention_projection,prepare_queries,live_cache,target_handoff,target_head,target_inputs,target_dn,target_layer0,target_ple,target_prefix,target_sparse,target_index,target_scores,target_output,target_layer3,target_trunk)

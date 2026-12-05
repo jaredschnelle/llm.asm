@@ -37,6 +37,8 @@ def build(guest, work):
     has_output=(fw/"target_output_guest.inc").is_file()
     if has_output:
         keys.extend("MS_ALL MS_AB MS_AB_ROW MS_OUT_ROW OD_PART QSA_QY HC_W QS_OUT_BYTES QS_COMBINE_REGS QS_COMBINE_SHARED".split())
+    trunk=(fw/"target_trunk_guest.inc").is_file()
+    if trunk:keys.append("CT_LAYER_BYTES")
     va = image_symbols(guest, {k:k for k in keys})
     fragments = ["bits 64", "default rel", "section .text", '%include "build/mtp_dense_launch.inc"',
                  *(f"%define {k} {v}" for k,v in va.items()), f"TQ_REF_BYTES equ {REF}",
@@ -50,6 +52,10 @@ def build(guest, work):
                  "md_make_bounds:", section(dense,".for_window:","md_preflight:"),
                  section(dense,"align 128,db 0\nmd_warp:","align 16,db 0\nmd_calls:"),
                  section((fw/"target_score_guest.inc").read_text(),"ts_run:","align 8,db 0")]
+    if trunk:
+        pointer=section((drv/"ga10x_continuation.inc").read_text(),"%macro ct_cache_ptr","ct_expand_kv:")
+        fragments.insert(0,"%define MD_TARGET_TRUNK 1\n"+pointer)
+        fragments.append("section .data\nglobal fm_desc\nfm_desc: dd 3\nsection .text")
     if has_output:
         fragments.insert(0,"%define MD_TARGET_OUT 1")
         fragments.extend([section(sparse,"%macro qs_upload","%macro qs_submit"),
@@ -178,8 +184,9 @@ def check(guest):
                 struct.pack_into("<4i",buf,(8*t+j)*16,keys,j*tiles//splits,(j+1)*tiles//splits,0)
         return buf
 
-    def run(opening,position,splits,fault=None):
-        if layer_output:layer_output.reset(opening,position)
+    def run(opening,position,splits,fault=None,layer=3):
+        if "CT_LAYER_BYTES" in v:ct.c_uint32.from_address(addr("fm_desc")).value=layer
+        if layer_output:layer_output.reset(opening,position,layer)
         gpu.clear();output.clear();sent.clear();received.clear();launches.clear()
         for r in range(4):
             gpu[r]=bytearray([0xef])*(4*ROW)
@@ -210,18 +217,18 @@ def check(guest):
                         if fault=="lost peer byte":gpu[r][off]^=1
                         if fault=="recipient copy":return 0
                     elif a==HOST and b==v["QS_QB"]:
-                        assert n==4*ROW and len(received)==96
+                        assert layer==3 and n==4*ROW and len(received)==96
                         if fault=="local KV":gpu[r][4*OWN]^=1
                         put("vf_buffer",0,gpu[r])
                     elif b==HOST and a==v["MS_PART"]:
-                        assert n==RESULT
+                        assert layer==3 and n==RESULT
                         output[r]=bytearray(ct.string_at(addr("vf_buffer"),n))
                         assert output[r]==bytes([0xa5])*RESULT
                     else:
-                        assert (a,b,n)==(HOST,v["MS_PART"],RESULT)
+                        assert (a,b,n)==(HOST,v["MS_PART"],RESULT if layer==3 else 4*PART)
                         if fault=="partial":output[r][0]^=1
                         if fault=="guard":output[r][-1]^=1
-                        put("vf_buffer",0,output[r])
+                        put("vf_buffer",0,output[r][:n])
                 elif tag==2:
                     assert a==v["MD_BOUNDS"] and n==512 and ct.string_at(b,n)==bounds(r,position,splits)
                 else:
@@ -231,13 +238,15 @@ def check(guest):
                     assert words[12:15]==grid and struct.unpack("<6I",ct.string_at(a+256,24))==(meta["threads"],1,1,*grid)
                     def ptr(off):return ct.c_uint64.from_address(a+256+off).value
                     if index==0:
-                        assert (ptr(0x160),ptr(0x168),ptr(0x170),ptr(0x178)&0xffffffff,ptr(0x180))==(v["QS_QB"],v["CT_CACHE"],v["MD_WARP"],516,v["MD_BOUNDS"])
+                        assert (ptr(0x160),ptr(0x168),ptr(0x170),ptr(0x178)&0xffffffff,ptr(0x180))==(v["QS_QB"],v["CT_CACHE"]+(layer//4)*v.get("CT_LAYER_BYTES",0),v["MD_WARP"],516,v["MD_BOUNDS"])
                     elif index==1:
                         assert (ptr(0x160),ptr(0x168))==(v["MD_WARP"],v["MD_SPLIT"] if splits>1 else v["MS_PART"])
                     else:
                         assert splits>1 and (ptr(0x160),ptr(0x168),ptr(0x170)&0xffffffff)==(v["MD_SPLIT"],v["MS_PART"],splits)
                     launches.append((r,index))
-                    if index==(1 if splits==1 else 2):output[r][:-16]=partial(r,position)
+                    if index==(1 if splits==1 else 2):
+                        if layer==3:output[r][:-16]=partial(r,position)
+                        else:output[r]=bytearray(partial(r,position))
                 return int(fault!=tag)
             except Exception as e:
                 errors.append((tag,r,str(e),a,b,n));return 0
@@ -261,6 +270,10 @@ def check(guest):
                 kernel_descriptors=count,exact_partial_readbacks=32,negative_cases=len(faults))
     if layer_output:
         summary.update(output_kernel_descriptors=64,combined_and_projected_readbacks=64,rank_major_gathers=32)
+    if "CT_LAYER_BYTES" in v:
+        later=range(7,48,4)
+        summary["later_layer_score_dispatches"]=sum(run(j%4,1094+j%4,1+j%8,layer=l) for j,l in enumerate(later))
+        summary["later_layer_combine_and_output_dispatches"]=len(later)*4*2
     return summary
 
 

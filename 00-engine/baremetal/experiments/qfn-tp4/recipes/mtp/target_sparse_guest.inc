@@ -12,6 +12,15 @@ tq_rank:
     cmp eax,6
     jne .project
 .seed:
+%ifdef MD_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    je .first_sparse
+    call tt_seed
+    test eax,eax
+    jz .failed
+    jmp .project
+.first_sparse:
+%endif
     xor ecx,ecx
     cmp eax,6
     sete cl
@@ -30,11 +39,19 @@ tq_rank:
     rec_ptr 0x160,QSA_QY
     rec_ptr 0x168,QS_NORM
     rec_ptr 0x170,QS_QB
+%ifdef MD_TARGET_TRUNK
+    ct_cache_ptr 0x178,0
+%else
     rec_ptr 0x178,CT_CACHE
+%endif
     mov [rdi+0x180],r13d
     mov eax,[tw_position]
     mov [rdi+0x184],eax
     qs_submit
+%ifdef MD_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .index
+%endif
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3
@@ -79,6 +96,9 @@ tq_rank:
 %ifdef MD_TARGET_INDEX
     test eax,eax
     jz .failed
+%ifdef MD_TARGET_TRUNK
+.index:
+%endif
     call ti_rank
 %endif
     jmp .done

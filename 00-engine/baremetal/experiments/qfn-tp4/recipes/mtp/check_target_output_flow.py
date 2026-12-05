@@ -19,7 +19,8 @@ class OutputProbe:
         for r,weight in enumerate(self.weights):
             put("qs_out",r*WEIGHT,weight)
 
-    def reset(self, opening, position):
+    def reset(self, opening, position, layer=3):
+        self.check_intermediates=layer==3
         self.order=[]
         self.live={}
         self.position=position
@@ -28,6 +29,9 @@ class OutputProbe:
             gate=b"".join(struct.pack("<HH",position+t,r)*(1536//2) for t in range(4))
             projected=b"".join(struct.pack("<II",position+t,r+10)*(2560//2) for t in range(4))
             self.reference[r]=(gate,projected)
+            if not self.check_intermediates:
+                self.live[r,self.v["MS_AB"]]=bytearray(SHAPE[0]+16)
+                self.live[r,self.v["OD_PART"]]=bytearray(SHAPE[1])
             self.put("to_refs",(opening*4+r)*RECORD,gate+b"\xa5"*16+projected)
 
     def event(self,tag,r,a,b,n,fault):
@@ -76,11 +80,12 @@ class OutputProbe:
             assert (ptr(0x160),ptr(0x168),word(0x170),ptr(0x178),word(0x180),
                     ptr(0x188),word(0x190),word(0x194))==(v["HC_W"],v["HC_W"]+2560*1536,1536,
                     v["MS_AB"],1536,v["OD_PART"],2560,4)
-            assert self.live[r,v["MS_AB"]]==gate+b"\xa5"*16
+            assert self.live[r,v["MS_AB"]][:-16]==gate
+            if self.check_intermediates:assert self.live[r,v["MS_AB"]][-16:]==b"\xa5"*16
             self.live[r,v["OD_PART"]][:]=projected
         self.order.append((r,tag))
         return int(fault!=tag)
 
     def finish(self):
-        assert self.order==[(r,op) for r in range(4) for op in
-                            ("gather","fill",COMBINE,"check","weights","fill",PROJECT,"check")]
+        phases=("gather","fill",COMBINE,"check","weights","fill",PROJECT,"check") if self.check_intermediates else ("gather",COMBINE,"weights",PROJECT)
+        assert self.order==[(r,op) for r in range(4) for op in phases]

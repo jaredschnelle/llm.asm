@@ -16,6 +16,7 @@ from check_target_layout import ROOT, image_symbols
 def probe(guest,root):
     fw=guest/"firmware"
     body=(fw/"target_sparse_guest.inc").read_text().replace('%include "target_sparse_forward.inc"',(fw/"target_sparse_forward.inc").read_text())
+    trunk=(fw/"target_trunk_guest.inc").is_file()
     indexed=(fw/"target_index_guest.inc").is_file()
     if indexed:
         # The stub embeds writable references in .data, then resumes executable code.
@@ -35,6 +36,7 @@ def probe(guest,root):
             macros += text[text.index("%macro "+name+" "):].split("%endmacro",1)[0]+"%endmacro\n"
     keys=set(re.findall(r"\b(?:CT|QS|QSA|HC|TR|BS|QFN)_[A-Z0-9_]+\b",body))
     keys.update(("TR_BUFFER_SIZE","TR_ATTN_MIX","TR_QS_NORM"))
+    if trunk:keys.add("CT_LAYER_BYTES")
     values=image_symbols(guest,{k:k for k in sorted(keys)})
     stub=STUB.replace("call td_run","call tq_run").replace("hc_decode_window:","hc_decode_mixer:").replace("    lea rdi,[packet]\n%endmacro", """    lea rdi,[packet]
     mov dword [rdi],%3
@@ -62,6 +64,23 @@ qs_norms equ tr_slab+TR_QS_NORM
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
     h="".join(f"%define {k} {n}\n" for k,n in values.items())
+    if trunk:
+        h+="%define MD_TARGET_TRUNK 1\n"
+        driver=(fw/"drivers/nvidia_ga10x/ga10x_continuation.inc").read_text()
+        macros+=driver[driver.index("%macro ct_cache_ptr"):driver.index("ct_expand_kv:")]
+        stub+="""
+global later
+later:
+    push r15
+    mov r15d,edi
+    call red_select
+    call tq_rank
+    pop r15
+    ret
+tt_seed:
+    mov r9d,8
+    jmp event
+"""
     if layer3:h+="%define MD_TARGET_LAYER3 1\n%define MD_TARGET_SCORES 1\n"
     if indexed:
         h+="%define MD_TARGET_INDEX 1\nglobal ti_refs,ti_seeds\n"
@@ -210,6 +229,35 @@ def check(guest):
         assert not errors,errors
         assert word("fm_desc").value==47
         return result
+    later_count=0
+    if (guest/"firmware/target_trunk_guest.inc").is_file():
+        def later_event(tag,r,a,b,n):
+            try:
+                entries.append((tag,r))
+                assert r==rank
+                cache=v["CT_CACHE"]+(layer//4)*v["CT_LAYER_BYTES"]
+                if tag==8:assert phase==0
+                elif tag==prep:
+                    assert ct.c_uint64.from_address(a+0x178).value==cache
+                elif tag==ix_tag:
+                    assert ct.c_uint64.from_address(a+0x178).value==cache+v["CT_TAIL"]
+                    assert ct.c_uint64.from_address(a+0x180).value==cache+v["CT_POOL"]
+                else:assert tag in (2,5,qkv,index)
+                return 1
+            except Exception as exc:
+                errors.append(repr(exc));return 0
+        handler=type(cb)(later_event)
+        ct.c_void_p.in_dll(lib,"callback").value=ct.cast(handler,ct.c_void_p).value
+        for phase in (0,3):
+            word("md_case").value=phase
+            for layer in range(7,48,4):
+                word("fm_desc").value=layer
+                for rank in range(4):
+                    entries=[]
+                    assert lib.later(rank)==1 and not errors,errors
+                    assert [t for t,r in entries if t in (prep,ix_tag,8)]==([8] if phase==0 else [])+[prep]+[ix_tag]*4
+                    later_count+=1
+        ct.c_void_p.in_dll(lib,"callback").value=ct.cast(cb,ct.c_void_p).value
     kernels=[qkv,index,prep]+([ix_tag]*4 if indexed else [])
     reads=[v["QS_QB"],v["QSA_IY"],v["CT_CACHE"]]
     if indexed:reads.extend((v["QS_IQ"],v["CT_CACHE"]+v["CT_TAIL"]))
@@ -231,7 +279,7 @@ def check(guest):
     word("md_case").value=3;word("tw_position").value=1096
     assert lib.run()==0
     return dict(execution="native assembled target layer-three control with instrumented GPU operations",
-                rank_openings=16,checked_kernel_descriptors=16*len(kernels),checked_device_readbacks=16*len(reads),
+                rank_openings=16,later_layer_rank_calls=later_count,checked_kernel_descriptors=16*len(kernels),checked_device_readbacks=16*len(reads),
                 checked_seed_uploads=16 if indexed else 8,negative_cases=len(faults)+2)
 
 

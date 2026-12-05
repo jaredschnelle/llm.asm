@@ -187,6 +187,14 @@ void Worker::mtp_core(int m,bool chain,const int* toks,int* out,const int* selec
     if (!active) { stock(this,m,chain,toks,out,selector); return; }
     if (active->call>=3 || chain!=(active->call!=0) || m!=(chain?1:4) ||
         (chain ? selector!=nullptr : selector!=acc_)) std::abort();
+#ifdef QFN_TARGET_TRUNK
+    if (active->call==0) {
+        // The preceding trunk's full head filled logits_. k_accept only reads
+        // its token IDs. Capture before the first draft reuses this allocation.
+        if (m!=4 || sampling_ || con_ || lm_.n!=62080) std::abort();
+        save("target-logits",logits_,size_t(m)*lm_.n*sizeof(float),st_);
+    }
+#endif
     int pos=scalar(mposd_,st_);
     if (pos<prompt || pos+m>limit) std::abort();
     const int base=rbcur_ ? scalar(rbcur_,st_) : 0;
@@ -206,6 +214,30 @@ void Worker::mtp_core(int m,bool chain,const int* toks,int* out,const int* selec
 void Worker::qsa(Layer& layer,int li,int pos,int m) {
     using Fn=void(*)(Worker*,Layer&,int,int,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3qsaERNS_5LayerEiii");
+#ifdef QFN_TARGET_TRUNK
+    // The standalone guest starts after prefill. Save each remaining layer's
+    // owned prefix once. Later openings keep the live cache allocation.
+    const bool rest=active && li>=7 && li<48 && (li%4)==3 && &layer==&L_[li];
+    if (rest) {
+        if (active->call || pf_ || m!=4 || curpos_!=posd_ || (rbcur_ && scalar(rbcur_,st_))) std::abort();
+        if (active->step==0) {
+            if (scalar(posd_,st_)!=prompt) std::abort();
+            Trace first_opening=*active;
+            first_opening.prefix+="qsa"+std::to_string(li)+"-";
+            Trace* parent=active;
+            active=&first_opening;
+            const auto map=kvmap(layer);
+            const int layout[]={p_.period,p_.own0,p_.own,map.pt ? 1 : 0};
+            write("layout",layout,sizeof(layout));
+            cache("in",layer,p_,map,0,st_);
+            active=parent;
+        }
+        stock(this,layer,li,pos,m);
+        const int geometry[]={p_.q0,p_.q1,dec_split_,sel_on_ ? 1 : 0,qsa_a_ ? 1 : 0,dec_k_ ? 1 : 0,pf_ ? 1 : 0};
+        write("qsa"+std::to_string(li)+"-score-layout",geometry,sizeof(geometry));
+        return;
+    }
+#endif
 #ifdef QFN_TARGET_SPARSE
     static std::array<int,4> target_high{};
     const bool target=active && li==3 && &layer==&L_[3];

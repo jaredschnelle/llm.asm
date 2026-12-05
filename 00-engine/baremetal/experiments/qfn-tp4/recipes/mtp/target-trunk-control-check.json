@@ -1,0 +1,28 @@
+{
+  "execution": "instrumented x86 guest, stock-format fixtures and two OVMF boots without GPUs",
+  "trunk": {
+    "execution": "assembled CPU loop and DMA calls with instrumented devices",
+    "openings": 4,
+    "remaining_layers_per_opening": 44,
+    "expert_calls": 176,
+    "rank_seed_uploads": 88,
+    "full_logit_readbacks": 16,
+    "logit_words_verified": 3973120,
+    "injected_failures": 38
+  },
+  "sparse_rank_calls": 88,
+  "score_dispatches": 124,
+  "combine_output_dispatches": 88,
+  "fixture": {
+    "seed_bytes": 51572224,
+    "logit_bytes": 15892480,
+    "negative_cases": 9
+  },
+  "no_device_boots": 2,
+  "control_efi_sha256": "dcbcf5d1db214bd4cea2b1e317d801c38d5c2da81790cb93ef2eae74d67f93dc",
+  "transcript_combinations": 529,
+  "trace_sha256": "daaf61e8cb57e849394b050c6d91a3ee836306cbddbce8bd17771676c8442ae4",
+  "physical_stock_capture": "pending",
+  "physical_target_logits": "pending",
+  "decode_and_prefill_throughput": "pending"
+}
