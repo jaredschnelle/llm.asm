@@ -1,0 +1,54 @@
+{
+  "execution": "CPU-backed stock callback, endpoint copy and validator fixtures. Physical capture pending.",
+  "cases": [
+    {
+      "prompt": 0,
+      "prompt_length": 1094,
+      "compared_receiver_rows": 72,
+      "matching_owner_rows": 71,
+      "intentional_local_differences": 1,
+      "modes": [
+        "send-f32",
+        "send-f16",
+        "local-f16"
+      ],
+      "ring_slots": [
+        0,
+        1
+      ],
+      "checked_unsigned_wrap": true,
+      "rejected_corrupt_observations": 111
+    },
+    {
+      "prompt": 1,
+      "prompt_length": 1094,
+      "compared_receiver_rows": 72,
+      "matching_owner_rows": 71,
+      "intentional_local_differences": 1,
+      "modes": [
+        "send-f32",
+        "send-f16",
+        "local-f16"
+      ],
+      "ring_slots": [
+        0,
+        1
+      ],
+      "checked_unsigned_wrap": true,
+      "rejected_corrupt_observations": 111
+    }
+  ],
+  "rejected_launch_faults_per_cupti_api": 20,
+  "checked_cupti_apis": 4,
+  "observer_sha256": "706183d8af8821f415cb3e71281bb1942823897106ad4be58b96bd781a8b8284",
+  "two_identical_observer_builds": true,
+  "physical_execution": false,
+  "verified_device_symbols": [
+    "_ZN5flash10k_qxsend16EPKfiNS_4XchgENS_4PlanE",
+    "_ZN5flash11k_qxlocal16EPKfiNS_4XchgENS_4PlanE",
+    "_ZN5flash14k_qsa_attn_tc2ILi2ELb0EEEvPKfPKhS4_S2_S2_PKiNS_7AttnDstENS_4PlanENS_4XchgEiS6_NS_5KvMapE",
+    "_ZN5flash14k_qsa_attn_tc2ILi2ELb1EEEvPKfPKhS4_S2_S2_PKiNS_7AttnDstENS_4PlanENS_4XchgEiS6_NS_5KvMapE",
+    "_ZN5flash8k_qxsendEPKfiNS_4XchgENS_4PlanE"
+  ],
+  "previous_capture_policy_byte_identical": true
+}

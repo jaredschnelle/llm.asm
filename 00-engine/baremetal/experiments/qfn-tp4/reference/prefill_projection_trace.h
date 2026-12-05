@@ -9,6 +9,7 @@ void sample_qsa(int rank, const int* position, int rows, const void* x, const vo
 void bind_index(const void* weights,const float* output,int width,int columns);
 void bind_prepared_heads(int rank,const float* buffer,const float* peer_queries,const void* q_norm,
                          const void* k_norm,const int* position,const int* row_base);
+void bind_query_receiver(const float* buffer,const unsigned* flags,const unsigned* sequence);
 void end_qsa();
 #endif
 void finish_mixer(const float* injection, const void* x, const void* xh);

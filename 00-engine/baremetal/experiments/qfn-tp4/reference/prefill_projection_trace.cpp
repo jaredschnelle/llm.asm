@@ -3,6 +3,7 @@
 #include "flash.h"
 #include "prefill_projection_trace.h"
 #include <cupti.h>
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -81,6 +82,8 @@ struct PreparedHeads {
 };
 thread_local PreparedHeads heads;
 constexpr char prep_kernel[]="_ZN5flash10k_qsa_prepEPKfiPK13__nv_bfloat16S4_PKiPfPhS8_S7_S7_NS_4PlanEiiS6_S6_S6_NS_5KvMapE";
+
+#include "prefill_query_receive.inc"
 
 void prepared_launch(const char* name,std::array<unsigned,7> geometry,void** args,cudaStream_t stream) {
     if (heads.prefix.empty() || stream!=qkv.stream || std::strcmp(name,prep_kernel)!=0) return;
@@ -179,6 +182,7 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args, cuda
 #ifdef QFN_PREFILL_QKV
     index_launch(name,geometry,args,stream);
     prepared_launch(name,geometry,args,stream);
+    observe_query_exchange(name,geometry,args,stream);
     if (qkv.output) {
         if (stream==qkv.stream) qkv.launches.push_back(decode_launch(name,geometry,args));
         return;
@@ -260,6 +264,7 @@ void end() {
     qkv=QkvObservation{};
     idx=IndexTrace{};
     heads=PreparedHeads{};
+    receiver=QueryReceiver{};
 #endif
 }
 
@@ -387,7 +392,57 @@ void bind_prepared_heads(int rank,const float* buffer,const float* peer_queries,
     heads.valid=rank>=0 && rank<4 && buffer && q_norm && k_norm && position;
 }
 
+void bind_query_receiver(const float* buffer,const unsigned* flags,const unsigned* sequence) {
+    const char* folder=std::getenv("QFN_PREFILL_QUERY_RECEIVE");
+    if (!folder || heads.prefix.empty()) return;
+    receiver={std::string(folder)+heads.prefix.substr(heads.prefix.rfind('/')),buffer,flags,sequence};
+    receiver.valid=buffer && flags && sequence && heads.rank>=0 && heads.rank<4;
+    if (receiver.valid) {
+        CUDA_CHECK(cudaMemcpyAsync(&receiver.before,sequence,sizeof(unsigned),cudaMemcpyDeviceToHost,qkv.stream));
+        CUDA_CHECK(cudaStreamSynchronize(qkv.stream));
+    }
+}
+
+void finish_query_receiver() {
+    if (receiver.prefix.empty()) return;
+    const unsigned expected=receiver.before+1;
+    const int rank=heads.rank;
+    unsigned sequence=0;
+    std::array<unsigned,4> first{},last{};
+    bool complete=receiver.valid && receiver.producer && receiver.consumers==1 && heads.valid;
+    if (complete) {
+        CUDA_CHECK(cudaMemcpyAsync(&sequence,receiver.sequence,sizeof(sequence),cudaMemcpyDeviceToHost,qkv.stream));
+        CUDA_CHECK(cudaMemcpyAsync(first.data(),receiver.flags,sizeof(first),cudaMemcpyDeviceToHost,qkv.stream));
+        CUDA_CHECK(cudaStreamSynchronize(qkv.stream));
+        complete=sequence==expected;
+        for (int owner=0;owner<4;++owner) if (owner!=rank) complete &= first[owner]==expected;
+    }
+    if (complete) {
+        constexpr size_t cols=6*flash::HD;
+        const size_t width=cols*(receiver.producer==1?sizeof(float):sizeof(uint16_t));
+        for (int owner=0;owner<4;++owner) if (owner!=rank) {
+            const auto suffix=std::to_string(owner);
+            // Ring slots always have FP32 capacity, including slots holding packed FP16.
+            const float* slot=receiver.buffer+((expected%2)*4+owner)*flash::PFM*cols;
+            snapshot(receiver.prefix+"received-"+suffix,slot,width,qkv.rows,qkv.stream);
+            if (receiver.producer==3)
+                snapshot(receiver.prefix+"local-"+suffix,heads.buffer+owner*cols,cols*sizeof(float),
+                         qkv.rows,qkv.stream,(flash::NQ+4)*flash::HD*sizeof(float));
+        }
+        CUDA_CHECK(cudaMemcpyAsync(last.data(),receiver.flags,sizeof(last),cudaMemcpyDeviceToHost,qkv.stream));
+        CUDA_CHECK(cudaStreamSynchronize(qkv.stream));
+        for (int owner=0;owner<4;++owner) if (owner!=rank) complete &= last[owner]==expected;
+    }
+    const uint32_t layout[]={unsigned(complete),unsigned(receiver.producer),unsigned(receiver.consumers),
+                             receiver.before,sequence,expected%2,first[0],first[1],first[2],first[3],
+                             last[0],last[1],last[2],last[3]};
+    write_file(receiver.prefix+"layout",layout,sizeof(layout));
+    write_file(receiver.prefix+"launches",receiver.launches.data(),receiver.launches.size());
+    receiver=QueryReceiver{};
+}
+
 void end_qsa() {
+    finish_query_receiver();
     if (!heads.prefix.empty()) {
         const bool complete=heads.valid && heads.primary==1 && qkv.calls==1 && qkv.q0==6*heads.rank &&
                             qkv.q1==qkv.q0+6 && (!heads.peer_mask || heads.peer_mask==(15^(1<<heads.rank)));

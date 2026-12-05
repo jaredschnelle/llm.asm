@@ -976,3 +976,21 @@ eight transfers at 1,094 tokens. These counts include the unused slots
 reserved for each reply. The host records cache DMA and comparison times
 separately. The physical guest comparison awaits the matched stock capture.
 [Prefill cache controls](prefill-guest-cache-check.json)
+
+The stock collector's `--prefill-query-receive` option samples the query
+slots read by the two-head tensor-core attention kernel (TC2). It records
+the producer and consumer launch, the chunk's absolute position, and
+the receiver's ring slot and sequence. On the consumer stream it checks
+that the local sequence advanced once and that all three owner flags
+match before and after the endpoint copies. Each slot reserves FP32
+capacity even when it carries packed FP16 values.
+
+For FP32 sends the validator compares each received endpoint with the
+owner's prepared bytes. For FP16 sends it divides the owner's FP32 query
+by 16, rounds to binary16 and compares the resulting bytes. When a rank
+computes the other heads locally, its local FP32 query is the packing
+reference. The report also counts how many of those local endpoints
+agree with the owner's packed query. A locally recomputed query can
+differ. The CPU controls deliberately introduce one such difference per
+prompt and detect it separately. Actual stock dispatch and receiver
+bytes await the physical capture. [Query receive controls](prefill-query-receive-check.json)

@@ -107,6 +107,63 @@ void mock_activations(int token,uint16_t* x,uint16_t* xh) {
 }
 
 #ifdef QFN_PREFILL_QKV
+void check_query_dispatch() {
+    constexpr int rank=2;
+    int pos=0,rows=64;
+    float q=0,ring=0,outbox=0;
+    unsigned seq=0,flag=0,other_flag=0;
+    auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(1));
+    const int* location=&pos;
+    const float* buffer=&q;
+    const void* none=nullptr;
+    const std::vector<std::string> faults={"ok","staged send","no producer","duplicate producer","consumer first","duplicate consumer",
+            "wrong width","wrong stream","bad rows","wrong position","wrong local ring","wrong local flags",
+            "wrong counter","wrong plan","missing owner prep","incomplete local queries","wrong sender grid",
+            "wrong reader grid","null args","wrong query","outbox passed as consumer","unsupported consumer"};
+    for (int api=0;api<4;++api) for (const auto& fault:faults) {
+        bool staged=fault=="outbox passed as consumer" || fault=="staged send";
+        QueryExchangeArgs tx{},rx{};
+        tx.recv[rank]=staged?&outbox:&ring;
+        tx.flags[rank]=&flag;tx.seq=&seq;
+        rx=tx; rx.recv[rank]=&ring;
+        flash::Plan plan;plan.rank=rank;plan.ngpu=4;plan.q0=6*rank;plan.q1=plan.q0+6;
+        qkv.stream=stream;qkv.rows=rows;
+        heads.rank=rank;heads.primary=1;heads.buffer=&q;heads.position=&pos;
+        heads.peer_mask=staged?0:15^(1<<rank);
+        receiver={"test",&ring,&flag,&seq};
+        const char* name=staged?send_half:local_half;
+        const char* consumer=tc2_half;
+        int count=rows;
+        buffer=&q;location=&pos;
+        if (fault=="bad rows") ++count;
+        if (fault=="wrong query") buffer=&ring;
+        if (fault=="wrong plan") plan.q1=6;
+        if (fault=="missing owner prep") heads.primary=0;
+        if (fault=="incomplete local queries") heads.peer_mask=0;
+        if (fault=="wrong position") location=nullptr;
+        if (fault=="wrong local ring") tx.recv[rank]=&outbox;
+        if (fault=="wrong local flags") tx.flags[rank]=&other_flag;
+        if (fault=="wrong counter") rx.seq=&other_flag;
+        if (fault=="wrong width") consumer=tc2_float;
+        if (fault=="outbox passed as consumer") rx.recv[rank]=&outbox;
+        if (fault=="unsupported consumer") consumer="unknown_consumer";
+        void* producer[]={&buffer,&count,&tx,&plan};
+        void* reader[]={&buffer,&none,&none,&none,&none,&location,&none,&plan,&rx,&count,&none,&none};
+        auto produce=[&]{emit(name,3,fault=="wrong sender grid"?1:16,256,
+                              fault=="null args"?nullptr:producer,api,stream);};
+        auto consume=[&]{emit(consumer,12,2,128,reader,api,fault=="wrong stream"?nullptr:stream,
+                              1,fault=="wrong reader grid"?0:50688);};
+        batch=rows;
+        if (fault=="consumer first") consume();
+        if (fault!="no producer") produce();
+        if (fault=="duplicate producer") produce();
+        consume();
+        if (fault=="duplicate consumer") consume();
+        assert((receiver.valid && receiver.producer!=0 && receiver.consumers==1)==(fault=="ok" || fault=="staged send"));
+        end();
+    }
+}
+
 void emit_preparation(int rank,int owner,int rows,cudaStream_t stream,const void* src,
                       const void* qn,const void* kn,const int* position,float* buffer) {
     flash::Plan plan;
@@ -139,6 +196,11 @@ void observe_attention(int rank) {
             std::vector<float> qb(rows*28*256,-777.f), extras(18*256);
             uint16_t qn=1, kn=2;
             bind_prepared_heads(rank,qb.data(),extras.data(),&qn,&kn,&pos,nullptr);
+            const bool capture_slots=std::getenv("QFN_PREFILL_QUERY_RECEIVE")!=nullptr;
+            std::vector<float> ring(capture_slots?2*4*flash::PFM*6*flash::HD:0,-991.f);
+            unsigned seq=pos==0?6:pos==512?17:0xffffffffu;
+            std::array<unsigned,4> flags{};
+            if (capture_slots) bind_query_receiver(ring.data(),flags.data(),&seq);
             bind_index(weight,index.data(),640,flash::H);
             assert(!begin_qkv(xh.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
             assert(!begin_qkv(x.data(),output.data(),rows-1,stream,6*rank,6*(rank+1)));
@@ -164,7 +226,7 @@ void observe_attention(int rank) {
                 emit("k_idx_prep_rows",rows,1,128,reader,rank,stream);
                 // Exercise both actual policies. Later query-only launches
                 // fill foreign heads; the owner slice and replicated K/V stay live.
-                if (pos!=512) for (int peer=0;peer<4;++peer) {
+                if (pos!=512 && !(capture_slots && pos==1024)) for (int peer=0;peer<4;++peer) {
                     if (peer==rank) continue;
                     const float* src=extras.data()+(peer-(peer>rank))*6*256;
                     emit_preparation(rank,peer,rows,stream,src,&qn,&kn,&pos,qb.data());
@@ -175,6 +237,37 @@ void observe_attention(int rank) {
                         dest[rank*1536+i]=float(4*((pos+row)*4096+i)+rank+1);
                     for (int i=0;i<1024;++i)
                         dest[24*256+i]=output[row*4096+3072+i]+(i<512 ? 0.5f : 0.f);
+                }
+                if (capture_slots) {
+                    // The simulated consumer reads its own ring, including for remote sends.
+                    int mode=pos==0?3:pos==512?2:1;
+                    QueryExchangeArgs exchange{};
+                    exchange.recv[rank]=ring.data(); exchange.flags[rank]=flags.data(); exchange.seq=&seq;
+                    const float* source=qb.data();
+                    flash::Plan plan;
+                    plan.rank=rank;plan.ngpu=4;plan.q0=rank*6;plan.q1=rank*6+6;
+                    const int* where=&pos;const void* none=nullptr;
+                    void* producer[]={&source,&rows,&exchange,&plan};
+                    void* reader[]={&source,&none,&none,&none,&none,&where,&none,&plan,&exchange,&rows,&none,&none};
+                    emit(mode==1?send_query:mode==2?send_half:local_half,3,std::min(16,(rows+3)/4),256,producer,rank,stream);
+                    emit(mode==1?tc2_float:tc2_half,12,(rows+31)/32,128,reader,rank,stream,1,50688);
+                    ++seq;
+                    for (int owner=0;owner<4;++owner) {
+                        if (owner!=rank) flags[owner]=seq;
+                        float* slot=ring.data()+((seq%2)*4+owner)*flash::PFM*1536;
+                        for (int row : {0,rows-1}) for (int col=0;col<1536;++col) {
+                            float v=float(2*(pos+row)+(col%197)+owner)/32.f;
+                            if (mode==3 && rank==1 && owner==2 && row==0 && col==0) v+=0.5f;
+                            if (owner==rank || mode==3)
+                                qb[(row*28+6*owner)*256+col]=v;
+                            if (owner==rank) continue;
+                            if (mode==1) slot[row*1536+col]=v;
+                            else {
+                                auto value=static_cast<_Float16>(v/16.f);
+                                std::memcpy(reinterpret_cast<unsigned char*>(slot)+2*(row*1536+col),&value,2);
+                            }
+                        }
+                    }
                 }
                 for (int row : {0,rows-1})
                     for (int col=0;col<640;col++) index[row*640+col]=float((pos+row)*640+col);
@@ -267,6 +360,7 @@ int main(int argc,char** argv) {
     prefill_trace::check_small_launches();
 #ifdef QFN_PREFILL_QKV
     prefill_trace::check_index_split();
+    prefill_trace::check_query_dispatch();
 #endif
     std::ifstream input(argv[1]);
     std::vector<int> ids; std::string field;

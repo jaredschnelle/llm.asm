@@ -223,6 +223,9 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
 #ifdef QFN_PREFILL_QKV
         prefill_trace::bind_index(layer.idx.w,proj2_,layer.idx.n,layer.idx.k);
         prefill_trace::bind_prepared_heads(p_.rank,qbuf_,qxb_,layer.q_norm,layer.k_norm,curpos_,rbcur_);
+        const bool staged=xqrecvd_ && xstage_ && xout_ && m>8;
+        prefill_trace::bind_query_receiver(staged?xqrecvd_:xqpr_[p_.rank],
+                staged && xqflagd_?xqflagd_:xqpf_[p_.rank],xqseq_);
 #endif
     }
 #endif
