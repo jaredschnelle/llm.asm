@@ -317,11 +317,49 @@ md_project:
     mov [rdi+0x194],eax
     qs_submit
     md_check MS_OUT,MS_OUT_ROW,32
+%ifdef MD_FULL_RESIDUAL
+    jmp mr_save_output
+%endif
     mov eax,1
     ret
 .failed:
     xor eax,eax
     ret
+
+%ifdef MD_FULL_RESIDUAL
+; Each call has two replicated inputs followed by the five checked outputs.
+; mr_check uses rcx for the live byte count and rdi for its readback cursor.
+md_mixer_reference:
+    lea eax,[rbp+2]
+md_res_reference:
+    imul edx,[md_case],7
+    add eax,edx
+    lea rsi,[md_res_calls]
+    mov eax,[rsi+rax*4]
+    lea rsi,[md_res_blob]
+    add rsi,rax
+    ret
+
+md_apply_residual:
+    xor eax,eax
+    call md_res_reference
+    mov rdi,MP_COMBINED
+    imul edx,[mp_rows],MP_RW*4
+    call mp_upload
+    test eax,eax
+    jz .failed
+    mov eax,1
+    call md_res_reference
+    mov rdi,MA_INJ
+    imul edx,[mp_rows],16
+    call mp_upload
+    test eax,eax
+    jz .failed
+    jmp mr_apply
+.failed:
+    xor eax,eax
+    ret
+%endif
 
 md_run:
     push rbx
@@ -331,6 +369,9 @@ md_run:
     push r14
     push r15
     ms_phase ms_load_weights
+%ifdef MD_FULL_RESIDUAL
+    ms_phase mr_load_weights
+%endif
     mov dword [md_case],0
 .call:
     lea rsi,[md_calls]
@@ -359,6 +400,9 @@ md_run:
     jb .gather
     ms_phase md_partial
     ms_phase md_project
+%ifdef MD_FULL_RESIDUAL
+    ms_phase md_apply_residual
+%endif
     show32 md_ok,[md_case]
     call nl
     inc dword [md_case]
@@ -393,7 +437,11 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
+%ifdef MD_FULL_RESIDUAL
+md_ok: db "QFN MTP FULL CACHE FFN PASS call=",0
+%else
 md_ok: db "QFN MTP FULL CACHE SCORES PASS call=",0
+%endif
 md_fail: db "QFN MTP FULL CACHE SCORES FAILED call=",0
 align 128,db 0
 md_warp: incbin "build/mtp_dense_warps.sass"
@@ -408,3 +456,10 @@ align 16,db 0
 md_calls: incbin "build/md_calls.bin"
 times -(($-md_calls)!=12*MD_CALL) db 0
 md_blob: incbin "build/md_blob.bin"
+
+%ifdef MD_FULL_RESIDUAL
+align 4,db 0
+md_res_calls: incbin "build/md_res_calls.bin"
+times -(($-md_res_calls)!=12*7*4) db 0
+md_res_blob: incbin "build/md_res_blob.bin"
+%endif

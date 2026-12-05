@@ -14,22 +14,23 @@ sys.path.insert(0,str(HERE.parents[1]/"reference"))
 from verify_mtp_full_scores import GEMV, phases, verify_trace_binary
 from verify_mtp_dense_scores import tile_bounds
 from trace_mtp_steps import LIMIT, validate
+from full_residual_references import pack_full_residual
 
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def control_inputs(reference,work):
+def control_inputs(reference,work,ffn=False):
     from check_mtp_step_trace import write_case
     records={}
     for case in ("rank-0","rank-1"):
         folder=work/case;folder.mkdir()
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
         prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
-        write_case(folder,ids,prompt)
+        write_case(folder,ids,prompt,ffn=ffn)
         log="generated: "+" ".join(map(str,ids[:9]))+"\n"
-        records[case]=validate(folder,log,ids,prompt,require_history=True,require_partials=True)
+        records[case]=validate(folder,log,ids,prompt,require_history=True,require_partials=True,require_ffn=ffn)
     return records
 
 
@@ -65,20 +66,27 @@ def pack_calls(build,schedule,proof=None):
                 fixture_bytes=len(payload),cases=shapes)
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None):
     hw=trace is not None
     if hw!=(score is not None) or hw!=(media is not None) or hw==(reference is not None):
         raise ValueError("Choose archived prompt controls or a matched trace, replay receipt and disk")
+    if (hw and ffn)!=(residual is not None):
+        raise ValueError("A physical FFN build requires the matched stock mixer receipt")
     pin=json.loads((HERE/"full-score-kernels.json").read_bytes())
     if json.loads((kernels/"manifest.json").read_bytes())!=pin:
         raise ValueError("Wrong guest kernel manifest")
     combine=json.loads((HERE/"score-check.json").read_bytes())["kernels"]
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
-        overlay(parent/"firmware",fw,{"drivers","build","dense_score_guest.inc"})
+        skip={"drivers","build","dense_score_guest.inc"}
+        if ffn:skip.add("residual_guest.inc")
+        overlay(parent/"firmware",fw,skip)
         overlay(parent/"firmware/drivers",fw/"drivers",{"nvidia_ga10x"})
         overlay(parent/"firmware"/DRIVER,fw/DRIVER)
-        build=fw/"build";overlay(parent/"firmware/build",build,{"BOOTX64_BATCH.EFI"})
+        build=fw/"build"
+        generated={"BOOTX64_BATCH.EFI","mtp_dense_launch.inc","md_calls.bin","md_blob.bin",
+                   "md_res_calls.bin","md_res_blob.bin",*(name+".sass" for name in pin["kernels"])}
+        overlay(parent/"firmware/build",build,generated)
         gemv=json.loads((HERE/"attention-guest-check.json").read_bytes())["verified_stock_kernel_sha256"]["mp-gemv.bin"]
         if sha((build/"mp-gemv.bin").read_bytes())!=gemv:raise ValueError("Mismatched W8 projection kernel")
         if sha((build/"qs_combine.sass").read_bytes())!=combine["qs_combine"]:
@@ -94,7 +102,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         record=dict(hardware_compare=hw,kernels=pin["cubin_sha256"])
         if hw:
             raw=(trace/"manifest.json").read_bytes();meta=json.loads(raw);replay=json.loads(score.read_bytes())
-            verify_trace_binary(trace,meta)
+            verify_trace_binary(trace,meta,require_ffn=ffn)
             guest=replay["guest_kernel_comparison"]
             if (meta["environment"]!="stock Linux eager MTP3" or
                     [u[-4:] for u in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
@@ -105,9 +113,12 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                 raise ValueError("Unmatched physical trace or numerical replay")
             record.update(trace_sha256=sha(raw),score_sha256=sha(score.read_bytes()))
             record.update(pack(build,trace,meta["cases"],replay["cases"]))
+            if ffn:record["ffn"]=pack_full_residual(build,trace,meta["cases"],sha(raw),residual)
         else:
             fixture=base/"fixture";fixture.mkdir()
-            record.update(pack(build,fixture,control_inputs(reference,fixture)))
+            cases=control_inputs(reference,fixture,ffn)
+            record.update(pack(build,fixture,cases))
+            if ffn:record["ffn"]=pack_full_residual(build,fixture,cases)
         shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
@@ -124,6 +135,9 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     je .no_gpu
     cmp dword [ga102_count],0
     je .no_gpu""")
+        if ffn:
+            shutil.copyfile(HERE/"residual_guest.inc",fw/"residual_guest.inc")
+            s="%define MD_FULL_RESIDUAL 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
         after_embed='        raise RuntimeError("Resident embedding verification failed")'
@@ -132,7 +146,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        runner=once(runner,flags,"                verify_projection(guest)")
+        runner=once(runner,flags,"                verify_projection(guest,ffn=True)" if ffn else "                verify_projection(guest)")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
         (root/"pair_3090.py").write_text(runner)
@@ -148,7 +162,8 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for n in ("parent","kernels","output"):p.add_argument(n,type=Path)
-    for n in ("reference","trace","score","media"):p.add_argument("--"+n,type=Path)
+    for n in ("reference","trace","score","media","residual"):p.add_argument("--"+n,type=Path)
+    p.add_argument("--ffn",action="store_true",help="Verify the four-rank reduction and feed-forward mixer after projection")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

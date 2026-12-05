@@ -54,7 +54,7 @@ def pack_scores(build, output_receipt, cache_receipt, attention_receipt):
 RESIDUAL_FIELDS=(("sum.f32",10240),("residual.f32",40960),("inject.f32",16),("x.bf16",5120),("xh.f16",5120))
 
 
-def pack_residual(build, receipt, output_receipt, attention_receipt):
+def verify_residual_kernels(build):
     proof=json.loads(Path(__file__).with_name("residual-check.json").read_bytes())
     reduce_digest="c573a3efaf7735cc318883463c61dfcb25009c29da7e067a6683e268dc625eda"
     if sha((build/"four_reduce.sass").read_bytes())!=reduce_digest:
@@ -62,6 +62,10 @@ def pack_residual(build, receipt, output_receipt, attention_receipt):
     for tag,name in (("write","exit_write"),("down","hc_down"),("mid","hc_mid"),("up","hc_up")):
         if sha((build/(name+".sass")).read_bytes())!=proof["stock_sm86_kernels"][tag]["sha256"]:
             raise ValueError(f"Unexpected FFN kernel {name}")
+
+
+def pack_residual(build, receipt, output_receipt, attention_receipt):
+    verify_residual_kernels(build)
     if receipt:
         r=json.loads(receipt.read_bytes())
         if (r["output_receipt_sha256"]!=sha(output_receipt.read_bytes())

@@ -39,17 +39,21 @@ def replay_case(folder,case,reducer,root,mixer=None):
             reduce_rows(reducer,m,before,gate,[tensor(r,"output-partial",10240) for r in range(4)],stage)
             same((stage/"sum.f32").read_bytes(),repeated("attention-sum",10240).read_bytes(),f"{folder.name}/{stage.name} rank sum")
             same((stage/"residual.f32").read_bytes(),residual.read_bytes(),f"{folder.name}/{stage.name} fused update")
+            mixer_hashes={}
             if mixer is not None:
                 program,cubin,weights=mixer
                 mixed=stock_mixer(program,m,weights,cubin,before,gate,stage)
                 for field,name,width in (("inject.f32","ffn-inject",16),("x.bf16","ffn-x",5120),("xh.f16","ffn-xh",5120)):
-                    same(mixed[field],repeated(name,width).read_bytes(),f"{folder.name}/{stage.name} {field}")
+                    ref=repeated(name,width)
+                    same(mixed[field],ref.read_bytes(),f"{folder.name}/{stage.name} {field}")
+                    mixer_hashes[name]=sha(ref)
             expert=root/f"s{step}-p{j}-experts"
             reduce_rows(reducer,m,residual,ffn_gate,[tensor(r,"expert-part",10240) for r in range(4)],expert)
             same((expert/"residual.f32").read_bytes(),final.read_bytes(),f"{folder.name}/{expert.name} fused update")
             report.append(dict(step=step,call=j,position=pos,rows=m,
                                attention_sum_sha256=sha(stage/"sum.f32"),ffn_residual_sha256=sha(residual),
-                               expert_sum_sha256=sha(expert/"sum.f32"),final_residual_sha256=sha(final)))
+                               expert_sum_sha256=sha(expert/"sum.f32"),final_residual_sha256=sha(final),
+                               ffn_mixer_sha256=mixer_hashes))
     return report
 
 

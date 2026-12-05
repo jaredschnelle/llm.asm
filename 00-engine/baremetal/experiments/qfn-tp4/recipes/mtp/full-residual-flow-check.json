@@ -1,0 +1,18 @@
+{
+  "execution": "native x86 guest with tagged simulated GPU kernels",
+  "rank_calls": 48,
+  "compute_launches": 234,
+  "gpu_to_ram_transfers": 432,
+  "ram_to_gpu_transfers": 720,
+  "combine_projection_descriptors": 96,
+  "additional_reduce_and_ffn_launches": 240,
+  "rejected_flow_faults": [
+    "rank order",
+    "uncleared sum",
+    "fp16 guard",
+    "stale residual",
+    "wrong attention injection"
+  ],
+  "rejected_replay_mismatches": 4,
+  "physical_mixer_parity": "pending"
+}

@@ -27,11 +27,11 @@ def tagged(size,name,*parts):
     return digest.digest(size)
 
 
-def fixture():
+def fixture(row_counts=(4,1,1,2,3,1)):
     result={}
     for case in range(2):
         calls=[]
-        for phase,m in enumerate((4,1,1,2,3,1)):
+        for phase,m in enumerate(row_counts):
             pos=1094+phase
             ranks=[]
             for rank in range(4):
@@ -60,7 +60,7 @@ def fixture():
     return result
 
 
-def setup(guest,work,nasm,calls):
+def setup(guest,work,nasm,calls,extend_ffn=None):
     def extend(fw,root,build,receipts):
         pack_calls(build,calls)
         for name in ("mtp_dense_launch.inc","mtp_dense_warps.sass","mtp_dense_merge_warps.sass","mtp_dense_merge_splits.sass"):
@@ -73,8 +73,13 @@ def setup(guest,work,nasm,calls):
         (root/"dense_score_guest.inc").write_text(source)
         upload=(fw/"projection_guest.inc").read_text().split("mp_upload:\n",1)[1].split('%include "embedding_rows.inc"',1)[0]
         fill=(fw/"residual_guest.inc").read_text().split("mr_fill:\n",1)[1].split("; A field fits",1)[0]
-        (root/"dense_transfer_ops.inc").write_text("mp_upload:\n"+upload+"\nmr_fill:\n"+fill)
-        return "%define MS_DENSE_FLOW 1\n%define BJ_GROUPS (M2_VA_SMOKE_VRAM+0x28000000)"
+        ops="mp_upload:\n"+upload
+        flags="%define MS_DENSE_FLOW 1\n%define BJ_GROUPS (M2_VA_SMOKE_VRAM+0x28000000)"
+        if extend_ffn:
+            flags+="\n"+extend_ffn(fw,root,build,receipts)
+        else:ops+="\nmr_fill:\n"+fill
+        (root/"dense_transfer_ops.inc").write_text(ops)
+        return flags
     return compile_check(guest,work,nasm,extend)[:2]
 
 

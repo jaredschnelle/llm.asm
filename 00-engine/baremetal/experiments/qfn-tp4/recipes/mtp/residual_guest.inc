@@ -53,6 +53,10 @@ mr_check:
     imul ecx,[mp_rows]
     cmp ebp,5
     je .cleared
+%ifdef MD_FULL_RESIDUAL
+    ; The extended replay supplies the reference for this exact draft call.
+    call md_mixer_reference
+%else
 %ifdef MP_POST_EXPERT
     cmp ebp,6
     jb .attention_ref
@@ -70,6 +74,7 @@ mr_check:
     test rax,rax
     jle .failed
     add rsi,rax
+%endif
     repe cmpsb
     jne .failed
     jmp .tail
