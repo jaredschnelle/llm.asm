@@ -147,6 +147,10 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
         const int ql=p_.q1-p_.q0, ld=layer.qkv.n;
         if (ql!=6 || ld!=4096 || qsa_deferred_) std::abort();
         const float* proj=qsa_split_ && qsa_buf_ ? projB_ : proj_;
+        int geometry[]={p_.q0,p_.q1,dec_split_,sel_on_ ? 1 : 0,qsa_a_ ? 1 : 0,dec_k_ ? 1 : 0,pf_ ? 1 : 0};
+        write(phase()+"score-layout",geometry,sizeof(geometry));
+        const float* partial=qsa_split_ && qsa_buf_ ? attnB_ : attn_x_;
+        save(phase()+"softmax-part",partial,size_t(m)*NQ*(HD+2)*sizeof(float),st_);
         save(phase()+"qkv-projection",proj,size_t(m)*ld*sizeof(float),st_);
         save(phase()+"attention-output",ab_,size_t(m)*ql*HD*sizeof(bf16),st_);
         save(phase()+"output-partial",part_,size_t(m)*H*sizeof(float),st_);

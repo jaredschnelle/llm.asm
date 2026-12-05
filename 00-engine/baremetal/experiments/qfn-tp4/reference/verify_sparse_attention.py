@@ -16,13 +16,13 @@ Q_BYTES = (HEADS+4)*WIDTH*4
 ATTN_BYTES = HEADS*(WIDTH+2)*4
 
 
-def plan(rank):
+def plan(rank, stripe=None):
     # Layout of the pinned x86_64 Chevron flash::Plan. The kernels use only
     # scalar fields. The unused std::vector storage stays zero.
     data = bytearray(104)
     struct.pack_into("<2i", data, 0, rank, 4)
     struct.pack_into("<2i", data, 72, rank*LOCAL, (rank+1)*LOCAL)
-    struct.pack_into("<3i", data, 88, 2048, rank*512, 512)
+    struct.pack_into("<3i", data, 88, *(stripe if stripe is not None else (2048, rank*512, 512)))
     return ctypes.create_string_buffer(bytes(data), len(data))
 
 

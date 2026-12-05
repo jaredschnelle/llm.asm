@@ -1,0 +1,26 @@
+{
+  "execution": "directed CPU input reconstruction",
+  "cases": {
+    "rank-0": {
+      "calls": 6,
+      "ranks_per_call": 4,
+      "causal_rows": 48,
+      "legacy_files": [
+        596,
+        456
+      ]
+    },
+    "rank-1": {
+      "calls": 6,
+      "ranks_per_call": 4,
+      "causal_rows": 48,
+      "legacy_files": [
+        596,
+        456
+      ]
+    }
+  },
+  "irregular_stripe_rows": 276,
+  "projection_weight_bytes": 15974400,
+  "physical_stock_replay": "pending"
+}

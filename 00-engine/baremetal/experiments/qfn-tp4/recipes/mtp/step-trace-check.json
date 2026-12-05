@@ -2,18 +2,18 @@
   "execution": "directed CPU file fixtures with archived prompts",
   "cases": {
     "rank-0": {
-      "files": 596,
+      "files": 644,
       "steps": 2,
-      "rejected_faults": 18
+      "rejected_faults": 20
     },
     "rank-1": {
-      "files": 596,
+      "files": 644,
       "steps": 2,
-      "rejected_faults": 18
+      "rejected_faults": 20
     }
   },
   "physical_stock_trace": "pending",
-  "trace_library_sha256": "4a187021edbbc4b4d9ef47d8158cb6ef55ec1643573c080174d153e2ec6f2828",
+  "trace_library_sha256": "9b06c16316da8214c3a253c0de815fdde8b2a5cab9be6ef9b6cd1dc3e4f78ca3",
   "stable_rebuild": true,
   "verified_stock_call_sites": [
     "spec_launch to spec_body",
@@ -21,5 +21,9 @@
     "mtp_core to hc_read and qsa"
   ],
   "legacy_step_fixtures_revalidated": 2,
-  "requested_prompt_rows": 1094
+  "requested_prompt_rows": 1094,
+  "compatible_files_per_prompt": [
+    596,
+    456
+  ]
 }

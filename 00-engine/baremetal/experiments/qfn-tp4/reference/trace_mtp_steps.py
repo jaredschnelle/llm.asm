@@ -141,8 +141,26 @@ def check_cache(record, label, plan, pos, width, high, previous, history):
     return after,snapshots[1]
 
 
-def validate(folder, log, archived, prompt, *, require_history=False):
-    history_fields=require_history or (folder/"s0-r0-prefix-k").is_file()
+def check_partials(record,label,plan,rank,pos,m):
+    import numpy as np
+    q0,q1,splits,selection,all_queries,decode,prefill=record.ints(label+"score-layout",7,False)
+    if ((q0,q1)!=(rank*6,(rank+1)*6) or not 1<=splits<=8 or
+            (selection,all_queries,decode,prefill)!=(0,0,1,0)):
+        raise ValueError("Unexpected full-prompt decode attention path")
+    raw=record.bytes(label+"softmax-part",m*24*258*4,False)
+    values=np.frombuffer(raw,"<f4").reshape(m,24,258)
+    for t,partial in enumerate(values):
+        count=sum(owned(plan,p) for p in range(pos+t+1))
+        if count:
+            if not np.isfinite(partial).all() or np.any(partial[:,257]<1-1e-5) or np.any(partial[:,257]>count+1e-3):
+                raise ValueError("Invalid causal rank partial")
+        elif (np.any(partial[:,:256]!=0) or np.any(partial[:,256]!=-np.inf) or np.any(partial[:,257]!=0)):
+            raise ValueError("Empty cache rank contributed attention")
+
+
+def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False):
+    score_fields=require_partials or (folder/"s0-r0-p0-score-layout").is_file()
+    history_fields=score_fields or require_history or (folder/"s0-r0-prefix-k").is_file()
     lines=re.findall(r"^generated: ([0-9 ]+)$",log,re.M)
     if len(lines)!=1:
         raise ValueError("Missing unique generated token stream")
@@ -198,6 +216,8 @@ def validate(folder, log, archived, prompt, *, require_history=False):
                 carry=record.tensor(label+"carry",1)
                 same(carry,final[select*ROW:(select+1)*ROW],"selected final residual")
                 drafts.append(ids[select])
+                if score_fields:
+                    check_partials(record,label,plan,rank,p,m)
                 high,cache=check_cache(record,label,plan,p,m,high,cache,history_fields)
             next_v=[targets[accepted],*drafts]
             same(record.ints("post-v",4),next_v,"next verification batch")
@@ -208,7 +228,7 @@ def validate(folder, log, archived, prompt, *, require_history=False):
     if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(LIMIT)):
         raise ValueError("Incomplete or overlapping KV ownership")
     same(set(record.hashes),{p.name for p in folder.iterdir()},"trace file set")
-    return dict(full_prompt_cache=history_fields,steps=results,generated_tokens=len(generated),layouts=plans,
+    return dict(full_prompt_cache=history_fields,score_partials=score_fields,steps=results,generated_tokens=len(generated),layouts=plans,
                 kv_observation=["mapped host mirror" if p[3] else "rank-local KV allocation" for p in plans],
                 file_sha256=record.hashes)
 
@@ -259,7 +279,7 @@ def capture(args):
                            env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
-        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True)
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)

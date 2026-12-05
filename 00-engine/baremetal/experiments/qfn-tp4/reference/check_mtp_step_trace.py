@@ -68,6 +68,12 @@ def write_case(out, archive, prompt):
             fields[k+"index-projection"]=bytes(index)
             for rank in range(4):
                 per[rank][k+"qkv-projection"]=b"".join(bytes(3584*4)+fields[k+f"prepared-kv-{t}"][2048:] for t in range(m))
+                per[rank][k+"score-layout"]=ints(rank*6,(rank+1)*6,8,0,0,1,0)
+                rows=[]
+                for t in range(m):
+                    count=sum(owned(plans[rank],vpos) for vpos in range(p+t+1))
+                    rows.append((bytes(1024)+struct.pack("<ff",0. if count else -float("inf"),float(count)))*24)
+                per[rank][k+"softmax-part"]=b"".join(rows)
                 per[rank][k+"attention-output"]=bytes(m*3072)
                 per[rank][k+"output-partial"]=bytes(m*10240)
                 for t in range(m):per[rank][k+f"prepared-q-{t}"]=bytes(6144)
@@ -86,6 +92,7 @@ def check(reference):
           ("s0-r2-p0-prepared-kv-0",3),("s0-r2-p0-kv-out",4*KV_ROW+1024)]
     fail.extend([("s0-r2-prefix-v",66*512),("s0-r1-prefix-ks",3),
                  ("s0-r0-prefix-k",0),("s0-r3-p1-qkv-projection",3584*4)])
+    fail.extend([("s1-r2-p1-score-layout",12),("s0-r3-p1-softmax-part",4)])
     coverage={}
     for case in ("rank-0","rank-1"):
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))

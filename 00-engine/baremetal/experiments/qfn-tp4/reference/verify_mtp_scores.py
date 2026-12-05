@@ -129,12 +129,13 @@ def audit(trace):
 
 
 class OpeningReplay:
-    def __init__(self, device):
+    def __init__(self, device, cache_bytes=4160):
         self.d=device
+        self.cache_bytes=cache_bytes
         # The original kernel reads slot 1 for sequence 1, using a 512-row stride between senders.
         self.d.alloc("inbox",2*4*STRIPE*6*258*4)
         self.d.alloc("control",40)
-        for name,size in (("q",4*QB),("full-q",4*QB),("kv",4160),("proj",4*16384),
+        for name,size in (("q",4*QB),("full-q",4*QB),("kv",cache_bytes),("proj",4*16384),
                           ("splits",8*(4*PART+len(GUARD))),("partials",4*4*PART),
                           ("part",4*PART+len(GUARD)),("out",4*COMBINED+len(GUARD))):
             self.d.alloc(name,size)
@@ -153,8 +154,46 @@ class OpeningReplay:
     def check_exchange(self):
         equal(self.d.get("control",8,16),struct.pack("<II",1,0),"completed stock exchange sequence")
 
-    def run(self, inputs, m):
+    def stock_partial(self,query,cache,owners,m,splits,layout):
         from verify_boundary import U
+        d=self.d
+        slots,remainder=divmod(len(cache),1040)
+        if (remainder or slots<1 or len(cache)>self.cache_bytes or not 1<=m<=4 or
+                not 1<=splits<=8 or len(query)!=m*QB):
+            raise ValueError("Invalid cache or decode launch shape")
+        split_stride=4*PART+len(GUARD)
+        pointers=[d.mem["splits"]+i*split_stride for i in range(splits)]
+        dst=(U*8)(*pointers)
+        d.put("q",query); d.put("kv",cache)
+        exchange=self.inbox(owners,6*256*4)
+        for i in range(splits):
+            d.put("splits",b"\xff"*(m*PART)+GUARD,i*split_stride)
+        base=d.mem["kv"]
+        planes=[U(base+slots*offset) for offset in (0,512,1024,1032)]
+        d.kernel("decode",(2,m,splits),128,"q",*planes,"pos",dst,layout,exchange,
+                 U(0),U(0),640,U(0),U(0),ctypes.c_bool(False),(U*5)(),U(0),shared=SHARED)
+        self.check_exchange()
+        if splits>1:
+            d.kernel("merge",(24,m),256,dst,splits)
+        for i in range(splits):
+            equal(d.get("splits",len(GUARD),i*split_stride+m*PART),GUARD,"stock split guard")
+        return d.get("splits",m*PART)
+
+    def stock_combined(self,partials,projection,m,rank,layout):
+        d=self.d
+        d.put("proj",projection)
+        stripes=[np.frombuffer(raw,"<f4").reshape(m,24,258)[:,rank*6:(rank+1)*6,:].tobytes()
+                 for raw in partials]
+        exchange=self.inbox(stripes,6*258*4)
+        d.put("part",partials[rank])
+        d.put("out",b"\xff"*(m*COMBINED)+GUARD)
+        d.kernel("combine",(6,m),256,"part",m,"proj",4096,"out",1536,exchange,layout,6*256)
+        self.check_exchange()
+        stock=d.get("out",m*COMBINED+len(GUARD))
+        equal(stock[-len(GUARD):],GUARD,"stock combine guard")
+        return stock
+
+    def run(self, inputs, m):
         from verify_sparse_attention import plan
         d=self.d
         q,kv,proj=inputs
@@ -162,24 +201,10 @@ class OpeningReplay:
         full,owners=owner_queries(q,m)
         d.put("full-q",full)
         expected=[]; candidate=[]
-        split_stride=4*PART+len(GUARD)
-        dst=(U*8)(*(d.mem["splits"]+i*split_stride for i in range(8)))
         for rank in RANKS:
             if len(kv[rank])!=4160:
                 raise ValueError("Opening KV buffer must have four cache slots")
-            d.put("q",q[rank]); d.put("kv",kv[rank])
-            exchange=self.inbox(owners,6*256*4)
-            for i in range(8):
-                d.put("splits",b"\xff"*(m*PART)+GUARD,i*split_stride)
-            base=d.mem["kv"]
-            d.kernel("decode",(2,m,8),128,"q",U(base),U(base+2048),U(base+4096),U(base+4128),
-                     "pos",dst,plan(rank),exchange,U(0),U(0),640,U(0),U(0),ctypes.c_bool(False),
-                     (U*5)(),U(0),shared=SHARED)
-            self.check_exchange()
-            d.kernel("merge",(24,m),256,dst,8)
-            for i in range(8):
-                equal(d.get("splits",len(GUARD),i*split_stride+m*PART),GUARD,"stock split guard")
-            stock=d.get("splits",m*PART)
+            stock=self.stock_partial(q[rank],kv[rank],owners,m,8,plan(rank))
             d.put("part",b"\xff"*(m*PART)+GUARD)
             d.kernel("attention",(2,m),32,"full-q","kv","part",rank)
             actual=d.get("part",m*PART+len(GUARD))
@@ -198,16 +223,7 @@ class OpeningReplay:
             d.put("partials",raw,rank*4*PART)
         combined=[]
         for rank in RANKS:
-            d.put("proj",proj[rank])
-            stripes=[np.frombuffer(raw,"<f4").reshape(m,24,258)[:,rank*6:(rank+1)*6,:].tobytes()
-                     for raw in expected]
-            exchange=self.inbox(stripes,6*258*4)
-            d.put("part",expected[rank])
-            d.put("out",b"\xff"*(m*COMBINED)+GUARD)
-            d.kernel("combine",(6,m),256,"part",m,"proj",4096,"out",1536,exchange,plan(rank),6*256)
-            self.check_exchange()
-            stock=d.get("out",m*COMBINED+len(GUARD))
-            equal(stock[-len(GUARD):],GUARD,"stock combine guard")
+            stock=self.stock_combined(expected,proj[rank],m,rank,plan(rank))
             d.put("out",b"\xa5"*(m*COMBINED)+GUARD)
             d.kernel("guest-combine",(6,m),256,"partials","proj","out",rank)
             equal(d.get("out",m*COMBINED+len(GUARD)),stock,f"rank {rank} opening gated BF16 output")
