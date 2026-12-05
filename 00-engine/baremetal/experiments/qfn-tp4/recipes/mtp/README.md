@@ -765,3 +765,19 @@ The CPU control checked all ten pairs with the stock checkpoint loader. The
 GPU capture will produce both normalization outputs, both projection outputs
 and the combined residual for comparison with the guest.
 [Single-row input checks](chain-projection-input-check.json)
+
+### Project the next draft from live guest state
+
+After the GPU selects a draft token and its matching residual, the guest
+looks up the token in the resident checkpoint. It runs one row through the
+embedding and hidden normalizations, both W8 projections and the combine
+kernel. Each rank stores these outputs apart from the original batch.
+One copy-engine transfer returns the five outputs and their guards.
+
+Use `--chain-control` for the no-device build. For the physical comparison,
+add `--chain-receipt` and its matching draft-head, final-mixer and
+post-expert receipts to the existing four-card builder. The CPU replay
+exercised 64 selections using checkpoint embeddings, the actual projection
+weights and finite test residuals. It checked buffer selection, launch
+arguments, outputs and guards. The numerical comparison with stock CUDA
+on DHD awaits the hardware run. [Chained projection checks](chain-guest-check.json)

@@ -124,6 +124,10 @@ mv_check_cases:
     jle .failed
     add rsi,rax
     mov eax,[vf_buffer+MV_ACC-MV_STATE]
+%ifdef MP_CHAIN
+    mov [dv_token],ebp
+    mov [dv_row],eax
+%endif
     cmp ebp,[rsi+rax*4]
     jne .failed
     mov rdi,0x1100000000
@@ -150,6 +154,14 @@ mv_check_cases:
     mov al,0xa5
     repe scasb
     jne .failed
+%ifdef MP_CHAIN
+    call dv_project
+    test eax,eax
+    jz .failed
+    call dv_check
+    test eax,eax
+    jz .failed
+%endif
     add dword [mv_offset],2*MV_BYTES
     lea rsi,[mv_offsets]
     mov ecx,[mp_rows]

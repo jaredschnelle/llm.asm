@@ -266,5 +266,24 @@ section .text
 section .data.rel.ro
 global mv_state_address
 mv_state_address: dq MV_STATE
+%ifdef MP_CHAIN
+section .text
+%include "projection_ops.inc"
+%include "chain_projection_guest.inc"
+section .text
+%include "dv_lookup.inc"
+section .rodata
+mp_prep: incbin "build/mp-prep.bin"
+mp_prep_end:
+mp_combine: incbin "build/mp-combine.bin"
+mp_combine_end:
+section .data.rel.ro
+global dv_symbols
+dv_symbols: dq DV_EM,DV_EN,DV_HN,DV_FE,DV_FH,DV_SUM,DV_END,MP_EW,MP_HW,MP_WE,MP_WH,MP_IDS
+section .bss
+global dv_chunks
+dv_chunks:
+ck_emb_chunks: resq CK_EMB_CHUNKS
+%endif
 %endif
 %endif

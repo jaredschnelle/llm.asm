@@ -37,7 +37,11 @@ def capture(guest, source, nasm, attention=False):
         entry="ma_run_rows"
         labels={"hc_down":"hc_down","hc_mid":"hc_mid","hc_up":"hc_up","gate_sass":"gate"}
     else:
-        kernel_source=source[source.index("%macro mp_dense"):source.index("mp_check_rows:")]
+        ops=fw/"projection_ops.inc"
+        if ops.is_file():
+            kernel_source=ops.read_text()+source[source.index("mp_run_rows:"):source.index("mp_check_rows:")]
+        else:
+            kernel_source=source[source.index("%macro mp_dense"):source.index("mp_check_rows:")]
         buffers=""
         poison_start,poison_end="MP_EN","MP_PACK"
         entry="mp_run_rows"

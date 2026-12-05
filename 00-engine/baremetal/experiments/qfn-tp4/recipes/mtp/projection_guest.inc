@@ -105,20 +105,7 @@ mp_load_extents:
 .done:
     ret
 
-%macro mp_dense 5
-    hc_launch mp_gemv,mp_gemv_end,40,4096,160,1,160,%5
-    rec_ptr 0x160,%1
-    rec_ptr 0x168,%1+MP_QSIZE
-    mov dword [rdi+0x170],MP_H
-    rec_ptr 0x178,%2
-    mov dword [rdi+0x180],MP_H
-    rec_ptr 0x188,%3
-    mov dword [rdi+0x190],MP_H
-    mov eax,[mp_rows]
-    imul eax,%4
-    mov [rdi+0x194],eax
-    qs_submit
-%endmacro
+%include "projection_ops.inc"
 
 mp_run_rows:
     ; Poison the entire output area before every row count, including reused prefix rows.
@@ -133,18 +120,7 @@ mp_run_rows:
     call m2_dma_copy
     test eax,eax
     jz .failed
-    hc_launch mp_prep,mp_prep_end,32,128,1,5,256,0x4d5001
-    mov eax,[mp_rows]
-    mov [rbx+12*4],eax
-    mov [rdi+0x0c],eax
-    rec_ptr 0x160,MP_EM
-    rec_ptr 0x168,MP_IDS
-    rec_ptr 0x170,MP_R
-    rec_ptr 0x178,MP_WE
-    rec_ptr 0x180,MP_WH
-    rec_ptr 0x188,MP_EN
-    rec_ptr 0x190,MP_HN
-    qs_submit
+    mp_prepare MP_EM,MP_R,MP_EN,MP_HN,[mp_rows],0x4d5001
     mp_dense MP_EW,MP_EN,MP_FE,1,0x4d5002
     cmp dword [mp_rows],2
     ja .packed
@@ -173,14 +149,7 @@ mp_run_rows:
     mov [rdi+0x18c],eax
     qs_submit
 .combine:
-    hc_launch mp_combine,mp_combine_end,22,0,1,1,512,0x4d5006
-    mov eax,[mp_rows]
-    mov [rbx+12*4],eax
-    mov [rdi+0x0c],eax
-    rec_ptr 0x160,MP_FE
-    rec_ptr 0x168,MP_FH
-    rec_ptr 0x170,MP_COMBINED
-    qs_submit
+    mp_merge MP_FE,MP_FH,MP_COMBINED,[mp_rows],0x4d5006
     mov eax,1
     ret
 .failed:
@@ -430,5 +399,8 @@ mp_target: incbin "build/mp-target.f32"
 %include "draft_head_guest.inc"
 %ifdef MP_FEEDBACK
 %include "feedback_guest.inc"
+%ifdef MP_CHAIN
+%include "chain_projection_guest.inc"
+%endif
 %endif
 %endif

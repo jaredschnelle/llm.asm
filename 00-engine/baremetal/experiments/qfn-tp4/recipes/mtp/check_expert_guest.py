@@ -32,7 +32,8 @@ def setup(fw,root,build,receipts,layer0):
     for name in ("experts_gu.sass","decode_dn32.sass"):
         (build/name).symlink_to((fw/"build"/name).resolve(strict=True))
     src=(fw/"projection_guest.inc").read_text()
-    loader=src[src.index("mp_load_extents:"):src.index("%macro mp_dense")]
+    start=src.index("mp_load_extents:")
+    loader=src[start:src.index("\n    ret\n",start)+len("\n    ret\n")]
     (root/"me_extents_sim.inc").write_text(loader.replace("mp_load_extents:","me_load_test:",1))
     r=root/"router/router.json";res=root/"residual/residual.json"
     routes=json.loads(r.read_bytes())["jobs_per_rank"]

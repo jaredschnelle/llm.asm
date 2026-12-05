@@ -19,7 +19,13 @@ STRIDE = 40960
 
 def expected(m, name):
     size = 10240 if name=="sum" else STRIDE
-    return pattern(m,0,"post-expert "+name,0,m*size)
+    raw = pattern(m,0,"post-expert "+name,0,m*size)
+    if name == "residual":
+        # The next draft normalizes these FP32 values; keep the directed rows finite.
+        finite = bytearray(raw)
+        finite[3::4] = bytes((high & 0x80) | 0x3f for high in raw[3::4])
+        return bytes(finite)
+    return raw
 
 
 def setup(fw,root,build,receipts,layer0):

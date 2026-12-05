@@ -282,6 +282,10 @@ ms_run:
     ms_phase mv_check_cases
     show32 mv_pass,[mp_rows]
     call nl
+%ifdef MP_CHAIN
+    show32 dv_ok,[mp_rows]
+    call nl
+%endif
 %endif
 %endif
 %endif
