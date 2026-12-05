@@ -1,0 +1,68 @@
+{
+  "execution": "Assembled UEFI dispatch and endpoint descriptors on CPU fixtures, plus GPU-absent QEMU boots.",
+  "physical_execution": false,
+  "tests": [
+    {
+      "dispatch": {
+        "prompt_length": 64,
+        "dispatches": {
+          "fp16": 4,
+          "fp32": 4
+        },
+        "successful_retries": 4,
+        "physical_execution": false
+      },
+      "prompt_length": 64,
+      "endpoint_rows": 16,
+      "endpoint_bytes": 396288,
+      "rejected_protocol_faults": 52,
+      "efi_sha256": "b58c13e61d8e9d11b0ae4eb3df42e8acd7aca43ea2eaec6a34936bd5e73986e5",
+      "repeat_build_identical": true,
+      "gpu_absent_boots": 2
+    },
+    {
+      "dispatch": {
+        "prompt_length": 1094,
+        "dispatches": {
+          "fp16": 28,
+          "fp32": 12
+        },
+        "successful_retries": 12,
+        "physical_execution": false
+      },
+      "prompt_length": 1094,
+      "endpoint_rows": 80,
+      "endpoint_bytes": 1981440,
+      "rejected_protocol_faults": 53,
+      "efi_sha256": "46bad1414adb23a3124f66996c756669b2c62e806a8d25fe6d2717fd05f223ed",
+      "repeat_build_identical": true,
+      "gpu_absent_boots": 2
+    }
+  ],
+  "rejected_invalid_inputs": [
+    "swapped peer query precisions",
+    "missing kernel",
+    "failed stock partial capture",
+    "missing prefill_attention_partials",
+    "missing prefill_query_receive",
+    "inconsistent reference summary",
+    "short stock row",
+    "changed finite stock accumulator",
+    "stale staged digest",
+    "empty",
+    "short",
+    "trailing bytes",
+    "invalid header word 0",
+    "invalid header word 2",
+    "invalid header word 3",
+    "invalid header word 4",
+    "invalid header word 5"
+  ],
+  "verifier_unit_tests": 10,
+  "error_location_cases": 480,
+  "without_cache_readback": {
+    "prompt_length": 64,
+    "endpoint_rows": 16
+  },
+  "previous_query_smoke_image_identical": true
+}

@@ -1037,3 +1037,21 @@ peer queries. Its default FP16 build produces the same guest instructions
 as before. Both variants were built on DHD. The first four-card comparison
 against physical stock partials is pending.
 [CPU fixture and kernel build results](prefill-attention-partials-check.json)
+
+Add `--mtp-verify-attention-partials FP16_SASS FP32_SASS` to a guest build
+that already uses `--mtp-verify-query-receive`. Supply the two SM86 code
+sections recorded in the stock TC2 control. Each chunk uses the observed
+peer-query precision. Each rank reads the six local query heads and the
+18 heads received in its own VRAM, then scores the keys in its causal
+cache stripe. The guest uses that request's cache capacity to locate the
+key, value and scale planes.
+
+For each endpoint the copy engine reads 24,768 bytes of FP32 partials
+into coherent guest RAM. The verifier compares their bits with the
+stock capture. A mismatch identifies the prompt, token, rank, head and
+accumulator, maximum or sum. The 64-token fixture checked 16 endpoint
+rows across both prompts. The 1,094-token fixture checked 80. The
+assembled launch and copy descriptors passed CPU controls, and each
+image booted twice in QEMU with the cards absent. Four-card numerical
+parity awaits the physical run.
+[Guest attention controls](prefill-guest-attention-partials-check.json)

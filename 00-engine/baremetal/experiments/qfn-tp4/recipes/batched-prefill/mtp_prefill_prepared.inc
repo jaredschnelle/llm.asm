@@ -121,5 +121,9 @@ pp_layout: incbin "build/pp_layout.bin"
 
 %ifdef QR_VERIFY_RECEIVE
 %include "drivers/nvidia_ga10x/mtp_prefill_query.inc"
+%ifdef PA_VERIFY_PARTIALS
+%include "build/pa_kernel.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_tc2.inc"
+%endif
 %include "drivers/nvidia_ga10x/mtp_query_samples.inc"
 %endif

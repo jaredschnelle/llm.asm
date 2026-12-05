@@ -148,6 +148,14 @@ pc_window:
     call qr_read_window
     test eax,eax
     jz .failed
+%ifdef PA_VERIFY_PARTIALS
+    call pa_window
+    test eax,eax
+    jz .failed
+    call pa_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

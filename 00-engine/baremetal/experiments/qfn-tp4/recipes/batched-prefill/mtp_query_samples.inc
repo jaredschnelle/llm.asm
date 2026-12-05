@@ -1,10 +1,11 @@
-qr_read_window:
+%macro read_endpoint_window 3
+%1:
     cmp dword [vf_depth],49
     jne .pass
     push rbp
-    lea rbp,[qr_reads]
+    lea rbp,[%%reads]
 .row:
-    lea rax,[qr_reads_end]
+    lea rax,[%%end]
     cmp rbp,rax
     jae .ok
     mov eax,[bp_prompt_no]
@@ -15,7 +16,7 @@ qr_read_window:
     jne .next
     mov edi,[rbp+8]
     call red_select
-    mov rsi,QR_SLOTS
+    mov rsi,%2
     mov eax,[rbp+24]
     add rsi,rax
     mov edx,[rbp+20]
@@ -39,5 +40,10 @@ qr_read_window:
     xor eax,eax
     ret
 align 4,db 0
-qr_reads: incbin "build/qr_reads.bin"
-qr_reads_end:
+%%reads: incbin %3
+%%end:
+%endmacro
+read_endpoint_window qr_read_window,QR_SLOTS,"build/qr_reads.bin"
+%ifdef PA_VERIFY_PARTIALS
+read_endpoint_window pa_read_window,PA_OUTPUT,"build/pa_reads.bin"
+%endif
