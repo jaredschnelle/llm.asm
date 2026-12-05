@@ -21,7 +21,8 @@ TAIL_ROWS = 32
 TAIL_ROW = 512
 KV_ROW = 1040
 HOOKS = ("_ZN5flash6Worker9spec_bodyEibi", "_ZN5flash6Worker8mtp_coreEibPKiPiS2_",
-         "_ZN5flash6Worker7hc_readERKNS_3HcWEib", "_ZN5flash6Worker3qsaERNS_5LayerEiii")
+         "_ZN5flash6Worker7hc_readERKNS_3HcWEib", "_ZN5flash6Worker3qsaERNS_5LayerEiii",
+         "_ZN5flash6Worker3moeERNS_5LayerEi")
 
 
 class Record:
@@ -158,8 +159,22 @@ def check_partials(record,label,plan,rank,pos,m):
             raise ValueError("Empty cache rank contributed attention")
 
 
-def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False):
-    score_fields=require_partials or (folder/"s0-r0-p0-score-layout").is_file()
+def check_ffn(record,label,m):
+    import numpy as np
+    for name,width in (("attention-sum",10240),("ffn-residual",40960),("ffn-inject",16),
+                       ("ffn-x",5120),("ffn-xh",5120),("expert-part",10240),("head-x",5120)):
+        raw=record.bytes(label+name,m*width,common=name!="expert-part")
+        if name in ("ffn-x","head-x"):
+            valid=(np.frombuffer(raw,"<u2")&0x7f80)!=0x7f80
+        else:
+            valid=np.isfinite(np.frombuffer(raw,"<f2" if name=="ffn-xh" else "<f4"))
+        if not valid.all():
+            raise ValueError(f"Nonfinite MTP3 tensor {label}{name}")
+
+
+def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False):
+    ffn_fields=require_ffn or (folder/"s0-r0-p0-ffn-residual").is_file()
+    score_fields=ffn_fields or require_partials or (folder/"s0-r0-p0-score-layout").is_file()
     history_fields=score_fields or require_history or (folder/"s0-r0-prefix-k").is_file()
     lines=re.findall(r"^generated: ([0-9 ]+)$",log,re.M)
     if len(lines)!=1:
@@ -216,6 +231,8 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 carry=record.tensor(label+"carry",1)
                 same(carry,final[select*ROW:(select+1)*ROW],"selected final residual")
                 drafts.append(ids[select])
+                if ffn_fields:
+                    check_ffn(record,label,m)
                 if score_fields:
                     check_partials(record,label,plan,rank,p,m)
                 high,cache=check_cache(record,label,plan,p,m,high,cache,history_fields)
@@ -228,7 +245,7 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
     if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(LIMIT)):
         raise ValueError("Incomplete or overlapping KV ownership")
     same(set(record.hashes),{p.name for p in folder.iterdir()},"trace file set")
-    return dict(full_prompt_cache=history_fields,score_partials=score_fields,steps=results,generated_tokens=len(generated),layouts=plans,
+    return dict(full_prompt_cache=history_fields,score_partials=score_fields,ffn_fields=ffn_fields,steps=results,generated_tokens=len(generated),layouts=plans,
                 kv_observation=["mapped host mirror" if p[3] else "rank-local KV allocation" for p in plans],
                 file_sha256=record.hashes)
 
@@ -279,7 +296,7 @@ def capture(args):
                            env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
-        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True)
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)

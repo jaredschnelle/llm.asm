@@ -108,12 +108,14 @@ m2_dma_copy:
     mov rdx,rdi
     mov edi,6
     jmp dispatch
+%ifndef MS_DENSE_FLOW
 mp_upload:
     mov r8d,edx
     mov rcx,rsi
     mov rdx,rdi
     mov edi,7
     jmp dispatch
+%endif
 launch:
     lea rdx,[m2_qmd_buf+0x800]
     lea rcx,[m2_code_buf+0x4000]
@@ -314,4 +316,8 @@ dc_symbols: dq DC_SAVE,MC_BYTES,MA_QY,MA_IY,MC_NORM,MC_KV,MC_TAIL,MC_POOL,MC_Q,M
 %endif
 %endif
 %endif
+%endif
+
+%ifdef MS_DENSE_FLOW
+%include "dense_flow_simulation.inc"
 %endif

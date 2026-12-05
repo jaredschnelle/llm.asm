@@ -155,14 +155,21 @@ def weights_for(packed):
     return result
 
 
+def verify_trace_binary(trace,meta,require_ffn=False):
+    pins=json.loads((RECIPES/"mtp/step-trace-check.json").read_bytes())
+    allowed=[pins["trace_library_sha256"]]
+    if not require_ffn:allowed+=pins.get("compatible_score_trace_sha256",[])
+    if meta["trace_sha256"] not in allowed or sha(trace/"capture.so")!=meta["trace_sha256"]:
+        raise ValueError("Unmatched MTP3 trace binary")
+
+
 def capture(args):
     from verify_boundary import Device,call
     manifest=args.trace/"manifest.json"
     digest=sha(manifest);meta=json.loads(manifest.read_bytes())
     pinned=json.loads((RECIPES/"mtp/score-check.json").read_bytes())["kernels"]["stock"]
-    trace_pin=json.loads((RECIPES/"mtp/step-trace-check.json").read_bytes())["trace_library_sha256"]
-    if (meta["trace_sha256"]!=trace_pin or sha(args.trace/"capture.so")!=trace_pin or
-            meta["library_sha256"]!="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae" or
+    verify_trace_binary(args.trace,meta)
+    if (meta["library_sha256"]!="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae" or
             meta["environment"]!="stock Linux eager MTP3" or set(meta["cases"])!={"rank-0","rank-1"} or
             [v[-4:] for v in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
             sha(args.stock)!=pinned or sha(args.gemv)!=GEMV):

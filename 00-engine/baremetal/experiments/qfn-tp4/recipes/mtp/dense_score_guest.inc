@@ -380,6 +380,9 @@ md_run:
     pop rbx
     ret
 
+%ifdef MS_CPU_SIMULATION
+section .data
+%endif
 align 4,db 0
 md_case: dd 0
 md_splits: dd 0

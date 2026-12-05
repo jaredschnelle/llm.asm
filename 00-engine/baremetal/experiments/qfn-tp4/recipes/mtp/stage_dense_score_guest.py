@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
 from stage_projection_guest import install_window
 sys.path.insert(0,str(HERE.parents[1]/"reference"))
-from verify_mtp_full_scores import GEMV, phases
+from verify_mtp_full_scores import GEMV, phases, verify_trace_binary
 from verify_mtp_dense_scores import tile_bounds
 from trace_mtp_steps import LIMIT, validate
 
@@ -34,6 +34,11 @@ def control_inputs(reference,work):
 
 
 def pack(build,folder,cases,proof=None):
+    schedule={case:phases(folder/case,cases[case]) for case in ("rank-0","rank-1")}
+    return pack_calls(build,schedule,proof)
+
+
+def pack_calls(build,schedule,proof=None):
     table=bytearray();payload=bytearray();offsets={};shapes={}
     def put(data):
         digest=sha(data)
@@ -42,7 +47,7 @@ def pack(build,folder,cases,proof=None):
         return offsets[digest]
     for case in ("rank-0","rank-1"):
         shapes[case]=[]
-        for label,pos,m,ranks in phases(folder/case,cases[case]):
+        for label,pos,m,ranks in schedule[case]:
             table.extend(struct.pack("<2I",pos,m))
             shapes[case].append(dict(label=label,position=pos,rows=m,splits=[e["splits"] for e in ranks],
                                      owned_rows=[len(e["positions"]) for e in ranks]))
@@ -89,10 +94,9 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         record=dict(hardware_compare=hw,kernels=pin["cubin_sha256"])
         if hw:
             raw=(trace/"manifest.json").read_bytes();meta=json.loads(raw);replay=json.loads(score.read_bytes())
-            expected=json.loads((HERE/"step-trace-check.json").read_bytes())["trace_library_sha256"]
+            verify_trace_binary(trace,meta)
             guest=replay["guest_kernel_comparison"]
-            if (meta["trace_sha256"]!=expected or sha((trace/"capture.so").read_bytes())!=expected or
-                    meta["environment"]!="stock Linux eager MTP3" or
+            if (meta["environment"]!="stock Linux eager MTP3" or
                     [u[-4:] for u in meta["ranks"]]!=["8bb7","8c4c","c77d","d09c"] or
                     replay["trace_sha256"]!=sha(raw) or replay["stock_sha256"]!=combine["stock"] or
                     replay["gemv_sha256"]!=GEMV or guest["dense_sha256"]!=pin["cubin_sha256"] or

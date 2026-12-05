@@ -1,0 +1,28 @@
+{
+  "execution": "native x86 guest data flow with tagged software kernel outputs",
+  "rank_calls": 48,
+  "compute_launches": 234,
+  "gpu_to_ram_transfers": 144,
+  "ram_to_gpu_transfers": 384,
+  "combine_projection_descriptors": 96,
+  "rejected_faults": [
+    "query owner swap",
+    "partial rank stride",
+    "stale producer tail",
+    "bad cache plane",
+    "bad split table",
+    "stale QKV",
+    "upload failure",
+    "readback failure",
+    "partial value",
+    "partial inactive row",
+    "partial end guard",
+    "combine value",
+    "combine inactive row",
+    "combine end guard",
+    "projection value",
+    "projection inactive row",
+    "projection end guard"
+  ],
+  "physical_dense_score_comparison": "pending"
+}

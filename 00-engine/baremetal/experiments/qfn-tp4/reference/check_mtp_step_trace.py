@@ -12,7 +12,7 @@ def ints(*items):
     return struct.pack(f"<{len(items)}i",*items)
 
 
-def write_case(out, archive, prompt):
+def write_case(out, archive, prompt, *, ffn=False):
     pos=PROMPT
     bad=lambda x:(x+1)%248320
     v=[archive[0],archive[1],bad(archive[2]),archive[3]]
@@ -51,6 +51,18 @@ def write_case(out, archive, prompt):
             fields[k+"combined"]=final;fields[k+"final"]=final
             fields[k+"carry"]=carry=final[sel*ROW:(sel+1)*ROW]
             fields[k+"attention-input"]=bytes(5120*m);fields[k+"attention-inject"]=bytes(16*m)
+            if ffn:
+                # Each rank contributes a distinct exact integer. The two collective
+                # updates cancel, so the existing expected final carry stays valid.
+                fields[k+"attention-inject"]=struct.pack("<4f",1,2,-1,0.5)*m
+                fields[k+"ffn-inject"]=fields[k+"attention-inject"]
+                fields[k+"attention-sum"]=struct.pack("<f",10.)*(m*2560)
+                fields[k+"ffn-residual"]=b"".join(
+                    struct.pack("<f",16*step+4*j+t+1+10*gate)*2560
+                    for t in range(m) for gate in (1,2,-1,0.5))
+                fields[k+"ffn-x"]=struct.pack("<H",0x3f80)*(m*2560)
+                fields[k+"ffn-xh"]=struct.pack("<e",1.)*(m*2560)
+                fields[k+"head-x"]=struct.pack("<H",0x4000)*(m*2560)
             def snapshot(tag):
                 fields[k+"tail-"+tag]=bytes(tail)
                 for rank,plan in enumerate(plans):
@@ -75,7 +87,8 @@ def write_case(out, archive, prompt):
                     rows.append((bytes(1024)+struct.pack("<ff",0. if count else -float("inf"),float(count)))*24)
                 per[rank][k+"softmax-part"]=b"".join(rows)
                 per[rank][k+"attention-output"]=bytes(m*3072)
-                per[rank][k+"output-partial"]=bytes(m*10240)
+                per[rank][k+"output-partial"]=struct.pack("<f",rank+1)*(m*2560) if ffn else bytes(m*10240)
+                if ffn:per[rank][k+"expert-part"]=struct.pack("<f",-(rank+1))*(m*2560)
                 for t in range(m):per[rank][k+f"prepared-q-{t}"]=bytes(6144)
             snapshot("out")
         for rank in range(4):
@@ -93,13 +106,15 @@ def check(reference):
     fail.extend([("s0-r2-prefix-v",66*512),("s0-r1-prefix-ks",3),
                  ("s0-r0-prefix-k",0),("s0-r3-p1-qkv-projection",3584*4)])
     fail.extend([("s1-r2-p1-score-layout",12),("s0-r3-p1-softmax-part",4)])
+    fail.extend([("s1-r2-p1-ffn-residual",1),("s0-r0-p1-attention-sum",0),
+                 ("s1-r0-p2-ffn-xh",0),("s0-r0-p0-head-x",0)])
     coverage={}
     for case in ("rank-0","rank-1"):
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
         prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
         log="generated: "+" ".join(map(str,ids[:9]))+"\n"
         with TemporaryDirectory() as tmp:
-            folder=Path(tmp);write_case(folder,ids,prompt)
+            folder=Path(tmp);write_case(folder,ids,prompt,ffn=True)
             good=validate(folder,log,ids,prompt)
             for name,offset in fail:
                 p=folder/name;raw=p.read_bytes();changed=bytearray(raw);changed[offset]^=1

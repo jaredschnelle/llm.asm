@@ -164,6 +164,14 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     }
 }
 
+void Worker::moe(Layer& layer,int m) {
+    using Fn=void(*)(Worker*,Layer&,int);
+    static auto stock=original<Fn>("_ZN5flash6Worker3moeERNS_5LayerEi");
+    stock(this,layer,m);
+    if (active && &layer==&mtp_)
+        save(phase()+"expert-part",part_,size_t(m)*H*sizeof(float),st_);
+}
+
 void Worker::hc_read(const HcW& weights,int m,bool inject) {
     using Fn=void(*)(Worker*,const HcW&,int,bool);
     static auto stock=original<Fn>("_ZN5flash6Worker7hc_readERKNS_3HcWEib");
@@ -171,6 +179,20 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
         save(phase()+"combined",R_,size_t(m)*RW*4,st_);
     if (active && &weights==&mtp_mixer_)
         save(phase()+"final",R_,size_t(m)*RW*4,st_);
+    const bool ffn=active && &weights==&mtp_.hcm;
+    if (ffn) {
+        // hc_write scheduled the all-reduce into y_. hc_read consumes and clears it.
+        if (!ypend_ || !inject) std::abort();
+        save(phase()+"attention-sum",y_,size_t(m)*H*sizeof(float),st_);
+    }
     stock(this,weights,m,inject);
+    if (ffn) {
+        save(phase()+"ffn-residual",R_,size_t(m)*RW*sizeof(float),st_);
+        save(phase()+"ffn-inject",inj_,size_t(m)*HC*sizeof(float),st_);
+        save(phase()+"ffn-x",x_,size_t(m)*H*sizeof(bf16),st_);
+        save(phase()+"ffn-xh",xh_,size_t(m)*H*sizeof(__half),st_);
+    }
+    if (active && &weights==&mtp_mixer_)
+        save(phase()+"head-x",x_,size_t(m)*H*sizeof(bf16),st_);
 }
 }
