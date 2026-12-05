@@ -1,0 +1,88 @@
+[
+  {
+    "length": 64,
+    "library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+    "outputs": 1,
+    "prompts": [
+      {
+        "ids_sha256": "c0d17559855e23c1207658fb247d380d47dd05f241d49800794a3d3a56786a33",
+        "tokens": [
+          248046
+        ]
+      },
+      {
+        "ids_sha256": "f47ed35718048ad72ba868b47d8a21bbe1c76f81ebf29e718023b1217ff915a7",
+        "tokens": [
+          248046
+        ]
+      }
+    ],
+    "rank_order": [
+      "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+      "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+      "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+      "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+    ],
+    "shard": 62080,
+    "version": 1,
+    "manifest_sha256": "c8c7f3d1f30c9dd41854a284b3c7515aa0e57ee788ae8affd75363f03e8381b2",
+    "final_logit_shards_sha256": {
+      "rank-0/p63-r0.f32": "ff876db08188ae79d7158b9bd61e94ee27a006540e11c007b5dabacfa6c0f2d5",
+      "rank-0/p63-r1.f32": "e008f2165b73669297bf621e341bfd9ee8c5628d4818dd98b7283c67f9dcec6c",
+      "rank-0/p63-r2.f32": "b72d22e2f47bd6a3179ba5ca0a42a1ab4ca91609271891ee85d337d71e41346d",
+      "rank-0/p63-r3.f32": "ef58033f5e15a1ddf47ebb02352d2862c8cb4a48802917b824f119e02d06950d",
+      "rank-1/p63-r0.f32": "18276cb169266a7692063623d37225d2ca32de9519d53fce921d83354e5cdc96",
+      "rank-1/p63-r1.f32": "dd1efab65a1396b4ae84144aa07920e5f15e327d458b5008544aaeffb6afabe1",
+      "rank-1/p63-r2.f32": "684a54b02a21a2f4d1031afd77e707b0f30b54039a2cce27febd3c63aa67ee09",
+      "rank-1/p63-r3.f32": "50c602edeb3022499b55bd6ed129e6ee98439b42d2fa1f33178889c251e8ff2d"
+    }
+  },
+  {
+    "length": 1094,
+    "library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+    "outputs": 2,
+    "prompts": [
+      {
+        "ids_sha256": "6af690ff79ec2ad90bd3bf9062ec8769b8c566ea5ecefa42d0a6cf75891a1b4c",
+        "tokens": [
+          71093,
+          12305
+        ]
+      },
+      {
+        "ids_sha256": "bebc39e569a6ed2db7abf3cd466d2529fae835f04620122adc7469b809c60396",
+        "tokens": [
+          2,
+          417
+        ]
+      }
+    ],
+    "rank_order": [
+      "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+      "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+      "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+      "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+    ],
+    "shard": 62080,
+    "version": 1,
+    "manifest_sha256": "905908183f15ebb347564195c187e364266e3916c45536cb22a3c64a1f2361db",
+    "final_logit_shards_sha256": {
+      "rank-0/p1093-r0.f32": "3a0054aa9ae956e2c866f4649d301c91f39ebc2100cda9aa6f8d3a19477e3380",
+      "rank-0/p1093-r1.f32": "65bf7143e223bdca8373647aee06ef83a4618a8f5eca6bfa394ec7caf57c5797",
+      "rank-0/p1093-r2.f32": "b3451b9df4ef652e95718a094abac2bed5abff4c6a2b96c2b89bf519e51b2def",
+      "rank-0/p1093-r3.f32": "af988ad68523692b760bcf1d3baf6513f13675e689fb18a69237dae1526e9f3f",
+      "rank-0/p1094-r0.f32": "f4371a4dc67318a2e85779177ff1e0e911eb2c25088fc1a703bc4d3c4c4b05f8",
+      "rank-0/p1094-r1.f32": "8b6596848c6dddadbf9b0da22bebd73d93852284313ff6acf0ef67ff0c62903e",
+      "rank-0/p1094-r2.f32": "7f7efc231a94fba248cffbcf7c2b7420c4a9bb65810ba63ac05df7281eec6794",
+      "rank-0/p1094-r3.f32": "fabeb1d9726fc23ff32c5159649411b66976acc65b7574ad4b579f85b8eee48d",
+      "rank-1/p1093-r0.f32": "8a331ff697238a74f831b93e9a8f9d5f6fb798559000afc2edae39d34a4c6f5d",
+      "rank-1/p1093-r1.f32": "b84c60c63815055657df4830c66759fcaf79f51ebd13d2f678bf3725438b01ca",
+      "rank-1/p1093-r2.f32": "47f1259170fea3038cf4d30f09473d979188e89efbfdf64539224af75c36a6e3",
+      "rank-1/p1093-r3.f32": "839471b01c68d4045d19aaeaab3412424fdada441f1341504b2f69eef865f007",
+      "rank-1/p1094-r0.f32": "19ff2ea41746de51e27bfd8c6f5764cb5f9281e8b01094ea6473116229bbfc0b",
+      "rank-1/p1094-r1.f32": "2fe270467cc05f8f4fb4c34cfc7dcd6670f0c92d3456c929a0a3f03de5c7c980",
+      "rank-1/p1094-r2.f32": "fb094347d85eb701fa0dae45ab975a93d33a9d2df86fefb87355933a921e327b",
+      "rank-1/p1094-r3.f32": "d3e51b564a8085483a9643d8c383dbb92ff99b56b1037bf1ac8cabd47678aa27"
+    }
+  }
+]
