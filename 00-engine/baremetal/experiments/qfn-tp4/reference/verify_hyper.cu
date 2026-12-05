@@ -2,6 +2,7 @@
 #include "reference_io.cuh"
 #include <iomanip>
 #include <sstream>
+#include <unistd.h>
 using namespace flash;
 
 const bf16* B(const SafeTensors& st,const std::string& key) {
@@ -44,24 +45,27 @@ void save(const fs::path& file,const void* p,size_t n) {
     out.write(static_cast<const char*>(p),n);
 }
 
-void layer0(Stock& w,const fs::path& cubin,const fs::path& source,const fs::path& folder) {
-    // The saved input is the first stream of verified stock k_embed, in prompt order.
-    auto single=read<float>(source,3212*H);
-    const auto ids=read<int>(source.parent_path()/"decode-ids.i32",3212);
-    const auto diff=std::mismatch(ids.begin(),ids.begin()+1094,ids.begin()+1606);
-    require(diff.first!=ids.begin()+1094,"Expected a differing prompt token");
-    const int first_diff=static_cast<int>(diff.first-ids.begin());
-    std::vector<bf16> previous;
-    CUmodule module; CUfunction down,mid,up;
-    ck(cuModuleLoad(&module,cubin.c_str()));
-    ck(cuModuleGetFunction(&down,module,"_ZN5flash7k_hcd_sILi1EEEvPK5uint4PK13__nv_bfloat16PKfPfiS8_S8_"));
-    ck(cuModuleGetFunction(&mid,module,"_ZN5flash12k_hc_mid_decEPKfPfP6__halfS2_S2_S1_S1_NS_8SteerArgE"));
-    ck(cuModuleGetFunction(&up,module,"_ZN5flash5k_hcuILi1EEEvPK5uint4PK6__halfPKfS8_S8_PK13__nv_bfloat16PfPS9_PS4_iSC_S6_S8_"));
-    for(int start:{0,std::min(first_diff,1090)}) for(int which=0;which<2;++which) {
-        int m=4;
-        std::vector<float> residual(m*RW);
-        for(int t=0;t<m;++t) for(int s=0;s<HC;++s)
-            std::copy_n(single.data()+(which*1606+start+t)*H,H,residual.data()+t*RW+s*H);
+struct MixedRows {
+    std::vector<bf16> x;
+    std::vector<__half> xhalf;
+    std::vector<float> gate;
+};
+
+struct Mixer {
+    CUmodule module;
+    CUfunction down, mid, up;
+    explicit Mixer(const fs::path& cubin) {
+        ck(cuModuleLoad(&module,cubin.c_str()));
+        ck(cuModuleGetFunction(&down,module,"_ZN5flash7k_hcd_sILi1EEEvPK5uint4PK13__nv_bfloat16PKfPfiS8_S8_"));
+        ck(cuModuleGetFunction(&mid,module,"_ZN5flash12k_hc_mid_decEPKfPfP6__halfS2_S2_S1_S1_NS_8SteerArgE"));
+        ck(cuModuleGetFunction(&up,module,"_ZN5flash5k_hcuILi1EEEvPK5uint4PK6__halfPKfS8_S8_PK13__nv_bfloat16PfPS9_PS4_iSC_S6_S8_"));
+    }
+    ~Mixer() { cuModuleUnload(module); }
+    Mixer(const Mixer&) = delete;
+
+    MixedRows run(Stock& w, const std::vector<float>& residual, int m) {
+        require(m >= 1 && m <= 4 && residual.size() == size_t(m)*RW, "Invalid decode mixer dimensions");
+        for (float value : residual) require(std::isfinite(value), "Non-finite mixer input");
         Device<float> r(m*RW),partial(m*HC*10*HCD_ROWS),rinv(m*HC),inj(m*HC);
         Device<__half> hh(m*LOWRANK),xh(m*H);
         Device<bf16> x(m*H);
@@ -82,7 +86,26 @@ void layer0(Stock& w,const fs::path& cubin,const fs::path& source,const fs::path
         for(auto v:xx) require(std::isfinite(__bfloat162float(v)),"Non-finite mixed input");
         for(auto v:xhalf) require(std::isfinite(__half2float(v)),"Non-finite FP16 mixed input");
         for(auto v:gate) require(std::isfinite(v),"Non-finite injection gate");
-        require(r.get(r.count)==residual,"First HC unexpectedly modified its input residual");
+        require(r.get(r.count)==residual,"HC unexpectedly modified its input residual");
+        return {std::move(xx), std::move(xhalf), std::move(gate)};
+    }
+};
+
+void layer0(Stock& w,const fs::path& cubin,const fs::path& source,const fs::path& folder) {
+    // The saved input is the first stream of verified stock k_embed, in prompt order.
+    auto single=read<float>(source,3212*H);
+    const auto ids=read<int>(source.parent_path()/"decode-ids.i32",3212);
+    const auto diff=std::mismatch(ids.begin(),ids.begin()+1094,ids.begin()+1606);
+    require(diff.first!=ids.begin()+1094,"Expected a differing prompt token");
+    const int first_diff=static_cast<int>(diff.first-ids.begin());
+    std::vector<bf16> previous;
+    Mixer mixer(cubin);
+    for(int start:{0,std::min(first_diff,1090)}) for(int which=0;which<2;++which) {
+        int m=4;
+        std::vector<float> residual(m*RW);
+        for(int t=0;t<m;++t) for(int s=0;s<HC;++s)
+            std::copy_n(single.data()+(which*1606+start+t)*H,H,residual.data()+t*RW+s*H);
+        const auto [xx, xhalf, gate] = mixer.run(w, residual, m);
         if(which==0) previous=xx;
         else {
             for(int t=0;t<m;++t) {
@@ -99,10 +122,38 @@ void layer0(Stock& w,const fs::path& cubin,const fs::path& source,const fs::path
     }
     std::cout<<"PASS first differing position "<<first_diff<<", token IDs "<<*diff.first<<" and "<<*diff.second
              <<"; distinct mixed row verified, shared tokens matched exactly.\n";
-    ck(cuModuleUnload(module));
 }
 
 int main(int argc,char** argv) try {
+    if (argc == 8 && std::string(argv[1]) == "--mtp-attention") {
+        const fs::path model=argv[2], pack=argv[3], inputs=argv[5], out=argv[7];
+        require(!fs::exists(out), "Use a new draft mixer output directory");
+        const fs::path partial=out.string()+".partial-"+std::to_string(getpid());
+        int gpu;
+        ck(cudaDeviceGetByPCIBusId(&gpu,argv[6]));
+        ck(cudaSetDevice(gpu));
+        ck(cudaFree(nullptr));
+        SafeTensors mtp;
+        mtp.open((model/"mtp.safetensors").string());
+        mtp.open((model/"mtp-int4.safetensors").string());
+        Stock weights;
+        verify(mtp,"mtp.layers.0.attn_hyper_connection.",true,pack/"mtp-attn.bin",weights);
+        Mixer mixer(argv[4]);
+        require(fs::create_directory(partial), "Could not create draft mixer capture directory");
+        for (int m=1; m<=4; ++m) {
+            const auto name="rows-"+std::to_string(m);
+            const auto residual=read<float>(inputs/name/"draft-residual.f32",size_t(m)*RW);
+            const auto mixed=mixer.run(weights,residual,m);
+            const auto dir=partial/name;
+            require(fs::create_directory(dir), "Could not create row output");
+            save(dir/"x.bf16",mixed.x.data(),mixed.x.size()*sizeof(bf16));
+            save(dir/"xh.f16",mixed.xhalf.data(),mixed.xhalf.size()*sizeof(__half));
+            save(dir/"inject.f32",mixed.gate.data(),mixed.gate.size()*sizeof(float));
+        }
+        fs::rename(partial,out);
+        std::cout<<"PASS stock draft attention mixer on "<<argv[6]<<" for one through four rows\n";
+        return 0;
+    }
     require(argc==6,"Usage: verify_hyper MODEL PACKED FLASH_CUBIN EMBED_REFERENCE NEW_OUTPUT");
     const fs::path model=argv[1],pack=argv[2],out=argv[5];
     require(fs::create_directory(out),"Use a new output directory");

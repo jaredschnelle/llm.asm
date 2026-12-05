@@ -42,6 +42,26 @@ to the stock SM86 quantizer on an available headless GPU.
 ./check-attention --mtp-qsa MODEL OUTPUT 0000:81:00.0
 ```
 
+The stock draft attention input can be captured after the draft input
+projection has produced `rows-{1,2,3,4}/draft-residual.f32`. The first
+command below runs the stock decode hyperconnection and saves its BF16
+and FP16 mixed rows and FP32 injection coefficients. The second uses the
+BF16 rows to run all four logical QKV/gate projections and the replicated
+indexer on the same headless card. Both commands require new output directories.
+
+```sh
+./check-hyper --mtp-attention MODEL PACKED_MIXERS STOCK_FLASH_CUBIN PROJECTION_OUTPUT BDF MIXED_OUTPUT
+./check-attention --mtp-qsa-rows MODEL PACKED_ATTENTION MIXED_OUTPUT BDF ATTENTION_OUTPUT
+```
+
+Each tensor-parallel rank owns six query and gate heads. The K, V and index
+outputs must agree bit for bit across ranks for each input row. The checker
+passed on archived Chevron layer 47 data for row counts 1 through 4. It
+detected single-bit changes to K, V and index in the last row and rejected
+a NaN and a truncated output. These checks establish the rank layout.
+The draft GPU reference capture and its native guest comparison are pending.
+[Archived comparison results](attention-rank-check.json)
+
 ## Balanced draft vocabulary head
 
 With Chevron’s default balanced draft head, rank `r` takes entries `r, r+4, …`

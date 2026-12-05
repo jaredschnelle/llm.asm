@@ -4,6 +4,7 @@
 #include <iomanip>
 #include <optional>
 #include <sstream>
+#include <unistd.h>
 
 const char* buses[]={"0000:84:00.0","0000:81:00.0","0000:83:00.0","0000:82:00.0"};
 constexpr int hd=flash::HD, local_heads=flash::NQ/4, qkv_rows=(local_heads*2+2*flash::NKV)*hd;
@@ -32,7 +33,7 @@ void save_rows(const fs::path& file,const std::vector<float>& output) {
 }
 
 void verify_w8(const fs::path& file,const std::vector<bf16>& matrix,int n,int k,
-               const bf16* input=nullptr,const fs::path& golden={}) {
+               const bf16* input=nullptr,const fs::path& golden={},int rows=4) {
     Device<bf16> src(matrix.size()),scales(size_t(n)*(k/128));
     Device<uint4> quant(matrix.size()/sizeof(uint4));
     src.put(matrix);
@@ -42,8 +43,9 @@ void verify_w8(const fs::path& file,const std::vector<bf16>& matrix,int n,int k,
     compare(q.data(),packed.data(),matrix.size(),file);
     compare(s.data(),packed.data()+matrix.size(),s.size()*sizeof(bf16),file);
     if(input) {
-        Device<float> y(4*n);
-        gemv_w8(W8{quant.p,scales.p,n,k},input,k,y.p,n,4,nullptr);
+        Device<float> y(rows*n);
+        ck(cudaMemset(y.p,0xff,y.count*sizeof(float)));
+        gemv_w8(W8{quant.p,scales.p,n,k},input,k,y.p,n,rows,nullptr);
         save_rows(golden,y.get(y.count));
     }
 }
@@ -72,6 +74,8 @@ void verify_mtp_inputs(const fs::path& model, const fs::path& packed, const char
 void verify_attention_layer(const SafeTensors& st, const std::string& pre, const std::string& layer,
                             const fs::path& packed, const std::vector<bf16>& embedding,
                             const fs::path& golden, const char* single_bus, size_t& count, size_t& bytes) {
+    require(embedding.size()%hidden==0 && embedding.size()<=4*hidden,"Invalid attention decode dimensions");
+    const int rows=static_cast<int>(embedding.size()/hidden);
     const auto* q=weight(st,pre+"q_proj.weight",2*flash::NQ*hd,hidden);
     const auto* k=weight(st,pre+"k_proj.weight",flash::NKV*hd,hidden);
     const auto* v=weight(st,pre+"v_proj.weight",flash::NKV*hd,hidden);
@@ -95,7 +99,7 @@ void verify_attention_layer(const SafeTensors& st, const std::string& pre, const
         for(const auto* src:{k,v}) matrix.insert(matrix.end(),src,src+flash::NKV*hd*hidden);
         require(matrix.size()==size_t(qkv_rows)*hidden,"Nonstandard plan");
         auto path=packed/(label+"-qkv.bin");
-        verify_w8(path,matrix,qkv_rows,hidden,x ? x->p : nullptr,golden/(label+"-qkv.f32"));
+        verify_w8(path,matrix,qkv_rows,hidden,x ? x->p : nullptr,golden/(label+"-qkv.f32"),rows);
         bytes+=fs::file_size(path); ++count;
         matrix.clear();
         for(int row=0;row<hidden;++row) {
@@ -114,8 +118,9 @@ void verify_attention_layer(const SafeTensors& st, const std::string& pre, const
             compare(ref.data(),file.data(),file.size(),path);
             if(p.rank==0) { bytes+=file.size(); ++count; }
             if(x) {
-                Device<float> y(4*ix);
-                gemv_w16(W16{fragment.p,ix,hidden},x->p,hidden,y.p,ix,4,nullptr);
+                Device<float> y(rows*ix);
+                ck(cudaMemset(y.p,0xff,y.count*sizeof(float)));
+                gemv_w16(W16{fragment.p,ix,hidden},x->p,hidden,y.p,ix,rows,nullptr);
                 save_rows(golden/(label+"-index.f32"),y.get(y.count));
             }
         }
@@ -123,7 +128,64 @@ void verify_attention_layer(const SafeTensors& st, const std::string& pre, const
     std::cout<<"PASS "<<layer<<" all four rank-local QKV/gate and output matrices plus replicated indexer\n";
 }
 
+// Each rank has its own query/gate columns, followed by the same K and V columns.
+void check_replicas(const fs::path& dir, const std::string& layer, int rows) {
+    require(rows>=1 && rows<=4, "Invalid rank comparison row count");
+    constexpr int kv_start=2*local_heads*hd, kv_width=flash::NKV*hd;
+    constexpr int index_width=(flash::IDX_NH+1)*flash::IDX_HD;
+    const auto get=[&](int rank, const char* name, int width) {
+        const auto file=dir/(layer+"-r"+std::to_string(rank)+name);
+        auto values=read<float>(file,size_t(rows)*width);
+        for (float v : values) if (!std::isfinite(v))
+            throw std::runtime_error("Non-finite output in "+file.string());
+        return values;
+    };
+    const auto qkv0=get(0,"-qkv.f32",qkv_rows), index0=get(0,"-index.f32",index_width);
+    for (int rank=1; rank<4; ++rank) {
+        const auto qkv=get(rank,"-qkv.f32",qkv_rows), index=get(rank,"-index.f32",index_width);
+        for (int row=0; row<rows; ++row) {
+            const auto same=[&](const float* a, const float* b, int n, const char* field) {
+                if (std::memcmp(a,b,n*sizeof(float)))
+                    throw std::runtime_error(std::string(field)+" differs from rank 0 at rank "+
+                                             std::to_string(rank)+", row "+std::to_string(row));
+            };
+            const auto base=row*qkv_rows+kv_start;
+            same(qkv0.data()+base,qkv.data()+base,kv_width,"K");
+            same(qkv0.data()+base+kv_width,qkv.data()+base+kv_width,kv_width,"V");
+            same(index0.data()+row*index_width,index.data()+row*index_width,index_width,"Index");
+        }
+    }
+}
+
 int main(int argc,char** argv) try {
+    if (argc==5 && std::string(argv[1])=="--check-replicas") {
+        check_replicas(argv[2],argv[3],std::stoi(argv[4]));
+        std::cout<<"PASS K, V and index replicated bit for bit across the four logical ranks\n";
+        return 0;
+    }
+    if (argc==7 && std::string(argv[1])=="--mtp-qsa-rows") {
+        const fs::path model=argv[2], packed=argv[3], mixed=argv[4], out=argv[6];
+        require(!fs::exists(out),"Use a new draft attention output directory");
+        const fs::path partial=out.string()+".partial-"+std::to_string(getpid());
+        require(fs::create_directory(partial),"Could not create draft attention capture directory");
+        SafeTensors st;
+        st.open((model/"mtp.safetensors").string());
+        st.open((model/"mtp-int4.safetensors").string());
+        for (int m=1; m<=4; ++m) {
+            const auto name="rows-"+std::to_string(m);
+            const auto x=read<bf16>(mixed/name/"x.bf16",size_t(m)*hidden);
+            const auto dir=partial/name;
+            require(fs::create_directory(dir),"Could not create row output");
+            size_t count=0,bytes=0;
+            verify_attention_layer(st,"mtp.layers.0.self_attn.","MTP",packed,x,dir,argv[5],count,bytes);
+            require(count==9,"Incomplete draft attention pack");
+            check_replicas(dir,"MTP",m);
+        }
+        fs::rename(partial,out);
+        std::cout<<"PASS stock draft QKV and index projections on "<<argv[5]
+                 <<" for one through four rows and all four logical rank slices\n";
+        return 0;
+    }
     if (argc == 5 && std::string(argv[1]) == "--mtp-router") {
         const fs::path model = argv[2], packed = argv[3];
         int device;

@@ -1,0 +1,33 @@
+{
+  "stock_data": "Linux Chevron, trunk layer 47, archived four-row physical capture",
+  "source_sha256": {
+    "L47-r0-qsa-proj.bin": "e7ae75373fa461f8b4ffededcac6746f0fee6df8b403aa32f1fdbf7b207c5664",
+    "L47-r0-qsa-index.bin": "f5dde38d9e59dde4d15c2a1de4475b0ff07e1d69c1b8ff9aa80ebd1bcc3dc38f",
+    "L47-r1-qsa-proj.bin": "b142ab66a4cae408ae54ef7cb2f9ca346b19573e7df27cc3d6fda6824ae1bff1",
+    "L47-r1-qsa-index.bin": "f5dde38d9e59dde4d15c2a1de4475b0ff07e1d69c1b8ff9aa80ebd1bcc3dc38f",
+    "L47-r2-qsa-proj.bin": "0fc248cdd850265a2703bf5b9017b0059972cd15ed8d3d65a1848369f4539bf1",
+    "L47-r2-qsa-index.bin": "f5dde38d9e59dde4d15c2a1de4475b0ff07e1d69c1b8ff9aa80ebd1bcc3dc38f",
+    "L47-r3-qsa-proj.bin": "f69333be885c0d10c1c38050ba4a4c05f87e316f0e28b15542905133c1545f0d",
+    "L47-r3-qsa-index.bin": "f5dde38d9e59dde4d15c2a1de4475b0ff07e1d69c1b8ff9aa80ebd1bcc3dc38f"
+  },
+  "row_counts_checked": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "bitwise_fields": [
+    "K",
+    "V",
+    "index"
+  ],
+  "rejected_controls": {
+    "K": "K differs from rank 0 at rank 3, row 3",
+    "V": "V differs from rank 0 at rank 3, row 3",
+    "Index": "Index differs from rank 0 at rank 3, row 3",
+    "nonfinite": "rejected a NaN in rank 2 query data",
+    "truncated": "Upstream file length mismatch"
+  },
+  "draft_gpu_execution": "pending",
+  "native_guest_comparison": "pending"
+}
