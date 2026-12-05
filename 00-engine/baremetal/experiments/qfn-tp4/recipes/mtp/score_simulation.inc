@@ -7,6 +7,11 @@ global run_score_check, mp_rows, ms_symbols, hc_step_no
     jz .failed
 %endmacro
 %macro show32 2
+%ifdef MP_RESIDUAL
+%ifidn %1,mr_bad_field
+    mov [mr_failed_field],%2
+%endif
+%endif
 %endmacro
 %define MS_CPU_SIMULATION 1
 %include "score_guest.inc"
@@ -20,11 +25,19 @@ run_score_check:
     push r14
     push r15
     mov [event_fn],rdi
+%ifdef MP_RESIDUAL
+    mov dword [mr_failed_field],-1
+%endif
     xor r15d,r15d
 .load:
     call ms_load_weights
     test eax,eax
     jz .done
+%ifdef MP_RESIDUAL
+    call mr_load_weights
+    test eax,eax
+    jz .done
+%endif
     inc r15d
     cmp r15d,4
     jb .load
@@ -49,6 +62,9 @@ callback:
     ret
 
 red_select:
+%ifdef MP_RESIDUAL
+    mov [selected_rank],edi
+%endif
     mov edx,edi
     mov edi,1
     jmp dispatch
@@ -114,3 +130,35 @@ hc_step_no: resd 1
 m2_qmd_buf: resb 65536
 m2_code_buf: resb 65536
 vf_buffer: resb 512*5120
+
+
+%ifdef MP_RESIDUAL
+section .text
+%include "residual_guest.inc"
+section .text
+%include "red_dispatch.inc"
+red_submit_prepared:
+    lea rdx,[m2_qmd_buf+0x800]
+    mov edi,10
+    mov esi,[selected_rank]
+    jmp callback
+section .rodata
+red_sass: incbin "build/four_reduce.sass"
+red_sass_end:
+exit_write: incbin "build/exit_write.sass"
+exit_write_end:
+hc_down: incbin "build/hc_down.sass"
+hc_down_end:
+hc_mid: incbin "build/hc_mid.sass"
+hc_mid_end:
+hc_up: incbin "build/hc_up.sass"
+hc_up_end:
+section .data.rel.ro
+global mr_symbols
+mr_symbols:
+    dq MR_SUM,MP_COMBINED,MA_INJ,MA_X,MA_XH,HC_W,MA_PART,MA_HH,MA_RINV,DRAFT_MTP_MLP_BIN_LBA
+section .bss
+global mr_failed_field
+mr_failed_field: resd 1
+selected_rank: resd 1
+%endif

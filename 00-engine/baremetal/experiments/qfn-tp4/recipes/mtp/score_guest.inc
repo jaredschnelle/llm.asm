@@ -205,7 +205,14 @@ ms_output:
     mov [rdi+0x194],eax
     qs_submit
     mov ebp,2
+%ifdef MP_RESIDUAL
+    call ms_check
+    test eax,eax
+    jz .failed
+    jmp mr_save_output
+%else
     jmp ms_check
+%endif
 .failed:
     xor eax,eax
     ret
@@ -234,6 +241,11 @@ ms_run:
     ms_phase ms_output
     show32 ms_pass_rows,[mp_rows]
     call nl
+%ifdef MP_RESIDUAL
+    ms_phase mr_apply
+    show32 mr_pass_rows,[mp_rows]
+    call nl
+%endif
     inc dword [mp_rows]
     cmp dword [mp_rows],4
     jbe .rows

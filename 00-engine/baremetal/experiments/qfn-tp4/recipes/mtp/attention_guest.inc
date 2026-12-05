@@ -16,6 +16,40 @@
 %error "Draft attention scratch exceeds the batch workspace or the verification buffer"
 %endif
 
+%macro ma_mixer 2
+    hc_launch hc_down,hc_down_end,44,1024,21,10,128,%2+1
+    rec_ptr 0x160,%1+20480
+    rec_ptr 0x168,%1+3461120
+    rec_ptr 0x170,MP_COMBINED
+    rec_ptr 0x178,MA_PART
+    mov eax,[mp_rows]
+    mov [rdi+0x180],eax
+    qs_submit
+    hc_launch hc_mid,hc_mid_end,40,1024,1,1,512,%2+2
+    mov eax,[mp_rows]
+    mov [rbx+12*4],eax
+    mov [rdi+0x0c],eax
+    rec_ptr 0x160,MA_PART
+    rec_ptr 0x168,MP_COMBINED
+    rec_ptr 0x170,MA_HH
+    rec_ptr 0x178,MA_RINV
+    rec_ptr 0x180,MA_INJ
+    mov dword [rdi+0x1c0],-1
+    qs_submit
+    hc_launch hc_up,hc_up_end,62,5376,80,1,256,%2+3
+    rec_ptr 0x160,%1+3514880
+    rec_ptr 0x168,%1+6791680
+    rec_ptr 0x180,MP_COMBINED
+    rec_ptr 0x188,%1
+    rec_ptr 0x198,MA_X
+    rec_ptr 0x1a0,MA_XH
+    mov eax,[mp_rows]
+    mov [rdi+0x1a8],eax
+    rec_ptr 0x1b8,MA_HH
+    rec_ptr 0x1c0,MA_RINV
+    qs_submit
+%endmacro
+
 ma_load_weights:
     lea r12,[ma_common]
     lea r14,[ma_ranks]
@@ -42,37 +76,7 @@ ma_run_rows:
     call m2_dma_copy
     test eax,eax
     jz .failed
-    hc_launch hc_down,hc_down_end,44,1024,21,10,128,0x4d4101
-    rec_ptr 0x160,MA_MIX+20480
-    rec_ptr 0x168,MA_MIX+3461120
-    rec_ptr 0x170,MP_COMBINED
-    rec_ptr 0x178,MA_PART
-    mov eax,[mp_rows]
-    mov [rdi+0x180],eax
-    qs_submit
-    hc_launch hc_mid,hc_mid_end,40,1024,1,1,512,0x4d4102
-    mov eax,[mp_rows]
-    mov [rbx+12*4],eax
-    mov [rdi+0x0c],eax
-    rec_ptr 0x160,MA_PART
-    rec_ptr 0x168,MP_COMBINED
-    rec_ptr 0x170,MA_HH
-    rec_ptr 0x178,MA_RINV
-    rec_ptr 0x180,MA_INJ
-    mov dword [rdi+0x1c0],-1
-    qs_submit
-    hc_launch hc_up,hc_up_end,62,5376,80,1,256,0x4d4103
-    rec_ptr 0x160,MA_MIX+3514880
-    rec_ptr 0x168,MA_MIX+6791680
-    rec_ptr 0x180,MP_COMBINED
-    rec_ptr 0x188,MA_MIX
-    rec_ptr 0x198,MA_X
-    rec_ptr 0x1a0,MA_XH
-    mov eax,[mp_rows]
-    mov [rdi+0x1a8],eax
-    rec_ptr 0x1b8,MA_HH
-    rec_ptr 0x1c0,MA_RINV
-    qs_submit
+    ma_mixer MA_MIX,0x4d4100
     hc_launch mp_gemv,mp_gemv_end,40,4096,256,1,160,0x4d4104
     rec_ptr 0x160,MA_QW
     rec_ptr 0x168,MA_QW+4096*2560

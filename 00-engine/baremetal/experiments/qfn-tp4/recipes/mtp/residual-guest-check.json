@@ -1,0 +1,104 @@
+{
+  "rank_cases": 16,
+  "all_compute_descriptors": 112,
+  "reduction_descriptors": 16,
+  "residual_mixer_descriptors": 64,
+  "compared_fields_including_cleared_sum": 96,
+  "detected_corruptions": [
+    [
+      0,
+      "active"
+    ],
+    [
+      0,
+      "tail"
+    ],
+    [
+      0,
+      "guard"
+    ],
+    [
+      1,
+      "active"
+    ],
+    [
+      1,
+      "tail"
+    ],
+    [
+      1,
+      "guard"
+    ],
+    [
+      2,
+      "active"
+    ],
+    [
+      2,
+      "tail"
+    ],
+    [
+      3,
+      "active"
+    ],
+    [
+      3,
+      "tail"
+    ],
+    [
+      4,
+      "active"
+    ],
+    [
+      4,
+      "tail"
+    ],
+    [
+      4,
+      "guard"
+    ],
+    [
+      5,
+      "active"
+    ],
+    [
+      5,
+      "tail"
+    ],
+    [
+      5,
+      "guard"
+    ]
+  ],
+  "wrong_rank_rejected": true,
+  "rejected_receipt_inputs": [
+    "output.json",
+    "attention.json",
+    "residual.f32",
+    "inject.f32"
+  ],
+  "physical_draft_parity": "pending",
+  "layer_47_cpu_replay": {
+    "layer": 47,
+    "rows": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "ranks": 4,
+    "checked_compute_descriptors": 112,
+    "checked_reduce_descriptors": 16,
+    "checked_sum_words_including_rank_copies_and_prefixes": 102400,
+    "checked_residual_words_including_rank_copies_and_prefixes": 409600,
+    "mixer_outputs": "replayed from stock archive",
+    "compute": "simulated on CPU"
+  },
+  "tcg_boots_without_gpus": 2,
+  "efi_sha256": "48c90fd9a3bfdf12ced7fb9b241154d924619ecee3c8f048601a1a59add4113b",
+  "prior_score_efi_reproduced": true,
+  "new_efi_reproduced": true,
+  "rejected_invalid_report_streams": 5,
+  "transport": "copy engines via shared guest RAM",
+  "direct_peer_dma": "unverified"
+}

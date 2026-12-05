@@ -53,7 +53,7 @@ def prepare(root,build):
     return op,cache,attn
 
 
-def compile_check(guest,root,nasm):
+def compile_check(guest,root,nasm,residual_setup=None):
     fw=guest/"firmware";build=root/"build";build.mkdir()
     for name in ("draft_media.inc","qs_launch.inc","qs_attention.sass","qs_combine.sass","mp-gemv.bin"):
         (build/name).symlink_to((fw/"build"/name).resolve(strict=True))
@@ -70,6 +70,8 @@ def compile_check(guest,root,nasm):
           layout("cache_guest.inc","%define MC_NORM","mc_load_norm:"),
           "%macro gpu_addr 2\n lea %1,[rel %2]\n%endmacro",*launch_definitions(fw/"drivers/nvidia_ga10x"),
           (HERE/"score_simulation.inc").read_text()]
+    if residual_setup:
+        text.insert(1,residual_setup(fw,root,build,receipts))
     (root/"score_guest.inc").symlink_to((fw/"score_guest.inc").resolve(strict=True))
     (root/"check.asm").write_text("\n".join(text))
     subprocess.run([nasm,"-Wall","-Werror","-felf64","check.asm","-o","check.o"],cwd=root,check=True)
@@ -83,7 +85,8 @@ class Replay:
         self.qy,self.kv,self.qb,self.q,self.compact,self.all,self.part,self.ab,self.out,self.weight=symbols[:10]
         self.lbas=symbols[10:14];self.host=symbols[14]
         self.rows=ct.c_uint32.in_dll(lib,"mp_rows")
-        self.mem=[bytearray(self.weight-self.qy) for _ in range(4)]
+        self.mem_base=self.qy
+        self.mem=[bytearray(self.weight-self.mem_base) for _ in range(4)]
         self.lib=lib;self.build=build;self.corruption=corruption;self.exchange_fault=exchange_fault
         self.events=[];self.records=[];self.packets=bytearray();self.error=None;self.rank=None
 
@@ -94,6 +97,13 @@ class Replay:
         except Exception as e:
             self.error=e
             return 0
+
+    def region(self,rank,va,n):
+        data=self.mem[rank]
+        off=va-self.mem_base
+        if off<0 or n<=0 or off+n>len(data):
+            raise ValueError("Copy outside this rank's allocation")
+        return memoryview(data)[off:off+n]
 
     def handle(self,tag,rank,a,b,c):
         m=self.rows.value
@@ -108,10 +118,7 @@ class Replay:
         assert self.rank==rank and 1<=m<=4
         data=self.mem[rank]
         def region(va,n):
-            off=va-self.qy
-            if off<0 or n<=0 or off+n>len(data):
-                raise ValueError("Copy outside this rank's allocation")
-            return memoryview(data)[off:off+n]
+            return self.region(rank,va,n)
         if tag in (2,3,4,5,8):
             self.events.append((m,rank,tag,a if tag==5 else c if tag==8 else 0))
         if tag==2:
@@ -176,17 +183,22 @@ class Replay:
         else:
             raise ValueError("Unknown simulated device operation")
 
-    def run(self):
+    def run(self,expect_mismatch=False):
         fn=self.lib.run_score_check;fn.argtypes=[CALL];fn.restype=ct.c_int
         result=fn(CALL(self.event))
         if self.error:
             raise self.error
-        if self.corruption:
+        if self.corruption or expect_mismatch:
             if result!=0:
                 raise ValueError(f"Missed fault in {self.corruption}")
             return
         if result!=1:
             raise ValueError("Guest score checker rejected the clean fixture")
+        if self.events!=self.expected_events():
+            raise ValueError("A producer or consumer ran out of order")
+        return verify_descriptors(self.packets,self.build,self.records,code_bytes=0x9000)
+
+    def expected_events(self):
         expected=[]
         for m in range(1,5):
             for rank in range(4):
@@ -195,9 +207,7 @@ class Replay:
             for tags in ((1,),(2,3)):
                 for rank in range(4):
                     expected.extend((m,rank,8,0x4d5300+i) for i in tags)
-        if self.events!=expected:
-            raise ValueError("A producer or consumer ran out of order")
-        return verify_descriptors(self.packets,self.build,self.records,code_bytes=0x9000)
+        return expected
 
 
 def run(guest,nasm):

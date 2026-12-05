@@ -412,3 +412,29 @@ checks the updated residual, cleared accumulator and mixer outputs for each
 row count, then publishes the sums, residuals, gates, BF16 activations and
 FP16 activations. The collective in this reference runs on the CPU. The
 physical four-card guest comparison and timed inference are pending.
+
+### Four-rank UEFI attention residual and feed-forward mixer
+
+The guest retains each rank’s live W8 output projection after its verification
+readback. Once all four producers finish, the copy engines distribute the
+four rank slots through guest RAM. Each card runs the existing four-rank
+reduction and applies the stock residual write to its local draft state.
+The feed-forward mixer uses the MLP weights from draft media. Its weights
+and the attention mixer weights stay resident in separate GPU allocations.
+
+Use `--residual-control` for a CPU-only boot or add `--residual-receipt
+RESIDUAL_JSON` to the physical score build. The guest compares the reduced
+sum, updated residual, cleared accumulator, injection gates and both sets
+of mixed activations for every rank and row count. Success requires 16
+cache reports followed by four ordered pairs of attention and residual
+reports on each boot.
+
+`python3 check_residual_guest.py GUEST` exercises the x86 exchange and
+descriptor code with simulated devices. Across 16 rank and row-count
+combinations it checked all 16 reduction descriptors, the 64 residual and
+mixer launches, and the earlier 48 attention launches. The CPU comparator
+detected every injected active-row, unused-row and guard change. A separate
+replay with the archived layer 47 projections reproduced the stock sums
+and residuals for all four ranks. The EFI booted twice without GPUs.
+Physical draft parity and timed inference are pending.
+[Guest verification results](residual-guest-check.json)
