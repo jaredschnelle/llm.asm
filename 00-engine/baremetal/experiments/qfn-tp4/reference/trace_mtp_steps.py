@@ -357,7 +357,8 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 file_sha256=record.hashes)
 
 
-def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False,prefill_qkv=False,prefill_attention_output=False,prefill_attention_residual=False):
+def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False,target_trunk=False,prefill_handoff=False,prefill_projections=False,prefill_qkv=False,prefill_attention_output=False,prefill_attention_residual=False,prefill_ffn_mixer=False):
+    prefill_attention_residual |= prefill_ffn_mixer
     prefill_attention_output |= prefill_attention_residual
     prefill_qkv=prefill_qkv or prefill_attention_output
     prefill_projections = prefill_projections or prefill_qkv
@@ -375,6 +376,8 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     if output.exists():raise FileExistsError(output)
     projection_flags = ["-DQFN_PREFILL_PROJECTIONS",source.with_name("prefill_projection_trace.cpp"),
                         "-L/usr/local/cuda/lib64","-lcupti"] if prefill_projections else []
+    if prefill_ffn_mixer:
+        projection_flags.append("-DQFN_CAPTURE_FFN_MIXER")
     if prefill_attention_residual:
         projection_flags.append("-DQFN_CAPTURE_ATTENTION_RESIDUAL")
     if prefill_attention_output:
@@ -407,6 +410,14 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
             asm=subprocess.check_output(["objdump","-d","--disassemble="+caller,library],text=True)
             if "<"+collective+"@plt>" not in asm:
                 raise ValueError("Missing stock prefilling collective in "+caller)
+    if prefill_ffn_mixer:
+        # The eager replicated trunk calls hc_read directly, while its SP unit
+        # mixer calls hc_rows after the reduction and stream dependency.
+        for caller,callee in (("_ZN5flash6Worker11trunk_batchEij",HOOKS[2]),
+                              ("_ZZN5flash6Worker14trunk_batch_spEijENKUliP10CUevent_stbPKNS_3HcWEiiPKNS_5LayerEE_clEiS2_bS5_iiS8_",hc_rows)):
+            body=subprocess.check_output(["objdump","-d","--disassemble="+caller,library],text=True)
+            if "<"+callee+"@plt>" not in body:
+                raise ValueError("Missing stock prefill FFN mixer call in "+caller)
     for symbol in HOOKS + ((collective,) if prefill_attention_residual else ()) + ((rows8,) if prefill_qkv else ()) + ((back,) if prefill_attention_output else ()) + ((hc_rows,) if prefill_projections else ()) + ((gdn,) if target_dn else ()) + ((ple,flush) if target_layer0 else ()):
         if not re.search(r" T "+re.escape(symbol)+r"$",symbols,re.M) or not re.search(
                 r"JUMP_SLOT\s+"+re.escape(symbol)+r"(?:@|$)",slots,re.M):
@@ -445,7 +456,7 @@ def capture(args):
     env.update(FLASH_LOOKUP="0",FLASH_BATCH_LOOKUP="0",QE_LOOKUP="0")
     root=Path(mkdtemp(prefix=args.output.name+".partial-",dir=args.output.parent))
     print("Stock trace working directory",root,flush=True)
-    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections,args.prefill_qkv,args.prefill_attention_output,args.prefill_attention_residual)
+    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3,args.target_trunk,args.prefill_handoff,args.prefill_projections,args.prefill_qkv,args.prefill_attention_output,args.prefill_attention_residual,args.prefill_ffn_mixer)
     if args.prefill_handoff or args.prefill_projections:
         from mtp_prefill_handoff import check_link, validate as validate_prefill
         check_link(cli, root/"capture.so")
@@ -460,6 +471,7 @@ def capture(args):
     partial_errors = {}
     output_errors = {}
     residual_errors = {}
+    ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
         folder=root/case;folder.mkdir()
@@ -510,6 +522,10 @@ def capture(args):
                                             residual=root/(case+"-prefill-attention-residual")
                                             residual.mkdir()
                                             capture_env["QFN_PREFILL_ATTENTION_RESIDUAL"]=str(residual)
+                                            if args.prefill_ffn_mixer:
+                                                ffn_mixer=root/(case+"-prefill-ffn-mixer")
+                                                ffn_mixer.mkdir()
+                                                capture_env["QFN_PREFILL_FFN_MIXER"]=str(ffn_mixer)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -591,12 +607,21 @@ def capture(args):
                                                         PROMPT,compile_reducer(scratch),scratch)
                                             except (OSError,ValueError,subprocess.CalledProcessError) as error:
                                                 residual_errors[case]=str(error)
+                                            if args.prefill_ffn_mixer and case not in residual_errors:
+                                                from check_prefill_ffn_mixer import validate as validate_ffn
+                                                try:
+                                                    cases[case]["prefill_ffn_mixer"]=validate_ffn(
+                                                        ffn_mixer,residual,cases[case]["prefill_attention_residual"])
+                                                except (OSError,ValueError) as error:
+                                                    ffn_mixer_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if ffn_mixer_errors:
+        report["prefill_ffn_mixer_errors"]=ffn_mixer_errors
     if residual_errors:
         report["prefill_attention_residual_errors"]=residual_errors
     if output_errors:
@@ -640,6 +665,8 @@ def capture(args):
         raise ValueError(f"Draft attention output capture failed: {output_errors}")
     if residual_errors:
         raise ValueError(f"Draft attention residual capture failed: {residual_errors}")
+    if ffn_mixer_errors:
+        raise ValueError(f"Draft FFN mixer capture failed: {ffn_mixer_errors}")
 
 
 if __name__=="__main__":
@@ -647,6 +674,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-ffn-mixer",action="store_true",help="observe the draft FFN mixer consuming the accepted prefill attention residuals")
         sub.add_argument("--prefill-attention-residual",action="store_true",help="observe fused draft attention collectives and replay the owned residual endpoints")
         sub.add_argument("--prefill-attention-output",action="store_true",help="capture each draft attention combine and rank-local output projection at their shared buffer")
         sub.add_argument("--prefill-attention-partials",action="store_true",help="capture the first and last rank-local TC2 softmax partials of each draft prefill chunk")
@@ -668,6 +696,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_attention_residual |= a.prefill_ffn_mixer
     a.prefill_attention_output |= a.prefill_attention_residual
     a.prefill_attention_partials |= a.prefill_attention_output
     a.prefill_query_receive |= a.prefill_attention_partials
@@ -677,5 +706,5 @@ if __name__=="__main__":
     a.prefill_qsa_inputs |= a.prefill_qkv
     a.prefill_mixer |= a.prefill_qsa_inputs
     a.prefill_projections |= a.prefill_mixer
-    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections,a.prefill_qkv,a.prefill_attention_output,a.prefill_attention_residual)
+    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3,a.target_trunk,a.prefill_handoff,a.prefill_projections,a.prefill_qkv,a.prefill_attention_output,a.prefill_attention_residual,a.prefill_ffn_mixer)
     else:capture(a)

@@ -182,8 +182,15 @@ Launch decode_launch(const char* name, std::array<unsigned,7> geometry, void** a
     return {name,geometry,destination,rows};
 }
 
+#ifdef QFN_CAPTURE_FFN_MIXER
+void record_ffn_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
+#endif
 void launch(const char* name, std::array<unsigned,7> geometry, void** args, cudaStream_t stream) {
     if (!batch || !name) return;
+#ifdef QFN_CAPTURE_FFN_MIXER
+    record_ffn_launch(name,geometry,args,stream);
+#endif
+
 #ifdef QFN_PREFILL_QKV
     index_launch(name,geometry,args,stream);
     prepared_launch(name,geometry,args,stream);
@@ -247,6 +254,10 @@ void write_file(const std::string& name, const void* data, size_t bytes) {
 }
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
 #include "prefill_attention_residual.inc"
+#ifdef QFN_CAPTURE_FFN_MIXER
+#include "prefill_ffn_mixer_trace.inc"
+#endif
+
 #endif
 void snapshot(const std::string& path, const void* src, size_t width, int rows, cudaStream_t stream, size_t source_stride=0) {
     std::vector<unsigned char> host(width * (rows==1 ? 1 : 2));
@@ -273,11 +284,18 @@ void begin(int pos, int rows, int rank) {
         start=pos; batch=rows; next_qsa=pos;
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
         start_reductions(std::getenv("QFN_PREFILL_ATTENTION_RESIDUAL"),pos,rows,rank);
+#ifdef QFN_CAPTURE_FFN_MIXER
+        start_ffn(std::getenv("QFN_PREFILL_FFN_MIXER"));
+#endif
+
 #endif
     }
 }
 void end() {
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+#ifdef QFN_CAPTURE_FFN_MIXER
+    finish_ffn();
+#endif
     finish_reductions();
 #endif
 
@@ -621,7 +639,52 @@ void finish_mixer(const float* injection, const void* x, const void* xh) {
 
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
 namespace prefill_trace {
+#ifdef QFN_CAPTURE_FFN_MIXER
+bool begin_ffn(int rank,const float* residual,const float* injection,const void* x,const void* xh,
+               int rows,cudaStream_t stream,bool owned) {
+    if (ffn.folder.empty() || !ffn.error.empty() || !reduction.error.empty()) return false;
+    // No draft projection has reached a collective yet on unsupported paths.
+    // A missing capture is diagnosed when the scoped prefill ends.
+    if (!ffn.samples || ffn.consumed>=reduction.units.size()) {
+        ffn.error="draft FFN mixer has no pending accepted reduction";
+        return false;
+    }
+    if (ffn.observing || rank!=reduction.rank || !residual || !injection || !x || rows<=0) {
+        ffn.error="invalid draft FFN mixer arguments";
+        return false;
+    }
+    const auto& first=reduction.units[ffn.consumed];
+    int pos=first.pos+first.local_first, covered=0;
+    size_t end=ffn.consumed;
+    for (;end<reduction.units.size() && covered<rows;++end) {
+        const auto& u=reduction.units[end];
+        const int count=owned?u.rows*(rank+1)/4-u.local_first:u.rows;
+        if (!u.accepted || u.owned!=owned || u.pos+u.local_first!=pos+covered ||
+            count<=0 || count>rows-covered || (owned && end!=ffn.consumed) ||
+            reinterpret_cast<uintptr_t>(u.residual)+size_t(u.local_first)*flash::RW*sizeof(float)!=
+            reinterpret_cast<uintptr_t>(residual)+size_t(covered)*flash::RW*sizeof(float)) break;
+        covered+=count;
+    }
+    if (covered!=rows) { ffn.error="FFN mixer does not cover matching post-attention residuals"; return false; }
+    ffn.calls.push_back({ffn.consumed,end,pos,rows,stream,residual,injection,x,xh,{}});
+    ffn.consumed=end;
+    queue_ffn_rows(ffn.calls.back(),true);
+    ffn.observing=true;
+    return true;
+}
+void end_ffn() {
+    ffn.observing=false;
+    auto& call=ffn.calls.back();
+    if (call.launches.empty() && ffn.error.empty()) ffn.error="missing stock FFN mixer launches";
+    queue_ffn_rows(call,false);
+}
+#endif
 void before_draft_experts() {
+#ifdef QFN_CAPTURE_FFN_MIXER
+    if (!ffn.folder.empty() && ffn.error.empty() && ffn.consumed!=reduction.units.size())
+        ffn.error="draft experts reached before the FFN mixer consumed its reductions";
+#endif
+
     if (reduction.error.empty() && (!reduction.projections.empty() || !reduction.mixers.empty()))
         reduction.error="draft experts reached before attention capture completed";
 }
@@ -675,7 +738,14 @@ void Worker::hc_rows(const HcW& weights,float* residual,float* injection,bf16* x
     static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker7hc_rowsERKNS_3HcWEPfS4_P13__nv_bfloat16P6__halfiP11CUstream_st"));
     if (!run) std::abort();
     const bool observe=&weights==&mtp_.hca && prefill_trace::sample(p_.rank,mtok_,residual,m,stream,true);
+#ifdef QFN_CAPTURE_FFN_MIXER
+    const bool ffn_call=&weights==&mtp_.hcm && prefill_trace::begin_ffn(p_.rank,residual,injection,x,xh,m,stream,true);
+#endif
     run(this,weights,residual,injection,x,xh,m,stream);
+#ifdef QFN_CAPTURE_FFN_MIXER
+    if (ffn_call) prefill_trace::end_ffn();
+#endif
+
     if (observe) prefill_trace::finish_mixer(injection,x,xh);
 }
 }

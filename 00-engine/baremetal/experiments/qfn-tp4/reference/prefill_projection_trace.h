@@ -4,6 +4,12 @@ namespace prefill_trace {
 void begin(int pos, int rows, int rank);
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
 void before_draft_experts();
+#ifdef QFN_CAPTURE_FFN_MIXER
+bool begin_ffn(int rank,const float* residual,const float* injection,const void* x,const void* xh,
+               int rows,cudaStream_t stream,bool owned);
+void end_ffn();
+#endif
+
 #endif
 
 void end();
