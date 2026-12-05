@@ -192,7 +192,7 @@ python3 "$CONTROL/pair_3090.py" --tcg --four --qfn --dn-conv --iso "$CONTROL/dra
   --expert-disk "$MTP_MEDIA/draft.vmdk" --ovmf "$OVMF" --log "$CONTROL/guest.serial"
 
 python3 recipes/mtp/stage_projection_guest.py "$READER_GUEST" "$RUNTIME" "$KERNELS" "$INPUTS" "$PHYSICAL" \
-  --runner "$PAIR_RUNNER" --reference "$STOCK_PROJECTION_OUTPUT"
+  --runner "$PAIR_RUNNER" --reference "$STOCK_PROJECTION_OUTPUT" --media "$MTP_MEDIA/draft.vmdk"
 ```
 
 Before each calculation the guest poisons the output buffers. For each row
@@ -202,3 +202,24 @@ compares every logical byte against the supplied stock capture. A successful
 physical run requires all 16 rank/row reports in order on both boots. The
 CPU-only boots exercised disk access, the firmware boot path and shutdown.
 Physical projection parity is pending.
+
+The x86 launch builder can also be checked on the CPU. The following command
+assembles the staged guest's routines and records the descriptors just before
+submission. It checks each kernel's instructions, grid, thread count, register
+and shared-memory settings, and arguments against the four expected schedules.
+
+```sh
+python3 recipes/mtp/check_projection_launches.py "$CONTROL"
+```
+
+All 18 launches matched. The check rejected six changes, including a wrong
+hidden-row multiplier, activation type and combine operand. The physical test
+still needs to establish numerical parity. [Launch checks](projection-launch-check.json)
+
+For the DHD service, the physical build writes an unprivileged
+`pair-window.sh`. It verifies the staged inputs, preserves the four headless
+ranks and the runner's attachment order, and returns the runner exit status
+to the existing host restoration service. Each run saves its guest slot map,
+image and runner hashes, and hashes of all 20 stock reference tensors alongside
+the serial log. Before counting projection passes the runner checks the four
+guest slots and their local compute and DMA bring-up reports on each boot.

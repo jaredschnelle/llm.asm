@@ -69,6 +69,7 @@ def kernels(runtime, native, build):
 def references(source, build):
     refs = ["align 4,db 0", "mp_refs:"]
     bodies = []
+    hashes = {}
     for m in range(1, 5):
         for k, (field, width) in enumerate(OUTPUTS):
             if source is None:
@@ -80,9 +81,11 @@ def references(source, build):
             name = f"mp-ref-{m}-{k}.bin"
             symbol = f"mp_ref_{m}_{k}"
             (build/name).write_bytes(raw)
+            hashes[f"rows-{m}/{field}"] = digest(raw)
             refs.append(f"    dd {symbol}-mp_refs")
             bodies.append(f'{symbol}: incbin "build/{name}"')
     (build/"mp_refs.inc").write_text("\n".join(refs + bodies) + "\n")
+    return hashes
 
 
 def install_runner(source, output, hardware):
@@ -97,7 +100,27 @@ def install_runner(source, output, hardware):
     shutil.copyfile(HERE/"projection_boot.py",output/"projection_boot.py")
 
 
-def stage(parent, runtime, native, inputs, output, reference, runner):
+def install_window(output, media, receipt):
+    media = media.resolve(strict=True)
+    verified = json.loads((HERE/"media-verification.json").read_text())
+    if digest(media.read_bytes()) != verified["descriptor_sha256"]:
+        raise ValueError("Unexpected draft disk descriptor")
+    if (media.parent/"draft_media.inc").read_bytes() != (output/"firmware/build/draft_media.inc").read_bytes():
+        raise ValueError("Draft media differs from the guest layout")
+    (output/"draft.vmdk").symlink_to(media)
+    (output/"draft-weights.bin").symlink_to(media.with_name("draft-weights.bin"))
+    (output/"projection-build.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    paths = ("draft-projection.iso", "draft.vmdk", "pair_3090.py", "projection_boot.py", "projection-build.json")
+    hashes = []
+    for name in paths:
+        with (output/name).open("rb") as src:
+            hashes.append(f"{hashlib.file_digest(src, 'sha256').hexdigest()}  {name}")
+    hashes.append(f"{verified['logical_suffix_sha256']}  draft-weights.bin")
+    (output/"projection-files.sha256").write_text("\n".join(hashes) + "\n")
+    shutil.copyfile(HERE/"projection-window.sh", output/"pair-window.sh")
+
+
+def stage(parent, runtime, native, inputs, output, reference, runner, media=None):
     output.mkdir()
     fw = output / "firmware"
     overlay(parent/"firmware", fw, {"drivers","build"})
@@ -112,7 +135,7 @@ def stage(parent, runtime, native, inputs, output, reference, runner):
         if digest(data) != expected[source]["sha256"]:
             raise ValueError(f"Unexpected fixture {source}")
         (build/filename).write_bytes(data)
-    references(reference, build)
+    reference_hashes = references(reference, build)
     shutil.copyfile(HERE/"projection_guest.inc",fw/"projection_guest.inc")
     pair = fw/DRIVER/"ga10x_pair.inc"
     src = once(pair.read_text(),"    call bp_probe\n", "    call mtp_projection_test\n")
@@ -132,7 +155,14 @@ def stage(parent, runtime, native, inputs, output, reference, runner):
     write(pair,src+'\n%include "projection_guest.inc"\n')
     install_runner(runner, output, reference is not None)
     assemble(fw,output/"draft-projection.iso")
-    print(json.dumps(dict(kernels=hashes, hardware_compare=reference is not None),indent=2))
+    record = dict(kernels=hashes, hardware_compare=reference is not None)
+    if media is not None:
+        if not record["hardware_compare"]:
+            raise ValueError("The physical window requires a stock GPU capture")
+        record["reference_sha256"] = reference_hashes
+        record["input_sha256"] = {k: v["sha256"] for k,v in expected.items()}
+        install_window(output, media, record)
+    print(json.dumps(record, indent=2))
 
 
 if __name__ == "__main__":
@@ -141,5 +171,8 @@ if __name__ == "__main__":
         parser.add_argument(name,type=Path)
     parser.add_argument("--runner", required=True, type=Path, help="Existing two-boot verifier runner with the selected PCI attachment order")
     parser.add_argument("--reference",type=Path,help="Stock GPU capture from mtp_projection_reference")
+    parser.add_argument("--media",type=Path,help="Draft VMDK for a physical run under the DHD handoff service")
     a = parser.parse_args()
-    stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),a.reference,a.runner)
+    if a.media and not a.reference:
+        parser.error("--media requires --reference")
+    stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),a.reference,a.runner,a.media)

@@ -1,0 +1,34 @@
+{
+  "environment": "CPU execution of assembled native launch builder with submission recorded in RAM",
+  "rows": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "launches": 18,
+  "launches_by_rows": [
+    4,
+    4,
+    5,
+    5
+  ],
+  "controls_rejected": [
+    "grid",
+    "hidden-stride",
+    "packed-threshold",
+    "activation-type",
+    "kernel-choice",
+    "reduce-operand"
+  ],
+  "verified": [
+    "grid",
+    "thread block",
+    "register and shared memory counts",
+    "constant-buffer and program addresses",
+    "kernel instruction bytes",
+    "ordered arguments",
+    "pre-launch poison"
+  ],
+  "hardware_executed": false
+}

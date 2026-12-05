@@ -7,6 +7,14 @@ def check_boot(guest):
     if guest.expect_exact([b"ExitBootServices OK", *errors]) != 0:
         raise RuntimeError("Projection guest failed before ExitBootServices")
     report = b"QFN MTP PROJECTION PASS rank="
+    # Check each device as it comes up so slow initialization cannot consume
+    # the timeout for every rank and the first projection combined.
+    for rank in range(4):
+        marker = f"PAIR rank={rank:016X} guest BDF={(5+rank)*8:016X}".encode()
+        if guest.expect_exact([marker, *errors]) != 0:
+            raise RuntimeError(f"Missing physical rank {rank} at its assigned guest slot")
+        if guest.expect_exact([b"*** M2 PASS: 256/256", *errors]) != 0:
+            raise RuntimeError(f"Local compute and DMA bring-up failed for rank {rank}")
     for rank in range(4):
         for rows in range(1, 5):
             if guest.expect_exact([report, *errors]) != 0:
