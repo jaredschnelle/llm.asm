@@ -102,6 +102,14 @@ tm_experts:
 ; r12d = rank. The common residual is compared first. Diagnostic tensors
 ; stay resident unless the final residual check on this rank fails.
 tm_verify:
+%ifdef MD_TARGET_PREFIX
+    ; Later layers use the terminal prefix residual comparison once all ranks finish.
+    test r13d,r13d
+    jz .layer_zero
+    mov eax,1
+    ret
+.layer_zero:
+%endif
     push rbx
     push r12
     push r13

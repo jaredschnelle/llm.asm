@@ -1,0 +1,21 @@
+{
+  "execution": "native guest prefix, real disk packets and seeds, instrumented GPU execution",
+  "layers": [
+    1,
+    2
+  ],
+  "openings": 4,
+  "checked_rank_forwards": 32,
+  "terminal_residual_reads": 16,
+  "verified_reset_tensors": 32,
+  "negative_cases": 19,
+  "trace_fixture": {
+    "additional_prefix_files_per_prompt": 24,
+    "prefix_reference_bytes": 655360,
+    "verified_new_seed_bytes": 13074432,
+    "binary_compatibility_cases": 25,
+    "prefix_negative_cases": 4
+  },
+  "no_device_boots": 2,
+  "physical_prefix_parity": "pending"
+}

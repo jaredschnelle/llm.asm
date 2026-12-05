@@ -272,6 +272,20 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
         save(phase()+"attention-sum",y_,size_t(m)*H*sizeof(float),st_);
     }
     stock(this,weights,m,inject);
+#ifdef QFN_TARGET_PREFIX
+    if (active && (&weights==&L_[1].hca || &weights==&L_[2].hca || &weights==&L_[3].hca)) {
+        if (!inject || m!=4 || pf_ || active->call || ypend_ || steer_w_) std::abort();
+        if (&weights==&L_[3].hca) {
+            // The attention mixer has materialized the preceding FFN residual.
+            save("prefix2-exit",R_,size_t(m)*RW*sizeof(float),st_);
+        } else if (active->step==0) {
+            const int li=&weights==&L_[1].hca ? 1 : 2;
+            const std::string key="dn"+std::to_string(li);
+            save(key+"-history-in",L_[li].conv_hist,3*2560*sizeof(float),st_);
+            save(key+"-state-in",L_[li].S,12*128*128*sizeof(float),st_);
+        }
+    }
+#endif
     if (ffn) {
         save(phase()+"ffn-residual",R_,size_t(m)*RW*sizeof(float),st_);
         save(phase()+"ffn-inject",inj_,size_t(m)*HC*sizeof(float),st_);

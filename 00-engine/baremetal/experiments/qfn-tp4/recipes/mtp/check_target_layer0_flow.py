@@ -23,6 +23,7 @@ def compile_probe(guest, root):
     tokens = sorted(set(re.findall(r"\b(?:RT|BJ|VB|HC|FFN|XP|OD|FM|SUM)_[A-Z0-9_]+\b",body)))
     values = image_symbols(guest, {k:k for k in tokens})
     header = "".join(f"%define {k} {v}\n" for k,v in values.items())
+    if (fw/"target_prefix_guest.inc").is_file():header+="%define MD_TARGET_PREFIX 1\n"
     wrapper = """
 bits 64
 default rel
@@ -89,7 +90,7 @@ event:
 """
     data = """
 section .data
-global callback,maps,md_case,job_count,tm_reference
+global callback,maps,md_case,job_count,tm_reference,fm_desc
 fm_desc: dq 0,32,32,maps-fm_desc
 maps: times 4*FM_MAP_BYTES db 0
 callback: dq 0
@@ -171,7 +172,7 @@ def check(guest):
                     assert n==size
                     ct.memset(dst,value+(fault=="residual" and b==v["HC_R"] and rank==2),n)
             elif tag==7:
-                assert b==0 and rank*205<=a<rank*205+count
+                assert b==word("fm_desc").value and rank*205<=a<rank*205+count
                 return 0 if fault=="disk" else 0x100000+a
             elif tag==2 and group<=a<group+642*cap:
                 slot=(a-group)//cap
@@ -196,6 +197,13 @@ def check(guest):
             assert [t for t,b in rank_events if t in (router,gu,down)]==[router,gu,down]
             assert [b for t,b in rank_events if t==5]==([v["RT_JOBS"]] if count else [])+[v["HC_R"]]
             assert sum(t==7 for t,b in rank_events)==count
+    if (guest/"firmware/target_prefix_guest.inc").is_file():
+        for layer in (1,2):
+            word("fm_desc").value=layer
+            assert run(0)==1
+            assert [b for t,r,b,n in events if t==5]==[v["RT_JOBS"]]*3
+            assert sum(t==7 for t,r,b,n in events)==208
+        word("fm_desc").value=0
     for fault in ("count","outside","unaligned","disk","residual",1,2,3,4,5,6,router,gu,down):
         assert run(0)==0,fault
         if fault=="residual":
