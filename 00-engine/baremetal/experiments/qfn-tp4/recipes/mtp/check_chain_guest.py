@@ -73,7 +73,7 @@ def setup(fw,root,build,receipts,layer0,activations,values,embedding,model):
     defines = setup_feedback(fw,root,build,receipts,layer0,activations,values)
     for name in ("projection_ops.inc","chain_projection_guest.inc"):
         (root/name).symlink_to((fw/name).resolve(strict=True))
-    for name in ("mp-prep.bin","mp-combine.bin"):
+    for name in ("mp-prep.bin","mp-combine.bin","mv-setpos.sass"):
         (build/name).symlink_to((fw/"build"/name).resolve(strict=True))
     source = (fw/"qfn_embedding.inc").read_text()
     (root/"dv_lookup.inc").write_text(source[:source.index("qfn_load_embeddings:")]+
@@ -134,6 +134,7 @@ class ChainReplay(FeedbackReplay):
             (ct.c_uint64*12).in_dll(self.lib,"dv_symbols"))
         self.chain_mem=[bytearray(self.end_chain-self.em) for _ in range(4)]
         self.rows_checked=0
+        self.positions=[]
 
     def region(self,rank,va,n):
         if self.em<=va<self.end_chain:
@@ -143,7 +144,7 @@ class ChainReplay(FeedbackReplay):
         return super().region(rank,va,n)
 
     def handle(self,tag,rank,a,b,c):
-        if tag!=8 or not CHAIN<c<=CHAIN+4:
+        if tag!=8 or not CHAIN<c<=CHAIN+5:
             return super().handle(tag,rank,a,b,c)
         m=self.rows.value; op=c-CHAIN
         assert self.rank==rank
@@ -151,7 +152,23 @@ class ChainReplay(FeedbackReplay):
         def raw(addr,n):return bytes(buf(addr,n))
         row=struct.unpack_from("<i",self.ctrl[rank],52)[0]
         token=struct.unpack_from("<i",self.output_ids[m,rank,False],4*row)[0]
-        if op==1:
+        if op==5:
+            source=ct.c_int.from_buffer(self.ctrl[rank],32)
+            dest=ct.c_int.from_buffer(self.ctrl[rank],44)
+            assert dest.value==1094 and source.value==1095+row
+            desc=("mv-setpos.sass",10,0,(1,1,1),"2Qi",(self.state+44,self.state+32,0))
+            self.stock.k_setpos(ct.byref(dest),ct.byref(source),0)
+            assert dest.value==source.value
+            self.positions.append((m,rank,row,dest.value))
+            if (m,rank)==(2,1) and self.chain_fault in ("old position","wrong offset","position guard","source position"):
+                if self.chain_fault=="old position":
+                    dest.value=1094
+                elif self.chain_fault=="wrong offset":
+                    dest.value+=1
+                else:
+                    self.ctrl[rank][48 if self.chain_fault=="position guard" else 32]^=1
+                self.injected=True
+        elif op==1:
             assert raw(self.em,5120)==self.embedding[token]
             assert raw(self.carry,STRIDE)==expected(m,"residual")[row*STRIDE:(row+1)*STRIDE]
             assert raw(self.en,self.end_chain-self.en)==b"\xa5"*(self.end_chain-self.en)
@@ -176,9 +193,11 @@ class ChainReplay(FeedbackReplay):
         self.packets.extend(struct.pack("<II",m,c)+ct.string_at(a,1024)+ct.string_at(b,0x9000))
 
     def event(self,tag,rank,a,b,c):
-        if (self.rows.value,rank)==(2,1) and self.chain_fault=="dma" and tag==6 and b==self.en:
-            self.injected=True
-            return 0
+        if (self.rows.value,rank)==(2,1) and tag==6:
+            if ((self.chain_fault=="dma" and b==self.en) or
+                    (self.chain_fault=="position dma" and b==self.state+28)):
+                self.injected=True
+                return 0
         return super().event(tag,rank,a,b,c)
 
     def expected_events(self):
@@ -187,7 +206,7 @@ class ChainReplay(FeedbackReplay):
             events.append(event)
             m,rank,_,code=event
             if code==TAG+3:
-                events.extend((m,rank,8,CHAIN+i) for i in (1,2,3,4))
+                events.extend((m,rank,8,CHAIN+i) for i in (5,1,2,3,4))
         return events
 
 
@@ -217,12 +236,16 @@ def check(guest,layer0,media,trace,runtime,model_dir,nasm):
         good=replay();descriptors=good.run()
         assert good.rows_checked==4*sum(SIZES)
         faults=[(i,guard) for i in range(5) for guard in (False,True)]
-        for fault in [*faults,"dma"]:
+        assert len(good.positions)==good.rows_checked
+        assert set(good.positions)=={(m,r,i,1095+i) for m in range(1,5) for r in range(4) for i in range(m)}
+        pos_faults=["old position","wrong offset","position guard","source position"]
+        for fault in [*faults,*pos_faults,"dma","position dma"]:
             trial=replay(fault);trial.run(expect_mismatch=True);assert trial.injected
     return dict(ranks=4,directed_cases_per_rank=sum(SIZES),complete_projections=good.rows_checked,
                 output_tensors_checked=good.rows_checked*5,checked_descriptors=descriptors,
                 output_bytes_per_case=sum(size for _,size in FIELDS),live_output_and_guard_faults=len(faults),
-                rejected_readback_failures=1,rejected_reference_controls=5,oracle="CPU normalization and five-warp W8 replay, model weights, finite directed residuals",
+                checked_positions=len(good.positions),rejected_position_faults=len(pos_faults),
+                rejected_readback_failures=2,rejected_reference_controls=5,oracle="CPU normalization and five-warp W8 replay, model weights, finite directed residuals",
                 physical_stock_and_guest_comparison="pending",chained_attention_and_cache="pending")
 
 

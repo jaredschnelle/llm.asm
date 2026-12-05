@@ -13,6 +13,32 @@
 %endif
 
 dv_project:
+    ; First chained step uses offset zero from the accepted target position.
+    hc_launch dv_setpos,dv_setpos_end,10,0,1,1,1,0x445605
+    rec_ptr 0x160,MV_MPOS
+    rec_ptr 0x168,MV_POS
+    mov dword [rdi+0x170],0
+    qs_submit
+    mov rdi,0x1100000000
+    mov rsi,MV_POS-4
+    mov edx,MV_ACC+4-(MV_POS-4)
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    mfence
+    call mv_case_address
+    add rsi,MV_BYTES+(MV_POS-4-MV_STATE)
+    lea rdi,[vf_buffer]
+    mov ecx,(MV_MPOS-(MV_POS-4))/4
+    repe cmpsd
+    jne .failed
+    mov eax,[rsi+MV_POS-MV_MPOS]
+    scasd
+    jne .failed
+    add rsi,4
+    mov ecx,(MV_ACC-MV_MPOS)/4
+    repe cmpsd
+    jne .failed
     mov edi,[dv_token]
     call qfn_text_embedding
     test rax,rax
@@ -80,6 +106,9 @@ dv_check:
     xor eax,eax
     ret
 
+align 16,db 0
+dv_setpos: incbin "build/mv-setpos.sass"
+dv_setpos_end:
 dv_sizes: dd MP_H*2,MP_RW*2,MP_H*4,MP_RW*4,MP_RW*4
 dv_ok: db "QFN MTP FOUR-RANK CHAINED PROJECTION PASS rows=",0
 %include "build/dv_refs.inc"

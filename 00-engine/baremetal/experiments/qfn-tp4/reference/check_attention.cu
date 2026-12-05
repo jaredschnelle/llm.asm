@@ -212,7 +212,8 @@ int main(int argc,char** argv) try {
         std::cout<<"PASS K, V and index replicated bit for bit across the four logical ranks\n";
         return 0;
     }
-    if (argc==7 && std::string(argv[1])=="--mtp-qsa-rows") {
+    if (argc == 7 && (std::string(argv[1]) == "--mtp-qsa-rows" || std::string(argv[1]) == "--mtp-qsa-rows-single")) {
+        const int max_rows = std::string(argv[1]) == "--mtp-qsa-rows-single" ? 1 : 4;
         const fs::path model=argv[2], packed=argv[3], mixed=argv[4], out=argv[6];
         require(!fs::exists(out),"Use a new draft attention output directory");
         const fs::path partial=out.string()+".partial-"+std::to_string(getpid());
@@ -220,7 +221,7 @@ int main(int argc,char** argv) try {
         SafeTensors st;
         st.open((model/"mtp.safetensors").string());
         st.open((model/"mtp-int4.safetensors").string());
-        for (int m=1; m<=4; ++m) {
+        for (int m=1; m<=max_rows; ++m) {
             const auto name="rows-"+std::to_string(m);
             const auto x=read<bf16>(mixed/name/"x.bf16",size_t(m)*hidden);
             const auto dir=partial/name;
@@ -232,7 +233,7 @@ int main(int argc,char** argv) try {
         }
         fs::rename(partial,out);
         std::cout<<"PASS stock draft QKV and index projections on "<<argv[5]
-                 <<" for one through four rows and all four logical rank slices\n";
+                 <<" for row counts 1 through "<<max_rows<<" and all four logical rank slices\n";
         return 0;
     }
     if (argc == 5 && std::string(argv[1]) == "--mtp-router") {

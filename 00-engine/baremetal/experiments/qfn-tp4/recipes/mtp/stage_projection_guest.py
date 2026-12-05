@@ -264,7 +264,11 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
             code=section_data(cubin,"_ZN5flash10k_copy_rowEPfPKfPKii")
             if head:
                 pinned=json.loads((HERE/"accept-check.json").read_bytes())["kernels"]
-                for name,symbol in (("accept","_ZN5flash8k_acceptEPKiS1_iPiS2_S2_S2_S2_"),("draft0","_ZN5flash8k_draft0EPKiS1_Pi")):
+                feedback_kernels = [("accept","_ZN5flash8k_acceptEPKiS1_iPiS2_S2_S2_S2_"),
+                           ("draft0","_ZN5flash8k_draft0EPKiS1_Pi")]
+                if chain:
+                    feedback_kernels.append(("setpos","_ZN5flash8k_setposEPiPKii"))
+                for name,symbol in feedback_kernels:
                     kernel=section_data(cubin,symbol)
                     if digest(kernel)!=pinned[name]["sha256"]:
                         raise ValueError(f"Unexpected stock feedback kernel {name}")

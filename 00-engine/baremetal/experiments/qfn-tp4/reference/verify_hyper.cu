@@ -125,7 +125,8 @@ void layer0(Stock& w,const fs::path& cubin,const fs::path& source,const fs::path
 }
 
 int main(int argc,char** argv) try {
-    if (argc == 8 && std::string(argv[1]) == "--mtp-attention") {
+    if (argc == 8 && (std::string(argv[1]) == "--mtp-attention" || std::string(argv[1]) == "--mtp-attention-single")) {
+        const int max_rows = std::string(argv[1]) == "--mtp-attention-single" ? 1 : 4;
         const fs::path model=argv[2], pack=argv[3], inputs=argv[5], out=argv[7];
         require(!fs::exists(out), "Use a new draft mixer output directory");
         const fs::path partial=out.string()+".partial-"+std::to_string(getpid());
@@ -140,7 +141,7 @@ int main(int argc,char** argv) try {
         verify(mtp,"mtp.layers.0.attn_hyper_connection.",true,pack/"mtp-attn.bin",weights);
         Mixer mixer(argv[4]);
         require(fs::create_directory(partial), "Could not create draft mixer capture directory");
-        for (int m=1; m<=4; ++m) {
+        for (int m=1; m<=max_rows; ++m) {
             const auto name="rows-"+std::to_string(m);
             const auto residual=read<float>(inputs/name/"draft-residual.f32",size_t(m)*RW);
             const auto mixed=mixer.run(weights,residual,m);
@@ -151,7 +152,7 @@ int main(int argc,char** argv) try {
             save(dir/"inject.f32",mixed.gate.data(),mixed.gate.size()*sizeof(float));
         }
         fs::rename(partial,out);
-        std::cout<<"PASS stock draft attention mixer on "<<argv[6]<<" for one through four rows\n";
+        std::cout<<"PASS stock draft attention mixer on "<<argv[6]<<" for row counts 1 through "<<max_rows<<"\n";
         return 0;
     }
     require(argc==6,"Usage: verify_hyper MODEL PACKED FLASH_CUBIN EMBED_REFERENCE NEW_OUTPUT");

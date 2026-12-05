@@ -3,14 +3,16 @@
   "directed_cases_per_rank": 16,
   "complete_projections": 64,
   "output_tensors_checked": 320,
-  "checked_descriptors": 816,
+  "checked_descriptors": 880,
   "output_bytes_per_case": 117760,
   "live_output_and_guard_faults": 10,
-  "rejected_readback_failures": 1,
+  "checked_positions": 64,
+  "rejected_position_faults": 4,
+  "rejected_readback_failures": 2,
   "rejected_reference_controls": 5,
   "oracle": "CPU normalization and five-warp W8 replay, model weights, finite directed residuals",
   "physical_stock_and_guest_comparison": "pending",
   "chained_attention_and_cache": "pending",
   "no_device_boots": 2,
-  "reproduced_efi_sha256": "1e41526525fdefda8807e628a53f28b76e5b9ccbf2253d16a3f6422ceffd2e62"
+  "reproduced_efi_sha256": "f2b984e2b371b9d39ddec714a6850ff56d80f007429161ead4dedae367dbf137"
 }
