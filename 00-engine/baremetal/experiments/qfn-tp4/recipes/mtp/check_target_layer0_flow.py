@@ -24,6 +24,7 @@ def compile_probe(guest, root):
     values = image_symbols(guest, {k:k for k in tokens})
     header = "".join(f"%define {k} {v}\n" for k,v in values.items())
     if (fw/"target_prefix_guest.inc").is_file():header+="%define MD_TARGET_PREFIX 1\n"
+    if (fw/"build/t3_refs.bin").is_file():header+="%define MD_TARGET_LAYER3 1\nglobal t3_reference\n"
     wrapper = """
 bits 64
 default rel
@@ -124,12 +125,17 @@ def check(guest):
     group, cap = v["BJ_GROUPS"],v["VB_GROUP_BYTES"]
     residual,route,partial = 4*v["HC_ROW"],160,v["SUM_STRIDE"]
     stride = residual+route+4*partial
-    for opening in range(4):
-        base = addr("tm_reference")+opening*stride
-        ct.memset(base,1+opening,residual)
-        ct.memset(base+residual,10+opening,route)
-        for rank in range(4):
-            ct.memset(base+residual+route+rank*partial,20+4*opening+rank,partial)
+    tables = {0:"tm_reference"}
+    if (guest/"firmware/build/t3_refs.bin").is_file():
+        tables[3]="t3_reference"
+    for layer,table in tables.items():
+        delta=30*layer
+        for opening in range(4):
+            base = addr(table)+opening*stride
+            ct.memset(base,1+delta+opening,residual)
+            ct.memset(base+residual,10+delta+opening,route)
+            for rank in range(4):
+                ct.memset(base+residual+route+rank*partial,20+delta+4*opening+rank,partial)
     for rank in range(4):
         base = addr("maps")+rank*v["FM_MAP_BYTES"]
         u32(base).value=205
@@ -170,7 +176,8 @@ def check(guest):
                     size,value={v["HC_R"]:(residual,1+opening),v["RT_IDS"]:(route,10+opening),
                                 v["XP_Y"]:(partial,20+4*opening+rank)}[b]
                     assert n==size
-                    ct.memset(dst,value+(fault=="residual" and b==v["HC_R"] and rank==2),n)
+                    delta=30*word("fm_desc").value
+                    ct.memset(dst,value+delta+(fault=="residual" and b==v["HC_R"] and rank==2),n)
             elif tag==7:
                 assert b==word("fm_desc").value and rank*205<=a<rank*205+count
                 return 0 if fault=="disk" else 0x100000+a
@@ -189,14 +196,16 @@ def check(guest):
         result=lib.run()
         assert not errors,errors
         return result
-    for phase in (0,3,6,9):
-        assert run(phase)==1
-        assert [b for t,r,b,n in events if t==1]==[v["OD_PART"],v["XP_Y"]]
-        for rank,count in enumerate((0,1,2,205)):
-            rank_events=[(t,b) for t,r,b,n in events if r==rank]
-            assert [t for t,b in rank_events if t in (router,gu,down)]==[router,gu,down]
-            assert [b for t,b in rank_events if t==5]==([v["RT_JOBS"]] if count else [])+[v["HC_R"]]
-            assert sum(t==7 for t,b in rank_events)==count
+    for layer in tables:
+        word("fm_desc").value=layer
+        for phase in (0,3,6,9):
+            assert run(phase)==1
+            assert [b for t,r,b,n in events if t==1]==[v["OD_PART"],v["XP_Y"]]
+            for rank,count in enumerate((0,1,2,205)):
+                rank_events=[(t,b) for t,r,b,n in events if r==rank]
+                assert [t for t,b in rank_events if t in (router,gu,down)]==[router,gu,down]
+                assert [b for t,b in rank_events if t==5]==([v["RT_JOBS"]] if count else [])+[v["HC_R"]]
+                assert sum(t==7 for t,b in rank_events)==count
     if (guest/"firmware/target_prefix_guest.inc").is_file():
         for layer in (1,2):
             word("fm_desc").value=layer
@@ -204,16 +213,18 @@ def check(guest):
             assert [b for t,r,b,n in events if t==5]==[v["RT_JOBS"]]*3
             assert sum(t==7 for t,r,b,n in events)==208
         word("fm_desc").value=0
-    for fault in ("count","outside","unaligned","disk","residual",1,2,3,4,5,6,router,gu,down):
-        assert run(0)==0,fault
-        if fault=="residual":
-            assert [b for t,r,b,n in events if r==2 and t==5][-3:]==[v["HC_R"],v["RT_IDS"],v["XP_Y"]]
+    for layer in tables:
+        word("fm_desc").value=layer
+        for fault in ("count","outside","unaligned","disk","residual",1,2,3,4,5,6,router,gu,down):
+            assert run(0)==0,fault
+            if fault=="residual":
+                assert [b for t,r,b,n in events if r==2 and t==5][-3:]==[v["HC_R"],v["RT_IDS"],v["XP_Y"]]
     fault=None
     bad=addr("maps")+v["FM_MAP_BYTES"]+4+205*4
     u32(bad).value=1
     assert run(0)==0
-    return dict(execution="native assembled x86 with instrumented GPU and disk",openings=4,rank_calls=16,
-                router_and_expert_launches=48,job_counts=[0,1,2,205],negative_cases=15)
+    return dict(execution="native assembled x86 with instrumented GPU and disk",openings=4,rank_calls=16*len(tables),
+                layers=list(tables),router_and_expert_launches=48*len(tables),job_counts=[0,1,2,205],negative_cases=14*len(tables)+1)
 
 
 if __name__=="__main__":

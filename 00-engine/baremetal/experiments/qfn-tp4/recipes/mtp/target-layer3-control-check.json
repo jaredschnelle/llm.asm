@@ -1,0 +1,44 @@
+{
+  "execution": "CPU instrumentation of assembled guest, emulated no-device boots and archived Chevron arithmetic",
+  "physical_four_row_layer3_exit": "pending",
+  "control_efi_sha256": "58c35df631b59120a851d07e2fca0efe811fbc6c57603eb3685e45c0e764668a",
+  "trace_sha256": "fcab6990630bcaf3f474cb27830480e5ae779e91eed500dae310406e2661023c",
+  "expert_flow": {
+    "execution": "native assembled x86 with instrumented GPU and disk",
+    "openings": 4,
+    "rank_calls": 32,
+    "layers": [
+      0,
+      3
+    ],
+    "router_and_expert_launches": 96,
+    "job_counts": [
+      0,
+      1,
+      2,
+      205
+    ],
+    "negative_cases": 29
+  },
+  "sparse_handoff": {
+    "execution": "native assembled target layer-three control with instrumented GPU operations",
+    "rank_openings": 16,
+    "checked_kernel_descriptors": 112,
+    "checked_device_readbacks": 80,
+    "checked_seed_uploads": 16,
+    "negative_cases": 19
+  },
+  "archived_expert_exits": {
+    "execution": "CPU collective and fused residual on archived four-token expert outputs",
+    "layers": 48,
+    "rank_copies": 4,
+    "summed_fp32_words": 491520,
+    "residual_fp32_words": 1966080,
+    "archive_sha256": "021e128d6726eee1710aa693571babdedd06a4a9d67ba3b294d10b80ae09c6e8",
+    "mismatched_words": 0
+  },
+  "trace_reference_bytes": 1311360,
+  "trace_validation_faults": 4,
+  "no_device_boots": 2,
+  "serial_marker_combinations": 484
+}

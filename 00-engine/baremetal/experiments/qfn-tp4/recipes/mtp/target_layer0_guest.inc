@@ -104,11 +104,15 @@ tm_experts:
 tm_verify:
 %ifdef MD_TARGET_PREFIX
     ; Later layers use the terminal prefix residual comparison once all ranks finish.
+%ifdef MD_TARGET_LAYER3
+    cmp r13d,3
+    je .checked_layer
+%endif
     test r13d,r13d
-    jz .layer_zero
+    jz .checked_layer
     mov eax,1
     ret
-.layer_zero:
+.checked_layer:
 %endif
     push rbx
     push r12
@@ -120,6 +124,11 @@ tm_verify:
     div ecx
     imul eax,TM_STRIDE
     lea rbx,[tm_reference]
+%ifdef MD_TARGET_LAYER3
+    cmp dword [fm_desc],3
+    lea rcx,[t3_reference]
+    cmove rbx,rcx
+%endif
     add rbx,rax
     mov r12,rbx
     mov rsi,HC_R
@@ -153,10 +162,20 @@ tm_verify:
     ret
 
 %include "target_layer0_forward.inc"
+%ifdef MD_TARGET_LAYER3
+tm_exit_fail: db "QFN TARGET EXPERT residual check failed",13,10,0
+tm_route_fail: db "QFN TARGET EXPERT router ID check failed",13,10,0
+tm_partial_fail: db "QFN TARGET EXPERT local expert partial check failed",13,10,0
+%else
 tm_exit_fail: db "QFN TARGET L0 residual check failed",13,10,0
 tm_route_fail: db "QFN TARGET L0 router ID check failed",13,10,0
 tm_partial_fail: db "QFN TARGET L0 local expert partial check failed",13,10,0
+%endif
 align 8,db 0
 TM_STRIDE equ 4*HC_ROW+4*10*4+4*SUM_STRIDE
 tm_reference: incbin "build/tm_refs.bin"
 times -(($-tm_reference)!=4*TM_STRIDE) db 0
+%ifdef MD_TARGET_LAYER3
+t3_reference: incbin "build/t3_refs.bin"
+times -(($-t3_reference)!=4*TM_STRIDE) db 0
+%endif

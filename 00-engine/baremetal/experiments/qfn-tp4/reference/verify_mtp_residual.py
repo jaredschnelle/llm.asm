@@ -108,6 +108,32 @@ def audit(program,run):
                 distinct_residual_words_per_rank=12*4*4*H,distinct_reduced_words_per_rank=12*4*H)
 
 
+def audit_expert_exits(program, run):
+    """Reconstruct every four-row exit from the four archived local expert outputs."""
+    width=4*WIDTHS["residual.f32"]
+    archive=checked(run/"opening.f32",48*width,
+                    "021e128d6726eee1710aa693571babdedd06a4a9d67ba3b294d10b80ae09c6e8")
+    with TemporaryDirectory() as tmp:
+        root=Path(tmp)
+        for layer in range(48):
+            def field(rank,name):
+                return run/"trace"/f"L{layer:02d}-r{rank}-{name}.bin"
+            for name,size in (("mlp-r",width),("mlp-inj",64),("expert-sum",4*H*4)):
+                expected=checked(field(0,name),size)
+                for rank in (1,2,3):
+                    same(checked(field(rank,name),size),expected,f"layer {layer} rank {rank} {name}")
+            parts=[field(rank,"expert-part") for rank in RANKS]
+            for part in parts:
+                checked(part,4*H*4)
+            dest=root/str(layer)
+            reduce_rows(program,4,field(0,"mlp-r"),field(0,"mlp-inj"),parts,dest)
+            same((dest/"sum.f32").read_bytes(),field(0,"expert-sum").read_bytes(),f"layer {layer} expert sum")
+            same((dest/"residual.f32").read_bytes(),archive[layer*width:(layer+1)*width],f"layer {layer} exit")
+    return dict(execution="CPU collective and fused residual on archived four-token expert outputs",
+                layers=48,rank_copies=4,summed_fp32_words=48*4*H,residual_fp32_words=48*width//4,
+                archive_sha256=hashlib.sha256(archive).hexdigest(),mismatched_words=0)
+
+
 def draft_files(ready,attention,output):
     handoff=json.loads(ready.read_bytes()); mix=json.loads(attention.read_bytes()); out=json.loads(output.read_bytes())
     proj=Path(handoff["capture"])
@@ -203,7 +229,7 @@ def capture(a):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     commands=parser.add_subparsers(dest="command",required=True)
-    for mode in ("audit","capture"):
+    for mode in ("audit","audit-expert-exits","capture"):
         cmd=commands.add_parser(mode)
         for key in ("reducer","trunk"):
             cmd.add_argument(key,type=Path)
@@ -212,9 +238,10 @@ if __name__=="__main__":
                 cmd.add_argument(key,type=Path)
     args=parser.parse_args()
     args.reducer=args.reducer.resolve(strict=True)
-    if args.command=="capture":
-        args.mixer=args.mixer.resolve(strict=True)
-    if args.command=="audit":
+    if args.command=="audit-expert-exits":
+        print(json.dumps(audit_expert_exits(args.reducer,args.trunk),indent=2))
+    elif args.command=="audit":
         print(json.dumps(audit(args.reducer,args.trunk),indent=2))
     else:
+        args.mixer=args.mixer.resolve(strict=True)
         capture(args)

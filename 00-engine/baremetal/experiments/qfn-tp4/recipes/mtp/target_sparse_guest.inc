@@ -128,6 +128,12 @@ tq_run:
     test eax,eax
     jz .failed
 %endif
+%ifdef MD_TARGET_LAYER3
+    lea rdi,[fm_desc]
+    call tm_layer
+    test eax,eax
+    jz .failed
+%endif
     mov eax,[md_case]
     xor edx,edx
     mov ecx,3

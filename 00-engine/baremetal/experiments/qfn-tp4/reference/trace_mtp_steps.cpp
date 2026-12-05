@@ -294,6 +294,13 @@ void Worker::moe(Layer& layer,int m) {
         save("layer0-partial",part_,size_t(m)*H*sizeof(float),st_);
     }
 #endif
+#ifdef QFN_TARGET_LAYER3
+    if (active && &layer==&L_[3]) {
+        if (m!=4 || pf_ || active->call!=0) std::abort();
+        save("layer3-route",gsel_,size_t(m)*TOPK*sizeof(int),st_);
+        save("layer3-partial",part_,size_t(m)*H*sizeof(float),st_);
+    }
+#endif
     if (active && &layer==&mtp_) {
         save(phase()+"expert-part",part_,size_t(m)*H*sizeof(float),st_);
         save(phase()+"route-logits",rlog_,size_t(m)*528*sizeof(float),st_);
@@ -321,7 +328,18 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
         if (!ypend_ || !inject) std::abort();
         save(phase()+"attention-sum",y_,size_t(m)*H*sizeof(float),st_);
     }
+#ifdef QFN_TARGET_LAYER3
+    const bool layer3_exit=active && &weights==&L_[4].hca;
+    if (layer3_exit && (!inject || m!=4 || pf_ || active->call!=0 || steer_w_))
+        std::abort();
+#endif
     stock(this,weights,m,inject);
+#ifdef QFN_TARGET_LAYER3
+    if (layer3_exit) {
+        if (ypend_) std::abort();
+        save("layer3-exit",R_,size_t(m)*RW*sizeof(float),st_);
+    }
+#endif
 #ifdef QFN_TARGET_PREFIX
     if (active && (&weights==&L_[1].hca || &weights==&L_[2].hca || &weights==&L_[3].hca)) {
         if (!inject || m!=4 || pf_ || active->call || ypend_ || steer_w_) std::abort();

@@ -21,6 +21,11 @@ def probe(guest,root):
         # The stub embeds writable references in .data, then resumes executable code.
         index_code=(fw/"target_index_guest.inc").read_text()
         body=body.replace('%include "target_index_guest.inc"', "section .text\n"+index_code)
+    layer3=(fw/"build/t3_refs.bin").is_file()
+    if layer3:
+        # The score and expert kernels are exercised separately. Here check the
+        # live layer descriptor, call order and propagation of either failure.
+        body=body.replace('%include "target_score_guest.inc"',"section .text\nts_run:\n mov r9d,6\n jmp event\ntm_layer:\n mov r9d,7\n jmp event")
     prev=(fw/"target_dn_guest.inc").read_text()
     compare=prev[prev.index("td_compare:"):prev.index("td_rank:")]
     driver=(fw/"drivers/nvidia_ga10x/ga10x_open_sparse.inc").read_text()
@@ -57,6 +62,7 @@ qs_norms equ tr_slab+TR_QS_NORM
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
     h="".join(f"%define {k} {n}\n" for k,n in values.items())
+    if layer3:h+="%define MD_TARGET_LAYER3 1\n%define MD_TARGET_SCORES 1\n"
     if indexed:
         h+="%define MD_TARGET_INDEX 1\nglobal ti_refs,ti_seeds\n"
     src,obj,lib=(root/name for name in ("control.asm","control.o","control.so"))
@@ -185,6 +191,12 @@ def check(guest):
                     assert (q(0x160),q(0x168),q(0x170),q(0x178))==tuple(v[k] for k in ("QSA_QY","QS_NORM","QS_QB","CT_CACHE"))
                     assert (u(0x180),u(0x184))==(r,positions[op])
                     update(banks[r],op,r)
+            elif tag==6:
+                assert [k for k in range(4) if ix_rows[k]==4]==list(range(4))
+                assert calls[-2][0]==3 and calls[-2][1]==3
+            elif tag==7:
+                assert a==addr("fm_desc") and word("fm_desc").value==3
+                assert calls[-2][0]==6
             else:assert tag==5
             return int(tag!=fault)
         except Exception as exc:
@@ -203,12 +215,14 @@ def check(guest):
     if indexed:reads.extend((v["QS_IQ"],v["CT_CACHE"]+v["CT_TAIL"]))
     for op in range(4):
         assert run(op)==1
+        if (guest/"firmware/build/t3_refs.bin").is_file():assert [x[0] for x in calls[-2:]]==[6,7]
         for r in range(4):
             assert [x[0] for x in calls if x[1]==r and x[0] in kernels]==kernels
             assert [x[3] for x in calls if x[1]==r and x[0]==3]==reads
             assert sum(x[0]==2 and x[1]==r and x[2]==v["CT_CACHE"] for x in calls)==int(op%2==0)
     faults=[2,3,4,5,qkv,index,prep,"query","prepared KV","index","cache"]
     if indexed:faults.extend((ix_tag,"rotated index","tail","pool"))
+    if (guest/"firmware/build/t3_refs.bin").is_file():faults.extend((6,7))
     for fault in faults:
         assert run(0)==0 and word("tq_epoch").value==0xffffffff
     fault=None

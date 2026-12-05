@@ -43,6 +43,14 @@ def install(fw, trace, cases):
     launch = launch.replace("rec_ptr 0x1c0,RT_GROUPS","rec_ptr 0x1c0,BJ_GROUPS")
     program = program.replace("call rt_dispatch","call tm_router")
     (fw/"target_layer0_forward.inc").write_text("tm_layer:\n"+program+"tm_router:\n"+launch)
+    refs = pack_references(trace,cases,0)
+    (build/"tm_refs.bin").write_bytes(refs)
+    return dict(reference="matched stock MTP3" if trace else "absent-device control",
+                reference_bytes=len(refs), reference_sha256=hashlib.sha256(refs).hexdigest(),
+                comparison="post-flush residual before layer-one PLE", expert_down="DN32 one warp",rows=4)
+
+
+def pack_references(trace, cases, layer):
     refs = bytearray()
     for case in ("rank-0","rank-1"):
         for step in range(2):
@@ -50,15 +58,12 @@ def install(fw, trace, cases):
                 refs.extend(bytes(RESIDUAL+IDS+4*PARTIAL))
                 continue
             def read(rank, field, size):
-                return source(trace/case,cases[case]["file_sha256"],f"s{step}-r{rank}-layer0-{field}",size)
+                return source(trace/case,cases[case]["file_sha256"],f"s{step}-r{rank}-layer{layer}-{field}",size)
             for field,n in (("exit",RESIDUAL),("route",IDS)):
                 data=read(0,field,n)
                 if any(read(rank,field,n)!=data for rank in (1,2,3)):
-                    raise ValueError("Layer-zero replicas disagree on "+field)
+                    raise ValueError(f"Layer {layer} replicas disagree on {field}")
                 refs.extend(data)
             for rank in range(4):
                 refs.extend(read(rank,"partial",PARTIAL))
-    (build/"tm_refs.bin").write_bytes(refs)
-    return dict(reference="matched stock MTP3" if trace else "absent-device control",
-                reference_bytes=len(refs), reference_sha256=hashlib.sha256(refs).hexdigest(),
-                comparison="post-flush residual before layer-one PLE", expert_down="DN32 one warp",rows=4)
+    return bytes(refs)

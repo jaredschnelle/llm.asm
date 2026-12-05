@@ -192,8 +192,9 @@ def check_routes(record,label,m,rank,activations):
             raise ValueError("Invalid live or inactive expert activation")
 
 
-def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False,require_routes=False,require_experts=False,require_output=False,require_target_dn=False,require_target_layer0=False,require_target_ple=False,require_target_prefix=False,require_target_sparse=False,require_target_index=False):
-    target_index=require_target_index or (folder/"s0-r0-qsa3-pool-in").is_file()
+def validate(folder, log, archived, prompt, *, require_history=False, require_partials=False, require_ffn=False,require_routes=False,require_experts=False,require_output=False,require_target_dn=False,require_target_layer0=False,require_target_ple=False,require_target_prefix=False,require_target_sparse=False,require_target_index=False,require_target_layer3=False):
+    target_layer3=require_target_layer3 or (folder/"s0-r0-layer3-exit").is_file()
+    target_index=target_layer3 or require_target_index or (folder/"s0-r0-qsa3-pool-in").is_file()
     target_sparse=target_index or require_target_sparse or (folder/"s0-r0-qsa3-layout").is_file()
     target_prefix=target_sparse or require_target_prefix or (folder/"s0-r0-prefix2-exit").is_file()
     target_ple=target_prefix or require_target_ple or (folder/"s0-r0-ple1-seed").is_file()
@@ -249,11 +250,11 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                             seed=record.bytes(f"dn{layer}-{field}-in",size,False)
                             if not all(map(math.isfinite,array("f",seed))):
                                 raise ValueError("Nonfinite target prefix seed")
-            if target_layer0:
-                ids=record.ints("layer0-route",40)
+            for layer in ((0,3) if target_layer3 else (0,) if target_layer0 else ()):
+                ids=record.ints(f"layer{layer}-route",40)
                 if any(not 0<=i<512 for i in ids) or any(len(set(ids[i:i+10]))!=10 for i in range(0,40,10)):
-                    raise ValueError("Invalid layer-zero route")
-                for field,n,common in (("layer0-exit",4*ROW,True),("layer0-partial",4*2560*4,False)):
+                    raise ValueError(f"Invalid layer {layer} route")
+                for field,n,common in ((f"layer{layer}-exit",4*ROW,True),(f"layer{layer}-partial",4*2560*4,False)):
                     if not all(map(math.isfinite,array("f",record.bytes(field,n,common)))):
                         raise ValueError("Nonfinite "+field)
             if target_dn:
@@ -352,7 +353,8 @@ def validate(folder, log, archived, prompt, *, require_history=False, require_pa
                 file_sha256=record.hashes)
 
 
-def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False):
+def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False,target_prefix=False,target_sparse=False,target_index=False,target_layer3=False):
+    target_index=target_index or target_layer3
     target_sparse=target_sparse or target_index
     target_prefix=target_prefix or target_sparse
     target_ple=target_ple or target_prefix
@@ -363,7 +365,7 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     same(sha(src/"flash.h"),"f53a8881229293babe1c51edb8a70cd3f013fa33a7b0d72efa40b36c975bb165","stock Worker header")
     if output.exists():raise FileExistsError(output)
     subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-Wall","-I"+str(src),"-I"+str(src.parent),
-                    "-isystem","/usr/local/cuda/include",*(["-DQFN_TARGET_DN"] if target_dn else []),*(["-DQFN_TARGET_LAYER0"] if target_layer0 else []),*(["-DQFN_TARGET_PLE"] if target_ple else []),*(["-DQFN_TARGET_PREFIX"] if target_prefix else []),*(["-DQFN_TARGET_SPARSE"] if target_sparse else []),*(["-DQFN_TARGET_INDEX"] if target_index else []),source,"-L/usr/local/cuda/lib64","-lcudart","-ldl","-L"+str(library.parent),"-Wl,-rpath,"+str(library.parent),
+                    "-isystem","/usr/local/cuda/include",*(["-DQFN_TARGET_DN"] if target_dn else []),*(["-DQFN_TARGET_LAYER0"] if target_layer0 else []),*(["-DQFN_TARGET_PLE"] if target_ple else []),*(["-DQFN_TARGET_PREFIX"] if target_prefix else []),*(["-DQFN_TARGET_SPARSE"] if target_sparse else []),*(["-DQFN_TARGET_INDEX"] if target_index else []),*(["-DQFN_TARGET_LAYER3"] if target_layer3 else []),source,"-L/usr/local/cuda/lib64","-lcudart","-ldl","-L"+str(library.parent),"-Wl,-rpath,"+str(library.parent),
                     "-Wl,-z,defs","-lqflash","-o",output],check=True)
     symbols=subprocess.check_output(["nm","-D","--defined-only",output],text=True)
     slots=subprocess.check_output(["objdump","-R",library],text=True)
@@ -387,6 +389,8 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     if target_sparse:
         asm=subprocess.check_output(["objdump","-d","--disassemble=_ZN5flash6Worker5trunkEiPKib",library],text=True)
         if "<"+HOOKS[3]+"@plt>" not in asm:raise ValueError("Missing target trunk to QSA call")
+    if target_layer3 and "<"+HOOKS[4]+"@plt>" not in asm:
+        raise ValueError("Missing target trunk to expert call")
     # Symbols alone do not prove that the compiled eager path calls through them.
     for caller, callees in (("_ZN5flash6Worker11spec_launchEib",HOOKS[:1]),
                             (HOOKS[0],HOOKS[1:2]),(HOOKS[1],HOOKS[2:])):
@@ -406,7 +410,7 @@ def capture(args):
     env.update(FLASH_LOOKUP="0",FLASH_BATCH_LOOKUP="0",QE_LOOKUP="0")
     root=Path(mkdtemp(prefix=args.output.name+".partial-",dir=args.output.parent))
     print("Stock trace working directory",root,flush=True)
-    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index)
+    build(args.runtime,root/"capture.so",args.target_dn,args.target_layer0,args.target_ple,args.target_prefix,args.target_sparse,args.target_index,args.target_layer3)
     cases={}
     for case in ("rank-0","rank-1"):
         idle()
@@ -419,8 +423,8 @@ def capture(args):
                            env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
-        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True,require_experts=True,require_output=True,require_target_dn=args.target_dn,require_target_layer0=args.target_layer0,require_target_ple=args.target_ple,require_target_prefix=args.target_prefix,require_target_sparse=args.target_sparse,require_target_index=args.target_index)
-    if args.target_sparse or args.target_index:
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True,require_partials=True,require_ffn=True,require_routes=True,require_experts=True,require_output=True,require_target_dn=args.target_dn,require_target_layer0=args.target_layer0,require_target_ple=args.target_ple,require_target_prefix=args.target_prefix,require_target_sparse=args.target_sparse,require_target_index=args.target_index,require_target_layer3=args.target_layer3)
+    if args.target_sparse or args.target_index or args.target_layer3:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
@@ -435,6 +439,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--target-layer3",action="store_true",help="Also capture the four-row layer-three expert output and exit residual")
         sub.add_argument("--target-index",action="store_true",help="Also verify target index queries, pooled keys and ring continuity")
         sub.add_argument("--target-sparse",action="store_true",help="Capture and validate four-row target layer-three attention")
         sub.add_argument("--target-prefix",action="store_true",help="Capture the layer-two exit and both additional DeltaNet seeds")
@@ -443,5 +448,5 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
-    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index)
+    if a.mode=="build":build(a.runtime,a.output,a.target_dn,a.target_layer0,a.target_ple,a.target_prefix,a.target_sparse,a.target_index,a.target_layer3)
     else:capture(a)
