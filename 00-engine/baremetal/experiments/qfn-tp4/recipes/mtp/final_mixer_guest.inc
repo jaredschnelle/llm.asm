@@ -17,16 +17,19 @@ mf_load:
     jmp mp_load_extents
 
 mf_run:
+%ifndef MD_STREAM_FFN
     mov rdi,MF_X
     mov edx,MF_END-MF_X
     mov al,0xa5
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     ma_mixer MF_W,0x4d4600,MP_COMBINED,[mp_rows],0,MF_X,MF_XH
     ; MX_CARRY holds the verified last row. Run the separate prefill launch
     ; without overwriting the decode head inputs needed by the next stage.
     ma_mixer MF_W,0x4d4610,MX_CARRY,1,0,MF_PREF_X,MF_PREF_XH
+%ifndef MD_STREAM_FFN
     mov rdi,0x1100000000
     mov rsi,MF_X
     mov edx,MF_END-MF_X
@@ -79,6 +82,7 @@ mf_run:
     inc ebp
     cmp ebp,4
     jb .field
+%endif
     mov eax,1
     ret
 .bad_field:

@@ -17,7 +17,11 @@ mr_save_output:
     lea rdi,[mr_projections]
     add rdi,rax
     lea rsi,[vf_buffer]
+%ifdef MD_STREAM_FFN
+    imul ecx,[mp_rows],MS_OUT_ROW/8
+%else
     mov ecx,MR_STRIDE/8
+%endif
     rep movsq
     mov eax,1
     ret
@@ -107,12 +111,14 @@ mr_reduce:
     call mp_upload
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_FFN
     mov rdi,MR_SUM
     mov edx,MR_STRIDE+16
     mov al,0xa5
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     mov rdi,MR_SUM
     imul edx,[mp_rows],MS_OUT_ROW
     xor eax,eax
@@ -129,6 +135,7 @@ mr_reduce:
     ret
 
 mr_write:
+%ifndef MD_STREAM_FFN
     ; Preserve all live residual rows. Only their unused capacity is poisoned.
     imul ecx,[mp_rows],MP_RW*4
     mov rdi,MP_COMBINED
@@ -139,6 +146,7 @@ mr_write:
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     hc_launch exit_write,exit_write_end,22,0,1,1,512,0x4d5204
     mov eax,[mp_rows]
     mov [rbx+12*4],eax
@@ -157,13 +165,16 @@ mr_apply:
     call mr_reduce
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_FFN
     xor ebp,ebp
     call mr_check
     test eax,eax
     jz .failed
+%endif
     call mr_write
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_FFN
     mov ebp,1
     call mr_check
     test eax,eax
@@ -179,7 +190,9 @@ mr_apply:
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     ma_mixer HC_W,0x4d5200
+%ifndef MD_STREAM_FFN
     mov ebp,2
 .check_mixer:
     call mr_check
@@ -188,6 +201,7 @@ mr_apply:
     inc ebp
     cmp ebp,5
     jb .check_mixer
+%endif
     mov eax,1
     ret
 .failed:

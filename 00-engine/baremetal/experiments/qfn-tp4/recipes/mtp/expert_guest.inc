@@ -10,13 +10,13 @@
 ; vf_buffer still contains this rank's checked router DMA. Save the derived
 ; disk extents before another upload or rank reuses that shared CPU buffer.
 me_save_jobs:
-    lea rsi,[vf_buffer+MT_JOBS-MT_RESULT]
+    lea rsi,[vf_buffer+MT_JOBS-MT_READ_BASE]
     lea rdi,[me_extents]
     imul eax,r15d,ME_MAX*16
     add rdi,rax
     lea r9,[me_counts]
     mov dword [r9+4*r15],0
-    mov ecx,[vf_buffer+MT_NJ-MT_RESULT]
+    mov ecx,[vf_buffer+MT_JOB_COUNT-MT_READ_BASE]
     imul eax,[mp_rows],20
     add eax,2
     test ecx,ecx
@@ -63,7 +63,7 @@ me_save_jobs:
     dec ecx
     jnz .job
     lea rax,[me_counts]
-    mov ecx,[vf_buffer+MT_NJ-MT_RESULT]
+    mov ecx,[vf_buffer+MT_JOB_COUNT-MT_READ_BASE]
     mov [rax+4*r15],ecx
     mov eax,1
     ret
@@ -97,9 +97,18 @@ me_reference:
     ret
 
 me_run:
+%ifdef MD_STREAM_FFN
+    lea rax,[me_counts]
+    mov ebp,[rax+4*r15]
+    test ebp,ebp
+    jz .failed
+    cmp ebp,ME_MAX
+    ja .failed
+%else
     call me_reference
     test eax,eax
     jz .failed
+%endif
     lea r12,[me_extents]
     imul eax,r15d,ME_MAX*16
     add r12,rax
@@ -108,6 +117,7 @@ me_run:
     call mp_load_extents
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_FFN
     call me_reference
     test eax,eax
     jz .failed
@@ -133,19 +143,21 @@ me_run:
     call m2_dma_copy
     test eax,eax
     jz .failed
+%endif
     hc_launch xp_gu,xp_gu_end,62,3072,16,1,128,0x4d4501
     imul eax,[mp_rows],50
     add eax,5
     mov [rbx+13*4],eax
     mov [rdi+0x10],eax
     rec_ptr 0x160,MT_JOBS
-    rec_ptr 0x168,MT_NJ
+    rec_ptr 0x168,MT_JOB_COUNT
     rec_ptr 0x170,MT_JW
     rec_ptr 0x178,MA_XH
     rec_ptr 0x180,XP_ACT
     mov eax,[mp_rows]
     mov [rdi+0x188],eax
     qs_submit
+%ifndef MD_STREAM_FFN
     mov rdi,0x1100000000
     mov rsi,XP_ACT
     mov edx,ME_ACT_BYTES+16
@@ -192,14 +204,22 @@ me_run:
     call m2_dma_copy
     test eax,eax
     jz .failed
+%endif
     hc_launch bp_dn32,bp_dn32_end,69,1024,160,1,32,0x4d4502
     rec_ptr 0x160,MT_JOBS
-    rec_ptr 0x168,MT_NJ
+    rec_ptr 0x168,MT_JOB_COUNT
     rec_ptr 0x170,XP_ACT
     rec_ptr 0x178,XP_Y
     mov eax,[mp_rows]
     mov [rdi+0x180],eax
     qs_submit
+%ifdef MD_STREAM_FFN
+    mov rsi,XP_Y
+    imul edx,[mp_rows],MS_OUT_ROW
+    call md_read_live
+    test eax,eax
+    jz .failed
+%else
     mov rdi,0x1100000000
     mov rsi,XP_Y
     mov edx,ME_OUT_BYTES+16
@@ -223,6 +243,7 @@ me_run:
     mov al,0xa5
     repe scasb
     jne .bad_dn
+%endif
 %ifdef MP_POST_EXPERT
     jmp mr_save_output
 %else
@@ -251,13 +272,16 @@ mx_apply:
     call mr_reduce
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_FFN
     mov ebp,6
     call mr_check
     test eax,eax
     jz .failed
+%endif
     call mr_write
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_FFN
     mov ebp,7
     call mr_check
     test eax,eax
@@ -273,6 +297,7 @@ mx_apply:
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     hc_launch mx_copy,mx_copy_end,10,0,20,1,512,0x4d5801
     rec_ptr 0x160,MX_CARRY
     rec_ptr 0x168,MP_COMBINED
@@ -293,6 +318,7 @@ mx_apply:
 %endif
     mov [rdi+0x178],eax
     qs_submit
+%ifndef MD_STREAM_FFN
     mov rdi,0x1100000000
     mov rsi,MX_CARRY
     mov edx,MP_RW*4+16
@@ -322,6 +348,7 @@ mx_apply:
     mov al,0xa5
     repe scasb
     jne .bad_carry
+%endif
     mov eax,1
     ret
 .bad_carry:

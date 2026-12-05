@@ -1,0 +1,23 @@
+{
+  "execution": "assembled x86 control with simulated GPU operations and tagged rank data",
+  "rank_windows": 200,
+  "invalid_routes": 6,
+  "injected_failures": 8,
+  "router_read_bytes_by_rows": {
+    "1": 708,
+    "2": 1348,
+    "3": 1988,
+    "4": 2628
+  },
+  "expert_partial_bytes_per_row": 10240,
+  "head_candidate_bytes_per_row": 8,
+  "control_efi_sha256": "3ec44e11a0a21854bbb87ca48e7f3102036d20dcaf6f8ea2359afecf009d6895",
+  "no_device_boots": 2,
+  "transcript_mode_combinations": 9,
+  "transport": "shared guest RAM",
+  "verification_openings_per_prompt": 2,
+  "rank_cache_windows": 8232,
+  "attention_rank_windows": 192,
+  "device_numerical_parity": "pending",
+  "measured_device_throughput": "pending"
+}

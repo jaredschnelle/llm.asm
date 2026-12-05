@@ -60,12 +60,14 @@ mh_compare:
     ret
 
 mh_local:
+%ifndef MD_STREAM_FFN
     mov rdi,MH_LOG
     mov edx,MH_ALL-MH_LOG
     mov al,0xa5
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     hc_launch mp_gemv,mp_gemv_end,40,4096,MH_N/16,1,64,0x4d4801
     rec_ptr 0x160,MH_W
     rec_ptr 0x168,MH_W+MH_N*MP_H
@@ -91,6 +93,13 @@ mh_local:
     rec_ptr 0x170,MH_PAIR
     rec_ptr 0x178,MH_MAP
     qs_submit
+%ifdef MD_STREAM_FFN
+    mov rsi,MH_PAIR
+    imul edx,[mh_rows],8
+    call md_read_live
+    test eax,eax
+    jz .failed
+%else
     mov rdi,0x1100000000
 %ifdef MD_FULL_OUTPUT
     mov rsi,MH_PAIR
@@ -118,6 +127,7 @@ mh_local:
     call mh_compare
     test eax,eax
     jz .failed
+%endif
     mov ecx,[mh_rows]
     imul eax,ecx,8
     imul eax,r15d
@@ -150,6 +160,7 @@ mh_global:
     call mp_upload
     test eax,eax
     jz .failed
+%ifndef MD_STREAM_FFN
     call mh_id_address
     mov rdi,rax
     mov edx,4*4+16
@@ -157,6 +168,7 @@ mh_global:
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     hc_launch hd_final,hd_final_end,30,0,1,1,32,0x4d4803
     rec_ptr 0x160,MH_ALL
     mov dword [rdi+0x168],4
@@ -165,6 +177,10 @@ mh_global:
     call mh_id_address
     mov [rdi+0x170],rax
     qs_submit
+%ifdef MD_STREAM_FFN
+    mov eax,1
+    ret
+%else
     call mh_id_address
     mov rsi,rax
     mov rdi,0x1100000000
@@ -178,6 +194,7 @@ mh_global:
     imul ecx,[mh_rows],4
     mov edx,4*4+16
     jmp mh_compare
+%endif
 .failed:
     xor eax,eax
     ret

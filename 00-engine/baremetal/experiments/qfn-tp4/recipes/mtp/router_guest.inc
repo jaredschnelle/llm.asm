@@ -6,6 +6,18 @@
 %define MT_PART ((MT_MAP+2565*4+255)&~255)
 %define MT_RESULT (MT_PART+5*33*32*4*4)
 %include "build/mt_refs.inc"
+%ifdef MD_STREAM_FFN
+; Keep the count in the reserved four bytes before the group descriptors.
+; The same device pointers feed the router, GU, DN32, and coherent readback.
+%define MT_JOB_COUNT (MT_JOBS-4)
+%define MT_READ_BASE MT_JOB_COUNT
+%if MT_JOB_COUNT < MT_SHARED+4*4 || MT_JOBS+82*32 > MT_JW
+%error "Live job count or descriptors overlap router data"
+%endif
+%else
+%define MT_JOB_COUNT MT_NJ
+%define MT_READ_BASE MT_RESULT
+%endif
 %if DRAFT_MTP_ROUTER_BIN_BYTES != 528*2560*65/64 || HC_W+DRAFT_MTP_MLP_BIN_BYTES > MT_Q || MT_RESULT+MT_BYTES > M2_VA_SMOKE_VRAM+0x1000000
 %error "Draft router weights or workspace overlap a live allocation"
 %endif
@@ -43,12 +55,18 @@ mt_load:
     ret
 
 mt_route:
+%ifdef MD_STREAM_FFN
+    ; Invalidate the previous selection before any recoverable device failure.
+    lea rax,[me_counts]
+    mov dword [rax+r15*4],0
+%else
     mov rdi,MT_PART
     mov edx,MT_RESULT+MT_BYTES-MT_PART
     mov al,0xa5
     call mr_fill
     test eax,eax
     jz .failed
+%endif
     mov rdi,MT_COUNTER
     mov edx,4
     xor eax,eax
@@ -80,8 +98,17 @@ mt_route:
     mov [rdi+0x1d8],eax
     rec_ptr 0x1e0,MT_JOBS
     rec_ptr 0x1e8,MT_JW
-    rec_ptr 0x1f0,MT_NJ
+    rec_ptr 0x1f0,MT_JOB_COUNT
     qs_submit
+%ifdef MD_STREAM_FFN
+    ; The CPU needs the device count and group descriptors to fetch weights.
+    mov rsi,MT_READ_BASE
+    imul edx,[mp_rows],20*32
+    add edx,2*32+4
+    call md_read_live
+    test eax,eax
+    jnz me_save_jobs
+%else
     mov rdi,0x1100000000
     mov rsi,MT_RESULT
     mov edx,MT_BYTES
@@ -110,6 +137,7 @@ mt_route:
     sub eax,ecx
     show32 mt_mismatch,eax
     call nl
+%endif
 .failed:
     xor eax,eax
     ret
