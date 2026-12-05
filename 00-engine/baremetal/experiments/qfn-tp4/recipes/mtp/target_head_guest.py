@@ -6,7 +6,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def install(fw,live_trunk=False):
+def install(fw,live_trunk=False,full_reply=False):
     source = fw / "drivers/nvidia_ga10x/ga10x_output_head.inc"
     pins = json.loads((HERE / "target-head-inputs.json").read_bytes())
     for name, digest in pins.items():
@@ -23,7 +23,7 @@ def install(fw,live_trunk=False):
         ("hc_check ","show32 hd_rank,","say hd_shard_pass","say hd_pass")))
     start = op.index("    imul eax,r13d,HD_REF_STRIDE",op.index(".select:"))
     end = op.index("    inc r13d",start)
-    op = op[:start]+"""    mov rdi,0x1100000000
+    check_ids = """    mov rdi,0x1100000000
     mov rsi,HD_IDS
     mov edx,16
     call m2_dma_copy
@@ -36,9 +36,10 @@ def install(fw,live_trunk=False):
     mov ecx,4
     repe cmpsd
     jne .failed
-"""+op[end:]
+"""
+    op = op[:start]+("" if full_reply else check_ids)+op[end:]
     op = op.replace("    mov edi,r13d\n    call red_select", "    mov r15d,r13d\n    mov edi,r13d\n    call red_select")
-    if live_trunk:
+    if live_trunk and not full_reply:
         anchor="    jb .tile\n"
         if op.count(anchor)!=1:raise ValueError("Missing completed target vocabulary tile loop")
         op=op.replace(anchor,anchor+"    call tt_check_logits\n    test eax,eax\n    jz .failed\n")

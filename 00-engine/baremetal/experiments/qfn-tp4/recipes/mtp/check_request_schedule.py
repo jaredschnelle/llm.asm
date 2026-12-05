@@ -26,6 +26,9 @@ def build(guest, temp):
     features = ["TARGET_TRUNK","TARGET_HANDOFF","TARGET_INPUTS","TARGET_DN","TARGET_PLE","TARGET_PREFIX",
                 "TARGET_SPARSE","TARGET_HEAD","FULL_FEEDBACK","ATTENTION_PROJECTION","QUERY_PREP",
                 "FULL_RESIDUAL","FULL_ROUTE","FULL_EXPERT","FULL_OUTPUT"]
+    full_reply="full_reply" in json.loads((guest/"projection-build.json").read_bytes())
+    if full_reply:
+        features.extend(("FULL_REPLY","STREAM_ATTENTION"))
     tags = ["tw_snapshot","tw_prepare","tt_run","mb_begin","mb_finish"]
     stubs = ["td_run","tp_rank","tz_run","tq_run","th_head","mo_run","mq_gather",
              "md_partial","md_project","md_apply_residual","mt_route","me_run","mx_apply","mf_run",
@@ -87,6 +90,10 @@ event:
 %include "accepted_stream_guest.inc"
 section .text
 %include "request_schedule_guest.inc"
+%ifdef MD_FULL_REPLY
+%include "full_reply_guest.inc"
+global rr_checked,rr_index,rr_want,rr_got,rr_expected
+%endif
 section .data
 global rs_opening,rs_request,rs_epoch,mb_phase,mp_rows,as_output,as_length,as_steps
 global as_position,as_excess,as_rank,md_case,tw_state,callback,md_calls,dw_plan
@@ -95,7 +102,7 @@ global copies,fail_copy
 copies: dd 0
 fail_copy: dd -1
 ht_epoch: times 4 dd -1
-dw_plan: dd 512
+dw_plan: dd 512,1094,1610
 tw_state: times 32 dd 0
 ms_queries_cpu: times 80 db 0
 md_calls: incbin "build/md_calls.bin"
@@ -115,6 +122,11 @@ def check(guest, source, archive, paired):
         temp=Path(work)
         lib=build(guest,temp)
         stock=host_kernel_lib(source,temp)
+        if "full_reply" in json.loads((guest/"projection-build.json").read_bytes()):
+            from check_full_reply import check_serial, exercise as exercise_full_reply
+            result=exercise_full_reply(lib,stock,archive,paired)
+            result.update(check_serial())
+            return result
         return exercise(lib,stock,archive,paired)
 
 

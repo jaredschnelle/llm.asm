@@ -518,21 +518,32 @@ md_run:
     push r15
 %ifdef MD_TARGET_TRUNK
     mov dword [rs_request],0
+%ifdef MD_FULL_REPLY
+    mov dword [md_case],-1           ; complete replies have no captured call index
+%endif
 .request:
     mov dword [rs_opening],0
     mov dword [mb_phase],0
+%ifndef MD_FULL_REPLY
     call rs_trace_index
     test eax,eax
     jz .failed
+%endif
     ms_phase tw_snapshot
     call rs_seed
     test eax,eax
     jz .failed
+%ifdef MD_FULL_REPLY
+    call rr_request
+    test eax,eax
+    jz .failed
+%else
     lea rdi,[md_verified_phase]
     mov esi,2                       ; the stock trace captured two openings
     call rs_run
     cmp eax,2
     jne .failed
+%endif
     inc dword [rs_request]
     cmp dword [rs_request],2
     jb .request
@@ -563,7 +574,13 @@ md_run:
     mov eax,1
     jmp .done
 .failed:
+%ifdef MD_FULL_REPLY
+    show32 rr_fail,[rs_request]
+    show32 rr_opening,[rs_opening]
+    show32 rr_phase_label,[mb_phase]
+%else
     show32 md_fail,[md_case]
+%endif
     show32 mp_bad_rank,r15d
     call nl
     xor eax,eax
@@ -577,6 +594,7 @@ md_run:
     ret
 
 %ifdef MD_TARGET_TRUNK
+%ifndef MD_FULL_REPLY
 md_verified_phase:
     call rs_trace_index
     test eax,eax
@@ -606,6 +624,7 @@ md_verified_phase:
 .failed:
     xor eax,eax
     ret
+%endif
 %endif
 md_run_phase:
 %ifdef MD_FULL_FEEDBACK
@@ -707,6 +726,7 @@ md_run_phase:
     ms_phase mh_global
 %ifdef MD_FULL_FEEDBACK
     ms_phase mb_finish
+%ifndef MD_FULL_REPLY
 %ifdef MD_TARGET_TRUNK
     cmp dword [mb_phase],2
     jne .reported
@@ -714,6 +734,7 @@ md_run_phase:
     show32 as_cursor,[as_position]
     call nl
 .reported:
+%endif
 %endif
 %endif
 %endif
@@ -912,4 +933,8 @@ section .text
 section .text
 %endif
 %include "request_schedule_guest.inc"
+%endif
+
+%ifdef MD_FULL_REPLY
+%include "full_reply_guest.inc"
 %endif

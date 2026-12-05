@@ -1,0 +1,39 @@
+{
+  "control_efi_sha256": "714fd5f7d673a10cfea0cdd5be9426dff2ca4d529fe9e2d75638abcd64c8bd05",
+  "reproducible_builds": 2,
+  "bounded_efi_sha256": "7616ad7400a05eeab24ce704e37c7107b34feffe64ca854763f7e3cb0f4569be",
+  "no_device_boots": 2,
+  "expected_streams_sha256": "549b2c8f1900962129003f8292d3781432bcc7f85f6c1b945401de95cfe0ba02",
+  "full_reply": {
+    "seed": "archived post-prefill state",
+    "prompt_tokens": 1094,
+    "output_words": 512,
+    "expected_sha256": [
+      "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+      "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84"
+    ],
+    "verification": "newly committed words and complete reply"
+  },
+  "instrumented_execution": {
+    "execution": "assembled full-reply adapter and stock scalar feedback with paired Linux word sequences",
+    "requests": 2,
+    "verified_words": 1024,
+    "phase_callbacks": 1230,
+    "simulated_openings": 410,
+    "returned_paired_words": [
+      515,
+      513
+    ],
+    "damaged_expectations_rejected": 7,
+    "device_or_history_faults_rejected": 3,
+    "clean_retry": true,
+    "verified_serial_boots": 2,
+    "verified_serial_requests": 4,
+    "invalid_transcripts_rejected": 11
+  },
+  "bounded_transcript_mode_combinations": 25,
+  "transport": "shared guest RAM",
+  "four_gpu_full_reply": "pending",
+  "live_prefill_handoff": "pending",
+  "measured_speed": "pending"
+}

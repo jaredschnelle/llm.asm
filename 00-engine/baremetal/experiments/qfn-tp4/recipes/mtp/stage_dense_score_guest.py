@@ -123,7 +123,8 @@ def pack_attention(build,fields):
     return dict(calls=12,rows=24,offsets_sha256=sha(offsets),payload_sha256=sha(payload))
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False,target_head=False,target_inputs=None,ple_reference=None,target_dn=None,target_layer0=None,target_ple=False,target_prefix=None,target_sparse=None,target_index=False,target_scores=False,target_output=False,target_layer3=False,target_trunk=False,live_draft_attention=False,live_draft_ffn=False,live_target_inputs=False,live_target_sparse=False):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None,experts=False,draft_output=False,feedback_kernels=None,input_projection=False,attention_projection=False,prepare_queries=False,cache_kernels=None,target_handoff=False,target_head=False,target_inputs=None,ple_reference=None,target_dn=None,target_layer0=None,target_ple=False,target_prefix=None,target_sparse=None,target_index=False,target_scores=False,target_output=False,target_layer3=False,target_trunk=False,live_draft_attention=False,live_draft_ffn=False,live_target_inputs=False,live_target_sparse=False,full_reply=None):
+    live_target_sparse=live_target_sparse or full_reply is not None
     live_target_inputs=live_target_inputs or live_target_sparse
     live_draft_ffn=live_draft_ffn or live_target_inputs
     live_draft_attention=live_draft_attention or live_draft_ffn
@@ -201,6 +202,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if target_trunk:generated.update(("tt_seeds.bin","tt_logits.bin","dw_plan.bin"))
         if target_layer3:generated.add("t3_refs.bin")
         if target_output:generated.add("to_refs.bin")
+        if full_reply is not None:generated.add("rr_expected.bin")
         if live_target_sparse:generated.add("ts_policy.bin")
         if target_scores:generated.update(("ts_shapes.bin","ts_partials.bin"))
         if target_index:generated.update(("ti_seeds.bin","ti_refs.bin"))
@@ -338,7 +340,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                                           transport="rank-local DMA",target_forward="pending")
         if target_head:
             from target_head_guest import install
-            record["target_head"]=install(fw,live_trunk=target_trunk)
+            record["target_head"]=install(fw,live_trunk=target_trunk,full_reply=full_reply is not None)
             record["target_handoff"]["producer"]=record["target_head"]["producer"]
             s="%define MD_TARGET_HEAD 1\n"+s
         if target_inputs:
@@ -423,6 +425,11 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             s="%define MD_STREAM_TARGET_SPARSE 1\n"+s
             record["live_target_sparse"]=dict(layers=12,local_slots=516,
                                               rank_splits=[row[0] for row in struct.iter_unpack("<4I",policy)])
+        if full_reply is not None:
+            from full_reply_reference import pack as pack_reply
+            record["full_reply"]=pack_reply(build,full_reply)
+            shutil.copyfile(HERE/"full_reply_guest.inc",fw/"full_reply_guest.inc")
+            s="%define MD_FULL_REPLY 1\n"+s
         if live_cache:s="%define MD_LIVE_CACHE 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
@@ -433,7 +440,10 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
         mode=",live_target_sparse=True" if live_target_sparse else ",live_target_inputs=True" if live_target_inputs else ",live_draft_ffn=True" if live_draft_ffn else ",live_draft_attention=True" if live_draft_attention else ",target_trunk=True" if target_trunk else ",target_layer3=True" if target_layer3 else ",target_output=True" if target_output else ",target_scores=True" if target_scores else ",target_index=True" if target_index else ",target_sparse=True" if target_sparse else ",target_prefix=True" if target_prefix else ",target_ple=True" if target_ple else ",target_layer0=True" if target_layer0 else ",target_dn=True" if target_dn else ",target_inputs=True" if target_inputs else ",target_head=True" if target_head else ",target_handoff=True" if target_handoff else ",live_cache=True" if live_cache else ",prepare_queries=True" if prepare_queries else ",attention_projection=True" if attention_projection else ",input_projection=True" if input_projection else ",feedback=True" if feedback else ",draft_output=True" if draft_output else ",experts=True" if experts else ",router=True" if router else ",ffn=True" if ffn else ""
-        runner=once(runner,flags,f"                verify_projection(guest{mode})")
+        if full_reply is not None:
+            runner=once(runner,flags,"                verify_projection(guest,reply_receipt=args.log.with_name(args.log.name+'.mtp-reply.json'))")
+        else:
+            runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
         (root/"pair_3090.py").write_text(runner)
@@ -465,6 +475,8 @@ if __name__=="__main__":
     p.add_argument("--target-inputs",type=Path,metavar="MODEL",help="Prepare four target embedding and n-gram rows from live proposals and history")
     p.add_argument("--ple-reference",type=Path,help="Matched stock host n-gram gather executable")
     p.add_argument("--target-dn",type=Path,metavar="DISK",help="Run four-row target layer zero using the committed prefill state on the model disk")
+    p.add_argument("--full-reply",type=Path,metavar="REFERENCE",
+                   help="Verify both complete 512-word MTP3 replies from archived prefill state")
     p.add_argument("--live-target-sparse",action="store_true",
                    help="Use the current opening position and stock rank policy for all target sparse layers")
     p.add_argument("--live-target-inputs",action="store_true",
@@ -483,5 +495,5 @@ if __name__=="__main__":
     p.add_argument("--target-ple",action="store_true",help="Apply layer-one PLE to the live target residual and retain its pending and committed rows")
     p.add_argument("--target-layer0",type=Path,metavar="DISK",help="Run and check the complete four-row target layer zero before the captured trunk handoff")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control,target_head=a.target_head,target_inputs=a.target_inputs,ple_reference=a.ple_reference,target_dn=a.target_dn,target_layer0=a.target_layer0,target_ple=a.target_ple,target_prefix=a.target_prefix,target_sparse=a.target_sparse,target_index=a.target_index,target_scores=a.target_scores,target_output=a.target_output,target_layer3=a.target_layer3,target_trunk=a.target_trunk,live_draft_attention=a.live_draft_attention,live_draft_ffn=a.live_draft_ffn,live_target_inputs=a.live_target_inputs,live_target_sparse=a.live_target_sparse)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights,experts=a.experts,draft_output=a.draft_output,feedback_kernels=a.feedback_kernels,input_projection=a.input_projection,attention_projection=a.attention_projection,prepare_queries=a.prepare_queries,cache_kernels=a.cache_kernels,target_handoff=a.target_handoff_control,target_head=a.target_head,target_inputs=a.target_inputs,ple_reference=a.ple_reference,target_dn=a.target_dn,target_layer0=a.target_layer0,target_ple=a.target_ple,target_prefix=a.target_prefix,target_sparse=a.target_sparse,target_index=a.target_index,target_scores=a.target_scores,target_output=a.target_output,target_layer3=a.target_layer3,target_trunk=a.target_trunk,live_draft_attention=a.live_draft_attention,live_draft_ffn=a.live_draft_ffn,live_target_inputs=a.live_target_inputs,live_target_sparse=a.live_target_sparse,full_reply=a.full_reply)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")
