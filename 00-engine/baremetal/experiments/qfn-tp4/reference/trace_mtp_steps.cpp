@@ -218,8 +218,12 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     using Fn=void(*)(Worker*,Layer&,int,int,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3qsaERNS_5LayerEiii");
 #ifdef QFN_PREFILL_PROJECTIONS
-    if (pf_ && li==-1 && &layer==&mtp_)
+    if (pf_ && li==-1 && &layer==&mtp_) {
         prefill_trace::sample_qsa(p_.rank,curpos_,m,x_,xh_,st_);
+#ifdef QFN_PREFILL_QKV
+        prefill_trace::bind_index(layer.idx.w,proj2_,layer.idx.n,layer.idx.k);
+#endif
+    }
 #endif
 #ifdef QFN_TARGET_TRUNK
     // The standalone guest starts after prefill. Save each remaining layer's

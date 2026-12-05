@@ -48,6 +48,68 @@ struct QkvObservation {
     std::vector<Launch> launches;
 };
 thread_local QkvObservation qkv;
+
+// gemv_w16_rows is file-local in the stock library. Match its individual
+// kernel launches between the QKV producer and the attention preparation.
+struct IndexTrace {
+    std::string prefix;
+    const void* weights=nullptr;
+    const void* input=nullptr;
+    const float* output=nullptr;
+    int rows=0;
+    cudaStream_t stream=nullptr;
+    bool collecting=false, reached_prep=false, valid=true;
+    int consumers=0;
+    std::string log;
+    int next_row=0;
+};
+thread_local IndexTrace idx;
+
+int index_offset(const void* pointer,const void* base,size_t stride) {
+    const auto addr=reinterpret_cast<uintptr_t>(pointer), start=reinterpret_cast<uintptr_t>(base);
+    if (addr<start || (addr-start)%stride || (addr-start)/stride>=size_t(idx.rows)) return -1;
+    return int((addr-start)/stride);
+}
+
+void index_launch(const char* name,std::array<unsigned,7> geometry,void** args,cudaStream_t stream) {
+    if (idx.prefix.empty() || stream!=idx.stream) return;
+    if (std::strstr(name,"k_qsa_prep")) {
+        idx.valid &= idx.collecting && !idx.reached_prep && idx.next_row==idx.rows;
+        idx.collecting=false;
+        idx.reached_prep=true;
+        return;
+    }
+    if (std::strstr(name,"k_idx_prep")) {
+        ++idx.consumers;
+        const bool many=idx.rows>8;
+        idx.valid &= idx.reached_prep && args && *static_cast<const void* const*>(args[0])==idx.output &&
+                     *static_cast<const int*>(args[1])==640 && (std::strstr(name,"k_idx_prep_rows")!=nullptr)==many &&
+                     geometry==std::array<unsigned,7>{many?unsigned(idx.rows):1u,1,1,128,1,1,0};
+        return;
+    }
+    if (!idx.collecting) return;
+    const bool gemm=std::strstr(name,"k_rows_gemmILb0ELi32E");
+    const bool grouped=std::strstr(name,"k_rows_gemvILb0ELi4ELi4E");
+    const bool direct=std::strstr(name,"gemv_w16_kernelILi");
+    if ((!gemm && !grouped && !direct) || !args) { idx.valid=false; return; }
+    auto ptr=[&](int i){return *static_cast<const void* const*>(args[i]);};
+    auto arg=[&](int i){return *static_cast<const int*>(args[i]);};
+    // Grouped GEMM adds an output-width argument before the input pointer.
+    // Both grouped variants also carry a null scale pointer for W16.
+    const int input_arg=2+int(!direct)+int(gemm);
+    const int output_arg=input_arg+2;
+    const int first=index_offset(ptr(input_arg),idx.input,flash::H*2);
+    const int count=arg(output_arg+2);
+    idx.valid &= ptr(0)==idx.weights && (direct || !ptr(1)) && arg(direct?1:2)==flash::H &&
+                 (!gemm || arg(3)==640) && arg(input_arg+1)==flash::H && arg(output_arg+1)==640 &&
+                 first==idx.next_row && count>0 && count<=idx.rows-first &&
+                 first==index_offset(ptr(output_arg),idx.output,640*sizeof(float)) &&
+                 (!direct || *static_cast<const size_t*>(args[7])==0);
+    if (idx.valid) idx.next_row+=count;
+    idx.log+=name;
+    for (auto n:geometry) idx.log+=" "+std::to_string(n);
+    idx.log+=" "+std::to_string(first)+" "+std::to_string(count)+"\n";
+}
 #endif
 
 Launch decode_launch(const char* name, std::array<unsigned,7> geometry, void** args) {
@@ -67,6 +129,7 @@ Launch decode_launch(const char* name, std::array<unsigned,7> geometry, void** a
 void launch(const char* name, std::array<unsigned,7> geometry, void** args, cudaStream_t stream) {
     if (!batch || !name) return;
 #ifdef QFN_PREFILL_QKV
+    index_launch(name,geometry,args,stream);
     if (qkv.output) {
         if (stream==qkv.stream) qkv.launches.push_back(decode_launch(name,geometry,args));
         return;
@@ -146,6 +209,7 @@ void end() {
     batch=0;
 #ifdef QFN_PREFILL_QKV
     qkv=QkvObservation{};
+    idx=IndexTrace{};
 #endif
 }
 
@@ -253,9 +317,25 @@ void finish_qkv() {
         log+=" "+std::to_string(first)+" "+std::to_string(op.rows)+"\n";
     }
     write_file(qkv.prefix+"launches",log.data(),log.size());
+    idx.collecting=!idx.prefix.empty();
+}
+
+void bind_index(const void* weights,const float* output,int width,int columns) {
+    const char* folder=std::getenv("QFN_PREFILL_INDEX");
+    if (!folder || qkv.prefix.empty()) return;
+    idx={std::string(folder)+qkv.prefix.substr(qkv.prefix.rfind('/')),weights,qkv.input,output,
+         qkv.rows,qkv.stream,false,false,weights && output && width==640 && columns==flash::H,0,{}};
 }
 
 void end_qsa() {
+    if (!idx.prefix.empty()) {
+        const int32_t layout[]={idx.valid && idx.reached_prep,idx.consumers};
+        write_file(idx.prefix+"layout",layout,sizeof(layout));
+        write_file(idx.prefix+"launches",idx.log.data(),idx.log.size());
+        if (layout[0] && idx.consumers==1)
+            snapshot(idx.prefix+"index",idx.output,640*sizeof(float),idx.rows,idx.stream);
+        idx=IndexTrace{};
+    }
     if (!qkv.prefix.empty()) {
         const int32_t layout[]={qkv.calls,qkv.q0,qkv.q1};
         write_file(qkv.prefix+"layout",layout,sizeof(layout));

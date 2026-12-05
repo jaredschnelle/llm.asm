@@ -1,0 +1,40 @@
+{
+  "execution": "CPU controls with host-backed arrays on the four CUPTI launch APIs",
+  "cases": [
+    {
+      "prompt": 0,
+      "prompt_tokens": 1094,
+      "sampled_rank_rows": 24,
+      "compared_replica_rows": 18,
+      "sampled_bytes": 61440,
+      "rejected_faults": 15
+    },
+    {
+      "prompt": 1,
+      "prompt_tokens": 1094,
+      "sampled_rank_rows": 24,
+      "compared_replica_rows": 18,
+      "sampled_bytes": 61440,
+      "rejected_faults": 15
+    }
+  ],
+  "packed_checkpoint": {
+    "rows": 640,
+    "columns": 2560,
+    "format": "W16",
+    "bytes": 3276800,
+    "sha256": "75f8e9567ca426b6d4bcebed2f1f5cf59d4a05a7386605c195dbc27eb8211b96"
+  },
+  "dispatch_fixture_rows": [
+    1,
+    512
+  ],
+  "single_token_sampled_rank_rows": 4,
+  "single_token_compared_replica_rows": 3,
+  "native_invalid_argument_or_order_cases_per_api": 17,
+  "unchanged_fc_mixer_qsa_input_qkv_capture_files": true,
+  "repeat_builds_byte_identical": true,
+  "stock_capture_sha256": "01a5a9baeeefff6adf6556e33330322e1e520cd4543098a8b4ede2cc64c5eccb",
+  "physical_stock_capture": "pending",
+  "physical_guest_equivalence": "pending"
+}

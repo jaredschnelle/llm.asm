@@ -66,6 +66,37 @@ void check_small_launches() {
     end();
 }
 
+
+#ifdef QFN_PREFILL_QKV
+// A split GEMV must advance the BF16 source and FP32 destination by the
+// same number of rows, even though the two row widths differ.
+void check_index_split() {
+    const int rows=36, k=flash::H, width=640;
+    std::vector<uint16_t> x(rows*k);
+    std::vector<float> y(rows*width);
+    int dummy_weight;
+    const void* weights=&dummy_weight;
+    auto stream=reinterpret_cast<cudaStream_t>(uintptr_t(1));
+    auto submit=[&](int source_row,int destination_row,int count) {
+        const void* source=x.data()+source_row*k;
+        const void* destination=y.data()+destination_row*width;
+        int columns=k, ldy=width;
+        size_t split_stride=0;
+        void* args[]={&weights,&columns,&source,&columns,&destination,&ldy,&count,&split_stride};
+        emit(count==32?"gemv_w16_kernelILi4EE":"gemv_w16_kernelILi1EE",40,1,256,args,3,stream);
+    };
+    for (int tail_destination : {32,0,31}) {
+        batch=rows;
+        idx={"test",weights,x.data(),y.data(),rows,stream,true,false,true,0,{}};
+        submit(0,0,32);
+        submit(32,tail_destination,4);
+        emit("k_qsa_prep",1,rows,256,nullptr,3,stream);
+        assert(idx.valid==(tail_destination==32));
+    }
+    end();
+}
+#endif
+
 void mock_activations(int token,uint16_t* x,uint16_t* xh) {
     for(int col=0;col<flash::H;col++) {
         float v=float((token+col)%181-90)/8;
@@ -91,6 +122,9 @@ void observe_attention(int rank) {
 #ifdef QFN_PREFILL_QKV
         if (std::getenv("QFN_PREFILL_QKV")) {
             std::vector<float> output(rows*4096,-999.f);
+            std::vector<float> index(rows*640,-999.f);
+            const void* weight=&rows;
+            bind_index(weight,index.data(),640,flash::H);
             assert(!begin_qkv(xh.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
             assert(!begin_qkv(x.data(),output.data(),rows-1,stream,6*rank,6*(rank+1)));
             assert(!begin_qkv(x.data(),output.data(),rows,nullptr,6*rank,6*(rank+1)));
@@ -104,6 +138,18 @@ void observe_attention(int rank) {
                 for (int col=0;col<4096;col++)
                     output[i*4096+col]=float(4*((pos+i)*4096+col)+(col<3072 ? rank : 0));
             finish_qkv();
+            if (std::getenv("QFN_PREFILL_INDEX")) {
+                const void *input=x.data(), *result=index.data(), *scales=nullptr;
+                int k=flash::H, ld=640;
+                void* matrix[]={&weight,&scales,&k,&ld,&input,&k,&result,&ld,&rows};
+                emit("off_stream",1,1,1,nullptr,rank);
+                emit("k_rows_gemmILb0ELi32E",10,(rows+31)/32,128,matrix,rank,stream);
+                emit("k_qsa_prep",1,rows,256,nullptr,rank,stream);
+                void* reader[]={&result,&ld};
+                emit("k_idx_prep_rows",rows,1,128,reader,rank,stream);
+                for (int row : {0,rows-1})
+                    for (int col=0;col<640;col++) index[row*640+col]=float((pos+row)*640+col);
+            }
             std::fill(output.begin(),output.end(),-998.f);
             end_qsa();
             assert(!begin_qkv(x.data(),output.data(),rows,stream,6*rank,6*(rank+1)));
@@ -190,6 +236,9 @@ int main(int argc,char** argv) {
     if (argc==6) check_optional_mixer(argv[5]);
     if (argc>=5) setenv("QFN_PREFILL_MIXER",argv[4],1);
     prefill_trace::check_small_launches();
+#ifdef QFN_PREFILL_QKV
+    prefill_trace::check_index_split();
+#endif
     std::ifstream input(argv[1]);
     std::vector<int> ids; std::string field;
     while(std::getline(input,field,',')) ids.push_back(std::stoi(field));

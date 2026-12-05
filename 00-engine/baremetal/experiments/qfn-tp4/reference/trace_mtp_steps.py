@@ -436,6 +436,7 @@ def capture(args):
     mixer_errors = {}
     qsa_errors = {}
     qkv_errors = {}
+    index_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
         folder=root/case;folder.mkdir()
@@ -462,6 +463,10 @@ def capture(args):
                         qkv=root/(case+"-prefill-qkv")
                         qkv.mkdir()
                         capture_env["QFN_PREFILL_QKV"]=str(qkv)
+                        if args.prefill_index:
+                            index=root/(case+"-prefill-index")
+                            index.mkdir()
+                            capture_env["QFN_PREFILL_INDEX"]=str(index)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -499,12 +504,20 @@ def capture(args):
                             cases[case]["prefill_qkv"]=validate_qkv(qkv,cases[case]["prefill_qsa_inputs"])
                         except (ValueError,OSError) as error:
                             qkv_errors[case]=str(error)
+                        if args.prefill_index:
+                            from check_prefill_index import validate_index
+                            try:
+                                cases[case]["prefill_index"]=validate_index(index,cases[case]["prefill_qsa_inputs"])
+                            except (OSError,ValueError) as error:
+                                index_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if index_errors:
+        report["prefill_index_errors"]=index_errors
     if qkv_errors:
         report["prefill_qkv_errors"]=qkv_errors
     if qsa_errors:
@@ -524,12 +537,16 @@ def capture(args):
     if qkv_errors:
         raise ValueError(f"Draft attention inputs verified. QKV observation failed: {qkv_errors}")
 
+    if index_errors:
+        raise ValueError(f"Draft index verification failed: {index_errors}")
+
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-index",action="store_true",help="capture replicated draft W16 index projections and their stock dispatch")
         sub.add_argument("--prefill-qkv",action="store_true",help="capture rank-local draft QKV rows and their stock kernel dispatch")
         sub.add_argument("--prefill-qsa-inputs",action="store_true",help="capture the draft attention inputs on all four ranks after the mixer and any packed-row gather")
         sub.add_argument("--prefill-mixer",action="store_true",help="Include FC samples, then capture draft mixer launches and outputs on their producer stream")
@@ -545,6 +562,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_qkv |= a.prefill_index
     a.prefill_qsa_inputs |= a.prefill_qkv
     a.prefill_mixer |= a.prefill_qsa_inputs
     a.prefill_projections |= a.prefill_mixer

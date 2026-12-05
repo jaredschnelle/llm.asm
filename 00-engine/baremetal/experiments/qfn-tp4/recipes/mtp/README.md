@@ -904,3 +904,13 @@ bit for bit. It records QKV readback bytes and time separately from host
 comparison time. The diagnostic uploads each rank's weights per guest
 window, so its elapsed time includes weight staging. Physical output
 parity and throughput require a matched four-card run. [Guest draft QKV controls](prefill-guest-qkv-check.json)
+
+Use the stock collector’s `--prefill-index` flag to capture the draft
+attention indexer alongside QKV. The indexer projects the 2,560-element
+BF16 input into 640 FP32 values with replicated W16 weights. The collector
+checks the weight and activation pointers, row strides and output offsets
+at each stock launch. It also checks that the index preparation kernel
+reads that output on the same stream. Before QSA returns its temporary
+storage to the caller, the collector saves the first and last row of the
+chunk. The report compares all 640 columns across ranks with matching
+sampled inputs and dispatches. [Stock draft index observer controls](prefill-index-trace-check.json)
