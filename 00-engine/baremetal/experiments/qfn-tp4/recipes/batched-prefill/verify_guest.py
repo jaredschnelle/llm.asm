@@ -28,9 +28,10 @@ PREFILL_FC=rb"MTP PREFILL W8A8 FC prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
 PREFILL_REPLAY=rb"MTP PREFILL REPLAY FC prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
 
 class ProjectionMismatch(ValueError):
-    def __init__(self,case,rank,pos,field,error,timing):
+    def __init__(self,case,rank,pos,field,error,timing,stage="projection"):
         self.details=dict(case=case,rank=rank,position=pos,field=field,error=error,timing=dict(timing))
-        super().__init__(f"Draft projection mismatch at prompt {case}, rank {rank}, token {pos}, {field}, {error}")
+        self.stage=stage
+        super().__init__(f"Draft {stage} mismatch at prompt {case}, rank {rank}, token {pos}, {field}, {error}")
 
 class GuestMemory:
     def __init__(self, directory):
@@ -179,7 +180,7 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
                 pos>=config["length"] or rows!=min(512, config["length"]-pos)):
                 raise ValueError("Missing, duplicated or out-of-order MTP prefill window")
             if sample is not None and sample[0][0]==case and sample[0][1]<pos+rows:
-                raise ValueError(f"Missing projection sample {sample[0]}")
+                raise ValueError(f"Missing {sample[1]} sample {sample[0]}")
             input_cursor[case]+=rows
             totals[case]["mtp_prepared_rows"]=input_cursor[case]
             if marker==PREFILL_REPLAY:
@@ -196,17 +197,19 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
             if watch_inputs and input_cursor[case]!=config["length"]:
                 raise ValueError("Incomplete MTP prefill input coverage")
             if sample is not None and sample[0][0]<=case:
-                raise ValueError(f"Missing projection sample {sample[0]}")
+                raise ValueError(f"Missing {sample[1]} sample {sample[0]}")
             done.add(case)
             totals[case]["forward_s"]=ticks/hz
             if on_prompt is not None:
                 on_prompt(case,dict(totals[case]))
             continue
         case,pos,actual_depth,rank,rows,size,ticks=fields(guest)
-        if 50<=actual_depth<=54:
+        if 50<=actual_depth<=57:
+            stage = "mixer" if actual_depth>=55 else "projection"
             header=(case,pos,actual_depth,rank,rows,size)
-            if sample is None or sample[0]!=header or case!=len(done):
-                raise ValueError(f"Unexpected projection sample {header}")
+            if (sample is None or sample[0]!=header or case!=len(done) or case not in (0,1)
+                    or (watch_inputs and pos//512*512 != input_cursor[case])):
+                raise ValueError(f"Unexpected {stage} sample {header}")
             _,field,item,reference=sample
             begin=time.perf_counter_ns()
             data=ram.tensor(gpa,size)
@@ -215,16 +218,16 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
             finally:
                 if isinstance(data,memoryview): data.release()
             timer=totals[case]
-            timer["projection_compare_s"]+=(time.perf_counter_ns()-begin)/1e9
-            timer["projection_dma_s"]+=ticks/hz
-            timer["projection_dma_bytes"]+=size
-            timer["projection_dma_submissions"]+=1
+            timer[f"{stage}_compare_s"]+=(time.perf_counter_ns()-begin)/1e9
+            timer[f"{stage}_dma_s"]+=ticks/hz
+            timer[f"{stage}_dma_bytes"]+=size
+            timer[f"{stage}_dma_submissions"]+=1
             if error:
                 guest.send(b"!")
                 if guest.expect([STOP,FAIL],timeout=15)!=0 or fields(guest)[0]!=case:
-                    raise RuntimeError("Guest failed to stop after a projection mismatch")
+                    raise RuntimeError(f"Guest failed to stop after a {stage} mismatch")
                 guest.expect_exact(b"m0> ",timeout=60)
-                raise ProjectionMismatch(case,rank,pos,field,error,timer)
+                raise ProjectionMismatch(case,rank,pos,field,error,timer,stage)
             guest.send(b"+")
             sample=next(samples,None)
             continue
@@ -289,7 +292,7 @@ def verify(guest,directory,serial,configuration):
     result=dict(status="running",length=cfg["length"],outputs=cfg["outputs"],atol=cfg["atol"],rtol=cfg["rtol"],boots=[],diagnostics=[])
     if cfg.get("projection_samples"):
         result["projection_policy"]="captured" if cfg.get("mtp_replay_fc") else "uniform W8A8"
-        result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k!="file"}
+        result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k not in ("file","mixer_file")}
     path=serial.with_suffix(".verification.json")
     def save():
         tmp=path.with_suffix(".partial")
@@ -336,7 +339,8 @@ def verify(guest,directory,serial,configuration):
         print("PASS full-vocabulary logits on both guest boots",flush=True)
     except BaseException as exc:
         if isinstance(exc,ProjectionMismatch):
-            result["boots"][-1].update(status="failed",projection_failure=exc.details)
+            result["boots"][-1].update(status="failed")
+            result["boots"][-1][exc.stage+"_failure"]=exc.details
         elif result["boots"] and result["boots"][-1]["status"]=="running":
             result["boots"][-1]["status"]="interrupted"
         result.update(status="failed",error=str(exc))

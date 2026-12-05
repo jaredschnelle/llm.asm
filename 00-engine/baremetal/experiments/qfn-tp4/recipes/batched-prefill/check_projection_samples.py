@@ -4,6 +4,7 @@ import ctypes as ct
 import hashlib
 import json
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
@@ -11,7 +12,7 @@ import verify_guest as v
 from test_verify_guest import Transcript,record
 
 # Deliberately independent from the packer's field table and generated include.
-LAYOUT=(("en",5120),("hn",20480),("fe",10240),("fh",40960),("combined",40960))
+LAYOUT=(("en",5120),("hn",20480),("fe",10240),("fh",40960),("combined",40960),("inj",16),("x",5120),("xh",5120))
 WRAPPER="""
 default rel
 section .text
@@ -26,6 +27,12 @@ sample_window:
     mov [vf_depth],r8d
     mov [sink],r9
     call pc_read_samples
+%ifdef PM_REPLAY_MIXER
+    test eax,eax
+    jz .done
+    call pm_read_samples
+.done:
+%endif
     pop r15
     pop r14
     ret
@@ -54,9 +61,35 @@ section .text
 %define PC_EMBED_FC 0x2200000000
 %define PC_HIDDEN_FC 0x2300000000
 %define PC_COMBINED 0x2400000000
+%define BP_INJ 0x2500000000
+%define BP_X 0x2600000000
+%define BP_XH 0x2700000000
 %include "drivers/nvidia_ga10x/mtp_prefill_samples.inc"
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
+
+def check_mixer_reference(config):
+    from projection_samples import references
+
+    raw=Path(config["mixer_file"]).read_bytes()
+    rejected=0
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"mixer.ref"
+        for blob,stale_hash in (
+            (raw[:-1],True), (raw[:-1],False), (raw+b"\0",False),
+            (raw[:12]+struct.pack("<I",1)+raw[16:],False),
+            (raw[:12]+struct.pack("<I",15)+raw[16:],False),
+        ):
+            path.write_bytes(blob)
+            digest=config["mixer_sha256"] if stale_hash else hashlib.sha256(blob).hexdigest()
+            try:
+                list(references(dict(config,mixer_file=str(path),mixer_sha256=digest)))
+            except ValueError:
+                rejected+=1
+            else:
+                raise AssertionError("Corrupt mixer reference accepted")
+    return rejected
+
 
 def check(image,capture,nasm):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
@@ -66,17 +99,23 @@ def check(image,capture,nasm):
     expected={}
     for case in range(2):
         name=f"rank-{case}"
-        folder=capture/(name+"-projections")
-        for tile in receipt["cases"][name]["prefill_projections"]["tiles"]:
-            pos,n,rank=tile["position"],tile["rows"],tile["rank"]
-            for i,token in enumerate(sorted({pos,pos+n-1})):
-                for j,(field,size) in enumerate(LAYOUT):
-                    row=(folder/f"r{rank}-p{pos}-{field}").read_bytes()[i*size:(i+1)*size]
-                    expected[case,token,50+j,rank]=row
+        sections = [("prefill_projections","-projections",50,LAYOUT[:5])]
+        if cfg["projection_samples"].get("mixer_file"):
+            sections.append(("prefill_mixer","-mixer",55,LAYOUT[5:]))
+        for key,suffix,first_depth,layout in sections:
+            folder=capture/(name+suffix)
+            for tile in receipt["cases"][name][key]["tiles"]:
+                pos,n,rank=tile["position"],tile["rows"],tile["rank"]
+                for i,token in enumerate(sorted({pos,pos+n-1})):
+                    for j,(field,size) in enumerate(layout):
+                        if "fields" in tile and field not in tile["fields"]:
+                            continue
+                        row=(folder/f"r{rank}-p{pos}-{field}").read_bytes()[i*size:(i+1)*size]
+                        expected[case,token,first_depth+j,rank]=row
 
     trace=[]
     errors=[]
-    fail=False
+    fail_at=None
     cb=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,*([ct.c_uint32]*5))
     @cb
     def emit(addr,size,rank,depth,token,rows):
@@ -85,13 +124,13 @@ def check(image,capture,nasm):
             assert key in expected and size==len(expected[key]) and rows==1
             assert addr==0x2000000000+(depth-50)*0x100000000+(token-pos)*size
             trace.append(key)
-            return int(not fail)
+            return int(key!=fail_at)
         except Exception as e:
             errors.append(repr(e))
             return 0
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
-        (root/"check.asm").write_text(WRAPPER)
+        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+WRAPPER)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",root/"check.asm","-o",root/"check.o"],cwd=image/"firmware",check=True)
         subprocess.run(["cc","-shared",root/"check.o","-o",root/"check.so"],check=True)
         run=ct.CDLL(str(root/"check.so")).sample_window
@@ -105,12 +144,22 @@ def check(image,capture,nasm):
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
         assert run(case,pos,min(512,length),rank,24,emit)==1 and trace==original
-        fail=True
-        assert run(case,pos,min(512,length),rank,49,emit)==0 and trace[len(original):]==original[:1]
+        for first_depth in (50,55):
+            selected=next((k for k in original if k[2]>=first_depth),None)
+            if selected is None:
+                continue
+            case,token,_,rank=selected
+            pos=token//512*512
+            job=[k for k in original if k[0]==case and k[1]//512==pos//512 and k[3]==rank]
+            for attempts in (0,1):
+                before=len(trace)
+                fail_at=selected if attempts==0 else None
+                assert run(case,pos,min(512,length-pos),rank,49,emit)==attempts and not errors,errors
+                assert trace[before:]==(job[:job.index(selected)+1] if attempts==0 else job)
     zeros=bytes(v.SHARD*4)
     class Logits:
         def read(self,*args): return zeros
-    def protocol(fault=None, framing=None):
+    def protocol(fault=None, framing=None, frame_key=None):
         lines=[record(v.CAL,300000000,357954),record(v.READY,0x100000)]
         buffers=[]
         def records():
@@ -126,16 +175,24 @@ def check(image,capture,nasm):
                     for rank in range(4):
                         yield record(v.DATA,case,token,49,rank,1,len(zeros),100),zeros,None
                 yield record(v.TIME,case,1234),None,None
-        for line,buf,key in records():
-            if key is not None and key==original[0]:
+        entries=list(records())
+        if framing=="window marker too late":
+            boundary=next(i for i,(_,buf,key) in enumerate(entries) if buf is None and key is None)
+            entries[boundary],entries[boundary+1]=entries[boundary+1],entries[boundary]
+        for line,buf,key in entries:
+            if key is not None and key==(frame_key or original[0]):
                 if framing=="drop":
                     continue
                 if framing=="duplicate":
                     lines.append(line)
                     buffers.append(buf)
-                if framing=="wrong rank":
+                if framing in ("wrong rank","wrong position","wrong field","wrong byte count"):
                     req,token,depth,rank=key
-                    line=record(v.DATA,req,token,depth,(rank+1)%4,1,len(buf),100)
+                    if framing=="wrong rank": rank=(rank+1)%4
+                    if framing=="wrong position": token+=1
+                    if framing=="wrong field": depth=56 if depth==55 else 55
+                    size=len(buf)-(2 if framing=="wrong byte count" else 0)
+                    line=record(v.DATA,req,token,depth,rank,1,size,100)
             lines.append(line)
             if fault is not None and key==fault:
                 buffers.append(buf[:-1]+bytes([buf[-1]^1]))
@@ -156,26 +213,45 @@ def check(image,capture,nasm):
             results=v.run_boot(guest,Ram(),cfg,Logits(),49,[])
         except ValueError as exc:
             if framing:
-                assert "Unexpected projection sample" in str(exc),exc
+                assert "sample" in str(exc) and ("Unexpected" in str(exc) or "Missing" in str(exc)),exc
                 return
             if not fault: raise
             case,token,depth,rank=fault
             field,size=LAYOUT[depth-50]
-            width=2 if depth<52 else 4
+            width=2 if depth in (50,51,56,57) else 4
+            assert exc.stage==("mixer" if depth>=55 else "projection")
             assert f"prompt {case}, rank {rank}, token {token}, {field}, element {size//width-1}" in str(exc),exc
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        assert sum(t["projection_dma_submissions"] for t in results)==len(expected)
-        assert sum(t["projection_dma_bytes"] for t in results)==sum(map(len,expected.values()))
+        for stage in ("projection","mixer"):
+            buffers=[buf for key,buf in expected.items() if (stage=="mixer")==(key[2]>=55)]
+            assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
+            assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
         assert all(t["dma_submissions"]==4*cfg["outputs"] for t in results)
     protocol()
     for framing in ("drop","duplicate","wrong rank"):
         protocol(framing=framing)
-    for depth in range(50,55):
+    mixer_start=next((k for k in original if k[2]>=55),None)
+    extra_faults=0
+    if mixer_start is not None:
+        for framing in ("drop","duplicate","wrong rank","wrong position","wrong field","wrong byte count"):
+            protocol(framing=framing,frame_key=mixer_start)
+            extra_faults+=1
+        protocol(framing="drop",frame_key=original[-1])
+        extra_faults+=1
+        if length>512:
+            protocol(framing="window marker too late")
+            extra_faults+=1
+    depths=sorted({k[2] for k in original})
+    for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
     return dict(prompt_tokens=length,verified_sample_descriptors=len(original),
-                verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=5,rejected_protocol_faults=3,
+                verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
+                rejected_mixer_reference_faults=(check_mixer_reference(cfg["projection_samples"])
+                                                 if mixer_start is not None else 0),
+                mixer_descriptors=sum(k[2]>=55 for k in original),
+                mixer_bytes=sum(len(buf) for k,buf in expected.items() if k[2]>=55),
                 physical_execution=False)
 
 if __name__=="__main__":

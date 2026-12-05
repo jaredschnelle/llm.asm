@@ -846,3 +846,10 @@ the observed tile length, accumulator type and output buffers. The CPU
 controls cover launch arguments, DMA payloads and error propagation for
 64- and 1,094-token inputs. Hardware output parity is pending.
 [Guest mixer checks](prefill-mixer-replay-check.json)
+
+The same guest option compares the first and last mixer rows from each
+captured tile. It reads BF16 activations, FP32 injection coefficients and
+packed FP16 activations when the corresponding outputs exist. Each row
+uses one fenced copy-engine transfer. The host reports the first differing
+element with its prompt, token, rank and field. Mixer DMA and comparison
+timings are recorded separately from final logits. [Sample readback checks](prefill-mixer-sample-check.json)

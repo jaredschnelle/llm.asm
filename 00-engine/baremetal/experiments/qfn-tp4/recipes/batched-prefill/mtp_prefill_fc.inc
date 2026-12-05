@@ -101,6 +101,9 @@ pc_window:
     call pm_window
     test eax,eax
     jz .failed
+    call pm_read_samples
+    test eax,eax
+    jz .failed
 %endif
     inc r15d
     cmp r15d,4

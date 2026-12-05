@@ -1,0 +1,34 @@
+{
+  "execution": "Assembled guest sampled-row addresses and host comparisons using directed CPU data and simulated serial transcripts",
+  "prompts_per_length": 2,
+  "heads_and_tails_checked": true,
+  "controls": [
+    {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 106,
+      "verified_sample_bytes": 1781920,
+      "rejected_stage_faults": 8,
+      "rejected_protocol_faults": 10,
+      "rejected_mixer_reference_faults": 5,
+      "mixer_descriptors": 36,
+      "mixer_bytes": 133280,
+      "physical_execution": false,
+      "efi_sha256": "d315ba4364567fe33505707a0ba0420b3388768dfaa78fb17bb1a01ff56c499a"
+    },
+    {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 248,
+      "verified_sample_bytes": 4075968,
+      "rejected_stage_faults": 8,
+      "rejected_protocol_faults": 11,
+      "rejected_mixer_reference_faults": 5,
+      "mixer_descriptors": 88,
+      "mixer_bytes": 307648,
+      "physical_execution": false,
+      "efi_sha256": "3c483518f43f30287f550482e0bd80fb5bf085c5892b4fadbca4780ed72b8af7"
+    }
+  ],
+  "ovmf_absent_gpu_boots_per_length": 2,
+  "fc_only_image_byte_identical": true,
+  "hardware_mixer_output_parity": "pending"
+}

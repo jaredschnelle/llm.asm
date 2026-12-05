@@ -1,5 +1,6 @@
-"""Pack and compare the first and last draft FC rows observed by stock Chevron."""
+"""Pack and compare the first and last draft projection and attention mixer rows observed by stock Chevron."""
 import hashlib
+import heapq
 import json
 from pathlib import Path
 import struct
@@ -11,6 +12,37 @@ FIELDS = (
     (52,"fe","PC_EMBED_FC",4,2560), (53,"fh","PC_HIDDEN_FC",4,10240),
     (54,"combined","PC_COMBINED",4,10240),
 )
+
+MIXER_FIELDS = (
+    (55,"inj","BP_INJ",4,4), (56,"x","BP_X",2,2560), (57,"xh","BP_XH",2,2560),
+)
+
+
+def sampled_rows(folder, report, fields, case):
+    samples = {}
+    for tile in report["tiles"]:
+        rank, pos, n = tile["rank"], tile["position"], tile["rows"]
+        points = [pos] if n == 1 else [pos, pos+n-1]
+        rows = [bytearray() for _ in points]
+        mask = 0
+        for bit, (_, field, _, item, width) in enumerate(fields):
+            if "fields" in tile and field not in tile["fields"]:
+                continue
+            filename = f"r{rank}-p{pos}-{field}"
+            data = (folder/filename).read_bytes()
+            size = item*width
+            if (len(data) != len(points)*size or
+                    hashlib.sha256(data).hexdigest() != report["file_sha256"][filename]):
+                raise ValueError(f"Changed stock sample at {filename}")
+            mask |= 1 << bit
+            for i, row in enumerate(rows):
+                row.extend(data[i*size:(i+1)*size])
+        for token, row in zip(points, rows):
+            key = (case, rank, token)
+            if key in samples:
+                raise ValueError(f"Duplicate stock sample at {key}")
+            samples[key] = (mask, row)
+    return samples
 
 
 def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None):
@@ -38,59 +70,82 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None):
         if checked!=stock["cases"][name]["prefill_projections"]:
             raise ValueError(f"Changed projection trace for {name}")
         reports.append(checked)
-        for tile in checked["tiles"]:
-            rank,pos,n=tile["rank"],tile["position"],tile["rows"]
-            points=[pos] if n==1 else [pos,pos+n-1]
-            for i,token in enumerate(points):
-                row=bytearray()
-                for _,field,_,item,width in FIELDS:
-                    filename=f"r{rank}-p{pos}-{field}"
-                    data=(folder/filename).read_bytes()
-                    if hashlib.sha256(data).hexdigest()!=checked["file_sha256"][filename]:
-                        raise ValueError(f"Projection reference changed during staging at {filename}")
-                    size=item*width
-                    row.extend(data[i*size:(i+1)*size])
-                samples[case,rank,token]=row
+        samples.update(sampled_rows(folder, checked, FIELDS, case))
     if replay_library:
         from projection_replay import install
         install(fw/"build",replay_library,reports)
+    # Firmware visits the FC rows and then the mixer rows for each rank/window.
+    ordered = sorted(samples, key=lambda k: (k[0],k[2]//512,k[1],k[2]))
+    extra = {}
+    mixer = {}
     if mixer_weights:
         from prefill_mixer_replay import install as install_mixer
         install_mixer(fw/"build",mixer_weights,capture,stock,reports)
-    # Firmware visits window, rank, then ascending absolute token position.
-    ordered=sorted(samples,key=lambda k:(k[0],k[2]//512,k[1],k[2]))
-    plan="".join(f"    dd {case},{rank},{pos}\n" for case,rank,pos in ordered)
+        for case in range(len(reports)):
+            name = f"rank-{case}"
+            mixer.update(sampled_rows(capture/(name+"-mixer"),
+                                      stock["cases"][name]["prefill_mixer"], MIXER_FIELDS, case))
+        if mixer.keys() != samples.keys():
+            raise ValueError("The mixer and projection sample positions differ")
+        data = b"".join(struct.pack("<4I", *key, mixer[key][0])+mixer[key][1] for key in ordered)
+        path = fw/"build/pm_samples.ref"
+        path.write_bytes(data)
+        extra.update(mixer_file=str(path.resolve()), mixer_sha256=hashlib.sha256(data).hexdigest())
+    plan = "".join(f"    dd {case},{rank},{pos}" +
+                   (f",{mixer[case,rank,pos][0]}" if mixer_weights else "") + "\n"
+                   for case,rank,pos in ordered)
     (fw/"build/pc_sample_plan.inc").write_text(plan)
     (fw/"build/pc_sample_fields.inc").write_text("".join(
         f"    pc_emit_field {depth},{base},{item*width}\n" for depth,_,base,item,width in FIELDS))
-    packed=b"".join(struct.pack("<III",*key)+samples[key] for key in ordered)
+    packed=b"".join(struct.pack("<III",*key)+samples[key][1] for key in ordered)
     path=fw/"build/pc_samples.ref"
     path.write_bytes(packed)
     return dict(file=str(path.resolve()),sha256=hashlib.sha256(packed).hexdigest(),
-                source=stock["environment"],stock_manifest_sha256=hashlib.sha256(receipt).hexdigest())
+                source=stock["environment"],stock_manifest_sha256=hashlib.sha256(receipt).hexdigest(),**extra)
+
+
+def _references(path, digest, fields, has_mask):
+    blob = Path(path).read_bytes()
+    if not blob or hashlib.sha256(blob).hexdigest() != digest:
+        raise ValueError("Corrupt staged projection or mixer sample reference")
+    view = memoryview(blob)
+    header = struct.Struct("<4I" if has_mask else "<3I")
+    offset = 0
+    while offset < len(blob):
+        if len(blob)-offset < header.size:
+            raise ValueError("Short staged sample header")
+        case, rank, pos, *mask_word = header.unpack_from(blob, offset)
+        offset += header.size
+        mask = mask_word[0] if has_mask else (1 << len(fields))-1
+        if has_mask and (mask & ~7 or not mask & 2):
+            raise ValueError("Invalid mixer output mask")
+        for bit, (depth, field, _, item, width) in enumerate(fields):
+            if not mask & (1 << bit):
+                continue
+            size = item*width
+            if offset+size > len(blob):
+                raise ValueError("Short staged sample payload")
+            yield (case,pos,depth,rank,1,size),field,item,view[offset:offset+size]
+            offset += size
 
 
 def references(config):
-    blob=Path(config["file"]).read_bytes()
-    stride=12+sum(item*width for _,_,_,item,width in FIELDS)
-    if not blob or len(blob)%stride or hashlib.sha256(blob).hexdigest()!=config["sha256"]:
-        raise ValueError("Corrupt staged projection sample reference")
-    view=memoryview(blob)
-    offset=0
-    while offset<len(blob):
-        case,rank,pos=struct.unpack_from("<III",blob,offset)
-        offset+=12
-        for depth,field,_,item,width in FIELDS:
-            size=item*width
-            if offset+size>len(blob):
-                raise ValueError("Short staged projection reference")
-            yield (case,pos,depth,rank,1,size),field,item,view[offset:offset+size]
-            offset+=size
+    fc = _references(config["file"],config["sha256"],FIELDS,False)
+    if "mixer_file" not in config:
+        yield from fc
+        return
+    mixer = _references(config["mixer_file"],config["mixer_sha256"],MIXER_FIELDS,True)
+
+    def order(sample):
+        case,pos,depth,rank,_,_ = sample[0]
+        return (case,pos//512,rank,depth>=55,pos,depth)
+
+    yield from heapq.merge(fc,mixer,key=order)
 
 
 def difference(actual, expected, item):
     if len(actual)!=len(expected):
-        raise ValueError("Projection sample has the wrong size")
+        raise ValueError("Verification sample has the wrong size")
     if actual==expected:
         return None
     byte=next(i for i,(x,y) in enumerate(zip(actual,expected)) if x!=y)
