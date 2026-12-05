@@ -438,3 +438,40 @@ replay with the archived layer 47 projections reproduced the stock sums
 and residuals for all four ranks. The EFI booted twice without GPUs.
 Physical draft parity and timed inference are pending.
 [Guest verification results](residual-guest-check.json)
+
+### Short-row router and expert jobs
+
+For one to four decode rows, Chevron’s default W8 router calls
+`k_route_f` once. The kernel receives the mixer’s BF16 activations,
+computes 528 logits, selects ten of the 512 routed experts, computes the
+shared gate from logit 512, and builds rank-local jobs. The 15 padding
+logits are zero. A job names one of five groups within an expert and
+carries one weight per active row. The expert gate/up kernel consumes the
+FP16 mixer activations later.
+
+An independent CPU replay across all 48 archived trunk layers matched
+all 1,920 selected IDs and all 192 rank-local job counts. On layer zero,
+1,034 of 2,112 logits were bit-identical and the largest absolute difference
+was 0.00000191. The stock capture therefore uses the original SM86 kernel
+for exact UEFI references. It first reproduces the archived layer-zero
+logits and the layer-zero and layer-47 selections, weights and shared gates.
+[Archive and launch checks](router-check.json)
+
+```sh
+python3 reference/verify_mtp_router.py audit TRUNK_TRACE LAYER0_EXPERT_PLACEMENT
+python3 reference/check_mtp_router.py TRUNK_TRACE LAYER0_EXPERT_PLACEMENT FLASH_CUBIN GUEST
+python3 reference/verify_mtp_router.py capture TRUNK_TRACE LAYER0_EXPERT_PLACEMENT \
+  MTP-router.bin FLASH_CUBIN GUEST RESIDUAL_JSON OUTPUT_JSON NEW_CAPTURE
+python3 reference/prepare_mtp_jobs.py NEW_CAPTURE/router.json DRAFT_MEDIA_DIR NEW_JOB_LAYOUT
+```
+
+The capture runs the four logical rank maps on 8c4c and checks each job
+pointer against its own allocated expert region. It saves logical keys,
+local slots and per-row weights. The layout command resolves the selected
+keys to the existing draft disk and densely numbered memory slots. With
+the balanced placement, a rank can own at most two groups per expert,
+including the shared expert. Four rows therefore require at most 82
+slots, or 39.64 MiB. A disk-layout control selected 160 groups using
+archived layer-47 routes, then reproduced all 81,100,800 selected bytes
+from the draft checkpoint. The draft router GPU capture, four-card guest
+routing and expert execution are pending.

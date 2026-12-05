@@ -1,0 +1,176 @@
+{
+  "archived_layers": 48,
+  "opening_rows_per_layer": 4,
+  "top10_ids": 1920,
+  "rank_job_counts": 192,
+  "matched_job_total": 7350,
+  "layer0_exact_logits": 1034,
+  "layer0_logit_count": 2112,
+  "layer0_max_absolute_logit_error": 1.9073486328125e-06,
+  "max_normalized_weight_error": 9.099816333790756e-08,
+  "max_shared_gate_error": 5.499850663781558e-08,
+  "harness": {
+    "simulated_launches": 16,
+    "parameters": [
+      {
+        "offset": 0,
+        "bytes": 8
+      },
+      {
+        "offset": 8,
+        "bytes": 8
+      },
+      {
+        "offset": 16,
+        "bytes": 8
+      },
+      {
+        "offset": 24,
+        "bytes": 4
+      },
+      {
+        "offset": 32,
+        "bytes": 8
+      },
+      {
+        "offset": 40,
+        "bytes": 8
+      },
+      {
+        "offset": 48,
+        "bytes": 8
+      },
+      {
+        "offset": 56,
+        "bytes": 8
+      },
+      {
+        "offset": 64,
+        "bytes": 8
+      },
+      {
+        "offset": 72,
+        "bytes": 8
+      },
+      {
+        "offset": 80,
+        "bytes": 8
+      },
+      {
+        "offset": 88,
+        "bytes": 8
+      },
+      {
+        "offset": 96,
+        "bytes": 8
+      },
+      {
+        "offset": 104,
+        "bytes": 16
+      },
+      {
+        "offset": 120,
+        "bytes": 4
+      },
+      {
+        "offset": 128,
+        "bytes": 8
+      },
+      {
+        "offset": 136,
+        "bytes": 8
+      },
+      {
+        "offset": 144,
+        "bytes": 8
+      },
+      {
+        "offset": 152,
+        "bytes": 8
+      }
+    ],
+    "rejected_corruptions": [
+      [
+        "ids.i32",
+        0
+      ],
+      [
+        "weights.f32",
+        3
+      ],
+      [
+        "shared.f32",
+        3
+      ],
+      [
+        "logits.f32",
+        2112
+      ],
+      [
+        "jobs",
+        8
+      ],
+      [
+        "jw",
+        3
+      ],
+      [
+        "jw",
+        4
+      ],
+      [
+        "nj",
+        0
+      ],
+      [
+        "counter",
+        0
+      ],
+      [
+        "part",
+        84480
+      ]
+    ],
+    "rejected_inverted_tie": true,
+    "router_sass_sha256": "316114fd7ce68e63086de89611e389b50b06d095fa7919f70cc13441aad3c512",
+    "stock_cubin_sha256": "221759a4708a8acf34cba3fdcd93ac0b6ea440d93cabab6abbfdb397d69ce603",
+    "device_registers": 64,
+    "static_shared_bytes": 35776
+  },
+  "compact_media": {
+    "control_source": "archived trunk layer 47 routes applied to draft expert extent",
+    "unique_groups": 160,
+    "exact_checkpoint_bytes": 81100800,
+    "checked_job_records": 415,
+    "invalid_layouts_rejected": 16,
+    "jobs_per_rank": {
+      "1": [
+        13,
+        13,
+        16,
+        13
+      ],
+      "2": [
+        19,
+        20,
+        23,
+        18
+      ],
+      "3": [
+        28,
+        30,
+        34,
+        28
+      ],
+      "4": [
+        40,
+        39,
+        45,
+        36
+      ]
+    },
+    "draft_expert_extent_sha256": "d8d2119f802d6d9816c22c8253c7bc765e48b95c1976aff06c0d29b2d66b9fc8"
+  },
+  "stock_draft_capture": "pending",
+  "native_four_rank_draft_router": "pending"
+}
