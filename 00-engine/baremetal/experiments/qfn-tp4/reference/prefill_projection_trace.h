@@ -11,6 +11,10 @@ void end_ffn();
 #ifdef QFN_CAPTURE_ROUTER
 bool begin_router(int rank,const float* residual,const void* x,const float* logits,const int* ids,
                   const float* weights,const float* shared,int rows,cudaStream_t stream,bool prerouted);
+#ifdef QFN_CAPTURE_JOBS
+void bind_jobs(int capacity,int grid_bound,int ncold,const void* jobs,const void* count,const void* tokens,
+               const void* weights,const void* map,const void* groups,const void* optional_slots);
+#endif
 void end_router();
 #endif
 #endif

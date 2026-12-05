@@ -1,3 +1,6 @@
+#ifdef QFN_CAPTURE_JOBS
+#include "check_prefill_jobs_trace.inc"
+#endif
 // Simulate the stock router stream with queued memory writes. Any blocking
 // readback inside a simulated stock call fails the harness's existing guard.
 void simulate_router(int rank,int length,bool owned,float* residual,uint16_t* mixed) {
@@ -7,6 +10,10 @@ void simulate_router(int rank,int length,bool owned,float* residual,uint16_t* mi
     std::vector<int> ids(size_t(length)*10);
     int backing[4]{};
     void *w=&backing[0],*s=&backing[1],*q=&backing[2],*sc=&backing[3];
+#ifdef QFN_CAPTURE_JOBS
+    JobFixture jobs(rank,length);
+    const bool audit_jobs=std::getenv("QFN_CONTROL_JOBS");
+#endif
     for (int pos=0;pos<length;) {
         int rows=ffn_mode=="separate"?std::min(1024,length-pos):length;
         float *R=residual+size_t(pos)*flash::RW,*log=logits.data(),*gw=weights.data(),*sh=shared.data();
@@ -20,6 +27,9 @@ void simulate_router(int rank,int length,bool owned,float* residual,uint16_t* mi
         });
         bool selected=begin_router(rank,R+(router_fault=="wrong-residual"),x,log,sel,gw,sh,rows,
                                    ffn_stream,router_fault=="prerouted");
+#ifdef QFN_CAPTURE_JOBS
+        if (selected && audit_jobs) jobs.bind();
+#endif
         auto issue=[&](const char* name,std::array<unsigned,7> dims,std::array<void*,10> args) {
             launch(name,dims,args.data(),router_fault=="wrong-stream"?compute_stream:ffn_stream);
         };
@@ -52,6 +62,10 @@ void simulate_router(int rank,int length,bool owned,float* residual,uint16_t* mi
                     sh[i]=.5f;
                 }
             });
+#ifdef QFN_CAPTURE_JOBS
+            if (audit_jobs) jobs.issue(rows,sel,gw,sh,length==64 || pos>0);
+            else
+#endif
             if (router_fault!="missing-job")
                 issue("_ZN5flash9k_jobs_pfEiPKiPKcNS_7ColdTabEiS1_PKfS6_PNS_5PfJobEPiPfS9_S9_",
                       {1,1,1,512,1,1,0},{&rows,nullptr,nullptr,nullptr,nullptr,&sel,

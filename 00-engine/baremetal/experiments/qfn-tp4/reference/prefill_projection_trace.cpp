@@ -10,6 +10,9 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <string>
+#ifdef QFN_CAPTURE_JOBS
+#include <map>
+#endif
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -184,6 +187,9 @@ Launch decode_launch(const char* name, std::array<unsigned,7> geometry, void** a
 
 #ifdef QFN_CAPTURE_FFN_MIXER
 #ifdef QFN_CAPTURE_ROUTER
+#ifdef QFN_CAPTURE_JOBS
+void watch_jobs(const char*,std::array<unsigned,7>,void**,cudaStream_t);
+#endif
 void router_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
 #endif
 void record_ffn_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
@@ -194,6 +200,9 @@ void launch(const char* name, std::array<unsigned,7> geometry, void** args, cuda
     record_ffn_launch(name,geometry,args,stream);
 #ifdef QFN_CAPTURE_ROUTER
     router_launch(name,geometry,args,stream);
+#ifdef QFN_CAPTURE_JOBS
+    watch_jobs(name,geometry,args,stream);
+#endif
 #endif
 #endif
 
@@ -264,6 +273,9 @@ void write_file(const std::string& name, const void* data, size_t bytes) {
 #include "prefill_ffn_mixer_trace.inc"
 #ifdef QFN_CAPTURE_ROUTER
 #include "prefill_router_trace.inc"
+#ifdef QFN_CAPTURE_JOBS
+#include "prefill_jobs_trace.inc"
+#endif
 #endif
 #endif
 
@@ -297,6 +309,9 @@ void begin(int pos, int rows, int rank) {
         start_ffn(std::getenv("QFN_PREFILL_FFN_MIXER"));
 #ifdef QFN_CAPTURE_ROUTER
         start_router(std::getenv("QFN_PREFILL_ROUTER"));
+#ifdef QFN_CAPTURE_JOBS
+        start_jobs(std::getenv("QFN_PREFILL_JOBS"),rows);
+#endif
 #endif
 #endif
 
@@ -307,6 +322,9 @@ void end() {
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
 #ifdef QFN_CAPTURE_FFN_MIXER
 #ifdef QFN_CAPTURE_ROUTER
+#ifdef QFN_CAPTURE_JOBS
+    finish_jobs();
+#endif
     finish_router();
 #endif
     finish_ffn();
@@ -660,7 +678,26 @@ bool begin_router(int rank,const float* residual,const void* x,const float* logi
                   const float* weights,const float* shared,int rows,cudaStream_t stream,bool prerouted) {
     return open_router(rank,residual,x,logits,ids,weights,shared,rows,stream,prerouted);
 }
-void end_router() { close_router(); }
+#ifdef QFN_CAPTURE_JOBS
+void bind_jobs(int capacity,int grid_bound,int ncold,const void* jobs,const void* count,const void* tokens,
+               const void* weights,const void* map,const void* groups,const void* optional_slots) {
+    if (jobtrace.folder.empty() || !jobtrace.error.empty()) return;
+    if (jobtrace.active || !router.active || capacity<=0 || grid_bound<=0 || grid_bound>capacity || ncold<0 || ncold>job_groups ||
+        !jobs || !count || !tokens || !weights || !map || !groups) {
+        jobtrace.error="unbound stock job allocation"; return;
+    }
+    auto& p=router.parts.back();
+    jobtrace.parts.push_back({reduction.rank,p.pos,p.rows,capacity,ncold,grid_bound,0,0,p.stream,jobs,count,tokens,weights,
+                              map,groups,p.ids,p.weights,p.shared,optional_slots});
+    jobtrace.active=true;
+}
+#endif
+void end_router() {
+#ifdef QFN_CAPTURE_JOBS
+    capture_jobs();
+#endif
+    close_router();
+}
 #endif
 bool begin_ffn(int rank,const float* residual,const float* injection,const void* x,const void* xh,
                int rows,cudaStream_t stream,bool owned) {

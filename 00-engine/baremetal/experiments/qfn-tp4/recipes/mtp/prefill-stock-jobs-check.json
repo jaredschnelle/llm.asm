@@ -1,0 +1,80 @@
+{
+  "execution": "CPU stock-ABI fixture with simulated GPU streams",
+  "capture_library_sha256": "a76c8b82731b44d686c17eee899dc731a15ff17830df9f8a606b70fe4d342e9b",
+  "linked_cli_sha256": "7a9d1d0d27819b289ed4c52d93e98db10eb977d40230c1b35faafa678988a028",
+  "identical_builds": 2,
+  "physical_four_card_result": "pending",
+  "cases": {
+    "owned": {
+      "rows": 64,
+      "partitions": 4,
+      "expert_jobs": 325,
+      "weighted_rows": 2816,
+      "inverse_partitions": 4
+    },
+    "separate": {
+      "rows": 1094,
+      "partitions": 8,
+      "expert_jobs": 3720,
+      "weighted_rows": 48136,
+      "inverse_partitions": 4
+    },
+    "floating": {
+      "rows": 1094,
+      "partitions": 4,
+      "expert_jobs": 3415,
+      "weighted_rows": 48136,
+      "inverse_partitions": 0
+    }
+  },
+  "corrupt_receipts": [
+    [
+      "map",
+      4
+    ],
+    [
+      "jobs",
+      0
+    ],
+    [
+      "jobs",
+      8
+    ],
+    [
+      "jobs",
+      12
+    ],
+    [
+      "jobs",
+      16
+    ],
+    [
+      "tokens",
+      0
+    ],
+    [
+      "weights",
+      0
+    ],
+    [
+      "inverse",
+      0
+    ],
+    [
+      "gates",
+      0
+    ],
+    [
+      "layout",
+      20
+    ]
+  ],
+  "observer_faults": [
+    "job-inverse",
+    "job-source",
+    "job-bound",
+    "job-missing-consumer",
+    "job-count",
+    "job-address"
+  ]
+}

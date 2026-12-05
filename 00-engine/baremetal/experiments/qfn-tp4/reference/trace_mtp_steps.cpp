@@ -344,6 +344,14 @@ void Worker::moe(Layer& layer,int m) {
     static auto stock=original<Fn>("_ZN5flash6Worker3moeERNS_5LayerEi");
 #ifdef QFN_CAPTURE_ROUTER
     const bool route=pf_ && &layer==&mtp_ && prefill_trace::begin_router(p_.rank,R_,x_,rlog_,gsel_,gw_,gsh_,m,st_,moe_pre_);
+#ifdef QFN_CAPTURE_JOBS
+    if (route) {
+        int chunks=(m*(TOPK+1)+PF_SHJ-1)/PF_SHJ;
+        int bound=std::min(maxjob_pf_,maxjob_+maxlg_*chunks);
+        prefill_trace::bind_jobs(maxjob_pf_,bound,layer.ncold,pfjobs_,njobs_,pftl_,pfwl_,
+                                layer.gmap,layer.groups,pfinv_);
+    }
+#endif
 #endif
     stock(this,layer,m);
 #ifdef QFN_CAPTURE_ROUTER

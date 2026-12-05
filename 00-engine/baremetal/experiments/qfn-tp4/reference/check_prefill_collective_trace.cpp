@@ -183,6 +183,12 @@ int main(int argc,char** argv) {
         if (!router_fault.empty()) {
             fs::create_directories(dir/"router");
             start_router((dir/"router").c_str());
+#ifdef QFN_CAPTURE_JOBS
+            if (std::getenv("QFN_CONTROL_JOBS")) {
+                fs::create_directories(dir/"jobs");
+                start_jobs((dir/"jobs").c_str(),length);
+            }
+#endif
         }
 #endif
 #endif
