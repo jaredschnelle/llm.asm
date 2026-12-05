@@ -4,7 +4,7 @@
 #include <cstring>
 #include <unistd.h>
 
-constexpr int rows = 4, hc = flash::HC, h = flash::H, rw = flash::RW;
+constexpr int hc = flash::HC, h = flash::H, rw = flash::RW;
 static_assert(h == 2560 && hc == 4 && rw == h * hc);
 const char* prep_name = "_ZN5flash10k_mtp_prepEPK13__nv_bfloat16PKiPKfS2_S2_PS0_S7_";
 const char* combine_name = "_ZN5flash10k_mtp_combEPKfS1_Pf";
@@ -37,8 +37,14 @@ template<class T> void save(const fs::path& dir, const char* name, Device<T>& bu
 }
 
 int main(int argc, char** argv) try {
+    const bool single = argc > 1 && std::string(argv[1]) == "--single-row";
+    if (single) {
+        --argc;
+        ++argv;
+    }
+    const int rows = single ? 1 : 4;
     const bool inspect = argc == 4 && std::string(argv[1]) == "--check-inputs";
-    require(inspect || argc == 7, "Usage: --check-inputs MODEL INPUTS or MODEL INPUTS STOCK_FLASH_CUBIN TEXT_CUBIN HEADLESS_BDF NEW_OUTPUT");
+    require(inspect || argc == 7, "Usage: [--single-row] --check-inputs MODEL INPUTS or [--single-row] MODEL INPUTS STOCK_FLASH_CUBIN TEXT_CUBIN HEADLESS_BDF NEW_OUTPUT");
     const fs::path model = argv[inspect ? 2 : 1], inputs = argv[inspect ? 3 : 2];
     SafeTensors base, draft;
     base.open((model/"base.safetensors").string());
@@ -59,7 +65,8 @@ int main(int argc, char** argv) try {
                 "Target embedding differs from the stock checkpoint loader");
     }
     if (inspect) {
-        std::cout << "PASS four target IDs, their checkpoint embeddings, finite residuals and draft source shapes\n";
+        std::cout << (single ? "PASS one target ID, its checkpoint embedding, finite residual and draft source shapes\n"
+                             : "PASS four target IDs, their checkpoint embeddings, finite residuals and draft source shapes\n");
         return 0;
     }
 
@@ -99,7 +106,9 @@ int main(int argc, char** argv) try {
     Device<bf16> compact(rows*h), nen(rows*h), nhn(rows*rw);
     Device<int> compact_ids(rows);
     compact.put(embeddings);
-    compact_ids.put({0,1,2,3});
+    std::vector<int> indices(rows);
+    for (int row=0; row<rows; ++row) indices[row]=row;
+    compact_ids.put(indices);
     Device<float> candidate(rows*rw);
     void* text_args[] = {&compact.p, &compact_ids.p, &target.p, &e_norm.p, &h_norm.p, &nen.p, &nhn.p};
     void* text_sum_args[] = {&fe.p, &fh.p, &candidate.p};
@@ -144,5 +153,6 @@ int main(int argc, char** argv) try {
     ck(cuModuleUnload(native));
     ck(cuModuleUnload(module));
     fs::rename(partial, out);
-    std::cout << "PASS stock draft input projection for one through four rows on " << argv[5] << '\n';
+    std::cout << (single ? "PASS stock single-row draft input projection on "
+                         : "PASS stock draft input projection for one through four rows on ") << argv[5] << '\n';
 } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

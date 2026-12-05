@@ -1,0 +1,23 @@
+{
+  "inputs": "CPU control with archived layer-47 residual and target IDs grouped into directed cases",
+  "source_rows": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "selected_pairs": 10,
+  "stock_checkpoint_checks": 10,
+  "default_four_row_check": "pass",
+  "source_order_and_repeat": "all ten inputs bit-identical",
+  "rejected_controls": [
+    "mixed residual receipt",
+    "mixed mixer receipt",
+    "damaged selected-row source",
+    "out-of-vocabulary token",
+    "wrong checkpoint embedding"
+  ],
+  "projection_binary_sha256": "2cbcc4060832fb1486505be117fc90c285134ecd30db6a4e256a2b4912ceca07",
+  "stock_chained_projection": "pending",
+  "native_chained_projection": "pending"
+}

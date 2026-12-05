@@ -747,3 +747,21 @@ bytes. Inputs to the acceptance test are directed proposals.
 The CPU replay executes the assembled guest and the original scalar kernel
 bodies against modelled device buffers. Native GPU execution awaits the
 stock captures. [Selected-token and carry checks](feedback-guest-check.json)
+
+### Reference for the first chained projection
+
+For a verification batch of width `m`, each accepted prefix selects a token
+from the balanced draft head and the same row from the post-expert residual.
+The next draft projects that single pair. The capture below runs ten
+one-row cases across widths one through four. It verifies that the head,
+final mixer and post-expert residual receipts came from the same run.
+
+```sh
+python3 reference/verify_mtp_chain_projection.py check-inputs PROJECTION_REFERENCE MODEL POST_JSON FINAL_JSON HEAD_JSON NEW_OUTPUT
+python3 reference/verify_mtp_chain_projection.py capture PROJECTION_REFERENCE MODEL POST_JSON FINAL_JSON HEAD_JSON NEW_OUTPUT STOCK_FLASH_CUBIN TEXT_CUBIN HEADLESS_BDF
+```
+
+The CPU control checked all ten pairs with the stock checkpoint loader. The
+GPU capture will produce both normalization outputs, both projection outputs
+and the combined residual for comparison with the guest.
+[Single-row input checks](chain-projection-input-check.json)
