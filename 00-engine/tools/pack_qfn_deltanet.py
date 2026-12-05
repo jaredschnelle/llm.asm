@@ -24,7 +24,7 @@ class Tensors:
 
     def array(self, name, kind):
         f = self.fields[name]
-        dtype = np.dtype({"I32": "<u4", "BF16": "<u2"}[kind])
+        dtype = np.dtype({"I32": "<u4", "BF16": "<u2", "F16": "<u2"}[kind])
         start, end = f["data_offsets"]
         shape = tuple(f["shape"])
         if (f["dtype"] != kind or any(n <= 0 for n in shape) or start < 0
