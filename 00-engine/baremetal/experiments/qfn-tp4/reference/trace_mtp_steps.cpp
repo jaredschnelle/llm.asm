@@ -227,6 +227,14 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
         write("layout",layout,sizeof(layout));
         write("position",&position,sizeof(position));
         cache("in",layer,p_,map,0,st_);
+#ifdef QFN_TARGET_INDEX
+        {
+            const int high = target_trace.high;
+            const int rows = (high / p_.period) * p_.own +
+                std::clamp(high % p_.period - p_.own0, 0, p_.own);
+            save("pool-in", layer.ikb, (rows / 4) * IDX_HD * sizeof(bf16), st_);
+        }
+#endif
     }
     const bool record=target || (active && &layer==&mtp_);
 #else
@@ -260,6 +268,15 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     if (target) {
         target_trace.high=std::max(target_trace.high,position+m);
         cache("out",layer,p_,kvmap(layer),0,st_);
+#ifdef QFN_TARGET_INDEX
+        {
+            const int high = target_trace.high;
+            const int rows = (high / p_.period) * p_.own +
+                std::clamp(high % p_.period - p_.own0, 0, p_.own);
+            save("pool-out", layer.ikb, (rows / 4) * IDX_HD * sizeof(bf16), st_);
+        }
+        save("index-query", gates_, size_t(m)*IDX_NH*IDX_HD*sizeof(float), st_);
+#endif
         target_high[p_.rank]=target_trace.high;
         active=parent;
     }

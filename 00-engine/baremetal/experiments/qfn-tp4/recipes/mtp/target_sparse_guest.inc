@@ -76,6 +76,11 @@ tq_rank:
     mov rsi,CT_CACHE
     mov edx,TQ_CACHE_BYTES
     call td_compare
+%ifdef MD_TARGET_INDEX
+    test eax,eax
+    jz .failed
+    call ti_rank
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -142,3 +147,7 @@ tq_seeds: incbin "build/tq_seeds.bin"
 times -(($-tq_seeds)!=8*TQ_CACHE_BYTES) db 0
 tq_refs: incbin "build/tq_refs.bin"
 times -(($-tq_refs)!=16*TQ_REF_BYTES) db 0
+
+%ifdef MD_TARGET_INDEX
+%include "target_index_guest.inc"
+%endif

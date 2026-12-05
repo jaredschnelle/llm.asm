@@ -1,0 +1,33 @@
+{
+  "prefill_tail_sha256": {
+    "rank-0": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590",
+    "rank-1": "7440ca0e46b3136fdc67b2ae3545ddf4053ee2972e16e4989e2f4af4b20b9c99"
+  },
+  "physical_target_index_parity": "pending",
+  "prefill_tail_oracle": {
+    "oracle": "NVIDIA host BF16 conversion",
+    "rank_rings": 8,
+    "compared_bytes": 131072,
+    "rows_per_rank": 1094
+  },
+  "native_control": {
+    "execution": "native assembled target layer-three control with instrumented GPU operations",
+    "rank_openings": 16,
+    "checked_kernel_descriptors": 112,
+    "checked_device_readbacks": 80,
+    "checked_seed_uploads": 16,
+    "negative_cases": 17
+  },
+  "trace_fixture": {
+    "seed_bytes": 395264,
+    "reference_bytes": 921600,
+    "kernel_sha256": "aba136e3520067ccc15217c02fa8458fdccd378318c2b7c4035dede2da5a0ef8",
+    "reference": "constructed two-opening trace fixture",
+    "fixture_cases": 2,
+    "rank_openings": 16,
+    "negative_controls": 6,
+    "binary_compatibility_cases": 14
+  },
+  "no_device_boots": 2,
+  "protected_range_pairs": 217
+}

@@ -16,6 +16,11 @@ from check_target_layout import ROOT, image_symbols
 def probe(guest,root):
     fw=guest/"firmware"
     body=(fw/"target_sparse_guest.inc").read_text().replace('%include "target_sparse_forward.inc"',(fw/"target_sparse_forward.inc").read_text())
+    indexed=(fw/"target_index_guest.inc").is_file()
+    if indexed:
+        # The stub embeds writable references in .data, then resumes executable code.
+        index_code=(fw/"target_index_guest.inc").read_text()
+        body=body.replace('%include "target_index_guest.inc"', "section .text\n"+index_code)
     prev=(fw/"target_dn_guest.inc").read_text()
     compare=prev[prev.index("td_compare:"):prev.index("td_rank:")]
     driver=(fw/"drivers/nvidia_ga10x/ga10x_open_sparse.inc").read_text()
@@ -52,6 +57,8 @@ qs_norms equ tr_slab+TR_QS_NORM
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
     h="".join(f"%define {k} {n}\n" for k,n in values.items())
+    if indexed:
+        h+="%define MD_TARGET_INDEX 1\nglobal ti_refs,ti_seeds\n"
     src,obj,lib=(root/name for name in ("control.asm","control.o","control.so"))
     src.write_text(h+stub+macros+compare+body.replace("align 8,db 0","section .data\nalign 8,db 0")+data)
     env=dict(os.environ,LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
@@ -68,6 +75,19 @@ def check(guest):
     width=516*1040; ref_size=4*10*1024+4*640*4+width
     seeds=(guest/"firmware/build/tq_seeds.bin").read_bytes()
     assert ct.string_at(addr("tq_seeds"),len(seeds))==seeds
+    indexed="QS_IQ" in v
+    ix_tag=0x515306
+    state_bytes=16384+129*256
+    index_refs=8192+state_bytes
+    def ix_update(bank,op,r,t):
+        p=positions[op]+t
+        start=(p%32)*512
+        bank[start:start+512]=bytes([13+op*5+t])*512
+        if p%4==3 and p//512==r:
+            start=16384+(p%512//4)*256
+            bank[start:start+256]=bytes([84+op*5+t])*256
+    def ix_query(op,r):
+        return b"".join(bytes([7+5*op+4*r+t])*2048 for t in range(4))
     positions=(1094,1095,1094,1098)
     ct.memmove(addr("tq_positions"),struct.pack("<4I",*positions),16)
     def update(bank,opening,rank):
@@ -86,10 +106,17 @@ def check(guest):
             if op%2==0:
                 a=(op//2*4+r)*width
                 expected=bytearray(seeds[a:a+width])
+            if indexed:
+                if op%2==0:
+                    offset=(op//2*4+r)*state_bytes
+                    ix_expected=bytearray([33+op+r])*state_bytes
+                    ct.memmove(addr("ti_seeds")+offset,bytes(ix_expected),state_bytes)
+                for t in range(4):ix_update(ix_expected,op,r,t)
+                ct.memmove(addr("ti_refs")+(op*4+r)*index_refs,ix_query(op,r)+bytes(ix_expected),index_refs)
             update(expected,op,r)
             ref=b"".join(q+kv for q,kv in outputs(op,r))+bytes([1+r+op])*10240+expected
             ct.memmove(addr("tq_refs")+(op*4+r)*ref_size,bytes(ref),ref_size)
-    errors=[];calls=[];banks={};fault=None
+    errors=[];calls=[];banks={};ix_banks={};ix_rows={};fault=None
     def callback(tag,r,a,b,n):
         op=word("md_case").value//3
         try:
@@ -102,6 +129,10 @@ def check(guest):
                     offset=(op//2*4+r)*width
                     assert op%2==0 and n==width and b==addr("tq_seeds")+offset
                     banks[r]=bytearray(ct.string_at(b,n))
+                elif indexed and a==v["CT_CACHE"]+v["CT_TAIL"]:
+                    offset=(op//2*4+r)*state_bytes
+                    assert op%2==0 and n==state_bytes and b==addr("ti_seeds")+offset
+                    ix_banks[r]=bytearray(ct.string_at(b,n))
                 elif a==v["QS_NORM"]:assert (b,n)==(slab+v["TR_QS_NORM"],1536)
                 else:
                     assert a==v["HC_W"]
@@ -118,6 +149,14 @@ def check(guest):
                         raw[off:off+6144]=query;raw[start+24576:start+28672]=kv
                     if fault=="query":raw[r*6144]^=1
                     if fault=="prepared KV":raw[24576]^=1
+                elif indexed and b==v["QS_IQ"]:
+                    assert n==8192 and ix_rows[r]==4
+                    raw=bytearray(ix_query(op,r))
+                    if fault=="rotated index":raw[-1]^=1
+                elif indexed and b==v["CT_CACHE"]+v["CT_TAIL"]:
+                    assert n==state_bytes;raw=ix_banks[r].copy()
+                    if fault=="tail":raw[0]^=1
+                    if fault=="pool":raw[-1]^=1
                 elif b==v["QSA_IY"]:
                     assert n==10240;raw=bytearray([1+r+op])*n
                     if fault=="index":raw[-1]^=1
@@ -125,7 +164,7 @@ def check(guest):
                     assert b==v["CT_CACHE"] and n==width;raw=banks[r].copy()
                     if fault=="cache":raw[-1]^=1
                 ct.memmove(addr("vf_buffer"),bytes(raw),n)
-            elif tag in (qkv,index,prep):
+            elif tag in (qkv,index,prep,ix_tag):
                 def q(off):return ct.c_uint64.from_address(a+off).value
                 def u(off):return ct.c_uint32.from_address(a+off).value
                 geometry=struct.unpack("<5I",ct.string_at(a,20))
@@ -133,7 +172,15 @@ def check(guest):
                     assert geometry==(40,4096,256,1,160) and (q(0x178),q(0x188),u(0x194))==(v["HC_X"],v["QSA_QY"],4)
                 elif tag==index:
                     assert geometry==(44,4096,40,1,256) and (q(0x170),q(0x180),u(0x18c))==(v["HC_X"],v["QSA_IY"],4)
+                elif tag==ix_tag:
+                    t=ix_rows[r]
+                    assert geometry==(26,640,1,1,128) and t<4
+                    assert (q(0x160),q(0x168),q(0x170))==(v["QSA_IY"]+t*2560,v["QS_NORM"]+1024,v["QS_IQ"]+t*2048)
+                    assert (q(0x178),q(0x180))==(v["CT_CACHE"]+v["CT_TAIL"],v["CT_CACHE"]+v["CT_POOL"])
+                    assert (u(0x188),u(0x18c))==(r,positions[op]+t)
+                    ix_update(ix_banks[r],op,r,t);ix_rows[r]+=1
                 else:
+                    ix_rows[r]=0
                     assert geometry==(26,1152,10,4,256)
                     assert (q(0x160),q(0x168),q(0x170),q(0x178))==tuple(v[k] for k in ("QSA_QY","QS_NORM","QS_QB","CT_CACHE"))
                     assert (u(0x180),u(0x184))==(r,positions[op])
@@ -151,13 +198,18 @@ def check(guest):
         assert not errors,errors
         assert word("fm_desc").value==47
         return result
+    kernels=[qkv,index,prep]+([ix_tag]*4 if indexed else [])
+    reads=[v["QS_QB"],v["QSA_IY"],v["CT_CACHE"]]
+    if indexed:reads.extend((v["QS_IQ"],v["CT_CACHE"]+v["CT_TAIL"]))
     for op in range(4):
         assert run(op)==1
         for r in range(4):
-            assert [x[0] for x in calls if x[1]==r and x[0] in (qkv,index,prep)]==[qkv,index,prep]
-            assert [x[3] for x in calls if x[1]==r and x[0]==3]==[v["QS_QB"],v["QSA_IY"],v["CT_CACHE"]]
+            assert [x[0] for x in calls if x[1]==r and x[0] in kernels]==kernels
+            assert [x[3] for x in calls if x[1]==r and x[0]==3]==reads
             assert sum(x[0]==2 and x[1]==r and x[2]==v["CT_CACHE"] for x in calls)==int(op%2==0)
-    for fault in (2,3,4,5,qkv,index,prep,"query","prepared KV","index","cache"):
+    faults=[2,3,4,5,qkv,index,prep,"query","prepared KV","index","cache"]
+    if indexed:faults.extend((ix_tag,"rotated index","tail","pool"))
+    for fault in faults:
         assert run(0)==0 and word("tq_epoch").value==0xffffffff
     fault=None
     assert run(1)==0 and not calls
@@ -165,8 +217,8 @@ def check(guest):
     word("md_case").value=3;word("tw_position").value=1096
     assert lib.run()==0
     return dict(execution="native assembled target layer-three control with instrumented GPU operations",
-                rank_openings=16,checked_kernel_descriptors=48,checked_device_readbacks=48,
-                checked_seed_uploads=8,negative_cases=13)
+                rank_openings=16,checked_kernel_descriptors=16*len(kernels),checked_device_readbacks=16*len(reads),
+                checked_seed_uploads=16 if indexed else 8,negative_cases=len(faults)+2)
 
 
 if __name__=="__main__":

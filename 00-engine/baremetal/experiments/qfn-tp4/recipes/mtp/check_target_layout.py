@@ -155,9 +155,12 @@ if __name__=="__main__":
     if ple:intervals.update(PLE_WORK)
     sparse=(a.draft/"firmware/target_sparse_guest.inc").is_file()
     if sparse:intervals.update(QSA_WORK)
+    indexed=(a.draft/"firmware/target_index_guest.inc").is_file()
+    if indexed:intervals["sparse_index_queries"]=("QS_IQ","QS_IQ+4*512*4")
     fields=extent_fields(intervals)
     if ple:fields.update(ple_state_lo="LP_HIST",ple_state_hi="LP_COMMIT+4")
     if sparse:fields.update(sparse_cache="CT_CACHE",sparse_end="CT_CACHE+TQ_CACHE_BYTES",sparse_tail="CT_CACHE+CT_TAIL")
+    if indexed:fields.update(index_end="CT_CACHE+CT_TAIL+TI_STATE_BYTES",index_limit="CT_CACHE+CT_LAYER_BYTES")
     ranges=image_symbols(a.draft.resolve(),fields)
     result=compare(target,draft)
     result["protected_target_ranges"]=list(PROTECTED)
@@ -175,11 +178,15 @@ if __name__=="__main__":
             if max(ranges[name+"_lo"],draft["saved_res"]) < min(ranges[name+"_hi"],draft["end"]):
                 raise ValueError("PLE scratch overlaps the saved draft handoff")
         result["ple_handoff_pairs_checked"]=len(PLE_WORK)
+    if indexed and not ranges["sparse_tail"]<ranges["index_end"]<=ranges["index_limit"]<=target["decode_kv_hi"]:
+        raise ValueError("Index state overlaps a neighboring layer")
+    if indexed and max(ranges["sparse_index_queries_lo"],draft["saved_res"])<min(ranges["sparse_index_queries_hi"],draft["end"]):
+        raise ValueError("Sparse index queries overlap the persistent handoff")
     if sparse:
         if not target["decode_kv_lo"]==ranges["sparse_cache"]<ranges["sparse_end"]==ranges["sparse_tail"]<=target["decode_kv_hi"]:
             raise ValueError("Layer-three KV upload exceeds its four reserved planes")
         for name in QSA_WORK:
             if max(ranges[name+"_lo"],draft["saved_res"])<min(ranges[name+"_hi"],draft["end"]):
                 raise ValueError("Sparse temporary overlaps the persistent handoff")
-        result["sparse_handoff_pairs_checked"]=len(QSA_WORK)
+        result["sparse_handoff_pairs_checked"]=len(QSA_WORK)+int(indexed)
     print(json.dumps(result,indent=2))

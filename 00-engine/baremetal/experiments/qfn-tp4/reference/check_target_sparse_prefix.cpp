@@ -15,3 +15,13 @@ extern "C" void row(const float* prepared,unsigned char* out,int pos,int capacit
         for(int j=0;j<256;j++) dst[j]=__nv_cvt_float_to_fp8(src[j]/scale,__NV_SATFINITE,__NV_E4M3);
     }
 }
+
+// Replay each stock projection row in sequence, including ring wraparound.
+extern "C" void index_rows(const float* projected, int count, int start, float* ring) {
+    for (int t = 0; t < count; ++t) {
+        const float* key = projected + t * 640 + 512;
+        float* slot = ring + ((start + t) % 32) * 128;
+        for (int d = 0; d < 128; ++d)
+            slot[d] = __bfloat162float(__float2bfloat16_rn(key[d]));
+    }
+}
