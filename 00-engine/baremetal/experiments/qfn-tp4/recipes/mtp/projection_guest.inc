@@ -223,6 +223,11 @@ mtp_projection_test:
     test eax,eax
     jz .failed
 %endif
+%ifdef MP_SCORES
+    call ms_load_weights
+    test eax,eax
+    jz .failed
+%endif
 %macro mp_fixture 3
     mov rdi,%1
     lea rsi,[%2]
@@ -264,6 +269,11 @@ mtp_projection_test:
     inc r15d
     cmp r15d,GA10X_RANKS
     jb .rank
+%ifdef MP_SCORES
+    call ms_run
+    test eax,eax
+    jz .failed
+%endif
     mov eax,1
     jmp .done
 .failed:
@@ -328,4 +338,8 @@ mp_target: incbin "build/mp-target.f32"
 
 %ifdef MP_CACHE
 %include "cache_guest.inc"
+%endif
+
+%ifdef MP_SCORES
+%include "score_guest.inc"
 %endif

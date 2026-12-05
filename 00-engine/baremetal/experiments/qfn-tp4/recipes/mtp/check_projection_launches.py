@@ -10,7 +10,6 @@ from tempfile import TemporaryDirectory
 BASE = 0x2004000000
 CODE = 0x100004000
 CBUF = 0x100000900
-PACKET = 8 + 1024 + 0x6000
 
 
 def launch_definitions(drv):
@@ -160,11 +159,12 @@ def verify(raw, build):
     return verify_descriptors(raw,build,records)
 
 
-def verify_descriptors(raw,build,schedules):
-    if len(raw)!=len(schedules)*PACKET:
+def verify_descriptors(raw,build,schedules,code_bytes=0x6000):
+    packet=8+1024+code_bytes
+    if len(raw)!=len(schedules)*packet:
         raise ValueError("Unexpected submission count")
     for i,(m,tag_expected,label,regs,shared,(gx,gy,threads),fmt,params) in enumerate(schedules):
-        block=raw[i*PACKET:(i+1)*PACKET]
+        block=raw[i*packet:(i+1)*packet]
         rows, tag = struct.unpack_from("<II",block)
         words = struct.unpack_from("<64I",block,8)
         cb = block[264:1032]

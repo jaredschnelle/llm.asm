@@ -1,0 +1,36 @@
+{
+  "simulated_ranks": 4,
+  "row_counts": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "score_combine_output_descriptors": 48,
+  "partial_combined_output_fields": 48,
+  "detected_active_tail_guard_flips": 9,
+  "detected_exchange_faults": [
+    "query heads",
+    "cache plane",
+    "partial slot"
+  ],
+  "rejected_changed_references": [
+    "cache.json",
+    "attention.json",
+    "scores.json",
+    "r1-part.f32",
+    "r3-output.f32"
+  ],
+  "physical_draft_parity": "pending",
+  "tcg_boots_without_gpus": 2,
+  "accepted_serial_reports_per_physical_boot": {
+    "cache": 16,
+    "four_rank_attention": 4
+  },
+  "rejected_invalid_score_report_streams": 5,
+  "control_efi_sha256": "5e1da6d81498d64cdb5fafa7540ecb389293b1b9f13e4df651158e4f9c96fdc2",
+  "prior_cache_efi_reproduced": true,
+  "score_efi_reproduced": true,
+  "transfer_path": "copy engines through shared guest RAM",
+  "direct_peer_dma": "unverified"
+}

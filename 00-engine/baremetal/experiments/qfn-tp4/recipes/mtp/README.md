@@ -351,3 +351,26 @@ the largest absolute error in the maximum score was 0.00001526. Of
 294,912 gated BF16 outputs, 294,908 matched exactly and four differed by
 one BF16 step. The one-card draft replay and four-card UEFI score comparison
 are pending. [Numerical checks and launch coverage](score-check.json)
+
+### Four-rank UEFI opening attention check
+
+After the four rank-local cache checks finish, the guest reruns the draft
+projection and cache preparation for each batch of one through four opening
+rows. Each rank contributes its six live query heads. The copy engines gather
+the queries through shared guest RAM. The guest repacks the K, V and scale
+planes at a four-row stride for the opening score kernel. All four ranks finish
+their partials before any rank combines them and applies its own W8 output
+projection. The guest checks all 48 outputs, their unused row capacity and
+their guards against the stock capture. Reference bytes enter only the
+comparison.
+
+Add `--score-control` to the CPU-only projection build, or add
+`--output-receipt OUTPUT_JSON` to the physical cache build after the stock
+captures complete. The physical runner requires all 16 cache reports and four
+ordered score reports on each boot. `python3 check_score_guest.py GUEST`
+exercises the assembly exchange and checker with simulated devices.
+
+The CPU checks covered all 48 launch descriptors and detected stale or
+misplaced data in each exchange. The image booted twice without GPUs.
+Physical numerical parity and direct peer DMA are pending.
+[Verification results](score-guest-check.json)

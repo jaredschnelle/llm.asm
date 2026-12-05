@@ -10,6 +10,7 @@ import subprocess
 
 from build_projection_kernels import section_data
 from cache_references import pack_cache
+from score_references import pack_scores
 from stage_draft_probe import DRIVER, HERE, assemble, once, overlay, write
 
 OUTPUTS = (("embedding-norm.bf16", 5120), ("hidden-norm.bf16", 20480),
@@ -122,12 +123,13 @@ def attention_references(receipt, projection, build):
     return hashes
 
 
-def install_runner(source, output, hardware, attention=False, cache=False):
+def install_runner(source, output, hardware, attention=False, cache=False, scores=False):
     runner = source.read_text()
     # Keep the established QEMU/VFIO arguments and restore checks in the calling service.
     runner = once(runner, "from hold_guest import", f"import sys\nsys.path.append({str(source.resolve().parent)!r})\nfrom hold_guest import")
     start = '                from verify_guest import verify\n                verify(guest,Path(tmp),args.log,Path(__file__).with_name("verification.json"))'
-    runner = once(runner, start, f"                from projection_boot import verify_projection\n                verify_projection(guest, attention={attention}, cache={cache})")
+    extra = ", scores=True" if scores else ""
+    runner = once(runner, start, f"                from projection_boot import verify_projection\n                verify_projection(guest, attention={attention}, cache={cache}{extra})")
     if not hardware:
         runner = once(runner, "    devices = []", '    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n    devices = []')
     (output/"pair_3090.py").write_text(runner)
@@ -154,7 +156,7 @@ def install_window(output, media, receipt):
     shutil.copyfile(HERE/"projection-window.sh", output/"pair-window.sh")
 
 
-def stage(parent, runtime, native, inputs, output, reference, runner, media=None, attention=False, attention_receipt=None, cache=False, cache_receipt=None):
+def stage(parent, runtime, native, inputs, output, reference, runner, media=None, attention=False, attention_receipt=None, cache=False, cache_receipt=None, scores=False, output_receipt=None):
     output.mkdir()
     fw = output / "firmware"
     overlay(parent/"firmware", fw, {"drivers","build"})
@@ -196,6 +198,12 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
         cache_info=pack_cache(build,cache_receipt,attention_receipt)
         shutil.copyfile(HERE/"cache_guest.inc",fw/"cache_guest.inc")
         src="%define MP_CACHE 1\n"+src
+    if scores:
+        if not cache or (reference is None)!=(output_receipt is None):
+            raise ValueError("Score mode requires cache mode and matching stock output references")
+        score_info=pack_scores(build,output_receipt,cache_receipt,attention_receipt)
+        shutil.copyfile(HERE/"score_guest.inc",fw/"score_guest.inc")
+        src="%define MP_SCORES 1\n"+src
     if reference is not None:
         src = once(src, "    say mtp_probe_no_gpu", "    say mp_wrong_devices")
         src = once(src, "    cmp dword [ga102_count],0\n    je .no_gpu", """    cmp dword [ga102_count],GA10X_RANKS
@@ -203,13 +211,15 @@ def stage(parent, runtime, native, inputs, output, reference, runner, media=None
     cmp dword [ga102_count],0
     je .no_gpu""")
     write(pair,src+'\n%include "projection_guest.inc"\n')
-    install_runner(runner, output, reference is not None, attention, cache)
+    install_runner(runner, output, reference is not None, attention, cache, scores)
     assemble(fw,output/"draft-projection.iso")
     record = dict(kernels=hashes, hardware_compare=reference is not None)
     if attention:
         record["attention_reference_sha256"] = attention_hashes
     if cache:
         record["cache"]=cache_info
+    if scores:
+        record["scores"]=score_info
     if media is not None:
         if not record["hardware_compare"]:
             raise ValueError("The physical window requires a stock GPU capture")
@@ -230,8 +240,14 @@ if __name__ == "__main__":
     mode.add_argument("--attention-control",action="store_true",help="Build the draft attention guest for a CPU-only control")
     mode.add_argument("--attention-receipt",type=Path,help="Stock mixer and QKV/index capture receipt for the physical comparison")
     mode.add_argument("--cache-control",action="store_true",help="Build the cache guest for a CPU-only boot")
+    mode.add_argument("--score-control",action="store_true",help="Build opening draft score and output check for a CPU-only boot")
+    parser.add_argument("--output-receipt",type=Path,help="Stock draft output.json with sibling scores and output directories")
     parser.add_argument("--cache-receipt",type=Path,help="Verified draft cache capture for the physical guest")
     a = parser.parse_args()
+    if a.score_control and (a.reference or a.output_receipt):
+        parser.error("--score-control is a CPU-only build")
+    if a.output_receipt and not a.cache_receipt:
+        parser.error("--output-receipt requires --cache-receipt")
     if a.cache_receipt and not a.attention_receipt:
         parser.error("--cache-receipt requires --attention-receipt")
     if a.cache_control and a.reference:
@@ -242,4 +258,4 @@ if __name__ == "__main__":
         parser.error("--attention-control is a CPU-only build")
     if a.media and not a.reference:
         parser.error("--media requires --reference")
-    stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),a.reference,a.runner,a.media,a.attention_control or a.cache_control or bool(a.attention_receipt),a.attention_receipt,a.cache_control or bool(a.cache_receipt),a.cache_receipt)
+    stage(a.reader_guest.resolve(),a.runtime.resolve(),a.kernels.resolve(),a.inputs.resolve(),a.output.resolve(),a.reference,a.runner,a.media,a.attention_control or a.cache_control or a.score_control or bool(a.attention_receipt),a.attention_receipt,a.cache_control or a.score_control or bool(a.cache_receipt),a.cache_receipt,a.score_control or bool(a.output_receipt),a.output_receipt)
