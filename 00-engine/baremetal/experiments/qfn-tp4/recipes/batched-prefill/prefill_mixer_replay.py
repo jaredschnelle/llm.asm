@@ -9,7 +9,7 @@ WEIGHT_BYTES = 6_894_080
 WEIGHT_HASH = "b477b9e60203f6b395978e5773dfcb64c62a171ecac05ab33c344965ed683d9d"
 
 
-def install(build, weights, capture, stock, projections):
+def install(build, weights, capture, stock, projections, gather=False):
     from check_prefill_mixer import validate_mixer
 
     if stock.get("prefill_mixer_errors"):
@@ -26,16 +26,23 @@ def install(build, weights, capture, stock, projections):
         "bp_mid.sass": "5926053e23d9dfc4faf3b2ac9bce78f3ae2bbc4814fc32fb6557f720b55df5b1",
         "bp_up.sass": "00106275c77d585e5d1e7cace0a514df3cd1ca6507cacd662443e7a5b21517b9",
     }
+    if gather:
+        pins["bp_recast.sass"] = "5f43fe58c0b67c347b501a798116ddad2edb4a3c79f923d9350bf270616b951c"
     for filename, digest in pins.items():
         if hashlib.sha256((build/filename).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Unexpected stock mixer executable or constant in {filename}")
 
     lines = []
+    gather_lines = []
     for case, report in enumerate(projections):
         name = f"rank-{case}"
         observed = validate_mixer(capture/(name+"-mixer"), report)
         if observed != stock["cases"][name].get("prefill_mixer"):
             raise ValueError(f"Mixer observation changed for {name}")
+        if gather:
+            from prefill_gather import window_plan
+            for start,owner,offset,rows in window_plan(observed["tiles"],report["prompt_rows"]):
+                gather_lines.append(f"    dd {case},{start},{owner},{offset},{rows}")
         for tile in observed["tiles"]:
             pos, rows = tile["position"], tile["rows"]
             window, offset = divmod(pos, 512)
@@ -53,3 +60,5 @@ def install(build, weights, capture, stock, projections):
                          f"BP_X+{offset*5120},BP_XH+{offset*5120}")
     (build/"pm_plan.inc").write_text("\n".join(lines)+"\n")
     (build/"pm_weights.bin").write_bytes(raw)
+    if gather:
+        (build/"pg_plan.inc").write_text("\n".join(gather_lines)+"\n")

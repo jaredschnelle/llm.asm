@@ -1,0 +1,41 @@
+{
+  "execution": "Assembled guest code drove checked CPU copies and a model of the stock packed-FP16 to BF16 kernel on four memory banks",
+  "transport": "shared guest RAM",
+  "controls": [
+    {
+      "length": 1094,
+      "owned_rows": 2048,
+      "replicated_rows": 140,
+      "submissions": {
+        "read": 8,
+        "write": 24,
+        "recast": 16
+      },
+      "retried_failures": 3,
+      "rejected_plans": 13,
+      "directed_windows": 3,
+      "physical_execution": false,
+      "efi_sha256": "2cc07db8e11ffc1bae595791d211d799959dfff2ad7816481da2ffab22ab2c84"
+    },
+    {
+      "length": 64,
+      "owned_rows": 128,
+      "replicated_rows": 0,
+      "submissions": {
+        "read": 8,
+        "write": 24,
+        "recast": 8
+      },
+      "retried_failures": 3,
+      "rejected_plans": 13,
+      "directed_windows": 3,
+      "physical_execution": false,
+      "efi_sha256": "5145daf712e9d08e566becff804c973b8f03d0f0287b9f30f7da020f0764139a"
+    }
+  ],
+  "images_reproducible": true,
+  "absent_gpu_boots_per_length": 2,
+  "mixer_only_efi_byte_identical": true,
+  "physical_consumer_parity": "pending",
+  "direct_peer_DMA": "untested by this control"
+}

@@ -290,6 +290,8 @@ def verify(guest,directory,serial,configuration):
     cfg=json.loads(configuration.read_text())
     ram=None
     result=dict(status="running",length=cfg["length"],outputs=cfg["outputs"],atol=cfg["atol"],rtol=cfg["rtol"],boots=[],diagnostics=[])
+    if cfg.get("mtp_gather_transport"):
+        result["mtp_gather_transport"]=cfg["mtp_gather_transport"]
     if cfg.get("projection_samples"):
         result["projection_policy"]="captured" if cfg.get("mtp_replay_fc") else "uniform W8A8"
         result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k not in ("file","mixer_file")}

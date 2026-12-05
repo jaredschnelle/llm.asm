@@ -853,3 +853,13 @@ packed FP16 activations when the corresponding outputs exist. Each row
 uses one fenced copy-engine transfer. The host reports the first differing
 element with its prompt, token, rank and field. Mixer DMA and comparison
 timings are recorded separately from final logits. [Sample readback checks](prefill-mixer-sample-check.json)
+
+Add `--mtp-gather-xh` to the mixer replay to prepare the input for draft
+attention on all four ranks. For each contiguous span of rows owned by
+one rank, its copy engine sends the packed FP16 activations to shared
+guest RAM once. The other three ranks copy the span into local VRAM.
+All four then run Chevron’s FP16-to-BF16 conversion over the gathered
+rows. Replicated rows already have the local BF16 output from the mixer.
+The CPU controls compare every destination row, check bounds and exercise
+retries after a failed copy or conversion. The hardware comparison at the
+attention input is pending. [Packed activation gather checks](prefill-gather-check.json)

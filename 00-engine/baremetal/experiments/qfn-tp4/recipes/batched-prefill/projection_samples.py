@@ -45,7 +45,7 @@ def sampled_rows(folder, report, fields, case):
     return samples
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -80,7 +80,7 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None):
     mixer = {}
     if mixer_weights:
         from prefill_mixer_replay import install as install_mixer
-        install_mixer(fw/"build",mixer_weights,capture,stock,reports)
+        install_mixer(fw/"build",mixer_weights,capture,stock,reports,gather)
         for case in range(len(reports)):
             name = f"rank-{case}"
             mixer.update(sampled_rows(capture/(name+"-mixer"),
