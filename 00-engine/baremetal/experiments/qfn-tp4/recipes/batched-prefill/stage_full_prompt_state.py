@@ -12,20 +12,24 @@ from tempfile import TemporaryDirectory
 NOVEMBER_LIBRARY = Path("/home/jafa/llm/experiments/rank-order-20261103/runtime/build/libqflash.so")
 
 
-def install_decode_down_projection(ops, library, build):
-    # November used both STARGATE_MOE_DN32=1 and FLASH_MOE_DN_1W=1.
-    # A single warp accumulates the expert jobs in a different FP32 order.
+def stock_kernel(library, symbol, expected):
     if hashlib.sha256(library.read_bytes()).hexdigest() != "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae":
         raise ValueError("expected the archived Chevron library")
-    symbol = "_ZN5flash11k_moe_dn_32ILi1EEEvPKNS_6MoeJobEPKiPK6__halfPfi"
     with TemporaryDirectory() as tmp:
         subprocess.run(["/usr/local/cuda/bin/cuobjdump","-xelf","flash.sm_86.cubin",library.resolve()],
                        cwd=tmp,check=True,stdout=subprocess.DEVNULL)
-        subprocess.run(["objcopy","-I","elf64-little","--dump-section",f".text.{symbol}=dn32.sass",
+        subprocess.run(["objcopy","-I","elf64-little","--dump-section",f".text.{symbol}=kernel.sass",
                         "flash.sm_86.cubin","copy.elf"],cwd=tmp,check=True,capture_output=True)
-        code = (Path(tmp)/"dn32.sass").read_bytes()
-    if hashlib.sha256(code).hexdigest() != "38e581f54b72f10957ccf9585b90e9670fc8916e795f700a5bdc97c564b1fdc4":
-        raise ValueError("unexpected one-warp expert down-projection kernel")
+        code = (Path(tmp)/"kernel.sass").read_bytes()
+    if hashlib.sha256(code).hexdigest()!=expected:
+        raise ValueError(f"Unexpected archived kernel {symbol}")
+    return code
+
+
+def install_decode_down_projection(ops, library, build):
+    # November used both STARGATE_MOE_DN32=1 and FLASH_MOE_DN_1W=1.
+    symbol = "_ZN5flash11k_moe_dn_32ILi1EEEvPKNS_6MoeJobEPKiPK6__halfPfi"
+    code = stock_kernel(library,symbol,"38e581f54b72f10957ccf9585b90e9670fc8916e795f700a5bdc97c564b1fdc4")
     (build/"decode_dn32.sass").write_bytes(code)
     old = "    hc_launch xp_dn,xp_dn_end,48,5120,160,1,256,0x455802"
     ops = replace(ops, old, """    cmp dword [seq_position],1094
@@ -235,7 +239,10 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     parser.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
     parser.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
+    parser.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     args = parser.parse_args()
+    if args.mtp_replay_library and not args.mtp_projection_reference:
+        parser.error("--mtp-replay-library requires --mtp-projection-reference")
     if args.mtp_projection_reference and not args.mtp_prefill_fc:
         parser.error("--mtp-projection-reference requires --mtp-prefill-fc")
     if args.mtp_prefill_fc and not args.mtp_prefill_inputs:
@@ -258,4 +265,4 @@ if __name__ == "__main__":
             # The downstream verifier shares the established four-rank runtime and media.
             parent=args.output.with_name(args.output.name+"-decode-runtime")
             stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
-        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library)

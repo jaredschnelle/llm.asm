@@ -114,7 +114,9 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None):
+    if replay_library and not projection_capture:
+        raise ValueError("--mtp-replay-library requires --mtp-projection-reference")
     if projection_capture and not mtp_fc:
         raise ValueError("--mtp-projection-reference requires --mtp-prefill-fc")
     if mtp_fc and not mtp_prefill:
@@ -297,11 +299,14 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     sample_config=None
     if projection_capture:
         from projection_samples import pack
-        sample_config=pack(projection_capture,fw,refs,length)
+        sample_config=pack(projection_capture,fw,refs,length,replay_library)
         shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
     opts="GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV".split()
+    if replay_library:
+        opts.append("PC_REPLAY_FC")
+        shutil.copyfile(HERE/"mtp_prefill_replay.inc",driver/"mtp_prefill_replay.inc")
     if sample_config:
         opts.append("PC_SAMPLE_FC")
     opts.append(f"VF_TAIL={64 if length==64 else 70}")
@@ -327,6 +332,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     prompts=[hashlib.sha256(tokens[start:start+length*4]).hexdigest() for start in (0,3*512*4)]
     (reload/"verification.json").write_text(json.dumps(dict(reference=str(refs),length=length,outputs=outputs,**({"mtp_prefill_inputs":True} if mtp_prefill else {}),
                     **({"mtp_prefill_fc":True} if mtp_fc else {}),
+                    **({"mtp_replay_fc":True} if replay_library else {}),
                     **({"projection_samples":sample_config} if sample_config else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()
@@ -377,5 +383,6 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     p.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
     p.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
+    p.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library)

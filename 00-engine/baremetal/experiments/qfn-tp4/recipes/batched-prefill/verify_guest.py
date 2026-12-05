@@ -25,6 +25,7 @@ CONFIG_KEYS=("length","outputs")
 FINISH=b"VERIFY COMPLETE"
 PREFILL_INPUTS=rb"MTP PREFILL INPUTS prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
 PREFILL_FC=rb"MTP PREFILL W8A8 FC prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
+PREFILL_REPLAY=rb"MTP PREFILL REPLAY FC prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX
 
 class ProjectionMismatch(ValueError):
     def __init__(self,case,rank,pos,field,error,timing):
@@ -167,6 +168,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     watch_inputs = config.get("mtp_prefill_inputs", False) and depth==49
     input_cursor = [0, 0]
     marker = PREFILL_FC if config.get("mtp_prefill_fc") else PREFILL_INPUTS
+    if config.get("mtp_replay_fc"):
+        marker=PREFILL_REPLAY
     markers = [DATA,TIME,FINISH,FAIL]+([marker] if watch_inputs else [])
     while True:
         hit=guest.expect(markers,timeout=1200)
@@ -179,6 +182,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
                 raise ValueError(f"Missing projection sample {sample[0]}")
             input_cursor[case]+=rows
             totals[case]["mtp_prepared_rows"]=input_cursor[case]
+            if marker==PREFILL_REPLAY:
+                totals[case]["mtp_replay_window_rows"]=input_cursor[case]
             if marker==PREFILL_FC:
                 totals[case]["mtp_w8a8_fc_rows"]=input_cursor[case]
             continue
@@ -283,6 +288,7 @@ def verify(guest,directory,serial,configuration):
     ram=None
     result=dict(status="running",length=cfg["length"],outputs=cfg["outputs"],atol=cfg["atol"],rtol=cfg["rtol"],boots=[],diagnostics=[])
     if cfg.get("projection_samples"):
+        result["projection_policy"]="captured" if cfg.get("mtp_replay_fc") else "uniform W8A8"
         result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k!="file"}
     path=serial.with_suffix(".verification.json")
     def save():

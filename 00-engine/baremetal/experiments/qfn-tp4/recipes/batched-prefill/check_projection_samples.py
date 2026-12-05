@@ -121,7 +121,7 @@ def check(image,capture,nasm):
                         if req==case and token//512==pos//512:
                             buf=expected[key]
                             yield record(v.DATA,case,token,depth,rank,1,len(buf),100),buf,key
-                    yield record(v.PREFILL_FC,case,pos,min(512,length-pos)),None,None
+                    yield record(v.PREFILL_REPLAY if cfg.get("mtp_replay_fc") else v.PREFILL_FC,case,pos,min(512,length-pos)),None,None
                 for token in range(length-1,length-1+cfg["outputs"]):
                     for rank in range(4):
                         yield record(v.DATA,case,token,49,rank,1,len(zeros),100),zeros,None

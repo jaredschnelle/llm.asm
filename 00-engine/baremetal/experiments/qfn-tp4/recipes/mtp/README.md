@@ -24,6 +24,26 @@ and reads the normalization bytes through the stock checkpoint loader.
 ./check-attention --mtp-inputs MODEL OUTPUT 0000:81:00.0
 ```
 
+## Checking draft FC rows during prefill
+
+The final-logit guest can also compare the first and last rows of each draft
+FC tile against a Chevron projection capture. Pass these options to
+`recipes/batched-prefill/stage_full_prompt_state.py` alongside the prompt
+and logit reference arguments. Staging the capture requires NumPy.
+
+```sh
+--mtp-prefill-inputs NORM_AND_FC_WEIGHTS PROJECTION_BUILD \
+--mtp-prefill-fc --mtp-projection-reference STOCK_CAPTURE \
+--mtp-replay-library NOVEMBER_RUNTIME/build/libqflash.so
+```
+
+Replay follows the captured rank, token range, launch shape and FP32
+destination for each matrix. It supports the 32-row W8 GEMM and the
+activation quantizer followed by the W8A8 GEMM. Staging reports unsupported
+launches or tiles crossing a guest window. Omit `--mtp-replay-library` to
+exercise uniform W8A8. The verifier records the policy and the reference
+hash with the numerical result. Four-GPU parity requires a physical run.
+
 ## Draft attention projections
 
 Use `reference/pack_attention.py --mtp MODEL NEW_OUTPUT sm86-rcp.f32`

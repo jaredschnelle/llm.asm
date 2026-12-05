@@ -13,7 +13,7 @@ FIELDS = (
 )
 
 
-def pack(capture, fw, refs, length):
+def pack(capture, fw, refs, length, replay_library=None):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -26,6 +26,7 @@ def pack(capture, fw, refs, length):
         raise ValueError("Projection reference differs from the logit capture or failed stock validation")
     tokens=(fw/"build/bp_ids.bin").read_bytes()
     samples={}
+    reports=[]
     for case,reference in enumerate(logits["prompts"]):
         name=f"rank-{case}"
         raw=tokens[case*1536*4:case*1536*4+length*4]
@@ -36,6 +37,7 @@ def pack(capture, fw, refs, length):
         checked=validate_projections(folder,ids,reference["tokens"][0])
         if checked!=stock["cases"][name]["prefill_projections"]:
             raise ValueError(f"Changed projection trace for {name}")
+        reports.append(checked)
         for tile in checked["tiles"]:
             rank,pos,n=tile["rank"],tile["position"],tile["rows"]
             points=[pos] if n==1 else [pos,pos+n-1]
@@ -49,6 +51,9 @@ def pack(capture, fw, refs, length):
                     size=item*width
                     row.extend(data[i*size:(i+1)*size])
                 samples[case,rank,token]=row
+    if replay_library:
+        from projection_replay import install
+        install(fw/"build",replay_library,reports)
     # Firmware visits window, rank, then ascending absolute token position.
     ordered=sorted(samples,key=lambda k:(k[0],k[2]//512,k[1],k[2]))
     plan="".join(f"    dd {case},{rank},{pos}\n" for case,rank,pos in ordered)

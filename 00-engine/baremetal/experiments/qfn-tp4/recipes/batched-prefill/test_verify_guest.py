@@ -88,6 +88,12 @@ class VerificationTest(unittest.TestCase):
         fc=[record(v.PREFILL_FC,case,0,64) for case in range(2)]
         opts=dict(mtp_prefill_inputs=True,mtp_prefill_fc=True)
         self.assertEqual([t["mtp_w8a8_fc_rows"] for t in self.boot(marked(fc[:1],fc[1:]),**opts)],[64,64])
+        replay=dict(opts,mtp_replay_fc=True)
+        replay_fc=[record(v.PREFILL_REPLAY,case,0,64) for case in range(2)]
+        times=self.boot(marked(replay_fc[:1],replay_fc[1:]),**replay)
+        self.assertEqual([t["mtp_replay_window_rows"] for t in times],[64,64])
+        with self.assertRaises(AssertionError):
+            self.boot(marked(fc[:1],fc[1:]),**replay)
         with self.assertRaises(AssertionError):
             self.boot(marked([a],[b]),**opts)
         with self.assertRaisesRegex(ValueError,"Incomplete MTP prefill"):

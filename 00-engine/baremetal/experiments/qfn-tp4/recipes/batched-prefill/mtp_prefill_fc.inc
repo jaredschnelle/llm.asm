@@ -1,5 +1,5 @@
-; Directed uniform-W8A8 control. Target prefill has released these workspaces.
-; Each rank retains its local combined FP32 window, leaving the target residual intact.
+; Target prefill has released these workspaces before the draft projections.
+; Each rank retains its combined FP32 rows. The target residual stays intact.
 %define PC_WIDTH CK_EMB_WIDTH
 %define PC_QBYTES (PC_WIDTH*PC_WIDTH)
 %define PC_WEIGHT (PC_QBYTES+PC_QBYTES/64)
@@ -14,6 +14,35 @@
 %if PC_WIDTH != 2560 || PW_END > PC_EMBED_FC || PC_COMBINED+BP_ROWS*4*PC_WIDTH*4 > BG_OUTPUT || BG_OUTPUT > PC_EMBED_WEIGHT || PC_HIDDEN_WEIGHT+PC_WEIGHT > PC_PACK || PC_SCALES+BP_ROWS*4*160 > BJ_ACC
 %error "Draft FC scratch overlaps live state or exceeds its workspace"
 %endif
+
+; Source BF16 rows, W8 data and scales, FP32 output, step base. r13d counts rows.
+%macro pc_w8a8 5
+    hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,1,1,160,%5
+    mov [rbx+12*4],r13d
+    mov [rdi+0x0c],r13d
+    rec_ptr 0x160,%1
+    mov dword [rdi+0x168],PC_WIDTH
+    mov dword [rdi+0x16c],PC_WIDTH
+    rec_ptr 0x170,PC_PACK
+    rec_ptr 0x178,PC_SCALES
+    qs_submit
+    hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,1,20,256,(%5+1)
+    lea eax,[r13+127]
+    shr eax,7
+    mov [rbx+12*4],eax
+    mov [rdi+0x0c],eax
+    bd_max_shared
+    rec_ptr 0x160,%2
+    rec_ptr 0x168,%3
+    mov dword [rdi+0x170],PC_WIDTH
+    mov dword [rdi+0x174],PC_WIDTH
+    rec_ptr 0x178,PC_PACK
+    rec_ptr 0x180,PC_SCALES
+    rec_ptr 0x188,%4
+    mov dword [rdi+0x190],PC_WIDTH
+    mov [rdi+0x194],r13d
+    qs_submit
+%endmacro
 
 ; All rows have been normalized on every rank. r12d holds the token count.
 pc_window:
@@ -52,38 +81,17 @@ pc_window:
     cmp r13d,2*PC_WEIGHT
     jb .upload
 
-; Source BF16 rows, packed W8 matrix, FP32 result, lane count, step base.
-%macro pc_project 5
-    imul r13d,r14d,%4
-    hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,1,1,160,%5
-    mov [rbx+12*4],r13d
-    mov [rdi+0x0c],r13d
-    rec_ptr 0x160,%1
-    mov dword [rdi+0x168],PC_WIDTH
-    mov dword [rdi+0x16c],PC_WIDTH
-    rec_ptr 0x170,PC_PACK
-    rec_ptr 0x178,PC_SCALES
-    qs_submit
-    hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,1,20,256,(%5+1)
-    lea eax,[r13+127]
-    shr eax,7
-    mov [rbx+12*4],eax
-    mov [rdi+0x0c],eax
-    bd_max_shared
-    rec_ptr 0x160,%2
-    rec_ptr 0x168,(%2+PC_QBYTES)
-    mov dword [rdi+0x170],PC_WIDTH
-    mov dword [rdi+0x174],PC_WIDTH
-    rec_ptr 0x178,PC_PACK
-    rec_ptr 0x180,PC_SCALES
-    rec_ptr 0x188,%3
-    mov dword [rdi+0x190],PC_WIDTH
-    mov [rdi+0x194],r13d
-    qs_submit
-%endmacro
-    pc_project PW_EN,PC_EMBED_WEIGHT,PC_EMBED_FC,1,0x504301
-    pc_project PW_HN,PC_HIDDEN_WEIGHT,PC_HIDDEN_FC,4,0x504303
+%ifdef PC_REPLAY_FC
+    call pc_replay
+    test eax,eax
+    jz .failed
+%else
+    imul r13d,r14d,1
+    pc_w8a8 PW_EN,PC_EMBED_WEIGHT,(PC_EMBED_WEIGHT+PC_QBYTES),PC_EMBED_FC,0x504301
+    imul r13d,r14d,4
+    pc_w8a8 PW_HN,PC_HIDDEN_WEIGHT,(PC_HIDDEN_WEIGHT+PC_QBYTES),PC_HIDDEN_FC,0x504303
     mp_merge PC_EMBED_FC,PC_HIDDEN_FC,PC_COMBINED,r14d,0x504305
+%endif
 %ifdef PC_SAMPLE_FC
     call pc_read_samples
     test eax,eax
@@ -104,6 +112,9 @@ pc_window:
     pop rbx
     ret
 
+%ifdef PC_REPLAY_FC
+%include "drivers/nvidia_ga10x/mtp_prefill_replay.inc"
+%endif
 align 128,db 0
 mp_combine: incbin "build/pw_fc_combine.sass"
 mp_combine_end:

@@ -151,7 +151,11 @@ pw_dispatch:
 %ifdef PW_PROJECT_FC
 %include "drivers/nvidia_ga10x/projection_ops.inc"
 %include "drivers/nvidia_ga10x/mtp_prefill_fc.inc"
+%ifdef PC_REPLAY_FC
+pw_ok: db "MTP PREFILL REPLAY FC prompt=",0
+%else
 pw_ok: db "MTP PREFILL W8A8 FC prompt=",0
+%endif
 %else
 pw_ok: db "MTP PREFILL INPUTS prompt=",0
 %endif

@@ -101,7 +101,8 @@ def check(image, model, archive, nasm):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
     length=cfg["length"]
     assert cfg["mtp_prefill_inputs"]
-    fc=cfg.get("mtp_prefill_fc",False)
+    # check_projection_replay covers the capture-specific launches separately.
+    fc=cfg.get("mtp_prefill_fc",False) and not cfg.get("mtp_replay_fc",False)
     with TemporaryDirectory() as tmp:
         scratch=Path(tmp)
         src=scratch/"check.asm"
