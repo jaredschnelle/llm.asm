@@ -1,0 +1,125 @@
+{
+  "trunk_layers": 12,
+  "value_cache_bytes": 24576,
+  "value_scale_words": 96,
+  "index_tail_bytes": 98304,
+  "replicated_index_query_bytes_per_rank": 98304,
+  "boundary": {
+    "positions": [
+      2050,
+      2051
+    ],
+    "rank_snapshots": 8,
+    "appended_value_rows": 2,
+    "prior_index_ring_checked_on_ranks": 4
+  },
+  "norm_sha256": "6c930bae6d581407a742ea46063d9910063825afab08524ff4447596e311b92c",
+  "kernels": {
+    "stock_cubin": "221759a4708a8acf34cba3fdcd93ac0b6ea440d93cabab6abbfdb397d69ce603",
+    "candidate_cubin": "f6977e15f889359779390bbf5e36a4b745255dcd24f03b08aa5b63288513ab76",
+    "bs_prep": "723565522d094b2086dc482629bbb44195fe37d8cf76e09f288e0b3b35cdf3f7",
+    "bs_index": "aba136e3520067ccc15217c02fa8458fdccd378318c2b7c4035dede2da5a0ef8"
+  },
+  "synthetic_write_coverage": {
+    "position_and_row_count": [
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        4
+      ],
+      [
+        510,
+        4
+      ],
+      [
+        1094,
+        4
+      ],
+      [
+        2046,
+        4
+      ]
+    ],
+    "ranks_per_case": 4,
+    "rejected_mutations": [
+      "foreign cache row",
+      "FP8 key",
+      "FP8 value",
+      "value scale",
+      "tail history",
+      "foreign pool",
+      "unwritten pool",
+      "unowned query head",
+      "value before compression",
+      "nonfinite index query"
+    ]
+  },
+  "stock_draft_execution": "pending",
+  "physical_uefi_comparison": "pending",
+  "verified_kernel_argument_bytes": {
+    "k_qsa_prepE": [
+      8,
+      4,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      104,
+      4,
+      4,
+      8,
+      8,
+      8,
+      40
+    ],
+    "k_idx_prepE": [
+      8,
+      4,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      104,
+      4,
+      8
+    ],
+    "bs_prep": [
+      8,
+      8,
+      8,
+      8,
+      4,
+      4
+    ],
+    "bs_index": [
+      8,
+      8,
+      8,
+      8,
+      8,
+      4,
+      4
+    ]
+  },
+  "cpu_recorded_launch_argument_checks": {
+    "stock": 56,
+    "candidate": 176
+  }
+}

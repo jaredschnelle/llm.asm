@@ -269,3 +269,33 @@ For physical validation, build with `--reference PROJECTION_OUTPUT`,
 The builder checks that both captures used the same projection and verifies
 all 44 attention tensor sizes and hashes. Physical draft attention parity
 is pending.
+
+## Draft attention cache preparation
+
+The draft disk contains the four BF16 normalization vectors needed after
+QKV and index projection. The stock QSA kernel uses the first 1,024 bytes
+for query and key normalization. The indexer uses the next 512 bytes.
+The draft worker supplies the first logical position separately. Each
+group of 512 positions belongs to one rank, cycling through all four ranks
+every 2,048 positions. Every rank keeps the last 32 raw index keys. At
+the fourth position of each block, its owner stores the pooled key.
+
+The cache-write check uses one through four rows at position zero and
+four rows beginning at 510, 1,094 and 2,046. The latter cases use a
+seeded index ring to exercise pooling across calls. The two boundary
+crossings exercise a change of owner. Full attention scoring needs the
+actual preceding K/V cache and pooled index keys for the sequence.
+
+```sh
+python3 reference/verify_mtp_cache.py audit TRUNK_TRACE BOUNDARY_RUN MODEL MEDIA STOCK_CUBIN BOUNDARY_CUBIN GUEST
+python3 reference/verify_mtp_cache.py capture ATTENTION_COMPLETE_JSON NEW_OUTPUT MODEL MEDIA STOCK_CUBIN BOUNDARY_CUBIN GUEST
+```
+
+The CPU audit reproduced the FP8 values and FP32 scales for all 12 stock
+trunk attention layers in the four-row opening. It also reproduced the
+index tail update on each rank at position 2,051 using the archived ring
+from the previous position. Synthetic write checks covered all 28 combinations
+of position, row count and rank. The one-card capture will run the stock
+batched kernels and the guest’s single-row kernels against the same draft
+inputs, compare the full output buffers and save references for UEFI.
+[Cache checks](cache-prep-check.json)
