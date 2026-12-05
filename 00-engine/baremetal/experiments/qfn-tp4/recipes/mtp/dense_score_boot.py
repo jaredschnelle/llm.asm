@@ -4,14 +4,15 @@ from pexpect import EOF
 BOUND = b"QFN MTP FULL CACHE BOUNDS PASS 48 rank calls"
 PASS = b"QFN MTP FULL CACHE SCORES PASS call="
 FFN_PASS = b"QFN MTP FULL CACHE FFN PASS call="
+ROUTE_PASS = b"QFN MTP FULL CACHE ROUTER PASS call="
 ERRORS = [b"QFN MTP FULL CACHE BOUNDS FAILED", b"QFN MTP FULL CACHE SCORES FAILED",
           b"PAIR FAILED", b"QFN MTP EMBEDDINGS FAILED"]
 
 
-def check(guest,ffn=False):
-    marker=FFN_PASS if ffn else PASS
-    wrong=PASS if ffn else FFN_PASS
-    failures=[*ERRORS,wrong,b"m0> ",EOF]
+def check(guest,ffn=False,router=False):
+    marker=ROUTE_PASS if router else FFN_PASS if ffn else PASS
+    wrong=[item for item in (PASS,FFN_PASS,ROUTE_PASS) if item!=marker]
+    failures=[*ERRORS,*wrong,b"m0> ",EOF]
     def expect(item):
         if guest.expect_exact([item,*failures])!=0:
             raise RuntimeError(f"Missing dense guest marker {item!r}")
@@ -25,11 +26,11 @@ def check(guest,ffn=False):
         expect(marker)
         if guest.expect([rb"^([0-9A-F]{16})\r?\n",*failures])!=0 or int(guest.match.group(1),16)!=index:
             raise RuntimeError("Missing or out-of-order full-cache call")
-    if guest.expect_exact([b"m0> ",marker,wrong,*ERRORS,EOF])!=0:
+    if guest.expect_exact([b"m0> ",marker,*wrong,*ERRORS,EOF])!=0:
         raise RuntimeError("Unexpected full-cache verification result")
 
 
-def verify_projection(guest,ffn=False):
-    check(guest,ffn)
+def verify_projection(guest,ffn=False,router=False):
+    check(guest,ffn,router)
     guest.send(b"reboot\r")
-    check(guest,ffn)
+    check(guest,ffn,router)

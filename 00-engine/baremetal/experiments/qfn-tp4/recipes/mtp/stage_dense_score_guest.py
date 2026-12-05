@@ -15,22 +15,24 @@ from verify_mtp_full_scores import GEMV, phases, verify_trace_binary
 from verify_mtp_dense_scores import tile_bounds
 from trace_mtp_steps import LIMIT, validate
 from full_residual_references import pack_full_residual
+from full_route_references import pack_routes
+from verify_mtp_router_projection import capture as router_projection
 
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def control_inputs(reference,work,ffn=False):
+def control_inputs(reference,work,ffn=False,router=False):
     from check_mtp_step_trace import write_case
     records={}
     for case in ("rank-0","rank-1"):
         folder=work/case;folder.mkdir()
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
         prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
-        write_case(folder,ids,prompt,ffn=ffn)
+        write_case(folder,ids,prompt,ffn=ffn,routes=router)
         log="generated: "+" ".join(map(str,ids[:9]))+"\n"
-        records[case]=validate(folder,log,ids,prompt,require_history=True,require_partials=True,require_ffn=ffn)
+        records[case]=validate(folder,log,ids,prompt,require_history=True,require_partials=True,require_ffn=ffn,require_routes=router)
     return records
 
 
@@ -66,8 +68,11 @@ def pack_calls(build,schedule,proof=None):
                 fixture_bytes=len(payload),cases=shapes)
 
 
-def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None):
+def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=None,ffn=False,residual=None,router=False,router_weights=None):
     hw=trace is not None
+    ffn=ffn or router
+    if (hw and router)!=(router_weights is not None):
+        raise ValueError("A physical router build requires the matched router weights")
     if hw!=(score is not None) or hw!=(media is not None) or hw==(reference is not None):
         raise ValueError("Choose archived prompt controls or a matched trace, replay receipt and disk")
     if (hw and ffn)!=(residual is not None):
@@ -80,12 +85,15 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
         if ffn:skip.add("residual_guest.inc")
+        if router:skip.add("router_guest.inc")
         overlay(parent/"firmware",fw,skip)
         overlay(parent/"firmware/drivers",fw/"drivers",{"nvidia_ga10x"})
         overlay(parent/"firmware"/DRIVER,fw/DRIVER)
         build=fw/"build"
         generated={"BOOTX64_BATCH.EFI","mtp_dense_launch.inc","md_calls.bin","md_blob.bin",
                    "md_res_calls.bin","md_res_blob.bin",*(name+".sass" for name in pin["kernels"])}
+        generated.add("md_route_refs.inc")
+        generated.update(p.name for p in (parent/"firmware/build").glob("md_route_*.bin"))
         overlay(parent/"firmware/build",build,generated)
         gemv=json.loads((HERE/"attention-guest-check.json").read_bytes())["verified_stock_kernel_sha256"]["mp-gemv.bin"]
         if sha((build/"mp-gemv.bin").read_bytes())!=gemv:raise ValueError("Mismatched W8 projection kernel")
@@ -113,12 +121,16 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
                 raise ValueError("Unmatched physical trace or numerical replay")
             record.update(trace_sha256=sha(raw),score_sha256=sha(score.read_bytes()))
             record.update(pack(build,trace,meta["cases"],replay["cases"]))
+            if router:
+                record["router_projection"]=router_projection(trace,router_weights)
+                record["router"]=pack_routes(build,trace,meta["cases"])
             if ffn:record["ffn"]=pack_full_residual(build,trace,meta["cases"],sha(raw),residual)
         else:
             fixture=base/"fixture";fixture.mkdir()
-            cases=control_inputs(reference,fixture,ffn)
+            cases=control_inputs(reference,fixture,ffn,router)
             record.update(pack(build,fixture,cases))
             if ffn:record["ffn"]=pack_full_residual(build,fixture,cases)
+            if router:record["router"]=pack_routes(build,fixture,cases)
         shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
@@ -138,6 +150,9 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if ffn:
             shutil.copyfile(HERE/"residual_guest.inc",fw/"residual_guest.inc")
             s="%define MD_FULL_RESIDUAL 1\n"+s
+        if router:
+            shutil.copyfile(HERE/"router_guest.inc",fw/"router_guest.inc")
+            s="%define MD_FULL_ROUTE 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')
         runner=(parent/"pair_3090.py").read_text()
         after_embed='        raise RuntimeError("Resident embedding verification failed")'
@@ -146,7 +161,8 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             b"QFN MTP FULL CACHE BOUNDS FAILED",*failures])!=0:
         raise RuntimeError("Dense score preflight failed")""")
         flags=next(line for line in runner.splitlines() if line.strip().startswith("verify_projection(guest,"))
-        runner=once(runner,flags,"                verify_projection(guest,ffn=True)" if ffn else "                verify_projection(guest)")
+        mode=",router=True" if router else ",ffn=True" if ffn else ""
+        runner=once(runner,flags,f"                verify_projection(guest{mode})")
         if hw:
             runner=once(runner,'    if args.gpus:\n        parser.error("Build with stock projection references before a physical run")\n','')
         (root/"pair_3090.py").write_text(runner)
@@ -164,6 +180,8 @@ if __name__=="__main__":
     for n in ("parent","kernels","output"):p.add_argument(n,type=Path)
     for n in ("reference","trace","score","media","residual"):p.add_argument("--"+n,type=Path)
     p.add_argument("--ffn",action="store_true",help="Verify the four-rank reduction and feed-forward mixer after projection")
+    p.add_argument("--router",action="store_true",help="Run the expert router on the computed FFN output")
+    p.add_argument("--router-weights",type=Path,help="Packed matched W8 weights for the independent physical trace replay")
     a=p.parse_args()
-    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual)
+    result=stage(a.parent.resolve(),a.kernels.resolve(),a.output.resolve(),reference=a.reference,trace=a.trace,score=a.score,media=a.media,ffn=a.ffn,residual=a.residual,router=a.router,router_weights=a.router_weights)
     print(f"Built 12 full-cache calls; {result['fixture_bytes']} unique tensor bytes.")

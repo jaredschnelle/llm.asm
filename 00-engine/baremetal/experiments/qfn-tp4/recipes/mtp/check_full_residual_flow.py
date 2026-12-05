@@ -59,6 +59,7 @@ def references(build,root,schedule):
         except ValueError:pass
         else:raise AssertionError("Accepted altered replay "+label)
         entry[label]=old
+    return cases
 
 
 class MixerFlow(Flow):

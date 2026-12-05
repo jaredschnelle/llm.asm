@@ -89,9 +89,15 @@ mt_route:
     test eax,eax
     jz .failed
     mfence
+%ifdef MD_FULL_ROUTE
+    mov eax,[md_case]
+    lea eax,[r15+rax*4]
+    lea rsi,[md_route_refs]
+%else
     mov eax,[mp_rows]
     lea eax,[r15+rax*4-4]
     lea rsi,[mt_refs]
+%endif
     movsxd rax,dword [rsi+rax*4]
     test rax,rax
     jle .failed

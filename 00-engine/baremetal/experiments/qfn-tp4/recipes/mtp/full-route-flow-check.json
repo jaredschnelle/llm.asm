@@ -1,0 +1,18 @@
+{
+  "execution": "native guest control flow with software GPU results",
+  "router_launches": 48,
+  "saved_expert_extents": 1215,
+  "bytes_compared_per_launch": 41748,
+  "rejected_flow_faults": [
+    "stale FFN input",
+    "wrong expert pointer",
+    "inactive job weight",
+    "wrong live job weight",
+    "modified guard",
+    "job count",
+    "logit mismatch",
+    "wrong selected expert"
+  ],
+  "rejected_rehashed_inputs": 4,
+  "physical_router_comparison": "pending"
+}

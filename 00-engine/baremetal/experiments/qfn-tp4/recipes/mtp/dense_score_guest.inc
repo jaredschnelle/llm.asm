@@ -372,6 +372,9 @@ md_run:
 %ifdef MD_FULL_RESIDUAL
     ms_phase mr_load_weights
 %endif
+%ifdef MD_FULL_ROUTE
+    ms_phase mt_load
+%endif
     mov dword [md_case],0
 .call:
     lea rsi,[md_calls]
@@ -402,6 +405,9 @@ md_run:
     ms_phase md_project
 %ifdef MD_FULL_RESIDUAL
     ms_phase md_apply_residual
+%endif
+%ifdef MD_FULL_ROUTE
+    ms_phase mt_route
 %endif
     show32 md_ok,[md_case]
     call nl
@@ -437,7 +443,9 @@ md_qkv_bytes: dd 0
 md_bounds_cpu: times 512 db 0
 md_bounds_ok: db "QFN MTP FULL CACHE BOUNDS PASS 48 rank calls",13,10,0
 md_bounds_bad: db "QFN MTP FULL CACHE BOUNDS FAILED",13,10,0
-%ifdef MD_FULL_RESIDUAL
+%ifdef MD_FULL_ROUTE
+md_ok: db "QFN MTP FULL CACHE ROUTER PASS call=",0
+%elifdef MD_FULL_RESIDUAL
 md_ok: db "QFN MTP FULL CACHE FFN PASS call=",0
 %else
 md_ok: db "QFN MTP FULL CACHE SCORES PASS call=",0
@@ -462,4 +470,8 @@ align 4,db 0
 md_res_calls: incbin "build/md_res_calls.bin"
 times -(($-md_res_calls)!=12*7*4) db 0
 md_res_blob: incbin "build/md_res_blob.bin"
+%endif
+
+%ifdef MD_FULL_ROUTE
+%include "build/md_route_refs.inc"
 %endif
