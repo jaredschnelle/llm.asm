@@ -64,7 +64,31 @@ def owned(plan,pos):
     return start<=pos%period<start+count
 
 
-def check_cache(record, label, plan, pos, width, high, previous):
+def prefix_cache(record,plan,overlap):
+    import numpy as np
+    positions=[p for p in range(PROMPT) if owned(plan,p)]
+    count=len(positions)
+    fields={}
+    for key,stride in (("k",512),("v",512),("ks",8),("vs",8)):
+        raw=record.bytes("prefix-"+key,count*stride,False)
+        if stride==8:
+            values=np.frombuffer(raw,"<f4")
+            valid=np.isfinite(values)&(values>0)
+        else:
+            valid=(np.frombuffer(raw,"u1")&127)!=127
+        if not valid.all():
+            raise ValueError("Invalid prompt cache plane "+key)
+        fields[key]=(raw,stride)
+    raw=record.bytes("prefix-pool",sum(p%4==3 for p in positions)*256,False)
+    if ((np.frombuffer(raw,"<u2")&0x7f80)==0x7f80).any():
+        raise ValueError("Nonfinite pooled prompt index")
+    for row,p in enumerate(positions):
+        if p in overlap:
+            value=b"".join(raw[row*stride:(row+1)*stride] for raw,stride in fields.values())
+            same(value,overlap[p],"full prompt cache and observed boundary")
+
+
+def check_cache(record, label, plan, pos, width, high, previous, history):
     after=max(high,pos+width)
     changed=set(range(pos,pos+width))
     snapshots=[]
@@ -75,6 +99,8 @@ def check_cache(record, label, plan, pos, width, high, previous):
         tail=record.bytes(label+"tail-"+tag,TAIL_ROWS*TAIL_ROW,False)
         snapshots.append((kv,tail))
     (before,t0),(now,t1)=snapshots
+    if previous is None and history:
+        prefix_cache(record,plan,before)
     if previous is not None:
         same(snapshots[0],previous,"cache continuity between calls")
     for p,row in now.items():
@@ -88,8 +114,21 @@ def check_cache(record, label, plan, pos, width, high, previous):
     from verify_mtp_cache import encode_fp8, update_tail
     index=record.bytes(label+"index-projection",width*640*4,False)
     same(t1,update_tail(t0,index,pos),"index tail reconstructed from projected keys")
+    if history:
+        qkv=record.bytes(label+"qkv-projection",width*16384,False)
+        ab=record.bytes(label+"attention-output",width*3072,False)
+        partial=record.bytes(label+"output-partial",width*10240,False)
+        if (not np.isfinite(np.frombuffer(qkv,"<f4")).all() or
+                not np.isfinite(np.frombuffer(partial,"<f4")).all() or
+                ((np.frombuffer(ab,"<u2")&0x7f80)==0x7f80).any()):
+            raise ValueError("Nonfinite stock attention output")
     for offset in range(width):
         raw=record.bytes(label+f"prepared-kv-{offset}",4096,False)
+        if history:
+            query=record.bytes(label+f"prepared-q-{offset}",6*256*4,False)
+            if not np.isfinite(np.frombuffer(query,"<f4")).all():
+                raise ValueError("Nonfinite prepared owner query")
+            same(qkv[offset*16384+3584*4:(offset+1)*16384],raw[2048:],"projected and prepared V")
         if owned(plan,pos+offset):
             heads=np.frombuffer(raw,"<f4").reshape(1,4,256)
             codes,scales=encode_fp8(heads)
@@ -102,7 +141,8 @@ def check_cache(record, label, plan, pos, width, high, previous):
     return after,snapshots[1]
 
 
-def validate(folder, log, archived, prompt):
+def validate(folder, log, archived, prompt, *, require_history=False):
+    history_fields=require_history or (folder/"s0-r0-prefix-k").is_file()
     lines=re.findall(r"^generated: ([0-9 ]+)$",log,re.M)
     if len(lines)!=1:
         raise ValueError("Missing unique generated token stream")
@@ -158,17 +198,17 @@ def validate(folder, log, archived, prompt):
                 carry=record.tensor(label+"carry",1)
                 same(carry,final[select*ROW:(select+1)*ROW],"selected final residual")
                 drafts.append(ids[select])
-                high,cache=check_cache(record,label,plan,p,m,high,cache)
+                high,cache=check_cache(record,label,plan,p,m,high,cache,history_fields)
             next_v=[targets[accepted],*drafts]
             same(record.ints("post-v",4),next_v,"next verification batch")
             if rank==0:
                 results.append(dict(position=pos,accepted=accepted,emitted=n,
                                draft_positions=[pos,new,new+1],next_inputs=next_v))
             pos=new;previous_commit=n
-    if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(FIRST,LIMIT)):
+    if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(LIMIT)):
         raise ValueError("Incomplete or overlapping KV ownership")
     same(set(record.hashes),{p.name for p in folder.iterdir()},"trace file set")
-    return dict(steps=results,generated_tokens=len(generated),layouts=plans,
+    return dict(full_prompt_cache=history_fields,steps=results,generated_tokens=len(generated),layouts=plans,
                 kv_observation=["mapped host mirror" if p[3] else "rank-local KV allocation" for p in plans],
                 file_sha256=record.hashes)
 
@@ -219,7 +259,7 @@ def capture(args):
                            env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
                            cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
         archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
-        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))))
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))),require_history=True)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)

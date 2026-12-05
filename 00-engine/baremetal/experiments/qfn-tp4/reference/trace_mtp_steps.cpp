@@ -28,8 +28,10 @@ void write(const std::string& name, const void* data, size_t bytes) {
 }
 void save(const std::string& name, const void* device, size_t bytes, cudaStream_t st) {
     std::vector<unsigned char> host(bytes);
-    CUDA_CHECK(cudaMemcpyAsync(host.data(),device,bytes,cudaMemcpyDefault,st));
-    CUDA_CHECK(cudaStreamSynchronize(st));
+    if (bytes) {
+        CUDA_CHECK(cudaMemcpyAsync(host.data(),device,bytes,cudaMemcpyDefault,st));
+        CUDA_CHECK(cudaStreamSynchronize(st));
+    }
     write(name,host.data(),bytes);
 }
 int scalar(const int* ptr, cudaStream_t st) {
@@ -48,6 +50,23 @@ void cache(const std::string& tag, const Layer& layer, const Plan& plan, const K
     const auto k=map.pt ? map.hk : layer.kc, v=map.pt ? map.hv : layer.vc;
     const auto ks=map.pt ? map.hks : layer.ks, vs=map.pt ? map.hvs : layer.vs;
     constexpr size_t plane = NKV*HD, scales=NKV*sizeof(float), stride=2*(plane+scales);
+    if (active->step==0 && active->call==0 && tag=="in") {
+        // With unshifted, compact rank-local storage, owned prompt rows occupy a contiguous prefix.
+        if (base!=0 || high!=prompt || plan.own%4 || plan.own0%4 || plan.period%4) std::abort();
+        size_t rows=0,groups=0;
+        for (int p=0;p<prompt;++p) {
+            const int local=p%plan.period-plan.own0;
+            if (local<0 || local>=plan.own) continue;
+            if (size_t((p/plan.period)*plan.own+local)!=rows) std::abort();
+            ++rows;
+            if ((p&3)==3) ++groups;
+        }
+        save("prefix-k",k,rows*plane,st);
+        save("prefix-v",v,rows*plane,st);
+        save("prefix-ks",ks,rows*scales,st);
+        save("prefix-vs",vs,rows*scales,st);
+        save("prefix-pool",layer.ikb,groups*IDX_HD*sizeof(bf16),st);
+    }
     std::vector<unsigned char> data((high-first)*stride);
     size_t used=0;
     for (int pos=first; pos<high; ++pos) {
@@ -125,6 +144,15 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     }
     stock(this,layer,li,pos,m);
     if (record) {
+        const int ql=p_.q1-p_.q0, ld=layer.qkv.n;
+        if (ql!=6 || ld!=4096 || qsa_deferred_) std::abort();
+        const float* proj=qsa_split_ && qsa_buf_ ? projB_ : proj_;
+        save(phase()+"qkv-projection",proj,size_t(m)*ld*sizeof(float),st_);
+        save(phase()+"attention-output",ab_,size_t(m)*ql*HD*sizeof(bf16),st_);
+        save(phase()+"output-partial",part_,size_t(m)*H*sizeof(float),st_);
+        for (int t=0;t<m;++t)
+            save(phase()+"prepared-q-"+std::to_string(t),qbuf_+(size_t(t)*(NQ+4)+p_.q0)*HD,
+                 size_t(ql)*HD*sizeof(float),st_);
         save(phase()+"index-projection",proj2_,size_t(m)*(IDX_NH+1)*IDX_HD*sizeof(float),st_);
         for (int t=0;t<m;++t)
             save(phase()+"prepared-kv-"+std::to_string(t),qbuf_+(size_t(t)*(NQ+4)+NQ)*HD,

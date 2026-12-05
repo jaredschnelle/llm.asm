@@ -33,6 +33,12 @@ def write_case(out, archive, prompt):
         fields.update({"post-pos":ints(new,commit),"post-history":ints(*history),"post-v":ints(*v)})
         per=[{} for _ in range(4)]
         plans=[[2048,r*512,512,0] for r in range(4)]
+        if step==0:
+            for rank,plan in enumerate(plans):
+                rows=[p for p in range(PROMPT) if owned(plan,p)]
+                for key,part in (("k",data[:512]),("v",data[512:1024]),("ks",data[1024:1032]),("vs",data[1032:])):
+                    per[rank]["prefix-"+key]=part*len(rows)
+                per[rank]["prefix-pool"]=bytes(256*sum(p%4==3 for p in rows))
         carry=None
         for j,(p,m) in enumerate(((pos,4),(new,1),(new+1,1))):
             k=f"p{j}-"
@@ -60,6 +66,11 @@ def write_case(out, archive, prompt):
                 fields[k+f"prepared-kv-{i}"]=struct.pack("<1024f",*([x]*512+[-x]*512))
                 kv[p+i]=b"\x7e"*512+b"\xfe"*512+struct.pack("<4f",*([x/448]*4))
             fields[k+"index-projection"]=bytes(index)
+            for rank in range(4):
+                per[rank][k+"qkv-projection"]=b"".join(bytes(3584*4)+fields[k+f"prepared-kv-{t}"][2048:] for t in range(m))
+                per[rank][k+"attention-output"]=bytes(m*3072)
+                per[rank][k+"output-partial"]=bytes(m*10240)
+                for t in range(m):per[rank][k+f"prepared-q-{t}"]=bytes(6144)
             snapshot("out")
         for rank in range(4):
             for key,value in {**fields,**per[rank],"layout":ints(*plans[rank])}.items():
@@ -73,6 +84,8 @@ def check(reference):
           ("s0-r0-p0-carry",0),("s0-r0-post-v",12),("s0-r2-p1-kv-out",0),
           ("s0-r2-p2-kv-in",0),("s0-r0-p0-tail-out",0),("s0-r0-p1-index-projection",512*4+3),
           ("s0-r2-p0-prepared-kv-0",3),("s0-r2-p0-kv-out",4*KV_ROW+1024)]
+    fail.extend([("s0-r2-prefix-v",66*512),("s0-r1-prefix-ks",3),
+                 ("s0-r0-prefix-k",0),("s0-r3-p1-qkv-projection",3584*4)])
     coverage={}
     for case in ("rank-0","rank-1"):
         ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
@@ -82,7 +95,10 @@ def check(reference):
             folder=Path(tmp);write_case(folder,ids,prompt)
             good=validate(folder,log,ids,prompt)
             for name,offset in fail:
-                p=folder/name;raw=p.read_bytes();changed=bytearray(raw);changed[offset]^=1;p.write_bytes(changed)
+                p=folder/name;raw=p.read_bytes();changed=bytearray(raw);changed[offset]^=1
+                if name.endswith("prefix-k"):changed[offset]=127
+                if name.endswith("prefix-ks"):changed[:4]=bytes(4)
+                p.write_bytes(changed)
                 try:
                     validate(folder,log,ids,prompt)
                 except ValueError:
