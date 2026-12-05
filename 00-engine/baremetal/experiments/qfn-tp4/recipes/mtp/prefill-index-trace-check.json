@@ -34,7 +34,8 @@
   "native_invalid_argument_or_order_cases_per_api": 17,
   "unchanged_fc_mixer_qsa_input_qkv_capture_files": true,
   "repeat_builds_byte_identical": true,
-  "stock_capture_sha256": "01a5a9baeeefff6adf6556e33330322e1e520cd4543098a8b4ede2cc64c5eccb",
+  "stock_capture_sha256": "4d147642275ec10b5258fcf289a1c10b7994df13590bf12296212f96ca34c7f4",
   "physical_stock_capture": "pending",
-  "physical_guest_equivalence": "pending"
+  "physical_guest_equivalence": "pending",
+  "later_query_head_preparations_per_rank_chunk": 3
 }

@@ -147,6 +147,8 @@ void observe_attention(int rank) {
                 emit("k_qsa_prep",1,rows,256,nullptr,rank,stream);
                 void* reader[]={&result,&ld};
                 emit("k_idx_prep_rows",rows,1,128,reader,rank,stream);
+                for (int peer=0;peer<4;++peer)
+                    if (peer!=rank) emit("k_qsa_prep",6,rows,256,nullptr,rank,stream);
                 for (int row : {0,rows-1})
                     for (int col=0;col<640;col++) index[row*640+col]=float((pos+row)*640+col);
             }

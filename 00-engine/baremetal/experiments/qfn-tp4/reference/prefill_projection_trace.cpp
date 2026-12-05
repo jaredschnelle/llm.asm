@@ -74,6 +74,8 @@ int index_offset(const void* pointer,const void* base,size_t stride) {
 void index_launch(const char* name,std::array<unsigned,7> geometry,void** args,cudaStream_t stream) {
     if (idx.prefix.empty() || stream!=idx.stream) return;
     if (std::strstr(name,"k_qsa_prep")) {
+        // FLASH_QX_LOCAL can prepare peers' query heads after the index was consumed.
+        if (idx.consumers) return;
         idx.valid &= idx.collecting && !idx.reached_prep && idx.next_row==idx.rows;
         idx.collecting=false;
         idx.reached_prep=true;
