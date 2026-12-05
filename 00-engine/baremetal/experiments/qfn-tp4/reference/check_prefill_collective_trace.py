@@ -88,12 +88,15 @@ def check_ffn_modes(driver, root, reducer):
     return dict(cases=summary,observer_faults=list(errors),corrupt_receipts=4)
 
 
-def check(runtime, root, ffn_mixer=False):
+def check(runtime, root, ffn_mixer=False, router=False):
     src = Path(__file__).with_suffix(".cpp")
     stub, driver = root/"control-stock.so", root/"control"
     flags = ["c++", "-O2", "-std=gnu++20", "-I"+str(runtime/"src/flash"),
              "-I"+str(runtime/"src"), "-isystem", "/usr/local/cuda/include"]
     subprocess.run([*flags, "-shared", "-fPIC", "-DQFN_STOCK_COLLECTIVE_STUB", src, "-o", stub], check=True)
+    if router:
+        flags.append("-DQFN_CAPTURE_ROUTER")
+        ffn_mixer=True
     if ffn_mixer:
         flags.append("-DQFN_CAPTURE_FFN_MIXER")
     subprocess.run([*flags, "-DQFN_PREFILL_QKV", "-DQFN_CAPTURE_ATTENTION_OUTPUT", "-DQFN_CAPTURE_ATTENTION_RESIDUAL",
@@ -129,6 +132,9 @@ def check(runtime, root, ffn_mixer=False):
     report=dict(execution="CPU stock-ABI fixture", cases=cases, rejected=list(faults), disabled=True)
     if ffn_mixer:
         report["ffn_mixer"]=check_ffn_modes(driver,root,reducer)
+    if router:
+        from check_prefill_router_fixture import check as check_router
+        report["router"]=check_router(driver,root,reducer)
     return report
 
 
@@ -136,6 +142,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime", type=Path)
     parser.add_argument("--ffn-mixer",action="store_true")
+    parser.add_argument("--router",action="store_true")
     args = parser.parse_args()
     with TemporaryDirectory() as temp:
-        print(json.dumps(check(args.runtime.resolve(), Path(temp),args.ffn_mixer), indent=2))
+        print(json.dumps(check(args.runtime.resolve(), Path(temp),args.ffn_mixer,args.router), indent=2))

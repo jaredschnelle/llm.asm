@@ -342,7 +342,13 @@ void Worker::moe(Layer& layer,int m) {
 
     using Fn=void(*)(Worker*,Layer&,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3moeERNS_5LayerEi");
+#ifdef QFN_CAPTURE_ROUTER
+    const bool route=pf_ && &layer==&mtp_ && prefill_trace::begin_router(p_.rank,R_,x_,rlog_,gsel_,gw_,gsh_,m,st_,moe_pre_);
+#endif
     stock(this,layer,m);
+#ifdef QFN_CAPTURE_ROUTER
+    if (route) prefill_trace::end_router();
+#endif
 #ifdef QFN_TARGET_LAYER0
     if (active && &layer==&L_[0]) {
         if (m!=4 || pf_ || active->call!=0) std::abort();

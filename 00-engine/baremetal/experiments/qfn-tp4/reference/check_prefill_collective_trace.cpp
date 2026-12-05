@@ -22,6 +22,9 @@ std::string fault;
 const auto ffn_stream=reinterpret_cast<cudaStream_t>(3);
 std::vector<std::function<void()>> ffn_commands;
 std::string ffn_mode;
+#ifdef QFN_CAPTURE_ROUTER
+std::string router_fault;
+#endif
 #endif
 bool in_collective=false;
 int position=0, calls=0, drains=0;
@@ -117,7 +120,12 @@ void simulate_ffn(float* R,float* injection,uint16_t* x,uint16_t* xh,int rank,in
     ffn_commands.push_back([=]{
         for (int i=0;i<rows;++i) {
             int t=pos+i;
-            const uint16_t bf=0x3f80+(t%4)*0x80,half=0x2c00+(t%4)*0x400;
+            uint16_t bf=0x3f80+(t%4)*0x80,half=0x2c00+(t%4)*0x400;
+#ifdef QFN_CAPTURE_ROUTER
+            // Round through FP16 to a BF16 midpoint. Recasting that midpoint
+            // rounds down to 0x3f80, while the direct BF16 rounded up.
+            if (!router_fault.empty() && t%4==0) { bf=0x3f81; half=0x2c04; }
+#endif
             std::fill_n(x+size_t(i)*flash::H,flash::H,bf);
             if (xh) std::fill_n(xh+size_t(i)*flash::H,flash::H,half);
             std::fill_n(injection+size_t(i)*4,4,float(t%7+1));
@@ -128,11 +136,20 @@ void simulate_ffn(float* R,float* injection,uint16_t* x,uint16_t* xh,int rank,in
 }
 #endif
 
+#ifdef QFN_CAPTURE_ROUTER
+#include "check_prefill_router_trace.inc"
+#endif
+
 int main(int argc,char** argv) {
     using namespace prefill_trace;
 #ifdef QFN_CAPTURE_FFN_MIXER
+#ifdef QFN_CAPTURE_ROUTER
+    assert(argc>=5 && argc<=7);
+    if (argc==7) router_fault=argv[6];
+#else
     assert(argc==5 || argc==6);
-    if (argc==6) ffn_mode=argv[5];
+#endif
+    if (argc>=6) ffn_mode=argv[5];
 #else
     assert(argc==5);
 #endif
@@ -162,6 +179,12 @@ int main(int argc,char** argv) {
         start_reductions(fault=="disabled"?nullptr:cap.c_str(),start,batch,rank);
 #ifdef QFN_CAPTURE_FFN_MIXER
         if (!ffn_mode.empty()) start_ffn(ffn_dir.c_str());
+#ifdef QFN_CAPTURE_ROUTER
+        if (!router_fault.empty()) {
+            fs::create_directories(dir/"router");
+            start_router((dir/"router").c_str());
+        }
+#endif
 #endif
         int submissions=0;
         for (int pos=0;pos<length;) {
@@ -211,6 +234,9 @@ int main(int argc,char** argv) {
             pos+=rows;
         }
         before_draft_experts();
+#ifdef QFN_CAPTURE_ROUTER
+        if (!router_fault.empty()) simulate_router(rank,length,owned,residual.data(),mixed.data());
+#endif
         end();
         // When observation was declined or disabled the application owns the stream drain.
         if (!commands.empty()) cudaStreamSynchronize(copy_stream);

@@ -183,12 +183,18 @@ Launch decode_launch(const char* name, std::array<unsigned,7> geometry, void** a
 }
 
 #ifdef QFN_CAPTURE_FFN_MIXER
+#ifdef QFN_CAPTURE_ROUTER
+void router_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
+#endif
 void record_ffn_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
 #endif
 void launch(const char* name, std::array<unsigned,7> geometry, void** args, cudaStream_t stream) {
     if (!batch || !name) return;
 #ifdef QFN_CAPTURE_FFN_MIXER
     record_ffn_launch(name,geometry,args,stream);
+#ifdef QFN_CAPTURE_ROUTER
+    router_launch(name,geometry,args,stream);
+#endif
 #endif
 
 #ifdef QFN_PREFILL_QKV
@@ -256,6 +262,9 @@ void write_file(const std::string& name, const void* data, size_t bytes) {
 #include "prefill_attention_residual.inc"
 #ifdef QFN_CAPTURE_FFN_MIXER
 #include "prefill_ffn_mixer_trace.inc"
+#ifdef QFN_CAPTURE_ROUTER
+#include "prefill_router_trace.inc"
+#endif
 #endif
 
 #endif
@@ -286,6 +295,9 @@ void begin(int pos, int rows, int rank) {
         start_reductions(std::getenv("QFN_PREFILL_ATTENTION_RESIDUAL"),pos,rows,rank);
 #ifdef QFN_CAPTURE_FFN_MIXER
         start_ffn(std::getenv("QFN_PREFILL_FFN_MIXER"));
+#ifdef QFN_CAPTURE_ROUTER
+        start_router(std::getenv("QFN_PREFILL_ROUTER"));
+#endif
 #endif
 
 #endif
@@ -294,6 +306,9 @@ void begin(int pos, int rows, int rank) {
 void end() {
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
 #ifdef QFN_CAPTURE_FFN_MIXER
+#ifdef QFN_CAPTURE_ROUTER
+    finish_router();
+#endif
     finish_ffn();
 #endif
     finish_reductions();
@@ -640,6 +655,13 @@ void finish_mixer(const float* injection, const void* x, const void* xh) {
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
 namespace prefill_trace {
 #ifdef QFN_CAPTURE_FFN_MIXER
+#ifdef QFN_CAPTURE_ROUTER
+bool begin_router(int rank,const float* residual,const void* x,const float* logits,const int* ids,
+                  const float* weights,const float* shared,int rows,cudaStream_t stream,bool prerouted) {
+    return open_router(rank,residual,x,logits,ids,weights,shared,rows,stream,prerouted);
+}
+void end_router() { close_router(); }
+#endif
 bool begin_ffn(int rank,const float* residual,const float* injection,const void* x,const void* xh,
                int rows,cudaStream_t stream,bool owned) {
     if (ffn.folder.empty() || !ffn.error.empty() || !reduction.error.empty()) return false;
@@ -727,7 +749,14 @@ void Worker::rows8(const W8& w,const bf16* x,int ldx,float* y,int ldy,int m,cuda
                        x==x_ && y==proj_ && stream==st_ && prefill_trace::begin_qkv(x,y,m,stream,p_.q0,p_.q1);
     const bool output=pf_ && &w==&mtp_.o && w.k==1536 && w.n==H && ldx==1536 && ldy==H &&
                       x==ab_ && y==part_ && stream==st_ && prefill_trace::begin_output_rows(x,y,m,stream);
+#ifdef QFN_CAPTURE_ROUTER
+    const bool route=pf_ && &w==&mtp_.router8 && w.k==H && w.n==528 && ldx==H && ldy==528 &&
+                     x==x_ && y==rlog_ && stream==st_ && prefill_trace::router_projection(x,y,w.q,w.s,m,stream);
+#endif
     run(this,w,x,ldx,y,ldy,m,stream);
+#ifdef QFN_CAPTURE_ROUTER
+    if (route) prefill_trace::end_router_projection();
+#endif
     if (output) prefill_trace::finish_output_rows();
     if (observe) prefill_trace::finish_qkv();
 }

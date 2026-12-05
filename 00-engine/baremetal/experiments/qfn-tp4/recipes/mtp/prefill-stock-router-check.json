@@ -1,0 +1,59 @@
+{
+  "execution": "CPU stock-ABI fixture with simulated streams; stock Linux capture pending",
+  "cases": {
+    "owned": {
+      "partitions": [
+        64
+      ],
+      "sampled_rank_rows": 32
+    },
+    "no-xh": {
+      "partitions": [
+        64
+      ],
+      "sampled_rank_rows": 8
+    },
+    "floating": {
+      "partitions": [
+        1094
+      ],
+      "sampled_rank_rows": 64
+    },
+    "joined": {
+      "partitions": [
+        1094
+      ],
+      "sampled_rank_rows": 16
+    },
+    "separate": {
+      "partitions": [
+        1024,
+        70
+      ],
+      "sampled_rank_rows": 16
+    }
+  },
+  "checked_observer_failures": [
+    "wrong-residual",
+    "prerouted",
+    "wrong-stream",
+    "wrong-quant",
+    "wrong-job",
+    "missing-job"
+  ],
+  "corrupt_receipts": 9,
+  "stock_library_checked_callers": [
+    "Worker::trunk_batch to Worker::moe",
+    "Worker::trunk_batch_sp to Worker::moe",
+    "Worker::moe to Worker::rows8"
+  ],
+  "captured_fields": [
+    "BF16 router input",
+    "528 FP32 logits",
+    "10 expert IDs",
+    "10 FP32 weights",
+    "FP32 shared gate"
+  ],
+  "compared": "Owned producer endpoints recast from packed FP16, replicated endpoints from direct BF16; top-10 IDs and gates recomputed from captured logits; all four receiver ranks compared",
+  "scope": "Observed W8A8 prefill routing; physical GPU numerical match pending"
+}

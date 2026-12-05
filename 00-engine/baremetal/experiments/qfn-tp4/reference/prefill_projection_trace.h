@@ -8,6 +8,11 @@ void before_draft_experts();
 bool begin_ffn(int rank,const float* residual,const float* injection,const void* x,const void* xh,
                int rows,cudaStream_t stream,bool owned);
 void end_ffn();
+#ifdef QFN_CAPTURE_ROUTER
+bool begin_router(int rank,const float* residual,const void* x,const float* logits,const int* ids,
+                  const float* weights,const float* shared,int rows,cudaStream_t stream,bool prerouted);
+void end_router();
+#endif
 #endif
 
 #endif
