@@ -1,9 +1,33 @@
 """Require both independent prompt transitions on both physical firmware boots."""
 import argparse
 from pathlib import Path
+import re
 
 from check_batch_mixer import BOOT
 from check_full_prompt_state import check
+
+
+def verify_intermediates(data):
+    pattern = re.compile(rb"QFN ROW DETAIL prompt=([0-9A-F]{16}) layer=([0-9A-F]{16}) rank=([0-9A-F]{16}) field=([0-9A-F]{16}) match=([0-9A-F]{16})")
+    expected = {(p, l, r, f) for p in range(2) for l in range(7) for r in range(4) for f in range(8)}
+    boots = data.split(BOOT)[1:]
+    if len(boots) != 2:
+        raise ValueError(f"expected two firmware boots, saw {len(boots)}")
+    for boot_id, boot in enumerate(boots, 1):
+        seen = set()
+        for line in boot.splitlines():
+            if not line.startswith(b"QFN ROW DETAIL"):
+                continue
+            match = pattern.fullmatch(line)
+            if not match:
+                raise ValueError(f"boot {boot_id}: malformed intermediate marker {line!r}")
+            *indices, equal = (int(value, 16) for value in match.groups())
+            key = tuple(indices)
+            if key not in expected or key in seen or equal != 1:
+                raise ValueError(f"boot {boot_id}: unexpected, repeated or mismatched intermediate {line!r}")
+            seen.add(key)
+        if seen != expected:
+            raise ValueError(f"boot {boot_id}: missing {len(expected - seen)} intermediate comparisons")
 
 
 def verify_row(data):
@@ -29,6 +53,11 @@ def verify_row(data):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial", type=Path)
+    parser.add_argument("--details", action="store_true", help="also require every instrumented buffer in layers 0 through 6 to match")
     args = parser.parse_args()
-    verify_row(args.serial.read_bytes())
+    data = args.serial.read_bytes()
+    verify_row(data)
+    if args.details:
+        verify_intermediates(data)
+        print("PASS all 448 intermediate buffers on each boot")
     print("PASS both second tokens on four GPUs and both boots")
