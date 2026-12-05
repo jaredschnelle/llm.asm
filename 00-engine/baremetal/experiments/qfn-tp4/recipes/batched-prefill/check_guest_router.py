@@ -1,0 +1,153 @@
+"""Check real guest router submissions and ownership against the stock partition receipt on the CPU."""
+import argparse
+from collections import Counter
+import ctypes as ct
+import hashlib
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+
+from check_prefill_gather import assemble
+from check_prefill_qkv_replay import WRAPPER
+from check_projection_replay import QMD_CONTROL,macro
+from prefill_router_replay import PINS,WEIGHTS_SHA
+
+X,XH,WEIGHT,PACK=(i<<32 for i in range(32,36))
+RAM=0x1100000000
+QUANT_BYTES=528*2560
+SELECT=ct.CFUNCTYPE(None,ct.c_uint32)
+COPY=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint32)
+KERNEL=ct.CFUNCTYPE(ct.c_int)
+
+
+def check(image,capture,nasm):
+    fw=image/"firmware";driver=fw/"drivers/nvidia_ga10x"
+    n=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
+    scale=(PACK+n*2560+255)&~255
+    log=(scale+n*160+255)&~255
+    ids=(log+n*2112+255)&~255
+    weights=(ids+n*40+255)&~255
+    shared=(weights+n*40+255)&~255
+    constants=dict(PW_LENGTH=n,PF_X=X,PF_XH=XH,PF_FX=PACK,PF_FSS=PACK+n*10752,
+                   PM_WEIGHT=WEIGHT,PC_WEIGHT=6656000,PC_HIDDEN_WEIGHT=WEIGHT+6656000,
+                   PC_DMA_BYTES=512*5120,PC_WIDTH=2560,M2_VA_QMD=0x1200000000)
+    src="".join(f"%define {key} {v}\n" for key,v in constants.items())
+    for file,name in (("ga10x_dn_rec.inc","rec_ptr"),("ga10x_dn_rec.inc","rec_launch_shape"),
+                      ("ga10x_batch_deltanet.inc","bd_max_shared"),("ga10x_batch_deltanet.inc","bd_literal"),
+                      ("mtp_prefill_fc.inc","pc_w8a8"),("mtp_prefill_gather.inc","pg_replay")):
+        src+=macro(driver/file,name)
+    upload=(driver/"mtp_prefill_mixer.inc").read_text().split("pm_upload:\n",1)[1].split("\n    ret\n",1)[0]
+    src+=QMD_CONTROL+"\nsection .text\npm_upload:\n"+upload+"\n    ret\n"
+    src+=WRAPPER.replace('jmp pv_window','jmp fr_window').replace('%include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"','''
+%include "build/bl_recast.inc"
+bp_recast: incbin "build/bp_recast.sass"
+bp_recast_end:
+bp_top: incbin "build/bp_top.sass"
+bp_top_end:
+bt_top_literal: incbin "build/bp_top_cb2.bin"
+%macro gpu_addr 2
+    lea %1,[constant_bank]
+%endmacro
+%macro final_reads 2
+%1:
+    mov eax,1
+    ret
+%endmacro
+%include "drivers/nvidia_ga10x/mtp_prefill_router.inc"
+section .data
+global constant_bank
+constant_bank: dq 0''')
+    counts=Counter()
+    with TemporaryDirectory() as tmp:
+        lib=assemble(fw,Path(tmp)/"guest",src,nasm)
+        lib.run.argtypes=[ct.c_uint32,ct.c_uint32,SELECT,COPY,KERNEL]
+        def address(name):
+            return ct.addressof(ct.c_char.in_dll(lib,name))
+        def exercise(case,fault=None):
+            info=cases[f"rank-{case}"]
+            expected=[]
+            for u in info["prefill_attention_residual"]["units"]:
+                if not u["own_rows"]: continue
+                pos,m=u["position"],u["rows"]
+                for rank in range(4):
+                    start,stop=pos+m*rank//4,pos+m*(rank+1)//4
+                    for t in range(start,stop,512):
+                        size=min(stop-t,512)*5120
+                        ptr=XH+t*5120
+                        expected.append(("read-owner",rank,(RAM,ptr,size)))
+                        expected.extend(("write-peer",dest,(ptr,RAM,size)) for dest in range(4) if dest!=rank)
+                expected.extend(("recast",rank,(pos,m)) for rank in range(4))
+            for rank in range(4):
+                expected.append(("weights",rank,(WEIGHT,RAM,1372800)))
+                for p in info["prefill_router"]["partitions"]:
+                    for op in ("r8","router","top"):
+                        expected.append((op,rank,(p["position"],p["rows"])))
+            active=-1
+            done=[];errors=[]
+            @SELECT
+            def select(rank):
+                nonlocal active
+                active=rank
+            @COPY
+            def copy(dst,src,nbytes):
+                try:
+                    kind,rank,args=expected[len(done)]
+                    assert kind in ("read-owner","write-peer","weights") and rank==active and args==(dst,src,nbytes)
+                    if kind=="weights":
+                        assert hashlib.sha256(ct.string_at(address("vf_buffer"),nbytes)).hexdigest()==WEIGHTS_SHA
+                    done.append(kind)
+                    return int(kind!=fault)
+                except Exception as exc:
+                    errors.append(repr(exc))
+                    return 0
+            @KERNEL
+            def kernel():
+                try:
+                    kind,rank,(pos,m)=expected[len(done)]
+                    assert rank==active
+                    spec={
+                      "recast":((64,1,1),256,"QQQ",(XH+pos*5120,X+pos*5120,m*1280)),
+                      "r8":((m,1,1),160,"QIIQQ",(X+pos*5120,2560,2560,PACK,scale)),
+                      "router":(((m+127)//128,5,1),256,"QQIIQQQII",(WEIGHT,WEIGHT+QUANT_BYTES,2560,528,PACK,scale,log+pos*2112,528,m)),
+                      "top":((m,1,1),512,"QI4xQQQQI",(log+pos*2112,1,ids+pos*40,weights+pos*40,shared+pos*4,0,m))}
+                    grid,block,fmt,args=spec[kind]
+                    d=ct.string_at(address("descriptor"),0x300)
+                    assert struct.unpack_from("<6I",d,0x100)==(block,1,1,*grid)
+                    assert struct.unpack_from("<2I",d,48)==grid[:2]
+                    assert struct.unpack_from("<"+fmt,d,0x260)==args
+                    code=ct.c_void_p.in_dll(lib,"code").value
+                    size,regs,smem=(ct.c_uint32*3).in_dll(lib,"metadata")
+                    assert hashlib.sha256(ct.string_at(code,size)).hexdigest()==PINS["bp_"+kind+".sass"]
+                    if kind=="router":
+                        assert (regs,smem)==(230,102400) and struct.unpack_from("<I",d,68)[0]>>18&63==26
+                    if kind=="top":
+                        assert (regs,smem)==(40,2432)
+                        assert hashlib.sha256(ct.string_at(address("constant_bank"),8)).hexdigest()==PINS["bp_top_cb2.bin"]
+                        assert struct.unpack_from("<II",d,144)==(0x1400,0x12|(0x10<<19)) and struct.unpack_from("<I",d,80)[0]&4
+                    done.append(kind)
+                    return int(kind!=fault)
+                except Exception as exc:
+                    errors.append((kind,pos,m,repr(exc)))
+                    return 0
+            rc=lib.run(case,(n-1)//512*512,select,copy,kernel)
+            assert not errors and rc==int(fault is None),(case,fault,errors,done)
+            if fault is None: assert len(done)==len(expected)
+            else: assert done[-1]==fault
+            return done
+        faults=0
+        for case in range(2):
+            events=exercise(case)
+            counts.update(events)
+            for target in sorted(set(events)):
+                exercise(case,target)
+                faults+=1
+    return dict(rows=n,events=dict(counts),injected_failures=faults,physical_parity="pending")
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    for key in ("image","capture","nasm"): parser.add_argument(key,type=Path)
+    args=parser.parse_args()
+    print(json.dumps(check(args.image,args.capture,args.nasm),indent=2))

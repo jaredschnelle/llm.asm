@@ -61,6 +61,11 @@ pf_window:
     cmp r15d,4
     jb .rank
     call pf_read_final
+%ifdef FR_VERIFY_ROUTER
+    test eax,eax
+    jz .failed
+    call fr_window
+%endif
     jmp .done
 .ok:
     mov eax,1
@@ -80,3 +85,6 @@ pf_plan_end:
 %include "drivers/nvidia_ga10x/mtp_ffn_reads.inc"
 pf_weights: incbin "build/pf_weights.bin"
     times -(($-pf_weights)!=6894080) db 0
+%ifdef FR_VERIFY_ROUTER
+%include "drivers/nvidia_ga10x/mtp_prefill_router.inc"
+%endif

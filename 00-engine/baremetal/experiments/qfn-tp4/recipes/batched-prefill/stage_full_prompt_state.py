@@ -247,6 +247,7 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     parser.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
     parser.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
+    parser.add_argument("--mtp-prefill-router",type=Path,metavar="WEIGHTS",help="verify draft router inputs, logits, expert choices and gates")
     parser.add_argument("--mtp-prefill-ffn-mixer",type=Path,metavar="WEIGHTS",help="verify the draft FFN mixer from the live post-attention residual")
     parser.add_argument("--mtp-verify-attention-residual",action="store_true",help="reduce the four draft projections and verify the updated owner residuals")
     parser.add_argument("--mtp-verify-attention-projection",action="store_true",help="verify rank-local attention output rows before reduction using the draft checkpoint shards")
@@ -262,6 +263,8 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     parser.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     args = parser.parse_args()
+    if args.mtp_prefill_router and not args.mtp_prefill_ffn_mixer:
+        parser.error("--mtp-prefill-router requires --mtp-prefill-ffn-mixer")
     if args.mtp_prefill_ffn_mixer and not args.mtp_verify_attention_residual:
         parser.error("--mtp-prefill-ffn-mixer requires --mtp-verify-attention-residual")
     if args.mtp_verify_attention_residual and not args.mtp_verify_attention_projection:
@@ -311,4 +314,4 @@ if __name__ == "__main__":
             # The downstream verifier shares the established four-rank runtime and media.
             parent=args.output.with_name(args.output.name+"-decode-runtime")
             stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
-        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare,args.mtp_verify_prefill_cache,args.mtp_verify_query_receive,args.mtp_verify_attention_partials,args.mtp_verify_attention_combine,args.mtp_verify_attention_projection,args.mtp_verify_attention_residual,args.mtp_prefill_ffn_mixer)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare,args.mtp_verify_prefill_cache,args.mtp_verify_query_receive,args.mtp_verify_attention_partials,args.mtp_verify_attention_combine,args.mtp_verify_attention_projection,args.mtp_verify_attention_residual,args.mtp_prefill_ffn_mixer,args.mtp_prefill_router)

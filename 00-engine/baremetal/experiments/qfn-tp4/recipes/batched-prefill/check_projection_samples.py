@@ -26,6 +26,13 @@ sample_window:
     mov r15d,ecx
     mov [vf_depth],r8d
     mov [sink],r9
+%ifdef FR_VERIFY_ROUTER
+    cmp ecx,15
+    jne .before_router
+    call fr_read_final
+    jmp .done
+.before_router:
+%endif
 %ifdef PF_VERIFY_FFN
     cmp ecx,14
     jne .before_ffn
@@ -159,6 +166,13 @@ section .text
 %define PF_X   0x3100000000
 %define PF_XH  0x3200000000
 %include "drivers/nvidia_ga10x/mtp_ffn_reads.inc"
+%ifdef FR_VERIFY_ROUTER
+%define FR_LOGITS 0x3400000000
+%define FR_IDS 0x3500000000
+%define FR_WEIGHTS 0x3600000000
+%define FR_SHARED 0x3700000000
+final_reads fr_read_final,"build/fr_reads.inc"
+%endif
 %endif
 %define PP_HEADS 0x2a00000000
 %ifdef QR_VERIFY_RECEIVE
@@ -213,6 +227,7 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_router = "router_file" in cfg["projection_samples"]
     compare_ffn = "ffn_mixer_file" in cfg["projection_samples"]
     compare_residual = "attention_residual_file" in cfg["projection_samples"]
     compare_output = "attention_projection_file" in cfg["projection_samples"]
@@ -304,6 +319,17 @@ def check(image,capture,nasm):
                     raw=(folder/f"r{rank}-p{tile['unit_position']}-{field}").read_bytes()
                     for i,token in enumerate(sorted({tile["first"],tile["last"]})):
                         expected[case,token,depth,rank]=raw[i*size:(i+1)*size]
+        if compare_router:
+            folder=capture/(name+"-prefill-router")
+            for part in receipt["cases"][name]["prefill_router"]["partitions"]:
+                for rank in range(4):
+                    raw=(folder/f"r{rank}-p{part['position']}-samples").read_bytes()
+                    cursor=0
+                    for token in part["tokens"]:
+                        for depth,size in ((76,5120),(77,2112),(78,40),(79,40),(80,4)):
+                            expected[case,token,depth,rank]=raw[cursor:cursor+size]
+                            cursor+=size
+                    assert cursor==len(raw)
     trace=[]
     errors=[]
     fail_at=None
@@ -314,7 +340,10 @@ def check(image,capture,nasm):
             key=(case,token,depth,rank)
             assert key in expected and size==len(expected[key]) and rows==1
             slot = depth-50 if depth<58 else depth-52
-            if depth>=73:
+            if depth>=76:
+                bank=0x31 if depth==76 else 0x34+depth-77
+                assert pos==(length-1)//512*512 and addr==bank*2**32+token*size
+            elif depth>=73:
                 assert pos==(length-1)//512*512 and addr==(0x30+depth-73)*2**32+token*size
             elif depth==72:
                 assert addr==0x2400000000+(token-pos)*40960
@@ -339,7 +368,7 @@ def check(image,capture,nasm):
             return 0
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
-        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+("%define PP_VERIFY_CACHE 1\n" if compare_cache else "")+("%define QR_VERIFY_RECEIVE 1\n" if compare_query else "")+("%define PA_VERIFY_PARTIALS 1\n" if compare_partials else "")+("%define PX_VERIFY_COMBINE 1\n" if compare_combine else "")+("%define PO_VERIFY_PROJECTION 1\n" if compare_output else "")+("%define PR_VERIFY_RESIDUAL 1\n" if compare_residual else "")+("%define PF_VERIFY_FFN 1\n" if compare_ffn else "")+f"%define PW_LENGTH {length}\n"+WRAPPER)
+        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+("%define PP_VERIFY_CACHE 1\n" if compare_cache else "")+("%define QR_VERIFY_RECEIVE 1\n" if compare_query else "")+("%define PA_VERIFY_PARTIALS 1\n" if compare_partials else "")+("%define PX_VERIFY_COMBINE 1\n" if compare_combine else "")+("%define PO_VERIFY_PROJECTION 1\n" if compare_output else "")+("%define PR_VERIFY_RESIDUAL 1\n" if compare_residual else "")+("%define PF_VERIFY_FFN 1\n" if compare_ffn else "")+("%define FR_VERIFY_ROUTER 1\n" if compare_router else "")+f"%define PW_LENGTH {length}\n"+WRAPPER)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",root/"check.asm","-o",root/"check.o"],cwd=image/"firmware",check=True)
         subprocess.run(["cc","-shared",root/"check.o","-o",root/"check.so"],check=True)
         run=ct.CDLL(str(root/"check.so")).sample_window
@@ -371,6 +400,8 @@ def check(image,capture,nasm):
                     assert run(case,pos,n,13,49,emit)==1 and not errors,errors
                 if compare_ffn:
                     assert run(case,pos,n,14,49,emit)==1 and not errors,errors
+                if compare_router:
+                    assert run(case,pos,n,15,49,emit)==1 and not errors,errors
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -477,6 +508,9 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if depth>=76:
+                assert exc.stage=="draft_router" and "draft router" in str(exc) and guest.sent[-1]==b"!"
+                return
             if depth>=73:
                 assert exc.stage=="ffn_mixer" and "draft FFN" in str(exc)
                 assert guest.sent[-1]==b"!"
@@ -509,7 +543,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -528,7 +562,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
@@ -543,7 +577,8 @@ def check(image,capture,nasm):
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),
                 rejected_attention_reference_faults=(check_masked_reference(cfg["projection_samples"],"qsa",2) if compare_qsa else 0),
-                ffn_descriptors=sum(k[2]>=73 for k in original),
+                ffn_descriptors=sum(73<=k[2]<=75 for k in original),
+                router_descriptors=sum(k[2]>=76 for k in original),
                 output_descriptors=sum(k[2]==71 for k in original),
                 output_bytes=sum(len(buf) for k,buf in expected.items() if k[2]==71),
                 combined_descriptors=sum(k[2]==70 for k in original),

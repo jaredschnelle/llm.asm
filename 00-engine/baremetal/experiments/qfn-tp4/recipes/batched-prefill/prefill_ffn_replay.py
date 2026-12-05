@@ -67,20 +67,26 @@ def install(build, capture, stock, length, weights):
     return str(path.resolve()), hashlib.sha256(refs).hexdigest()
 
 
-def references(config):
-    data = Path(config["ffn_mixer_file"]).read_bytes()
-    if not data or hashlib.sha256(data).hexdigest()!=config["ffn_mixer_sha256"]:
-        raise ValueError("Corrupt staged draft FFN references")
+def final_references(config,key,layout,label):
+    data = Path(config[key+"_file"]).read_bytes()
+    if not data or hashlib.sha256(data).hexdigest()!=config[key+"_sha256"]:
+        raise ValueError(f"Corrupt staged {label} references")
     offset = 0
-    fields = {d:(name,n,item) for d,name,n,item in FIELDS}
+    fields = {d:(name,n,item) for d,name,n,item in layout}
     view = memoryview(data)
     while offset < len(data):
+        if len(data)-offset<HEADER.size:
+            raise ValueError(f"Incomplete staged {label} header")
         header = HEADER.unpack_from(data,offset)
         case,token,depth,rank,rows,size = header
         if (case>=2 or token>=config["ffn_length"] or rank>=4 or rows!=1 or
                 depth not in fields or fields[depth][1]!=size or offset+HEADER.size+size>len(data)):
-            raise ValueError("Invalid staged FFN mixer endpoint")
+            raise ValueError(f"Invalid staged {label} endpoint")
         offset += HEADER.size
-        label,_,item = fields[depth]
-        yield header, "draft FFN "+label, item, view[offset:offset+size]
+        field,_,item = fields[depth]
+        yield header, label+" "+field, item, view[offset:offset+size]
         offset += size
+
+
+def references(config):
+    yield from final_references(config,"ffn_mixer",FIELDS,"draft FFN")

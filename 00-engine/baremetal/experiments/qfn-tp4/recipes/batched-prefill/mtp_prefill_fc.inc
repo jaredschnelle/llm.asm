@@ -18,17 +18,17 @@
 %endif
 
 ; BF16 input, W8 data and scales, FP32 output, step, output width, input width. r13d counts rows.
-%macro pc_w8a8 5-7 PC_WIDTH,PC_WIDTH
+%macro pc_w8a8 5-9 PC_WIDTH,PC_WIDTH,PC_PACK,PC_SCALES
     hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,1,1,(%7/16),%5
     mov [rbx+12*4],r13d
     mov [rdi+0x0c],r13d
     rec_ptr 0x160,%1
     mov dword [rdi+0x168],%7
     mov dword [rdi+0x16c],%7
-    rec_ptr 0x170,PC_PACK
-    rec_ptr 0x178,PC_SCALES
+    rec_ptr 0x170,%8
+    rec_ptr 0x178,%9
     qs_submit
-    hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,1,(%6/128),256,(%5+1)
+    hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,1,((%6+127)/128),256,(%5+1)
     lea eax,[r13+127]
     shr eax,7
     mov [rbx+12*4],eax
@@ -38,8 +38,8 @@
     rec_ptr 0x168,%3
     mov dword [rdi+0x170],%7
     mov dword [rdi+0x174],%6
-    rec_ptr 0x178,PC_PACK
-    rec_ptr 0x180,PC_SCALES
+    rec_ptr 0x178,%8
+    rec_ptr 0x180,%9
     rec_ptr 0x188,%4
     mov dword [rdi+0x190],%6
     mov [rdi+0x194],r13d

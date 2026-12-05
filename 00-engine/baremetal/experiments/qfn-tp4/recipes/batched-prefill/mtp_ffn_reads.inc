@@ -1,13 +1,14 @@
-pf_read_final:
+%macro final_reads 2
+%1:
     push rbp
     mov eax,[bp_position]
     cmp eax,((PW_LENGTH-1)/512*512)
     jne .ok
     cmp dword [vf_depth],49
     jne .ok
-    lea rbp,[pf_reads]
+    lea rbp,[%%reads]
 .read:
-    lea rax,[pf_reads_end]
+    lea rax,[%%end]
     cmp rbp,rax
     jae .ok
     mov eax,[bp_prompt_no]
@@ -36,6 +37,8 @@ pf_read_final:
     pop rbp
     ret
 align 8,db 0
-pf_reads:
-%include "build/pf_reads.inc"
-pf_reads_end:
+%%reads:
+%include %2
+%%end:
+%endmacro
+final_reads pf_read_final,"build/pf_reads.inc"
