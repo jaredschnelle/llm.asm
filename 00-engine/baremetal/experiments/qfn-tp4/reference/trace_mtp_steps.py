@@ -1,0 +1,238 @@
+"""Capture and independently check two consecutive MTP3 steps on the matched Chevron runtime."""
+import argparse
+from array import array
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+import struct
+import subprocess
+from tempfile import mkdtemp
+
+
+from trace_full_prompt_decode import checked_prompt, idle, sha, stock_environment
+
+PROMPT = 1094
+FIRST = PROMPT-4
+LIMIT = PROMPT+12
+ROW = 40960
+TAIL_ROWS = 32
+TAIL_ROW = 512
+KV_ROW = 1040
+HOOKS = ("_ZN5flash6Worker9spec_bodyEibi", "_ZN5flash6Worker8mtp_coreEibPKiPiS2_",
+         "_ZN5flash6Worker7hc_readERKNS_3HcWEib", "_ZN5flash6Worker3qsaERNS_5LayerEiii")
+
+
+class Record:
+    def __init__(self, folder):
+        self.folder=folder
+        self.hashes={}
+        self.common={}
+        self.prefix=""
+
+    def bytes(self, name, size, common=True):
+        path=self.folder/(self.prefix+name)
+        raw=path.read_bytes()
+        if len(raw)!=size:
+            raise ValueError(f"Wrong size for {path.name}")
+        h=hashlib.sha256(raw).hexdigest()
+        self.hashes[path.name]=h
+        if common:
+            label=re.sub(r"-r[0-3]-","-",path.name)
+            if self.common.setdefault(label,h)!=h:
+                raise ValueError(f"Rank disagreement in {path.name}")
+        return raw
+
+    def ints(self, name, count, common=True):
+        return list(struct.unpack(f"<{count}i",self.bytes(name,count*4,common)))
+
+    def tensor(self,name,rows):
+        raw=self.bytes(name,ROW*rows)
+        if not all(map(math.isfinite,array("f",raw))):
+            raise ValueError(f"Nonfinite {self.prefix}{name}")
+        return raw
+
+
+def same(value, expected, name):
+    if value!=expected:
+        raise ValueError(f"MTP trace mismatch in {name}")
+
+
+def owned(plan,pos):
+    period, start, count, _ = plan
+    return start<=pos%period<start+count
+
+
+def check_cache(record, label, plan, pos, width, high, previous):
+    after=max(high,pos+width)
+    changed=set(range(pos,pos+width))
+    snapshots=[]
+    for tag,end in (("in",high),("out",after)):
+        addrs=[p for p in range(FIRST,end) if owned(plan,p)]
+        raw=record.bytes(label+"kv-"+tag,len(addrs)*KV_ROW,False)
+        kv={p:raw[i*KV_ROW:(i+1)*KV_ROW] for i,p in enumerate(addrs)}
+        tail=record.bytes(label+"tail-"+tag,TAIL_ROWS*TAIL_ROW,False)
+        snapshots.append((kv,tail))
+    (before,t0),(now,t1)=snapshots
+    if previous is not None:
+        same(snapshots[0],previous,"cache continuity between calls")
+    for p,row in now.items():
+        if p not in changed:
+            same(row,before[p],"unwritten KV row")
+        scales=struct.unpack_from("<4f",row,1024)
+        if not all(0<v<float("inf") for v in scales):
+            raise ValueError("Invalid key/value scale")
+    # Compare the bytes the stock kernels wrote with the data they prepared for cache storage.
+    import numpy as np
+    from verify_mtp_cache import encode_fp8, update_tail
+    index=record.bytes(label+"index-projection",width*640*4,False)
+    same(t1,update_tail(t0,index,pos),"index tail reconstructed from projected keys")
+    for offset in range(width):
+        raw=record.bytes(label+f"prepared-kv-{offset}",4096,False)
+        if owned(plan,pos+offset):
+            heads=np.frombuffer(raw,"<f4").reshape(1,4,256)
+            codes,scales=encode_fp8(heads)
+            same(now[pos+offset],codes.tobytes()+scales.tobytes(),"FP8 keys, values and scales")
+    touched={p%TAIL_ROWS for p in changed}
+    for slot in range(TAIL_ROWS):
+        if slot not in touched:
+            lo=slot*TAIL_ROW
+            same(t1[lo:lo+TAIL_ROW],t0[lo:lo+TAIL_ROW],"unwritten index tail slot")
+    return after,snapshots[1]
+
+
+def validate(folder, log, archived, prompt):
+    lines=re.findall(r"^generated: ([0-9 ]+)$",log,re.M)
+    if len(lines)!=1:
+        raise ValueError("Missing unique generated token stream")
+    generated=list(map(int,lines[0].split()))
+    if not 9<=len(generated)<=12:
+        raise ValueError("Unexpected number of emitted tokens")
+    same(generated,archived[:len(generated)],"archived greedy output")
+    record=Record(folder)
+    results=[];plans=[]
+    for rank in range(4):
+        next_v=None;history=prompt[-2:];pos=PROMPT;high=PROMPT;cache=None;previous_commit=None
+        for step in range(2):
+            record.prefix=f"s{step}-r{rank}-"
+            plan=record.ints("layout",4,False)
+            period,start,count,storage=plan
+            if not 0<=start<start+count<=period or storage not in (0,1):
+                raise ValueError("Invalid capture layout")
+            if step==0:plans.append(plan)
+            else:same(plan,plans[rank],"KV layout across steps")
+            before=record.ints("pre-pos",2)
+            same(before[0],pos,"entry position")
+            if previous_commit is not None:same(before[1],previous_commit,"prior committed span")
+            v=record.ints("pre-v",4)
+            if next_v is not None:same(v,next_v,"previous next verification input")
+            same(v[0],archived[pos-PROMPT],"pending token")
+            same(record.ints("pre-history",2),history,"entry token history")
+            targets=record.ints("p0-tokens",4)
+            accepted=next((i for i in range(3) if v[i+1]!=targets[i] or targets[i] in (248044,248046)),3)
+            same(record.ints("accepted",1),[accepted],"accepted prefix")
+            n=accepted+1
+            same(record.ints("emitted",n+1),[n,*targets[:n]],"emitted span")
+            same(targets[:n],archived[pos-PROMPT+1:pos-PROMPT+1+n],"archived emissions")
+            history=(history+v[:n])[-2:]
+            same(record.ints("post-history",2),history,"advanced token history")
+            new=pos+n
+            same(record.ints("post-pos",2),[new,n],"advanced position")
+            drafts=[];carry=None
+            for j,(p,m) in enumerate(((pos,4),(new,1),(new+1,1))):
+                label=f"p{j}-"
+                same(record.ints(label+"pos",1),[p],"draft position")
+                ids=record.ints(label+"ids",m)
+                if any(t<0 or t>=248320 for t in [*v,*targets,*ids]):
+                    raise ValueError("Invalid token in trace")
+                incoming=record.tensor(label+"input",m)
+                if j:
+                    same(record.ints(label+"tokens",1),[drafts[-1]],"chained token input")
+                    same(incoming,carry,"carried residual input")
+                record.tensor(label+"combined",m)
+                record.bytes(label+"attention-input",m*5120)
+                record.bytes(label+"attention-inject",m*16)
+                final=record.tensor(label+"final",m)
+                select=0 if j else accepted
+                carry=record.tensor(label+"carry",1)
+                same(carry,final[select*ROW:(select+1)*ROW],"selected final residual")
+                drafts.append(ids[select])
+                high,cache=check_cache(record,label,plan,p,m,high,cache)
+            next_v=[targets[accepted],*drafts]
+            same(record.ints("post-v",4),next_v,"next verification batch")
+            if rank==0:
+                results.append(dict(position=pos,accepted=accepted,emitted=n,
+                               draft_positions=[pos,new,new+1],next_inputs=next_v))
+            pos=new;previous_commit=n
+    if any(sum(owned(plan,p) for plan in plans)!=1 for p in range(FIRST,LIMIT)):
+        raise ValueError("Incomplete or overlapping KV ownership")
+    same(set(record.hashes),{p.name for p in folder.iterdir()},"trace file set")
+    return dict(steps=results,generated_tokens=len(generated),layouts=plans,
+                kv_observation=["mapped host mirror" if p[3] else "rank-local KV allocation" for p in plans],
+                file_sha256=record.hashes)
+
+
+def build(runtime, output):
+    source=Path(__file__).with_suffix(".cpp")
+    src=runtime/"src/flash";library=runtime/"build/libqflash.so"
+    same(sha(src/"flash.h"),"f53a8881229293babe1c51edb8a70cd3f013fa33a7b0d72efa40b36c975bb165","stock Worker header")
+    if output.exists():raise FileExistsError(output)
+    subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-Wall","-I"+str(src),"-I"+str(src.parent),
+                    "-isystem","/usr/local/cuda/include",source,"-L/usr/local/cuda/lib64","-lcudart","-ldl","-L"+str(library.parent),"-Wl,-rpath,"+str(library.parent),
+                    "-Wl,-z,defs","-lqflash","-o",output],check=True)
+    symbols=subprocess.check_output(["nm","-D","--defined-only",output],text=True)
+    slots=subprocess.check_output(["objdump","-R",library],text=True)
+    for symbol in HOOKS:
+        if not re.search(r" T "+re.escape(symbol)+r"$",symbols,re.M) or not re.search(
+                r"JUMP_SLOT\s+"+re.escape(symbol)+r"(?:@|$)",slots,re.M):
+            raise ValueError("Missing stock trace entry point "+symbol)
+    # Symbols alone do not prove that the compiled eager path calls through them.
+    for caller, callees in (("_ZN5flash6Worker11spec_launchEib",HOOKS[:1]),
+                            (HOOKS[0],HOOKS[1:2]),(HOOKS[1],HOOKS[2:])):
+        asm=subprocess.check_output(["objdump","-d","--disassemble="+caller,library],text=True)
+        if any("<"+callee+"@plt>" not in asm for callee in callees):
+            raise ValueError("Expected stock call site missing in "+caller)
+
+
+def capture(args):
+    idle()
+    if args.output.exists():raise FileExistsError(args.output)
+    base,archive,lib,cli,cards,env=stock_environment(args.runtime,args.reference,args.launch,args.baseline,3)
+    if [v[-4:] for v in cards]!=["8bb7","8c4c","c77d","d09c"]:
+        raise ValueError("Capture requires the matched headless ranks in benchmark order")
+    if sha(lib)!=base["library_sha256"] or args.model.name!=base["model"]:
+        raise ValueError("Mismatched checkpoint or runtime")
+    env.update(FLASH_LOOKUP="0",FLASH_BATCH_LOOKUP="0",QE_LOOKUP="0")
+    root=Path(mkdtemp(prefix=args.output.name+".partial-",dir=args.output.parent))
+    print("Stock trace working directory",root,flush=True)
+    build(args.runtime,root/"capture.so")
+    cases={}
+    for case in ("rank-0","rank-1"):
+        idle()
+        folder=root/case;folder.mkdir()
+        prompt=checked_prompt(case,args.reference,base,archive)
+        log=root/(case+".log")
+        with log.open("x") as stream:
+            subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
+                            "--ids","@"+str(prompt),"--k","3","--gen","9"],
+                           env=dict(env,LD_PRELOAD=str(root/"capture.so"),QFN_MTP_TRACE=str(folder)),
+                           cwd=root,stdout=stream,stderr=subprocess.STDOUT,check=True)
+        archived=list(struct.unpack("<512i",(args.reference/(case+"-output.i32")).read_bytes()))
+        cases[case]=validate(folder,log.read_text(),archived,list(map(int,prompt.read_text().strip().split(","))))
+    report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
+                baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
+                reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    (root/"manifest.json").write_text(json.dumps(report,indent=2)+"\n")
+    root.rename(args.output)
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    modes=p.add_subparsers(dest="mode",required=True)
+    for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
+        sub=modes.add_parser(mode)
+        for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
+    a=p.parse_args()
+    if a.mode=="build":build(a.runtime,a.output)
+    else:capture(a)

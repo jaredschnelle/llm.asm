@@ -781,3 +781,28 @@ exercised 64 selections using checkpoint embeddings, the actual projection
 weights and finite test residuals. It checked buffer selection, launch
 arguments, outputs and guards. The numerical comparison with stock CUDA
 on DHD awaits the hardware run. [Chained projection checks](chain-guest-check.json)
+
+### Trace consecutive stock MTP3 steps
+
+The eager Linux collector observes the first two verification steps on each
+archived prompt. For the four-row fill and both single-row drafts it records
+positions, input tokens, combined projections, final residuals, carried rows
+and head IDs. It checks each accepted prefix against the archived output
+and follows its proposals into the next verification step.
+
+The trace includes logical K/V rows near the prompt boundary and the 32-slot
+index tail before and after each call. The validator reconstructs the FP8
+key/value bytes, scales and index-tail writes. It checks that prior rows
+outside the active range retain their contents. The manifest records which
+ranks used the mapped host mirror for KV streaming.
+
+```sh
+python3 reference/trace_mtp_steps.py build RUNTIME NEW_TRACE_SO
+python3 reference/check_mtp_step_trace.py NOVEMBER_REFERENCE
+python3 reference/trace_mtp_steps.py capture RUNTIME LAUNCH_JSON NOVEMBER_REFERENCE BASELINE_JSON MODEL NEW_OUTPUT
+```
+
+Capture uses the matched four headless ranks, the original Chevron library,
+MTP width three and two 1,094-token prompts. Run it after host restoration.
+The trace adds synchronization and readbacks. Use the separate untraced
+baseline for throughput. [Collector checks](step-trace-check.json)

@@ -1,0 +1,24 @@
+{
+  "execution": "directed CPU file fixtures with archived prompts",
+  "cases": {
+    "rank-0": {
+      "files": 456,
+      "steps": 2,
+      "rejected_faults": 14
+    },
+    "rank-1": {
+      "files": 456,
+      "steps": 2,
+      "rejected_faults": 14
+    }
+  },
+  "physical_stock_trace": "pending",
+  "trace_library_sha256": "468ce85657fc532cce63ab1de8d6b3a61f18f5c25f87f86e44feadd7a7d47bdc",
+  "stable_rebuild": true,
+  "verified_stock_call_sites": [
+    "spec_launch to spec_body",
+    "spec_body to mtp_core",
+    "mtp_core to hc_read and qsa"
+  ],
+  "legacy_two_prompt_trace_revalidated": true
+}

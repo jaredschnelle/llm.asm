@@ -1,0 +1,144 @@
+// Observe the first two eager MTP3 steps of a single stock CLI request.
+#include "flash.h"
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <dlfcn.h>
+#include <string>
+#include <vector>
+
+namespace flash {
+namespace {
+constexpr int prompt = 1094, first = prompt - 4, limit = prompt + 12;
+struct Trace {
+    int step = 0, call = 0, high = prompt;
+    std::string prefix;
+};
+std::array<Trace,4> ranks;
+thread_local Trace* active = nullptr;
+template<class Fn> Fn original(const char* name) {
+    auto p = dlsym(RTLD_NEXT, name);
+    if (!p) std::abort();
+    return reinterpret_cast<Fn>(p);
+}
+void write(const std::string& name, const void* data, size_t bytes) {
+    FILE* f = std::fopen((active->prefix + name).c_str(), "wbx");
+    if (!f || (bytes && std::fwrite(data,1,bytes,f)!=bytes) || std::fclose(f)) std::abort();
+}
+void save(const std::string& name, const void* device, size_t bytes, cudaStream_t st) {
+    std::vector<unsigned char> host(bytes);
+    CUDA_CHECK(cudaMemcpyAsync(host.data(),device,bytes,cudaMemcpyDefault,st));
+    CUDA_CHECK(cudaStreamSynchronize(st));
+    write(name,host.data(),bytes);
+}
+int scalar(const int* ptr, cudaStream_t st) {
+    int value;
+    CUDA_CHECK(cudaMemcpyAsync(&value,ptr,sizeof(value),cudaMemcpyDefault,st));
+    CUDA_CHECK(cudaStreamSynchronize(st));
+    return value;
+}
+std::string phase() { return "p"+std::to_string(active->call)+"-"; }
+
+void cache(const std::string& tag, const Layer& layer, const Plan& plan, const KvMap& map,
+           int base, cudaStream_t st) {
+    const int high = active->high;
+    if (high<first || high>limit || base<0 || plan.period<=0) std::abort();
+    save(phase()+"tail-"+tag,layer.ik_tail,IDX_TAIL*IDX_HD*sizeof(float),st);
+    const auto k=map.pt ? map.hk : layer.kc, v=map.pt ? map.hv : layer.vc;
+    const auto ks=map.pt ? map.hks : layer.ks, vs=map.pt ? map.hvs : layer.vs;
+    constexpr size_t plane = NKV*HD, scales=NKV*sizeof(float), stride=2*(plane+scales);
+    std::vector<unsigned char> data((high-first)*stride);
+    size_t used=0;
+    for (int pos=first; pos<high; ++pos) {
+        const int local=pos%plan.period-plan.own0;
+        if (local<0 || local>=plan.own) continue;
+        const size_t row=base+(pos/plan.period)*plan.own+local;
+        auto copy=[&](const void* src,size_t n) {
+            CUDA_CHECK(cudaMemcpyAsync(data.data()+used,src,n,cudaMemcpyDefault,st));
+            used+=n;
+        };
+        copy(k+row*plane,plane); copy(v+row*plane,plane);
+        copy(ks+row*NKV,scales); copy(vs+row*NKV,scales);
+    }
+    CUDA_CHECK(cudaStreamSynchronize(st));
+    write(phase()+"kv-"+tag,data.data(),used);
+}
+}
+
+void Worker::spec_body(int k,bool lookup,int kd) {
+    using Fn=void(*)(Worker*,int,bool,int);
+    static auto stock=original<Fn>("_ZN5flash6Worker9spec_bodyEibi");
+    const char* dir=std::getenv("QFN_MTP_TRACE");
+    if (!dir || p_.rank<0 || p_.rank>=4 || ranks[p_.rank].step>=2) {
+        stock(this,k,lookup,kd); return;
+    }
+    auto& t=ranks[p_.rank];
+    if (active || p_.ngpu!=4 || k!=3 || lookup || (kd>=0 && kd!=3) ||
+        (t.step==0 && spos_!=prompt)) std::abort();
+    cudaStreamCaptureStatus capture;
+    CUDA_CHECK(cudaStreamIsCapturing(st_,&capture));
+    if (capture!=cudaStreamCaptureStatusNone) std::abort();
+    active=&t; t.call=0;
+    t.prefix=std::string(dir)+"/s"+std::to_string(t.step)+"-r"+std::to_string(p_.rank)+"-";
+    int layout[]={p_.period,p_.own0,p_.own,kvmap(mtp_).pt ? 1 : 0};
+    write("layout",layout,sizeof(layout));
+    save("pre-pos",posd_,8,st_); save("pre-v",vtok_,16,st_); save("pre-history",hist2_,8,st_);
+    stock(this,k,lookup,kd);
+    if (t.call!=3) std::abort();
+    int n=scalar(em_,st_);
+    if (n<1 || n>4) std::abort();
+    save("emitted",em_,(n+1)*sizeof(int),st_);
+    save("accepted",acc_,4,st_); save("post-pos",posd_,8,st_);
+    save("post-v",vtok_,16,st_); save("post-history",hist2_,8,st_);
+    ++t.step; active=nullptr;
+}
+
+void Worker::mtp_core(int m,bool chain,const int* toks,int* out,const int* selector) {
+    using Fn=void(*)(Worker*,int,bool,const int*,int*,const int*);
+    static auto stock=original<Fn>("_ZN5flash6Worker8mtp_coreEibPKiPiS2_");
+    if (!active) { stock(this,m,chain,toks,out,selector); return; }
+    if (active->call>=3 || chain!=(active->call!=0) || m!=(chain?1:4) ||
+        (chain ? selector!=nullptr : selector!=acc_)) std::abort();
+    int pos=scalar(mposd_,st_);
+    if (pos<prompt || pos+m>limit) std::abort();
+    const int base=rbcur_ ? scalar(rbcur_,st_) : 0;
+    if (base!=0) std::abort();  // Single-request, unshifted KV region.
+    write(phase()+"pos",&pos,sizeof(pos));
+    save(phase()+"tokens",toks,m*4,st_);
+    save(phase()+"input",chain?Rmin_:Rsave_,size_t(m)*RW*4,st_);
+    cache("in",mtp_,p_,kvmap(mtp_),base,st_);
+    stock(this,m,chain,toks,out,selector);
+    save(phase()+"ids",out,m*4,st_); save(phase()+"carry",Rmin_,RW*4,st_);
+    active->high=std::max(active->high,pos+m);
+    cache("out",mtp_,p_,kvmap(mtp_),base,st_);
+    ++active->call;
+}
+
+void Worker::qsa(Layer& layer,int li,int pos,int m) {
+    using Fn=void(*)(Worker*,Layer&,int,int,int);
+    static auto stock=original<Fn>("_ZN5flash6Worker3qsaERNS_5LayerEiii");
+    const bool record=active && &layer==&mtp_;
+    if (record) {
+        save(phase()+"attention-input",x_,size_t(m)*H*sizeof(bf16),st_);
+        save(phase()+"attention-inject",inj_,size_t(m)*HC*sizeof(float),st_);
+    }
+    stock(this,layer,li,pos,m);
+    if (record) {
+        save(phase()+"index-projection",proj2_,size_t(m)*(IDX_NH+1)*IDX_HD*sizeof(float),st_);
+        for (int t=0;t<m;++t)
+            save(phase()+"prepared-kv-"+std::to_string(t),qbuf_+(size_t(t)*(NQ+4)+NQ)*HD,
+                 4*HD*sizeof(float),st_);
+    }
+}
+
+void Worker::hc_read(const HcW& weights,int m,bool inject) {
+    using Fn=void(*)(Worker*,const HcW&,int,bool);
+    static auto stock=original<Fn>("_ZN5flash6Worker7hc_readERKNS_3HcWEib");
+    if (active && &weights==&mtp_.hca)
+        save(phase()+"combined",R_,size_t(m)*RW*4,st_);
+    if (active && &weights==&mtp_mixer_)
+        save(phase()+"final",R_,size_t(m)*RW*4,st_);
+    stock(this,weights,m,inject);
+}
+}

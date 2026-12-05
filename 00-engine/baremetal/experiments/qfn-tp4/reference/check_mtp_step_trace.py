@@ -1,0 +1,99 @@
+"""Exercise the trace validator with partial acceptance and deliberate cache/state faults."""
+import argparse
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+
+from trace_mtp_steps import FIRST, PROMPT, ROW, KV_ROW, TAIL_ROW, TAIL_ROWS, owned, validate
+
+
+def ints(*items):
+    return struct.pack(f"<{len(items)}i",*items)
+
+
+def write_case(out, archive, prompt):
+    pos=PROMPT
+    bad=lambda x:(x+1)%248320
+    v=[archive[0],archive[1],bad(archive[2]),archive[3]]
+    history=prompt[-2:]
+    commit=70
+    # Positive scales for the four previously committed prompt positions.
+    data=bytes(1024)+struct.pack("<4f",1,1,1,1)
+    kv={p:data for p in range(FIRST,PROMPT)}
+    tail=bytearray(TAIL_ROWS*TAIL_ROW)
+    for step,a in enumerate((1,2)):
+        base=pos-PROMPT
+        target=archive[base+1:base+5]
+        draft=[archive[base+a+2],archive[base+a+3],bad(archive[base+a+4])]
+        fields={"pre-v":ints(*v),"pre-pos":ints(pos,commit),"pre-history":ints(*history),
+                "accepted":ints(a),"emitted":ints(a+1,*target[:a+1])}
+        commit=a+1;history=(history+v[:commit])[-2:]
+        v=[target[a],*draft];new=pos+commit
+        fields.update({"post-pos":ints(new,commit),"post-history":ints(*history),"post-v":ints(*v)})
+        per=[{} for _ in range(4)]
+        plans=[[2048,r*512,512,0] for r in range(4)]
+        carry=None
+        for j,(p,m) in enumerate(((pos,4),(new,1),(new+1,1))):
+            k=f"p{j}-"
+            fields[k+"pos"]=ints(p);sel=a if j==0 else 0
+            ids=[51]*m;ids[sel]=draft[j]
+            fields[k+"tokens"]=ints(*(target if j==0 else [draft[j-1]]))
+            fields[k+"ids"]=ints(*ids)
+            fields[k+"input"]=carry if j else bytes(ROW*m)
+            final=b"".join(struct.pack("<f",16*step+4*j+i+1)*(ROW//4) for i in range(m))
+            fields[k+"combined"]=final;fields[k+"final"]=final
+            fields[k+"carry"]=carry=final[sel*ROW:(sel+1)*ROW]
+            fields[k+"attention-input"]=bytes(5120*m);fields[k+"attention-inject"]=bytes(16*m)
+            def snapshot(tag):
+                fields[k+"tail-"+tag]=bytes(tail)
+                for rank,plan in enumerate(plans):
+                    per[rank][k+"kv-"+tag]=b"".join(kv[i] for i in sorted(kv) if owned(plan,i))
+            snapshot("in")
+            index=bytearray()
+            for i in range(m):
+                x=2**(step+j+i)
+                tailrow=struct.pack("<f",x)*128
+                at=(p+i)%TAIL_ROWS*TAIL_ROW
+                tail[at:at+TAIL_ROW]=tailrow
+                index.extend(bytes(512*4)+tailrow)
+                fields[k+f"prepared-kv-{i}"]=struct.pack("<1024f",*([x]*512+[-x]*512))
+                kv[p+i]=b"\x7e"*512+b"\xfe"*512+struct.pack("<4f",*([x/448]*4))
+            fields[k+"index-projection"]=bytes(index)
+            snapshot("out")
+        for rank in range(4):
+            for key,value in {**fields,**per[rank],"layout":ints(*plans[rank])}.items():
+                (out/f"s{step}-r{rank}-{key}").write_bytes(value)
+        pos=new
+
+
+def check(reference):
+    fail=[("s0-r0-accepted",0),("s1-r0-pre-history",0),("s1-r0-pre-v",4),
+          ("s0-r0-p1-pos",0),("s0-r0-p1-tokens",0),("s0-r0-p1-input",31),
+          ("s0-r0-p0-carry",0),("s0-r0-post-v",12),("s0-r2-p1-kv-out",0),
+          ("s0-r2-p2-kv-in",0),("s0-r0-p0-tail-out",0),("s0-r0-p1-index-projection",512*4+3),
+          ("s0-r2-p0-prepared-kv-0",3),("s0-r2-p0-kv-out",4*KV_ROW+1024)]
+    coverage={}
+    for case in ("rank-0","rank-1"):
+        ids=list(struct.unpack("<512i",(reference/(case+"-output.i32")).read_bytes()))
+        prompt=list(map(int,(reference/(case+".ids")).read_text().strip().split(",")))
+        log="generated: "+" ".join(map(str,ids[:9]))+"\n"
+        with TemporaryDirectory() as tmp:
+            folder=Path(tmp);write_case(folder,ids,prompt)
+            good=validate(folder,log,ids,prompt)
+            for name,offset in fail:
+                p=folder/name;raw=p.read_bytes();changed=bytearray(raw);changed[offset]^=1;p.write_bytes(changed)
+                try:
+                    validate(folder,log,ids,prompt)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("Accepted bad trace "+name)
+                p.write_bytes(raw)
+            coverage[case]=dict(files=len(good["file_sha256"]),steps=len(good["steps"]),rejected_faults=len(fail))
+    return dict(execution="directed CPU file fixtures with archived prompts",cases=coverage,physical_stock_trace="pending")
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("reference",type=Path)
+    print(json.dumps(check(p.parse_args().reference),indent=2))

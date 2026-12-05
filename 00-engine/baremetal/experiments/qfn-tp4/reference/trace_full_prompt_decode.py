@@ -49,18 +49,15 @@ def validate(case, folder, log, reference, details=False):
     return {"input_token": expected[0], "next_token": expected[1], "sha256": files}
 
 
-def run(args):
-    idle()
-    root, ref, output = args.runtime, args.reference, args.output
-    output.mkdir()
-    baseline = json.loads(args.baseline.read_text())
-    launch = json.loads(args.launch.read_text())
+def stock_environment(root, ref, launch_path, baseline_path, k):
+    baseline = json.loads(baseline_path.read_text())
+    launch = json.loads(launch_path.read_text())
     archive = json.loads((ref / "november-reference.json").read_text())
     library = root / "build/libqflash.so"
-    cli = args.baseline.parent / "timed_flash"
+    cli = baseline_path.parent / "timed_flash"
     if sha(cli) != baseline["timed_cli_sha256"] or sha(root/"src/flash/flash_main.cpp") != baseline["stock_main_sha256"]:
         raise ValueError("CLI or stock source differs from the matched Linux baseline")
-    for path, key in ((library, "library_sha256"), (args.launch, "launch_sha256")):
+    for path, key in ((library, "library_sha256"), (launch_path, "launch_sha256")):
         if sha(path) != archive[key]:
             raise ValueError(f"{path}: hash differs from the archived runtime")
     uuids = {row.split(",")[0][-7:].lower(): row.split(",")[1].strip() for row in baseline["inventory"]}
@@ -70,11 +67,28 @@ def run(args):
     env = {k:v for k,v in os.environ.items() if not k.startswith(("FLASH_","QE_","QFN_","CUDA_","STARGATE_")) and k != "LD_PRELOAD"}
     env.update({k:v for k,v in launch["env"].items() if k.startswith(("FLASH_","CUDA_","STARGATE_"))})
     env.update(CUDA_VISIBLE_DEVICES=",".join(cards), LD_LIBRARY_PATH=str(library.parent),
-               FLASH_GRAPH="0", FLASH_COMM="auto", FLASH_PREFIX_GB="0", FLASH_MTP_K="0", FLASH_PFREP="1")
-    if args.details:
-        env["QFN_DECODE_DETAIL"] = "1"
+               FLASH_GRAPH="0", FLASH_COMM="auto", FLASH_PREFIX_GB="0", FLASH_MTP_K=str(k), FLASH_PFREP="1")
     if f"libqflash.so => {library} " not in subprocess.check_output(["ldd",cli],env=env,text=True):
         raise ValueError("capture CLI resolved a different library")
+    return baseline, archive, library, cli, cards, env
+
+
+def checked_prompt(case, ref, baseline, archive):
+    prompt = ref / (case+".ids")
+    prompt_ids = [int(x) for x in prompt.read_text().strip().split(",")]
+    prompt_hashes = {t["prompt_sha256"] for t in baseline["trials"] if t["prompt"] == case}
+    if sha(ref/(case+"-output.i32")) != archive["cases"][case]["output_sha256"] or prompt_hashes != {hashlib.sha256(struct.pack("<1094i",*prompt_ids)).hexdigest()}:
+        raise ValueError(f"{case}: archived tokens changed")
+    return prompt
+
+
+def run(args):
+    idle()
+    root, ref, output = args.runtime, args.reference, args.output
+    output.mkdir()
+    baseline,archive,library,cli,cards,env=stock_environment(root,ref,args.launch,args.baseline,0)
+    if args.details:
+        env["QFN_DECODE_DETAIL"] = "1"
     src = root / "src/flash"
     trace = output / "capture.so"
     subprocess.run(["c++","-O2","-shared","-fPIC","-std=gnu++20","-I"+str(src),"-I"+str(src.parent),
@@ -86,11 +100,7 @@ def run(args):
         folder = output / case
         folder.mkdir()
         logfile = output / (case+".log")
-        prompt = ref / (case+".ids")
-        prompt_ids = [int(x) for x in prompt.read_text().strip().split(",")]
-        prompt_hashes = {t["prompt_sha256"] for t in baseline["trials"] if t["prompt"] == case}
-        if sha(ref/(case+"-output.i32")) != archive["cases"][case]["output_sha256"] or prompt_hashes != {hashlib.sha256(struct.pack("<1094i",*prompt_ids)).hexdigest()}:
-            raise ValueError(f"{case}: archived tokens changed")
+        prompt = checked_prompt(case,ref,baseline,archive)
         with logfile.open("x") as log:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144","--ids","@"+str(prompt),
                             "--k","0","--gen","2"],env=dict(env,LD_PRELOAD=str(trace),QFN_DECODE_CAPTURE=str(folder)),
