@@ -1,0 +1,24 @@
+0	0000:00:05.0	0000:c2:00.0
+1	0000:00:06.0	0000:81:00.0
+2	0000:00:07.0	0000:83:00.0
+3	0000:00:08.0	0000:82:00.0
+PASS 8 outputs per prompt on every rank of both boots
+GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c, Enabled, 225.00 W
+GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d, Enabled, 225.00 W
+GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369, Enabled, 225.00 W
+GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7, Enabled, 225.00 W
+Host GPU settings PASS.
+uuid, pci.bus_id, power.limit [W]
+GPU-b658ef60-e095-82d4-624d-215071cd8c4c, 00000000:81:00.0, 225.00 W
+GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c, 00000000:82:00.0, 225.00 W
+GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d, 00000000:83:00.0, 225.00 W
+GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369, 00000000:C1:00.0, 225.00 W
+GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7, 00000000:C2:00.0, 225.00 W
+Host restoration PASS.
+active
+pci.bus_id, uuid, power.limit [W]
+00000000:81:00.0, GPU-b658ef60-e095-82d4-624d-215071cd8c4c, 225.00 W
+00000000:82:00.0, GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c, 225.00 W
+00000000:83:00.0, GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d, 225.00 W
+00000000:C1:00.0, GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369, 225.00 W
+00000000:C2:00.0, GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7, 225.00 W
