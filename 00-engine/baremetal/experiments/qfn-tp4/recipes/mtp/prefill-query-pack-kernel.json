@@ -1,0 +1,23 @@
+{
+  "generated_source_sha256": "e456b65a27aa9beb41fc5bdc889e8b8e65382d7788044a25fd844da9d2021b3a",
+  "cubin_sha256": "34b6f94269de8edc9cb1ce793b99997e625c65f38bae2516ca77f2f594fb129f",
+  "kernels": {
+    "mtp_prefill_query_pack": {
+      "sha256": "13ea63f285d8848dc4d3fe2c57f49b477f137d28dd3e68a6649a05e9f4dc8e1d",
+      "code_bytes": 512,
+      "registers": 10,
+      "shared_bytes": 0,
+      "threads": 256,
+      "cb0_offsets": [
+        352,
+        360,
+        368
+      ],
+      "argument_bytes": [
+        8,
+        8,
+        4
+      ]
+    }
+  }
+}

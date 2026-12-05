@@ -114,7 +114,9 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None):
+    if query_kernels and not prepared:
+        raise ValueError("--mtp-verify-query-receive requires --mtp-prefill-prepare")
     if verify_cache and not prepared:
         raise ValueError("--mtp-verify-prefill-cache requires --mtp-prefill-prepare")
     replay_index=replay_index or bool(prepared)
@@ -312,7 +314,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     sample_config=None
     if projection_capture:
         from projection_samples import pack
-        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache)
+        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache,query_kernels)
         shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
@@ -326,6 +328,10 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if gather:
         opts.append("PG_GATHER_XH")
         shutil.copyfile(HERE/"mtp_prefill_gather.inc",driver/"mtp_prefill_gather.inc")
+    if query_kernels:
+        opts.append("QR_VERIFY_RECEIVE")
+        for name in ("mtp_prefill_query.inc","mtp_query_samples.inc"):
+            shutil.copyfile(HERE/name,driver/name)
     if verify_cache:
         opts.append("PP_VERIFY_CACHE")
         shutil.copyfile(HERE/"mtp_prefill_cache.inc",driver/"mtp_prefill_cache.inc")
@@ -357,6 +363,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     overlay(parent/"reload",reload,{"ga10x-batch.iso","pair_3090.py","pair-window.sh"})
     (reload/iso.name).symlink_to(iso)
     shutil.copyfile(HERE/"verify_guest.py",reload/"verify_guest.py")
+    if query_kernels:
+        shutil.copyfile(HERE/"prefill_query_exchange.py",reload/"prefill_query_exchange.py")
     if verify_cache:
         shutil.copyfile(HERE/"prefill_cache_reference.py",reload/"prefill_cache_reference.py")
     if sample_config:
@@ -420,6 +428,7 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     p.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
     p.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
+    p.add_argument("--mtp-verify-query-receive",type=Path,metavar="KERNEL_DIR",help="exchange the draft query rows and compare received endpoints")
     p.add_argument("--mtp-verify-prefill-cache",action="store_true",help="compare the completed rank-local K/V and scale planes against the stock capture")
     p.add_argument("--mtp-prefill-prepare",type=Path,nargs=2,metavar=("KERNEL_DIR","DRAFT_MEDIA"),help="prepare the six owned queries and four K/V heads and update the persistent draft cache")
     p.add_argument("--mtp-prefill-index",action="store_true",help="add the replicated W16 index projection to --mtp-prefill-qkv and compare sampled outputs")
@@ -429,4 +438,4 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     p.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache,a.mtp_verify_query_receive)

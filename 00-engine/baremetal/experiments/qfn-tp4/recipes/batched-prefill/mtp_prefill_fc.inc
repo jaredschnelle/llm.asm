@@ -141,6 +141,14 @@ pc_window:
     test eax,eax
     jz .failed
 %endif
+%ifdef QR_VERIFY_RECEIVE
+    call qr_exchange
+    test eax,eax
+    jz .failed
+    call qr_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

@@ -118,3 +118,8 @@ pp_layout: incbin "build/pp_layout.bin"
 %ifdef PP_VERIFY_CACHE
 %include "drivers/nvidia_ga10x/mtp_prefill_cache.inc"
 %endif
+
+%ifdef QR_VERIFY_RECEIVE
+%include "drivers/nvidia_ga10x/mtp_prefill_query.inc"
+%include "drivers/nvidia_ga10x/mtp_query_samples.inc"
+%endif

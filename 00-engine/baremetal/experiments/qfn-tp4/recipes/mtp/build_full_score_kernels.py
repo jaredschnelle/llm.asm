@@ -86,8 +86,12 @@ def cache_source(path, prepared_heads=False):
     return text[:text.index(signature)]+prep+"\n"
 
 
-def build(boundary, output, cache_update=False, prepared_heads=False):
-    if cache_update or prepared_heads:
+def build(boundary, output, cache_update=False, prepared_heads=False, pack_query=False):
+    if pack_query:
+        stem="query_pack"
+        kernel_source=boundary.read_text()
+        kernels={"mtp_prefill_query_pack":([8,8,4],256)}
+    elif cache_update or prepared_heads:
         stem,name=("prefill_prepare","mtp_prefill_prepare") if prepared_heads else ("cache","mtp_cache_update")
         kernels={name:([8,8,8,8,4,4,4,4,4,4],256)}
         kernel_source=cache_source(boundary,prepared_heads)
@@ -138,7 +142,7 @@ def build(boundary, output, cache_update=False, prepared_heads=False):
                                 cb0_offsets=[0x160+x for x in offsets],argument_bytes=sizes)
         (work/("mtp_"+stem+"_launch.inc")).write_text("\n".join(launch)+"\n")
         report=dict(generated_source_sha256=hashlib.sha256(cu.read_bytes()).hexdigest(),
-                    boundary_source_sha256=BOUNDARY,cubin_sha256=hashlib.sha256(cubin.read_bytes()).hexdigest(),
+                    **({} if pack_query else {"boundary_source_sha256":BOUNDARY}),cubin_sha256=hashlib.sha256(cubin.read_bytes()).hexdigest(),
                     kernels=metadata)
         (work/"manifest.json").write_text(json.dumps(report,indent=2)+"\n")
         if output.exists():raise FileExistsError(output)
@@ -151,7 +155,8 @@ if __name__=="__main__":
     p.add_argument("boundary_source",type=Path)
     p.add_argument("output",type=Path)
     mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--pack-query",action="store_true",help="Build the query exchange packer from prefill_query_pack.cu")
     mode.add_argument("--prefill-prepare",action="store_true",help="Build the prefill kernel that retains prepared Q/K/V and updates owner KV slots")
     mode.add_argument("--cache-update",action="store_true",help="Build the rank-local Q and persistent KV update kernel")
     a=p.parse_args()
-    print(json.dumps(build(a.boundary_source,a.output.resolve(),a.cache_update,a.prefill_prepare),indent=2))
+    print(json.dumps(build(a.boundary_source,a.output.resolve(),a.cache_update,a.prefill_prepare,a.pack_query),indent=2))

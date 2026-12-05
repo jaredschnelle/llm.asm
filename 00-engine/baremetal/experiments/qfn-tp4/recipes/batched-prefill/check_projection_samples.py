@@ -26,6 +26,13 @@ sample_window:
     mov r15d,ecx
     mov [vf_depth],r8d
     mov [sink],r9
+%ifdef QR_VERIFY_RECEIVE
+    cmp ecx,9
+    jne .before_query
+    call qr_read_window
+    jmp .done
+.before_query:
+%endif
 %ifdef PP_VERIFY_CACHE
     cmp ecx,8
     jne .before_cache
@@ -113,6 +120,10 @@ section .text
 %define BG_OUTPUT 0x2800000000
 %define PI_OUTPUT 0x2900000000
 %define PP_HEADS 0x2a00000000
+%ifdef QR_VERIFY_RECEIVE
+%define QR_SLOTS 0x2c00000000
+%include "drivers/nvidia_ga10x/mtp_query_samples.inc"
+%endif
 %ifdef PP_VERIFY_CACHE
 %define HT_CACHE 0x2b00000000
 align 4
@@ -156,6 +167,8 @@ def check(image,capture,nasm):
     compare_index = "index_file" in cfg["projection_samples"]
     compare_prepared = "prepared_file" in cfg["projection_samples"]
     compare_cache = "cache_file" in cfg["projection_samples"]
+    compare_query = "query_file" in cfg["projection_samples"]
+    query_addresses={}
     expected={}
     for case in range(2):
         name=f"rank-{case}"
@@ -194,6 +207,18 @@ def check(image,capture,nasm):
                     buf.extend(bytes((capacity-used)*stride))
                 expected[case,length-1,64,rank]=bytes(buf)
 
+        if compare_query:
+            for tile in receipt["cases"][name]["prefill_query_receive"]["tiles"]:
+                pos,n,rank=tile["position"],tile["rows"],tile["rank"]
+                size=6144 if tile["producer"]=="send-f32" else 3072
+                for owner in range(4):
+                    if owner==rank:
+                        continue
+                    data=(capture/(name+"-prefill-query-receive")/f"r{rank}-p{pos}-received-{owner}").read_bytes()
+                    for i,token in enumerate((pos,pos+n-1)):
+                        key=(case,token,65+owner,rank)
+                        expected[key]=data[i*size:(i+1)*size]
+                        query_addresses[key]=0x2c00000000+owner*512*6144+pos%512*6144+(token-pos)*size
     trace=[]
     errors=[]
     fail_at=None
@@ -204,7 +229,9 @@ def check(image,capture,nasm):
             key=(case,token,depth,rank)
             assert key in expected and size==len(expected[key]) and rows==1
             slot = depth-50 if depth<58 else depth-52
-            if depth==64:
+            if depth>=65:
+                assert addr==query_addresses[key]
+            elif depth==64:
                 assert addr==0x2b00000000 and token==length-1 and pos+min(512,length-pos)==length
             elif depth in (62,63):
                 assert addr==0x2a00000000+(token-pos)*28672+(rank*6144 if depth==62 else 24576)
@@ -217,7 +244,7 @@ def check(image,capture,nasm):
             return 0
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
-        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+(f"%define PP_VERIFY_CACHE 1\n%define PW_LENGTH {length}\n" if compare_cache else "")+WRAPPER)
+        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+(f"%define PP_VERIFY_CACHE 1\n%define PW_LENGTH {length}\n" if compare_cache else "")+("%define QR_VERIFY_RECEIVE 1\n" if compare_query else "")+WRAPPER)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",root/"check.asm","-o",root/"check.o"],cwd=image/"firmware",check=True)
         subprocess.run(["cc","-shared",root/"check.o","-o",root/"check.so"],check=True)
         run=ct.CDLL(str(root/"check.so")).sample_window
@@ -237,6 +264,8 @@ def check(image,capture,nasm):
                     assert run(case,pos,n,7,49,emit)==1 and not errors,errors
                 if compare_cache:
                     assert run(case,pos,n,8,49,emit)==1 and not errors,errors
+                if compare_query:
+                    assert run(case,pos,n,9,49,emit)==1 and not errors,errors
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -252,15 +281,17 @@ def check(image,capture,nasm):
         if compare_cache:
             last=(length-1)//512*512
             assert run(case,last,length-last,8,24,emit)==1 and trace==original
-        for first_depth in (50,55,58,60,61,62,64):
-            selected=next((k for k in original if k[2]>=first_depth),None)
+        if compare_query:
+            assert run(case,pos,min(512,length),9,24,emit)==1 and trace==original
+        for first_depth in (50,55,58,60,61,62,64,65):
+            selected=next((k for k in original if k[2]==first_depth),None)
             if selected is None:
                 continue
             case,token,_,rank=selected
             pos=token//512*512
-            slot = {58:4,60:5,61:6,62:7,64:8}.get(first_depth,rank)
+            slot = {58:4,60:5,61:6,62:7,64:8,65:9}.get(first_depth,rank)
             job=[k for k in original if k[0]==case and k[1]//512==pos//512
-                 and ((slot==4 and 58<=k[2]<60) or (slot==5 and k[2]==60) or (slot==6 and k[2]==61) or (slot==7 and k[2] in (62,63)) or (slot==8 and k[2]==64) or
+                 and ((slot==4 and 58<=k[2]<60) or (slot==5 and k[2]==60) or (slot==6 and k[2]==61) or (slot==7 and k[2] in (62,63)) or (slot==8 and k[2]==64) or (slot==9 and k[2]>=65) or
                       (slot<4 and k[2]<58 and k[3]==rank))]
             for attempts in (0,1):
                 before=len(trace)
@@ -333,6 +364,11 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if depth>=65:
+                assert exc.stage=="query_receive"
+                assert f"prompt {case}, rank {rank}, token {token}, query from rank {depth-65}, element 1535" in str(exc)
+                assert guest.sent[-1]==b"!"
+                return
             field,size=LAYOUT[depth-50]
             width=2 if depth in (50,51,56,57,58,59) else 4
             assert exc.stage==("prepared_heads" if depth>=62 else "index" if depth==61 else "qkv" if depth==60 else "attention_input" if depth>=58 else "mixer" if depth>=55 else "projection")
@@ -340,7 +376,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -359,7 +395,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
@@ -374,6 +410,8 @@ def check(image,capture,nasm):
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),
                 rejected_attention_reference_faults=(check_masked_reference(cfg["projection_samples"],"qsa",2) if compare_qsa else 0),
+                query_descriptors=len(query_addresses),
+                query_bytes=sum(len(expected[k]) for k in query_addresses),
                 cache_descriptors=sum(k[2]==64 for k in original),
                 cache_bytes=sum(len(buf) for k,buf in expected.items() if k[2]==64),
                 prepared_descriptors=sum(k[2] in (62,63) for k in original),

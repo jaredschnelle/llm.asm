@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -173,6 +173,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
             install_prepared(fw/"build",prepared,stock,capture,length,outputs)
             extra["prepared_file"],extra["prepared_sha256"]=write_masked_samples(
                 fw/"build/pp_samples.ref",consumer_order,head_samples)
+            if query_kernels:
+                from prefill_query_exchange import install
+                extra["query_file"],extra["query_sha256"]=install(fw/"build",query_kernels,capture,stock,length)
             if verify_cache:
                 from prefill_cache_reference import pack_cache
                 from verify_mtp_live_cache import reply_horizon
@@ -230,6 +233,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "query_file" in config and "prepared_file" not in config:
+        raise ValueError("Query receive verification requires prepared heads")
     if "cache_file" in config and "prepared_file" not in config:
         raise ValueError("Prefill cache verification requires prepared heads")
     if "prepared_file" in config and "index_file" not in config:
@@ -247,7 +252,7 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,rank,depth>=55,pos,depth)
+        return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
     if "qsa_file" in config:
@@ -261,6 +266,9 @@ def references(config):
     if "cache_file" in config:
         from prefill_cache_reference import cache_references
         streams.append(cache_references(config))
+    if "query_file" in config:
+        from prefill_query_exchange import references as query_references
+        streams.append(query_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

@@ -994,3 +994,24 @@ agree with the owner's packed query. A locally recomputed query can
 differ. The CPU controls deliberately introduce one such difference per
 prompt and detect it separately. Actual stock dispatch and receiver
 bytes await the physical capture. [Query receive controls](prefill-query-receive-check.json)
+
+Build the guest query packer with
+`build_full_score_kernels.py prefill_query_pack.cu KERNEL_DIR --pack-query`.
+Add `--mtp-verify-query-receive KERNEL_DIR` to a prepared-head guest
+build using a matched stock query-receive capture. Staging checks the
+capture and its digests. A difference between a locally recomputed
+endpoint and its owner's packed endpoint prevents using this replay.
+
+Each owner packs its six queries from the live 28-head rows. For each
+guest transfer, its copy engine reads into shared guest RAM and the three
+other ranks' copy engines write the payload into local VRAM. A transfer
+carries at most 1,572,864 bytes. The guest addresses the payload by owner
+and chunk position within the current window. The host compares the
+first and last received row for all three foreign owners on each rank
+and reports query readback and comparison times separately.
+
+The 64- and 1,094-token CPU fixtures reproduced all destination bytes
+and untouched slot regions. A 512-row FP32 fixture exercised a payload
+larger than the coherent buffer and retries after partial writes. Physical
+query exchange, direct peer DMA and four-card timing still require
+separate measurements. [Guest query exchange controls](prefill-guest-query-check.json)
