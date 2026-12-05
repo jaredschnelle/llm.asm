@@ -84,6 +84,11 @@ pc_window:
     pc_project PW_EN,PC_EMBED_WEIGHT,PC_EMBED_FC,1,0x504301
     pc_project PW_HN,PC_HIDDEN_WEIGHT,PC_HIDDEN_FC,4,0x504303
     mp_merge PC_EMBED_FC,PC_HIDDEN_FC,PC_COMBINED,r14d,0x504305
+%ifdef PC_SAMPLE_FC
+    call pc_read_samples
+    test eax,eax
+    jz .failed
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
@@ -105,3 +110,7 @@ mp_combine_end:
 align 8,db 0
 pc_weights: incbin "build/pw_fc_weights.bin"
     times -(($-pc_weights)!=2*PC_WEIGHT) db 0
+
+%ifdef PC_SAMPLE_FC
+%include "drivers/nvidia_ga10x/mtp_prefill_samples.inc"
+%endif

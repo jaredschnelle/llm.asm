@@ -234,7 +234,10 @@ if __name__ == "__main__":
         parser.add_argument(field,type=lambda value: Path(value).resolve())
     parser.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     parser.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
+    parser.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
     args = parser.parse_args()
+    if args.mtp_projection_reference and not args.mtp_prefill_fc:
+        parser.error("--mtp-projection-reference requires --mtp-prefill-fc")
     if args.mtp_prefill_fc and not args.mtp_prefill_inputs:
         parser.error("--mtp-prefill-fc requires --mtp-prefill-inputs")
     outputs=args.output_tokens if args.output_tokens is not None else (1 if args.smoke else 2)
@@ -255,4 +258,4 @@ if __name__ == "__main__":
             # The downstream verifier shares the established four-rank runtime and media.
             parent=args.output.with_name(args.output.name+"-decode-runtime")
             stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
-        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference)

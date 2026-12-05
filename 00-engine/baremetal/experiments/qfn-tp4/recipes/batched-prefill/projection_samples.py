@@ -1,0 +1,92 @@
+"""Pack and compare the first and last draft FC rows observed by stock Chevron."""
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+
+# Serial depth, stock field, rank-local guest VA, element size, elements per token.
+FIELDS = (
+    (50,"en","PW_EN",2,2560), (51,"hn","PW_HN",2,10240),
+    (52,"fe","PC_EMBED_FC",4,2560), (53,"fh","PC_HIDDEN_FC",4,10240),
+    (54,"combined","PC_COMBINED",4,10240),
+)
+
+
+def pack(capture, fw, refs, length):
+    # The independent stock validator uses NumPy only while staging the image.
+    sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
+    from check_prefill_projections import validate_projections
+
+    receipt=(capture/"manifest.json").read_bytes()
+    stock=json.loads(receipt)
+    logits=json.loads((refs/"manifest.json").read_bytes())
+    if (len(logits["prompts"])!=2 or stock["library_sha256"]!=logits["library_sha256"] or stock["ranks"]!=logits["rank_order"]
+            or stock.get("prefill_handoff_errors") or logits["length"]!=length):
+        raise ValueError("Projection reference differs from the logit capture or failed stock validation")
+    tokens=(fw/"build/bp_ids.bin").read_bytes()
+    samples={}
+    for case,reference in enumerate(logits["prompts"]):
+        name=f"rank-{case}"
+        raw=tokens[case*1536*4:case*1536*4+length*4]
+        if hashlib.sha256(raw).hexdigest()!=reference["ids_sha256"]:
+            raise ValueError("Prefill projection reference uses different prompt tokens")
+        ids=list(struct.unpack(f"<{length}i",raw))
+        folder=capture/(name+"-projections")
+        checked=validate_projections(folder,ids,reference["tokens"][0])
+        if checked!=stock["cases"][name]["prefill_projections"]:
+            raise ValueError(f"Changed projection trace for {name}")
+        for tile in checked["tiles"]:
+            rank,pos,n=tile["rank"],tile["position"],tile["rows"]
+            points=[pos] if n==1 else [pos,pos+n-1]
+            for i,token in enumerate(points):
+                row=bytearray()
+                for _,field,_,item,width in FIELDS:
+                    filename=f"r{rank}-p{pos}-{field}"
+                    data=(folder/filename).read_bytes()
+                    if hashlib.sha256(data).hexdigest()!=checked["file_sha256"][filename]:
+                        raise ValueError(f"Projection reference changed during staging at {filename}")
+                    size=item*width
+                    row.extend(data[i*size:(i+1)*size])
+                samples[case,rank,token]=row
+    # Firmware visits window, rank, then ascending absolute token position.
+    ordered=sorted(samples,key=lambda k:(k[0],k[2]//512,k[1],k[2]))
+    plan="".join(f"    dd {case},{rank},{pos}\n" for case,rank,pos in ordered)
+    (fw/"build/pc_sample_plan.inc").write_text(plan)
+    (fw/"build/pc_sample_fields.inc").write_text("".join(
+        f"    pc_emit_field {depth},{base},{item*width}\n" for depth,_,base,item,width in FIELDS))
+    packed=b"".join(struct.pack("<III",*key)+samples[key] for key in ordered)
+    path=fw/"build/pc_samples.ref"
+    path.write_bytes(packed)
+    return dict(file=str(path.resolve()),sha256=hashlib.sha256(packed).hexdigest(),
+                source=stock["environment"],stock_manifest_sha256=hashlib.sha256(receipt).hexdigest())
+
+
+def references(config):
+    blob=Path(config["file"]).read_bytes()
+    stride=12+sum(item*width for _,_,_,item,width in FIELDS)
+    if not blob or len(blob)%stride or hashlib.sha256(blob).hexdigest()!=config["sha256"]:
+        raise ValueError("Corrupt staged projection sample reference")
+    view=memoryview(blob)
+    offset=0
+    while offset<len(blob):
+        case,rank,pos=struct.unpack_from("<III",blob,offset)
+        offset+=12
+        for depth,field,_,item,width in FIELDS:
+            size=item*width
+            if offset+size>len(blob):
+                raise ValueError("Short staged projection reference")
+            yield (case,pos,depth,rank,1,size),field,item,view[offset:offset+size]
+            offset+=size
+
+
+def difference(actual, expected, item):
+    if len(actual)!=len(expected):
+        raise ValueError("Projection sample has the wrong size")
+    if actual==expected:
+        return None
+    byte=next(i for i,(x,y) in enumerate(zip(actual,expected)) if x!=y)
+    start=byte-byte%item
+    want=int.from_bytes(expected[start:start+item],"little")
+    got=int.from_bytes(actual[start:start+item],"little")
+    return f"element {start//item}, expected 0x{want:0{2*item}x}, got 0x{got:0{2*item}x}"

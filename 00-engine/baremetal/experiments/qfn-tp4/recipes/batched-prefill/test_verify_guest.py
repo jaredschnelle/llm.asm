@@ -98,6 +98,21 @@ class VerificationTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.boot(invalid,mtp_prefill_inputs=True)
 
+    def test_projection_failure_saved_separately(self):
+        failure=v.ProjectionMismatch(0,2,767,"fh","element 19 differs",{"projection_dma_submissions":5})
+        with tempfile.TemporaryDirectory() as temp, patch.object(v,"GuestMemory"), patch.object(v,"References"), patch.object(v,"run_boot",side_effect=failure):
+            directory=Path(temp)
+            config=directory/"verification.json"
+            config.write_text(json.dumps(dict(length=1094,outputs=2,atol=0,rtol=0,projection_samples={"source":"CPU projection fixture"})))
+            with self.assertRaises(v.ProjectionMismatch):
+                v.verify(Mock(),directory,directory/"boot.serial",config)
+            report=json.loads((directory/"boot.verification.json").read_bytes())
+            first,=report["boots"]
+            self.assertEqual((report["status"],first["status"]),("failed","failed"))
+            self.assertEqual(first["projection_failure"],failure.details)
+            self.assertEqual(report["projection_reference"]["source"],"CPU projection fixture")
+            self.assertEqual(report["diagnostics"],[])
+
     def test_smoke_protocol(self):
         self.boot(smoke_lines())
     def test_completed_prompt_survives_guest_interruption(self):

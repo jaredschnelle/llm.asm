@@ -114,7 +114,9 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None):
+    if projection_capture and not mtp_fc:
+        raise ValueError("--mtp-projection-reference requires --mtp-prefill-fc")
     if mtp_fc and not mtp_prefill:
         raise ValueError("--mtp-prefill-fc requires --mtp-prefill-inputs")
     if length not in (64,1094) or not 1<=outputs<=512 or (length==64 and outputs!=1):
@@ -292,9 +294,16 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         install_smoke_projection(fw,driver)
         patch(file("batch_deltanet"),"bg_tail_launch 30,","bg_tail_launch 20,")
         patch(file("batch_deltanet"),"],160,30","],160,20")
+    sample_config=None
+    if projection_capture:
+        from projection_samples import pack
+        sample_config=pack(projection_capture,fw,refs,length)
+        shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
     opts="GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV".split()
+    if sample_config:
+        opts.append("PC_SAMPLE_FC")
     opts.append(f"VF_TAIL={64 if length==64 else 70}")
     if outputs>2: opts.append(f"QFN_STREAM_OUTPUTS={outputs}")
     opts += ["QFN_BATCH_"+s for s in "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK".split()]
@@ -310,12 +319,15 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     overlay(parent/"reload",reload,{"ga10x-batch.iso","pair_3090.py","pair-window.sh"})
     (reload/iso.name).symlink_to(iso)
     shutil.copyfile(HERE/"verify_guest.py",reload/"verify_guest.py")
+    if sample_config:
+        shutil.copyfile(HERE/"projection_samples.py",reload/"projection_samples.py")
     tokens=(fw/"build/bp_ids.bin").read_bytes()
     if len(tokens)!=6*512*4:
         raise ValueError("Unexpected parent prompt layout")
     prompts=[hashlib.sha256(tokens[start:start+length*4]).hexdigest() for start in (0,3*512*4)]
     (reload/"verification.json").write_text(json.dumps(dict(reference=str(refs),length=length,outputs=outputs,**({"mtp_prefill_inputs":True} if mtp_prefill else {}),
                     **({"mtp_prefill_fc":True} if mtp_fc else {}),
+                    **({"projection_samples":sample_config} if sample_config else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()
     # Map QEMU and the verifier onto the same tmpfs pages. Opening a host
@@ -364,5 +376,6 @@ if __name__=="__main__":
     p.add_argument("--rtol",type=float,default=1e-5)
     p.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     p.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
+    p.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference)
