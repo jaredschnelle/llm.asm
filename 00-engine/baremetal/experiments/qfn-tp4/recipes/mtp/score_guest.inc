@@ -263,6 +263,22 @@ ms_run:
     ms_phase mf_run
     show32 mf_pass_rows,[mp_rows]
     call nl
+%ifdef MP_DRAFT_HEAD
+    mov eax,[mp_rows]
+    mov [mh_rows],eax
+    mov dword [mh_prefill],0
+.head_mode:
+    ms_phase mh_local
+    ms_phase mh_global
+    cmp dword [mh_prefill],0
+    jne .head_done
+    mov dword [mh_rows],1
+    mov dword [mh_prefill],1
+    jmp .head_mode
+.head_done:
+    show32 mh_pass_rows,[mp_rows]
+    call nl
+%endif
 %endif
 %endif
 %endif

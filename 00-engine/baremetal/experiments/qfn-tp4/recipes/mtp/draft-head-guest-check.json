@@ -1,0 +1,44 @@
+{
+  "ranks": 4,
+  "rows": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "resident_disk_bytes": 170655744,
+  "gpu_head_launches": 96,
+  "total_checked_descriptors": 368,
+  "fenced_logits_and_pair_reads": 32,
+  "checked_logits": 917504,
+  "checked_candidate_gathers": 32,
+  "modelled_greedy_ids": [
+    846,
+    198,
+    1,
+    248046
+  ],
+  "device_outputs": "CPU W8 replay using archived layer 47 BF16 inputs and the actual balanced draft weights",
+  "detected_live_inactive_guard_faults": 18,
+  "detected_io_faults": [
+    "readback",
+    "gather upload"
+  ],
+  "rejected_bad_references": [
+    "final-mixer.json",
+    "r1-logits.f32",
+    "r3-pairs.bin",
+    "ids.i32",
+    "stock_warps",
+    "rank_rows"
+  ],
+  "physical_uefi_draft_head": "pending",
+  "two_no_device_boots": "PASS two boots: absent-pair control",
+  "malformed_phase_reports_rejected": [
+    "missing",
+    "early",
+    "duplicate",
+    "wrong rows"
+  ],
+  "prior_final_mixer_regression": "matched"
+}

@@ -38,6 +38,11 @@ run_score_check:
     test eax,eax
     jz .done
 %endif
+%ifdef MP_DRAFT_HEAD
+    call mh_load
+    test eax,eax
+    jz .done
+%endif
 %ifdef MP_FINAL_MIXER
     call mf_load
     test eax,eax
@@ -240,4 +245,19 @@ section .text
 section .data.rel.ro
 global mf_symbols
 mf_symbols: dq MF_W,MF_X,MF_XH,MF_PREF_X,MF_PREF_XH,MF_END,DRAFT_MTP_FINAL_BIN_LBA
+%endif
+
+%ifdef MP_DRAFT_HEAD
+section .text
+%include "draft_head_guest.inc"
+section .rodata
+hd_local: incbin "build/head_local.sass"
+hd_local_end:
+hd_final: incbin "build/head_final.sass"
+hd_final_end:
+section .data.rel.ro
+global mh_symbols
+mh_symbols: dq MH_W,MH_MAP,MH_LOG,MH_PAIR,MH_ALL,MH_IDS,MH_PREF_IDS,MH_END
+global mh_table
+mh_table: dq mh_extents
 %endif

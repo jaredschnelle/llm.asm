@@ -668,3 +668,25 @@ order, then captures the two-warp draft head for one to four decode rows
 and the separate prefill row. It compares a full launch with split output
 tiles, checks each local pair and the global ID, and records the logits and
 candidates needed by the UEFI guest. [Archived draft vocabulary control](balanced-head-check.json)
+
+### Four-rank UEFI balanced draft vocabulary head
+
+Each rank loads 16,384 W8 vocabulary rows and their token map. The guest
+scores the active decode rows and separately scores the last prefill row.
+It checks each logit shard and its local winning score and token in a single
+fenced readback, gathers the four actual candidate buffers through guest
+RAM, and verifies the global token IDs on all four ranks. Decode and prefill
+IDs remain available in separate local VRAM buffers.
+
+Add `--draft-head-receipt DRAFT_HEAD_JSON` to the build with final mixer
+references. Use `--draft-head-control` for the no-device build.
+
+```sh
+python3 check_draft_head_guest.py GUEST LAYER0_EXPERT_PLACEMENT DRAFT_MEDIA_DIR TRUNK_TRACE
+```
+
+The x86 replay checked 917,504 logits across the decode and prefill cases.
+It used archived layer 47 activations and a CPU projection with the actual
+draft weights. The firmware booted twice without devices. Physical GPU
+execution and speculative decode performance are pending.
+[Balanced head guest checks](draft-head-guest-check.json)

@@ -233,6 +233,11 @@ mtp_projection_test:
     test eax,eax
     jz .failed
 %endif
+%ifdef MP_DRAFT_HEAD
+    call mh_load
+    test eax,eax
+    jz .failed
+%endif
 %ifdef MP_FINAL_MIXER
     call mf_load
     test eax,eax
@@ -373,4 +378,8 @@ mp_target: incbin "build/mp-target.f32"
 
 %ifdef MP_FINAL_MIXER
 %include "final_mixer_guest.inc"
+%endif
+
+%ifdef MP_DRAFT_HEAD
+%include "draft_head_guest.inc"
 %endif
