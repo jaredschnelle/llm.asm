@@ -1,0 +1,158 @@
+// Record only prefill MTP projection launches. Device reads occur at the next
+// mixer entry, outside CUPTI callbacks and before its scratch can be reused.
+#include "flash.h"
+#include "prefill_projection_trace.h"
+#include <cupti.h>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <dlfcn.h>
+#include <string>
+#include <tuple>
+#include <vector>
+
+namespace prefill_trace {
+namespace {
+struct Launch {
+    std::string name;
+    std::array<unsigned,7> geometry;
+    const void* output;
+    int rows;
+};
+struct Tile {
+    int rows = 0;
+    const void *tokens = nullptr, *en = nullptr, *hn = nullptr;
+    const void *fe = nullptr, *fh = nullptr, *combined = nullptr;
+    std::vector<Launch> launches;
+};
+thread_local int start = 0, batch = 0;
+thread_local Tile tile;
+
+void launch(const char* name, std::array<unsigned,7> geometry, void** args) {
+    if (!batch || !name) return;
+    if (std::strstr(name,"k_mtp_prep")) {
+        if (tile.rows || !args) return;
+        tile.rows = geometry[0];
+        tile.tokens = *static_cast<const void* const*>(args[1]);
+        tile.en = *static_cast<const void* const*>(args[5]);
+        tile.hn = *static_cast<const void* const*>(args[6]);
+    }
+    if (!tile.rows || tile.combined) return;
+    int out = -1;
+    if (std::strstr(name,"k_rows_gemm") || std::strstr(name,"k_rows_q")) out=6;
+    else if (std::strstr(name,"k_rows_gemv") || std::strstr(name,"gemv_w8_kernel")) out=5;
+    else if (std::strstr(name,"gemv_w8p_kernel") || std::strstr(name,"gemv_w8s_kernel")) out=4;
+    const void* destination=nullptr;
+    int rows=0;
+    if (out>=0 && args) {
+        destination=*static_cast<const void* const*>(args[out]);
+        rows=*static_cast<const int*>(args[out+2]);
+    }
+    tile.launches.push_back({name,geometry,destination,rows});
+    if (std::strstr(name,"k_mtp_comb") && args) {
+        tile.fe = *static_cast<const void* const*>(args[0]);
+        tile.fh = *static_cast<const void* const*>(args[1]);
+        tile.combined = *static_cast<const void* const*>(args[2]);
+    }
+}
+
+template<class Params> void simple(const CUpti_CallbackData* call) {
+    const auto* p = static_cast<const Params*>(call->functionParams);
+    launch(call->symbolName,{p->gridDimX,p->gridDimY,p->gridDimZ,p->blockDimX,p->blockDimY,p->blockDimZ,
+                             p->sharedMemBytes},p->kernelParams);
+}
+template<class Params> void extended(const CUpti_CallbackData* call) {
+    const auto* p = static_cast<const Params*>(call->functionParams);
+    const auto* c = p->config;
+    launch(call->symbolName,{c->gridDimX,c->gridDimY,c->gridDimZ,c->blockDimX,c->blockDimY,c->blockDimZ,
+                             c->sharedMemBytes},p->kernelParams);
+}
+void CUPTIAPI callback(void*, CUpti_CallbackDomain, CUpti_CallbackId id, const void* raw) {
+    const auto* call = static_cast<const CUpti_CallbackData*>(raw);
+    if (!batch || call->callbackSite != CUPTI_API_ENTER) return;
+    switch (id) {
+        case CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel: simple<cuLaunchKernel_params>(call); break;
+        case CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel_ptsz: simple<cuLaunchKernel_ptsz_params>(call); break;
+        case CUPTI_DRIVER_TRACE_CBID_cuLaunchKernelEx: extended<cuLaunchKernelEx_params>(call); break;
+        case CUPTI_DRIVER_TRACE_CBID_cuLaunchKernelEx_ptsz: extended<cuLaunchKernelEx_ptsz_params>(call); break;
+    }
+}
+void write_file(const std::string& name, const void* data, size_t bytes) {
+    auto* f = std::fopen(name.c_str(),"wbx");
+    if (!f || std::fwrite(data,1,bytes,f)!=bytes || std::fclose(f)) std::abort();
+}
+void snapshot(const std::string& path, const void* src, size_t width, int rows, cudaStream_t stream) {
+    std::vector<unsigned char> host(width * (rows==1 ? 1 : 2));
+    CUDA_CHECK(cudaMemcpyAsync(host.data(),src,width,cudaMemcpyDeviceToHost,stream));
+    if (rows > 1) {
+        const auto* last = static_cast<const unsigned char*>(src) + size_t(rows-1)*width;
+        CUDA_CHECK(cudaMemcpyAsync(host.data()+width,last,width,cudaMemcpyDeviceToHost,stream));
+    }
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    write_file(path,host.data(),host.size());
+}
+}
+void begin(int pos, int rows) {
+    if (!std::getenv("QFN_PREFILL_PROJECTIONS")) return;
+    static const bool subscribed = [] {
+        CUpti_SubscriberHandle sub{};
+        if (cuptiSubscribe(&sub,callback,nullptr)!=CUPTI_SUCCESS) return false;
+        for (auto id : {CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel,CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel_ptsz,
+                        CUPTI_DRIVER_TRACE_CBID_cuLaunchKernelEx,CUPTI_DRIVER_TRACE_CBID_cuLaunchKernelEx_ptsz})
+            if (cuptiEnableCallback(1,sub,CUPTI_CB_DOMAIN_DRIVER_API,id)!=CUPTI_SUCCESS) return false;
+        return true;
+    }();
+    if (subscribed) { start=pos; batch=rows; }
+}
+void end() { tile=Tile{}; batch=0; }
+
+void sample(int rank, const int* batch_tokens, const float* residual, int rows, cudaStream_t stream, bool sharded) {
+    if (!batch || !tile.rows) return;
+    if (rows!=tile.rows || tile.combined!=residual || !tile.tokens) { tile=Tile{}; return; }
+    uintptr_t base = reinterpret_cast<uintptr_t>(batch_tokens), addr = reinterpret_cast<uintptr_t>(tile.tokens);
+    if (addr<base || (addr-base)%sizeof(int) || (addr-base)/sizeof(int)+rows>size_t(batch)) { tile=Tile{}; return; }
+    int pos = start + (addr-base)/sizeof(int);
+    std::string prefix = std::string(std::getenv("QFN_PREFILL_PROJECTIONS"))+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-";
+    std::vector<int> ids(rows);
+    CUDA_CHECK(cudaMemcpyAsync(ids.data(),tile.tokens,rows*sizeof(int),cudaMemcpyDeviceToHost,stream));
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    write_file(prefix+"ids",ids.data(),rows*sizeof(int));
+    snapshot(prefix+"en",tile.en,flash::H*2,rows,stream);
+    snapshot(prefix+"hn",tile.hn,flash::RW*2,rows,stream);
+    snapshot(prefix+"fe",tile.fe,flash::H*4,rows,stream);
+    snapshot(prefix+"fh",tile.fh,flash::RW*4,rows,stream);
+    snapshot(prefix+"combined",tile.combined,flash::RW*4,rows,stream);
+    std::string launches=sharded ? "owned\n" : "replicated\n";
+    for (const auto& entry : tile.launches) {
+        launches+=entry.name;
+        for (auto n : entry.geometry) launches+=" "+std::to_string(n);
+        std::string product="none";
+        int first=-1;
+        if (entry.output) {
+            product="unknown";
+            const auto dst=reinterpret_cast<uintptr_t>(entry.output);
+            for (auto [base,depth,label] : {std::tuple{tile.fe,1,"embedding"},std::tuple{tile.fh,flash::HC,"hidden"}}) {
+                const auto from=reinterpret_cast<uintptr_t>(base);
+                constexpr unsigned stride=flash::H*sizeof(float);
+                if (dst<from || (dst-from)%stride || entry.rows<=0) continue;
+                size_t offset=(dst-from)/stride;
+                if (offset+entry.rows<=size_t(depth*rows)) { product=label; first=int(offset); break; }
+            }
+        }
+        launches+=" "+product+" "+std::to_string(first)+" "+std::to_string(entry.rows)+"\n";
+    }
+    write_file(prefix+"launches",launches.data(),launches.size());
+    tile=Tile{};
+}
+}
+
+namespace flash {
+void Worker::hc_rows(const HcW& weights,float* residual,float* injection,bf16* x,__half* xh,int m,cudaStream_t stream) {
+    using Fn=void(*)(Worker*,const HcW&,float*,float*,bf16*,__half*,int,cudaStream_t);
+    static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker7hc_rowsERKNS_3HcWEPfS4_P13__nv_bfloat16P6__halfiP11CUstream_st"));
+    if (!run) std::abort();
+    if (&weights==&mtp_.hca) prefill_trace::sample(p_.rank,mtok_,residual,m,stream,true);
+    run(this,weights,residual,injection,x,xh,m,stream);
+}
+}

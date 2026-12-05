@@ -1,0 +1,7 @@
+#pragma once
+#include <cuda_runtime.h>
+namespace prefill_trace {
+void begin(int pos, int rows);
+void end();
+void sample(int rank, const int* batch_tokens, const float* residual, int rows, cudaStream_t stream, bool sharded);
+}

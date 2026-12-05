@@ -1,5 +1,8 @@
 // Optional observation of the stock batched prefill and its two one-row MTP calls.
 #include "flash.h"
+#ifdef QFN_PREFILL_PROJECTIONS
+#include "prefill_projection_trace.h"
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <dlfcn.h>
@@ -35,7 +38,13 @@ void Worker::prefill_batch(const int* tokens, int pos, int n, const bf16* ple, i
                            const int* shifted, bool last, int* draft) {
     using Fn = void(*)(Worker*, const int*, int, int, const bf16*, int*, const int*, bool, int*);
     static auto run = stock<Fn>("_ZN5flash6Worker13prefill_batchEPKiiiPK13__nv_bfloat16PiS2_bS6_");
+#ifdef QFN_PREFILL_PROJECTIONS
+    if (shifted && draft) prefill_trace::begin(pos,n);
+#endif
     run(this, tokens, pos, n, ple, out, shifted, last, draft);
+#ifdef QFN_PREFILL_PROJECTIONS
+    prefill_trace::end();
+#endif
     if (!std::getenv("QFN_PREFILL_HANDOFF") || !shifted || !draft) return;
     if (pos < 0 || pos >= prompt_length || n <= 0 || n > prompt_length - pos ||
         last != (pos + n == prompt_length)) std::abort();
@@ -52,7 +61,13 @@ void Worker::prefill_batch(const int* tokens, int pos, int n, const bf16* ple, i
 void Worker::prefill_batch_mtp(const int* shifted, int pos, int n, int* draft) {
     using Fn = void(*)(Worker*, const int*, int, int, int*);
     static auto run = stock<Fn>("_ZN5flash6Worker17prefill_batch_mtpEPKiiiPi");
+#ifdef QFN_PREFILL_PROJECTIONS
+    prefill_trace::begin(pos,n);
+#endif
     run(this, shifted, pos, n, draft);
+#ifdef QFN_PREFILL_PROJECTIONS
+    prefill_trace::end();
+#endif
     if (!std::getenv("QFN_PREFILL_HANDOFF")) return;
     if (pos < 0 || pos >= prompt_length || n <= 0 || n > prompt_length - pos) std::abort();
     save(filename(p_.rank,pos,"fallback-input"), shifted, n * sizeof(int));

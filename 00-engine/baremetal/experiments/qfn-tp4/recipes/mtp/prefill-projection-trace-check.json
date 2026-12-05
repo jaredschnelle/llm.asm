@@ -1,0 +1,31 @@
+{
+  "execution": "CPU callback and sampling control using directed host arrays, followed by matched-CLI loader checks",
+  "purpose": "Observe the stock dispatch before implementing the UEFI prefill embedding and hidden matrix products",
+  "driver_api_launch_forms": 4,
+  "observed_fields": [
+    "shifted input tokens",
+    "normalized embedding and hidden BF16 rows",
+    "FP32 embedding and hidden products",
+    "FP32 combined rows",
+    "per-launch matrix destination, output span, grid, block and dynamic shared bytes"
+  ],
+  "sampling": "First and last row of each stock tile",
+  "checks": [
+    {
+      "request": 0,
+      "fixture_tiles": 8,
+      "sampled_combined_fp32_words": 163840,
+      "rejected_faults": 10
+    },
+    {
+      "request": 1,
+      "fixture_tiles": 8,
+      "sampled_combined_fp32_words": 163840,
+      "rejected_faults": 10
+    }
+  ],
+  "capture_sha256": "c43db8874826f5d693d77c9a201e77db7b38cda35fe741274011e2c01cd43c41",
+  "reproducible_build": true,
+  "physical_stock_projection_capture": "pending",
+  "uefi_fc_projection_parity": "pending"
+}

@@ -1,5 +1,8 @@
 // Observe the first two eager MTP3 steps of a single stock CLI request.
 #include "flash.h"
+#ifdef QFN_PREFILL_PROJECTIONS
+#include "prefill_projection_trace.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -350,6 +353,9 @@ void Worker::moe(Layer& layer,int m) {
 void Worker::hc_read(const HcW& weights,int m,bool inject) {
     using Fn=void(*)(Worker*,const HcW&,int,bool);
     static auto stock=original<Fn>("_ZN5flash6Worker7hc_readERKNS_3HcWEib");
+#ifdef QFN_PREFILL_PROJECTIONS
+    if (&weights==&mtp_.hca) prefill_trace::sample(p_.rank,mtok_,R_,m,st_,false);
+#endif
     if (active && &weights==&mtp_.hca)
         save(phase()+"combined",R_,size_t(m)*RW*4,st_);
     if (active && &weights==&mtp_mixer_)
