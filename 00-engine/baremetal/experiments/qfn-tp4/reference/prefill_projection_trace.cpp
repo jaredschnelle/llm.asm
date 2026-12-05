@@ -35,6 +35,9 @@ struct Mixer {
     int rows = 0;
     cudaStream_t stream = nullptr;
     std::vector<Launch> launches;
+    int position=0, rank=0;
+    bool owned=false;
+    const float* residual=nullptr;
 };
 thread_local Mixer mixer;
 
@@ -242,6 +245,9 @@ void write_file(const std::string& name, const void* data, size_t bytes) {
     auto* f = std::fopen(name.c_str(),"wbx");
     if (!f || std::fwrite(data,1,bytes,f)!=bytes || std::fclose(f)) std::abort();
 }
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+#include "prefill_attention_residual.inc"
+#endif
 void snapshot(const std::string& path, const void* src, size_t width, int rows, cudaStream_t stream, size_t source_stride=0) {
     std::vector<unsigned char> host(width * (rows==1 ? 1 : 2));
     CUDA_CHECK(cudaMemcpyAsync(host.data(),src,width,cudaMemcpyDeviceToHost,stream));
@@ -253,7 +259,7 @@ void snapshot(const std::string& path, const void* src, size_t width, int rows, 
     write_file(path,host.data(),host.size());
 }
 }
-void begin(int pos, int rows) {
+void begin(int pos, int rows, int rank) {
     if (!std::getenv("QFN_PREFILL_PROJECTIONS")) return;
     static const bool subscribed = [] {
         CUpti_SubscriberHandle sub{};
@@ -263,9 +269,18 @@ void begin(int pos, int rows) {
             if (cuptiEnableCallback(1,sub,CUPTI_CB_DOMAIN_DRIVER_API,id)!=CUPTI_SUCCESS) return false;
         return true;
     }();
-    if (subscribed) { start=pos; batch=rows; next_qsa=pos; }
+    if (subscribed) {
+        start=pos; batch=rows; next_qsa=pos;
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+        start_reductions(std::getenv("QFN_PREFILL_ATTENTION_RESIDUAL"),pos,rows,rank);
+#endif
+    }
 }
 void end() {
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+    finish_reductions();
+#endif
+
     tile=Tile{};
     mixer=Mixer{};
     batch=0;
@@ -319,7 +334,7 @@ bool sample(int rank, const int* batch_tokens, const float* residual, int rows, 
     tile=Tile{};
     const char* folder=std::getenv("QFN_PREFILL_MIXER");
     if (!folder) return false;
-    mixer={std::string(folder)+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-",rows,stream,{}};
+    mixer={std::string(folder)+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-",rows,stream,{},pos,rank,sharded,residual};
     return true;
 }
 
@@ -470,6 +485,7 @@ void bind_attention_output(const float* gates,const void* combined,int slot) {
     auto& a=attn_output;
     a.prefix=std::string(folder)+partial.prefix.substr(partial.prefix.rfind('/'));
     a.rank=heads.rank; a.rows=qkv.rows; a.slot=slot; a.stream=qkv.stream;
+    a.position=next_qsa-a.rows;
     a.scores=partial.output; a.gates=gates; a.combined=combined;
     a.valid=slot>=0 && slot<2 && a.scores && gates && combined;
 }
@@ -500,6 +516,11 @@ void close_output() {
     const int32_t receipt[]={a.valid && !a.projecting && a.combines==1 && a.projections==1 &&
                              !a.launches.empty(),a.rank,a.rows,a.width,a.deferred,a.slot};
     write_file(a.prefix+"layout",receipt,sizeof(receipt));
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+    if (receipt[0] && !reduction.folder.empty())
+        reduction.projections.push_back({a.position,a.rows,a.rank,a.output});
+#endif
+
     attn_output=OutputTrace{};
 }
 
@@ -575,6 +596,10 @@ void finish_mixer(const float* injection, const void* x, const void* xh) {
     Mixer observed=std::move(mixer);
     mixer=Mixer{};
     if (!observed.rows || !x) std::abort();
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+    if (!reduction.folder.empty() && injection)
+        reduction.mixers.push_back({observed.position,observed.rows,observed.rank,observed.owned,observed.residual,injection});
+#endif
     std::string log="outputs";
     auto output=[&](const char* field,const void* ptr,size_t width) {
         if (!ptr) return;
@@ -593,6 +618,28 @@ void finish_mixer(const float* injection, const void* x, const void* xh) {
     write_file(observed.prefix+"launches",log.data(),log.size());
 }
 }
+
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+namespace prefill_trace {
+void before_draft_experts() {
+    if (reduction.error.empty() && (!reduction.projections.empty() || !reduction.mixers.empty()))
+        reduction.error="draft experts reached before attention capture completed";
+}
+}
+
+bool allreduce_add_hc(float* residual,const float* injection,const float* partial,int rows,int width,
+                      const Comm& comm,int rank,const CommCounters& counters,cudaStream_t stream,
+                      int blocks,bool owned) {
+    using Fn=decltype(&allreduce_add_hc);
+    static auto original=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_Z16allreduce_add_hcPfPKfS1_iiRK4CommiRK12CommCountersP11CUstream_stib"));
+    if (!original) std::abort();
+    const bool selected=prefill_trace::before_collective(residual,injection,partial,rows,width,comm.ngpu,
+                                                         rank,stream,blocks,owned);
+    const bool accepted=original(residual,injection,partial,rows,width,comm,rank,counters,stream,blocks,owned);
+    if (selected) prefill_trace::after_collective(accepted);
+    return accepted;
+}
+#endif
 
 namespace flash {
 #ifdef QFN_PREFILL_QKV

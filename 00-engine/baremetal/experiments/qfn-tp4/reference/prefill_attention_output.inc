@@ -9,6 +9,7 @@ struct OutputTrace {
     float* output=nullptr;
     bool valid=true, deferred=false, projecting=false;
     std::vector<Launch> launches;
+    int position=0;
 };
 thread_local OutputTrace attn_output;
 thread_local std::array<OutputTrace,2> output_pending;

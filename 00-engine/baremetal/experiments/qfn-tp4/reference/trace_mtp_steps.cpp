@@ -336,6 +336,10 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
 }
 
 void Worker::moe(Layer& layer,int m) {
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+    if (&layer==&mtp_) prefill_trace::before_draft_experts();
+#endif
+
     using Fn=void(*)(Worker*,Layer&,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3moeERNS_5LayerEi");
     stock(this,layer,m);

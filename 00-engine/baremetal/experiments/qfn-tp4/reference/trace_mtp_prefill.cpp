@@ -39,7 +39,7 @@ void Worker::prefill_batch(const int* tokens, int pos, int n, const bf16* ple, i
     using Fn = void(*)(Worker*, const int*, int, int, const bf16*, int*, const int*, bool, int*);
     static auto run = stock<Fn>("_ZN5flash6Worker13prefill_batchEPKiiiPK13__nv_bfloat16PiS2_bS6_");
 #ifdef QFN_PREFILL_PROJECTIONS
-    if (shifted && draft) prefill_trace::begin(pos,n);
+    if (shifted && draft) prefill_trace::begin(pos,n,p_.rank);
 #endif
     run(this, tokens, pos, n, ple, out, shifted, last, draft);
 #ifdef QFN_PREFILL_PROJECTIONS
@@ -62,7 +62,7 @@ void Worker::prefill_batch_mtp(const int* shifted, int pos, int n, int* draft) {
     using Fn = void(*)(Worker*, const int*, int, int, int*);
     static auto run = stock<Fn>("_ZN5flash6Worker17prefill_batch_mtpEPKiiiPi");
 #ifdef QFN_PREFILL_PROJECTIONS
-    prefill_trace::begin(pos,n);
+    prefill_trace::begin(pos,n,p_.rank);
 #endif
     run(this, shifted, pos, n, draft);
 #ifdef QFN_PREFILL_PROJECTIONS

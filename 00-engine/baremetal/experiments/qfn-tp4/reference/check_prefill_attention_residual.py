@@ -61,6 +61,9 @@ def projection_schedule(folder, receipt, length):
 def validate(folder, projections, receipt, length, reducer, scratch):
     if length <= 0:
         raise ValueError("Empty prompt")
+    errors = sorted(folder.glob("r*-p*-error"))
+    if errors:
+        raise ValueError("; ".join(f"{p.name}: {p.read_text()}" for p in errors))
     tiles = projection_schedule(projections, receipt, length)
     seen, units = {}, []
 

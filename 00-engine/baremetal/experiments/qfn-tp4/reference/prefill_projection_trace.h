@@ -1,7 +1,11 @@
 #pragma once
 #include <cuda_runtime.h>
 namespace prefill_trace {
-void begin(int pos, int rows);
+void begin(int pos, int rows, int rank);
+#ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
+void before_draft_experts();
+#endif
+
 void end();
 bool sample(int rank, const int* batch_tokens, const float* residual, int rows, cudaStream_t stream, bool sharded);
 void sample_qsa(int rank, const int* position, int rows, const void* x, const void* xh, cudaStream_t stream);
