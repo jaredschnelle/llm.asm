@@ -59,6 +59,13 @@ LAYER0={
 }
 
 
+PLE_WORK = {
+    "ple_bf16_input":("HC_X","HC_X+4*LP_H*2"),
+    "ple_weights":("LP_KQ","LP_CW+4*LP_RW*2"),
+    "ple_projection_and_gate":("LP_KEY","LP_HIST"),
+}
+
+
 def extent_fields(intervals):
     return {key+suffix:expr for key,pair in intervals.items() for suffix,expr in zip(("_lo","_hi"),pair)}
 
@@ -136,7 +143,11 @@ if __name__=="__main__":
         intervals.update(HEAD)
     if (a.draft/"firmware/target_layer0_guest.inc").is_file():
         intervals.update(LAYER0)
-    ranges=image_symbols(a.draft.resolve(),extent_fields(intervals))
+    ple=(a.draft/"firmware/target_ple_guest.inc").is_file()
+    if ple:intervals.update(PLE_WORK)
+    fields=extent_fields(intervals)
+    if ple:fields.update(ple_state_lo="LP_HIST",ple_state_hi="LP_COMMIT+4")
+    ranges=image_symbols(a.draft.resolve(),fields)
     result=compare(target,draft)
     result["protected_target_ranges"]=list(PROTECTED)
     result["draft_ranges"]=list(intervals)
@@ -146,4 +157,11 @@ if __name__=="__main__":
             if max(ranges[name+"_lo"],draft["saved_res"]) < min(ranges[name+"_hi"],draft["end"]):
                 raise ValueError("Target layer-zero overlaps persistent draft handoff at "+name)
         result["layer0_handoff_pairs_checked"]=len(LAYER0)
+    if ple:
+        if (ranges["ple_state_lo"],ranges["ple_state_hi"])!=(target["decode_ple_lo"],target["decode_ple_hi"]):
+            raise ValueError("Layer-one PLE state differs from the target layout")
+        for name in PLE_WORK:
+            if max(ranges[name+"_lo"],draft["saved_res"]) < min(ranges[name+"_hi"],draft["end"]):
+                raise ValueError("PLE scratch overlaps the saved draft handoff")
+        result["ple_handoff_pairs_checked"]=len(PLE_WORK)
     print(json.dumps(result,indent=2))

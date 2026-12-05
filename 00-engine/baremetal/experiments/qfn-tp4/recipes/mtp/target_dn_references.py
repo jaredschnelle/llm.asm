@@ -1,4 +1,5 @@
 """Bind the four-row DeltaNet forward to the captured prefill state and matched MTP3 trace."""
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -26,8 +27,8 @@ def forward(fw):
         line for line in program.split("\n") if not line.strip().startswith(skip)))
 
 
-def pack(fw, descriptor, trace, cases):
-    build = fw / "build"
+@contextmanager
+def open_prefill_state(build, descriptor):
     pinned = json.loads((HERE / "target-dn-seeds.json").read_bytes())
     expected_disk = json.loads((HERE / "media-verification.json").read_bytes())["descriptor_sha256"]
     if hashlib.sha256(descriptor.read_bytes()).hexdigest() != expected_disk:
@@ -42,19 +43,30 @@ def pack(fw, descriptor, trace, cases):
     if hashlib.sha256(table).hexdigest() != pinned["table_sha256"]:
         raise ValueError("Unexpected rank order or sectors for prefill state")
     rows = [list(map(int,re.fullmatch(r"dd ([0-9,]+)", line)[1].split(","))) for line in table.decode().splitlines()]
-    sectors, refs = [], bytearray()
     with descriptor.with_name("decode-state.bin").open("rb") as disk:
         if disk.seek(0,2) != int(extents[index][1])*512:
             raise ValueError("Truncated decode-state extent")
+        def read(lba,n):
+            if n%512 or not first <= lba <= first+int(extents[index][1])-n//512:
+                raise ValueError("Prefill sector outside bound extent")
+            disk.seek((lba-first)*512)
+            data=disk.read(n)
+            if len(data)!=n:raise ValueError("Short prefill state read")
+            return data
+        yield rows,read
+
+
+def pack(fw, descriptor, trace, cases):
+    build = fw / "build"
+    pinned = json.loads((HERE / "target-dn-seeds.json").read_bytes())
+    sectors, refs = [], bytearray()
+    with open_prefill_state(build,descriptor) as (rows,read):
         for prompt in range(2):
             case = "rank-"+str(prompt)
             for rank in range(4):
                 fields = []
                 for field, n, lba in zip(("history","state"), (HIST,MATRIX), rows[prompt*4+rank][3:5]):
-                    if not first <= lba <= first+int(extents[index][1])-n//512:
-                        raise ValueError("Prefill sector outside bound extent")
-                    disk.seek((lba-first)*512)
-                    data = disk.read(n)
+                    data = read(lba,n)
                     name = f"l0-r{rank}-{field}.f32"
                     if hashlib.sha256(data).hexdigest() != pinned[case][name]:
                         raise ValueError("Changed prefill seed "+case+"/"+name)

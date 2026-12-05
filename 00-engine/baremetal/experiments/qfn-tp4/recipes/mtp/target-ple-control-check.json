@@ -1,0 +1,23 @@
+{
+  "execution": "assembled guest with instrumented launches and host-compiled stock PLE convolution",
+  "compared_floats_in_archived_cuda_exit": 40960,
+  "archived_max_absolute_error": 5.960464477539063e-08,
+  "verified_rank_openings": 64,
+  "commit_counts": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "negative_cases": 14,
+  "trace_fixture": {
+    "additional_ple_files_per_prompt": 28,
+    "ple_reference_bytes": 2785280,
+    "checked_seed_bytes": 2949120,
+    "binary_compatibility_cases": 16,
+    "ple_negative_cases": 5
+  },
+  "no_device_boots": 2,
+  "physical_four_gpu_ple": "pending"
+}

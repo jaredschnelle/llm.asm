@@ -152,9 +152,18 @@ void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
     static auto stock=original<Fn>("_ZN5flash6Worker3pleERNS_5LayerEiiPK13__nv_bfloat16");
     if (active && &layer==&L_[1]) {
         if (m!=4 || pf_ || active->call!=0 || observing_ple_flush) std::abort();
+#ifdef QFN_TARGET_PLE
+        if (active->step==0)
+            save("ple1-seed",layer.ple_hist,9*RW*sizeof(float),st_);
+#endif
         observing_ple_flush=true;
         stock(this,layer,pos,m,rows);
         if (observing_ple_flush) std::abort();
+#ifdef QFN_TARGET_PLE
+        save("ple1-exit",R_,size_t(m)*RW*sizeof(float),st_);
+        save("ple1-pending",layer.ple_pend,size_t(m)*RW*sizeof(float),st_);
+        save("ple1-history",layer.ple_hist,9*RW*sizeof(float),st_);
+#endif
         return;
     }
     stock(this,layer,pos,m,rows);
