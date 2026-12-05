@@ -1,0 +1,70 @@
+{
+  "iso_sha256": "e1ae8245a0c7613c3f7704984be97e92aeab0903be314d69804b71b194887113",
+  "rank_to_host_bdf": [
+    "0000:c2:00.0",
+    "0000:81:00.0",
+    "0000:83:00.0",
+    "0000:82:00.0"
+  ],
+  "attempts": [
+    {
+      "run": "pair-vfio-e1e9e1",
+      "host_boot_id": "5461a72c-c6f5-4ff4-8909-10a9e2792812",
+      "invocation": "5eed874d1a914df8ac28177ec9ee2ad5",
+      "declared_host_bdfs": [
+        "0000:c2:00.0",
+        "0000:81:00.0",
+        "0000:83:00.0",
+        "0000:82:00.0"
+      ],
+      "first_bad_guest_slot": 8,
+      "reason": 4,
+      "missing_linux_uuid_suffix": "d09c",
+      "serial_sha256": "95b5e73dd759f7d0f393d185518c1adbc2dd6d8000f41a42aaa6df4e307418c3"
+    },
+    {
+      "run": "pair-vfio-nxSwFn",
+      "host_boot_id": "51ee29a5-6051-4b89-af8f-7bea7f8d804d",
+      "invocation": "86cbb08eddef4fd78dfaef64b019a2ac",
+      "declared_host_bdfs": [
+        "0000:c2:00.0",
+        "0000:81:00.0",
+        "0000:83:00.0",
+        "0000:82:00.0"
+      ],
+      "first_bad_guest_slot": 8,
+      "reason": 4,
+      "missing_linux_uuid_suffix": "d09c",
+      "serial_sha256": "1006ff1d2fd2a9aef5e74523a4649f485de902e03cbe4e837fd5c7f24e13b9a5"
+    },
+    {
+      "run": "pair-vfio-uNlOrw",
+      "host_boot_id": "ae6da281-a296-4c05-8db5-ec4e82369e65",
+      "invocation": "264e43d056ba45e59de0dc4ef9d579e9",
+      "declared_host_bdfs": [
+        "0000:82:00.0",
+        "0000:83:00.0",
+        "0000:81:00.0",
+        "0000:c2:00.0"
+      ],
+      "first_bad_guest_slot": 5,
+      "reason": 4,
+      "missing_linux_uuid_suffix": "8bb7",
+      "serial_sha256": "bd7fbf6444cdccd32c55bcbe769fbd7553ef98acc1ce828b5de2b2f994ce9fcc"
+    },
+    {
+      "run": "pair-vfio-73MJzD",
+      "host_boot_id": "799b6419-7f71-4501-ac1d-1e211ba8deb6",
+      "invocation": "ad0831d5dbbd49e796b82b9e081546c7",
+      "declared_host_bdfs": [
+        "0000:82:00.0",
+        "0000:c2:00.0",
+        "0000:81:00.0",
+        "0000:83:00.0"
+      ],
+      "all_four_initialized": true,
+      "serial_marker": "VERIFY READY",
+      "scope": "The guest reached the model verifier on the first boot."
+    }
+  ]
+}
