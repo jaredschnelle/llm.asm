@@ -1,0 +1,25 @@
+{
+  "execution": "assembled guest collector and stock scalar kernels on CPU",
+  "paired_outputs": [
+    {
+      "tokens": 512,
+      "decode_tokens": 511,
+      "excess": 3,
+      "controlled_steps": 205,
+      "sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94"
+    },
+    {
+      "tokens": 512,
+      "decode_tokens": 511,
+      "excess": 1,
+      "controlled_steps": 205,
+      "sha256": "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84"
+    }
+  ],
+  "corrupted_rank_reports_rejected": 32,
+  "stop_rule": "fixed token budget, prefill seed included",
+  "control_efi_sha256": "3c9c4b1e7a54e62a20fe10ca06a5bb872ba8b9b1ea692f66fa1acdeddd82152d",
+  "no_device_boots": 2,
+  "physical_mtp3_emission": "pending",
+  "guest_schedule": "two openings per request"
+}

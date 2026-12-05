@@ -124,7 +124,20 @@ mb_finish:
     qs_submit
 .check:
     mov ebp,2*MV_BYTES
+%ifdef MD_TARGET_TRUNK
+    call mb_compare
+    test eax,eax
+    jz as_discard
+    cmp dword [mb_phase],2
+    jne .done
+    mov edi,r15d
+    lea rsi,[vf_buffer]
+    jmp as_offer
+.done:
+    ret
+%else
     jmp mb_compare
+%endif
 .failed:
     xor eax,eax
     ret

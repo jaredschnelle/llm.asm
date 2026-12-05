@@ -149,7 +149,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
     with TemporaryDirectory(dir=output.parent) as temp:
         base=Path(temp);root=base/"guest";root.mkdir();fw=root/"firmware"
         skip={"drivers","build","dense_score_guest.inc"}
-        if target_trunk:skip.add("target_trunk_guest.inc")
+        if target_trunk:skip.update(("target_trunk_guest.inc","accepted_stream_guest.inc"))
         if target_output:skip.add("target_output_guest.inc")
         if target_scores:skip.add("target_score_guest.inc")
         if target_index:skip.add("target_index_guest.inc")
@@ -376,7 +376,8 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             record["target_handoff"]["target_forward"]="48 live layers; physical verification pending"
             from target_trunk_cache import install as install_trunk_state
             record["target_trunk"]=install_trunk_state(build,trace,meta["cases"] if hw else None)
-            shutil.copyfile(HERE/"target_trunk_guest.inc",fw/"target_trunk_guest.inc")
+            for name in ("target_trunk_guest.inc","accepted_stream_guest.inc"):
+                shutil.copyfile(HERE/name,fw/name)
             s="%define MD_TARGET_TRUNK 1\n"+s
         if live_cache:s="%define MD_LIVE_CACHE 1\n"+s
         write(pair,s+'\n%include "dense_score_guest.inc"\n')

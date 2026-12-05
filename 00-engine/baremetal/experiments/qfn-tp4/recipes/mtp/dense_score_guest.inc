@@ -470,6 +470,17 @@ md_run:
     call tw_prepare
     test eax,eax
     jz .failed
+%ifdef MD_TARGET_TRUNK
+    cmp dword [tw_step],1
+    jne .request_ready
+    mov edi,[tw_state]
+    mov esi,[tw_position]
+    mov edx,AS_CAPACITY
+    call as_reset
+    test eax,eax
+    jz .failed
+.request_ready:
+%endif
 %endif
 %ifdef MD_TARGET_DN
     call td_run
@@ -555,6 +566,14 @@ md_run:
     ms_phase mh_global
 %ifdef MD_FULL_FEEDBACK
     ms_phase mb_finish
+%ifdef MD_TARGET_TRUNK
+    cmp dword [mb_phase],2
+    jne .reported
+    show32 as_generated,[as_length]
+    show32 as_cursor,[as_position]
+    call nl
+.reported:
+%endif
 %endif
 %endif
     show32 md_ok,[md_case]
@@ -750,4 +769,5 @@ section .text
 
 %ifdef MD_TARGET_TRUNK
 %include "target_trunk_guest.inc"
+%include "accepted_stream_guest.inc"
 %endif
