@@ -246,6 +246,11 @@ ms_run:
     show32 mr_pass_rows,[mp_rows]
     call nl
 %endif
+%ifdef MP_ROUTER
+    ms_phase mt_route
+    show32 mt_pass_rows,[mp_rows]
+    call nl
+%endif
     inc dword [mp_rows]
     cmp dword [mp_rows],4
     jbe .rows

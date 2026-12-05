@@ -475,3 +475,28 @@ slots, or 39.64 MiB. A disk-layout control selected 160 groups using
 archived layer-47 routes, then reproduced all 81,100,800 selected bytes
 from the draft checkpoint. The draft router GPU capture, four-card guest
 routing and expert execution are pending.
+
+### Four-rank UEFI draft router
+
+For each of one, two, three and four rows, the guest routes the live BF16
+output of the draft feed-forward mixer on every rank. The router weights
+start at 10 MiB in each rank’s allocation. The stock kernel emits job
+pointers into the existing expert region at 640 MiB. This region covers all
+642 possible local slots within the 960 MiB rank allocation. A later expert
+loader can fill only the selected slots and keep these pointer values.
+
+One copy-engine transfer reads 41,748 bytes per rank and row count. The
+guest compares logits, selected IDs, weights, the shared gate, every job
+pointer, strided job weights, counters and untouched guards against the
+stock capture. Each physical boot must emit 16 cache reports followed by
+four groups of attention, residual and router reports in that order.
+
+Add `--router-receipt ROUTER_JSON` to the physical residual build or use
+`--router-control` for the no-device guest. Run
+`python3 check_router_guest.py GUEST LAYER0_EXPERT_PLACEMENT` to exercise
+the actual x86 launch and comparison code using archived layer-zero output
+bytes. That replay checked 16 router descriptors, including the stock
+kernel bytes and all arguments, and rejected 13 injected output errors.
+The control EFI booted twice under TCG. A physical comparison against the
+stock draft router and the four-card throughput benchmark are pending.
+[Router guest checks](router-guest-check.json)

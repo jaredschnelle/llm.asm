@@ -38,6 +38,11 @@ run_score_check:
     test eax,eax
     jz .done
 %endif
+%ifdef MP_ROUTER
+    call mt_load
+    test eax,eax
+    jz .done
+%endif
     inc r15d
     cmp r15d,4
     jb .load
@@ -161,4 +166,17 @@ section .bss
 global mr_failed_field
 mr_failed_field: resd 1
 selected_rank: resd 1
+%endif
+
+%ifdef MP_ROUTER
+section .text
+%include "router_guest.inc"
+section .rodata
+rt_code: incbin "build/expert_router.sass"
+rt_code_end:
+section .data.rel.ro
+global mt_symbols
+mt_symbols:
+    dq MT_Q,MT_S,MT_MAP,MT_PART,MT_RESULT,MT_COUNTER,MT_LOG,MT_IDS,MT_WEIGHTS,MT_SHARED
+    dq MT_JOBS,MT_JW,MT_NJ,MT_BYTES,BJ_GROUPS,DRAFT_MTP_ROUTER_BIN_LBA
 %endif

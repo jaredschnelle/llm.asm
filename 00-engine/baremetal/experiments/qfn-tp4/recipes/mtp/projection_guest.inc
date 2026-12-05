@@ -233,6 +233,11 @@ mtp_projection_test:
     test eax,eax
     jz .failed
 %endif
+%ifdef MP_ROUTER
+    call mt_load
+    test eax,eax
+    jz .failed
+%endif
 %macro mp_fixture 3
     mov rdi,%1
     lea rsi,[%2]
@@ -351,4 +356,8 @@ mp_target: incbin "build/mp-target.f32"
 
 %ifdef MP_RESIDUAL
 %include "residual_guest.inc"
+%endif
+
+%ifdef MP_ROUTER
+%include "router_guest.inc"
 %endif

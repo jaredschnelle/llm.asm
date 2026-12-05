@@ -1,0 +1,77 @@
+{
+  "native_router_launches": 16,
+  "preceding_compute_launches": 112,
+  "preceding_reductions": 16,
+  "guarded_bytes_per_rank_and_row_count": 41748,
+  "rejected_output_corruptions": [
+    [
+      "start",
+      0
+    ],
+    [
+      "counter",
+      0
+    ],
+    [
+      "log",
+      0
+    ],
+    [
+      "log",
+      4224
+    ],
+    [
+      "ids",
+      79
+    ],
+    [
+      "w",
+      80
+    ],
+    [
+      "sh",
+      15
+    ],
+    [
+      "jobs",
+      7
+    ],
+    [
+      "jobs",
+      24
+    ],
+    [
+      "jw",
+      3
+    ],
+    [
+      "jw",
+      8
+    ],
+    [
+      "nj",
+      0
+    ],
+    [
+      "nj",
+      19
+    ]
+  ],
+  "rejected_damaged_references": [
+    "residual.json",
+    "rank-1-local.i32",
+    "rank-1-job-weights.f32",
+    "logits.f32"
+  ],
+  "source": "saved layer 0 outputs replayed through native x86 code",
+  "physical_draft_router": "pending",
+  "tcg_boots_without_gpus": 2,
+  "prior_residual_efi_reproduced": true,
+  "new_router_efi_reproduced": true,
+  "efi_sha256": "ea3698df9f4524dd78c93ebde10c5e281e94c609cc8e86b12dc3a8529fe3f399",
+  "rejected_malformed_guest_report_sequences": 5,
+  "router_weight_offset_bytes": 10485760,
+  "expert_base_offset_bytes": 671088640,
+  "rank_allocation_bytes": 1006632960,
+  "post_kexec_peer_dma": "unverified"
+}

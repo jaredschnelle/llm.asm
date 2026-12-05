@@ -2,7 +2,7 @@
 from pexpect import EOF
 
 
-def check_boot(guest, attention=False, cache=False, scores=False, residual=False):
+def check_boot(guest, attention=False, cache=False, scores=False, residual=False, router=False):
     errors = [b"QFN MTP PROJECTION FAILED", b"PAIR FAILED", b"QFN EXPERT DISK FAILED", b"m0> ", EOF]
     if guest.expect_exact([b"ExitBootServices OK", *errors]) != 0:
         raise RuntimeError("Projection guest failed before ExitBootServices")
@@ -19,9 +19,11 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
             raise RuntimeError(f"Local compute and DMA bring-up failed for rank {rank}")
     score_report=b"QFN MTP FOUR-RANK ATTENTION PASS rows="
     residual_report=b"QFN MTP FOUR-RANK RESIDUAL AND MIXER PASS rows="
+    router_report=b"QFN MTP FOUR-RANK ROUTER PASS rows="
+    all_phases=(score_report,residual_report,router_report)
     for rank in range(4):
         for rows in range(1, 5):
-            if guest.expect_exact([report, score_report, residual_report, *errors]) != 0:
+            if guest.expect_exact([report, *all_phases, *errors]) != 0:
                 raise RuntimeError(f"Missing projection result for rank {rank}, rows {rows}")
             pattern = rb"^([0-9A-F]{16}) rows=([0-9A-F]{16})\r?\n"
             if guest.expect([pattern, *errors]) != 0:
@@ -32,17 +34,19 @@ def check_boot(guest, attention=False, cache=False, scores=False, residual=False
     if scores:
         for rows in range(1,5):
             markers=[score_report,residual_report] if residual else [score_report]
+            if router:
+                markers.append(router_report)
             for expected in markers:
-                forbidden=residual_report if expected==score_report else score_report
-                if guest.expect_exact([expected, forbidden, report, *errors])!=0:
+                others=[marker for marker in all_phases if marker!=expected]
+                if guest.expect_exact([expected, *others, report, *errors])!=0:
                     raise RuntimeError(f"Missing {expected!r} for {rows} rows")
                 if guest.expect([rb"^([0-9A-F]{16})\r?\n", *errors])!=0 or int(guest.match.group(1),16)!=rows:
                     raise RuntimeError(f"Invalid {expected!r} for {rows} rows")
-    if guest.expect_exact([b"m0> ", report, score_report, residual_report, *errors[:3], EOF]) != 0:
+    if guest.expect_exact([b"m0> ", report, *all_phases, *errors[:3], EOF]) != 0:
         raise RuntimeError("Unexpected report after the final projection")
 
 
-def verify_projection(guest, attention=False, cache=False, scores=False, residual=False):
-    check_boot(guest, attention, cache, scores, residual)
+def verify_projection(guest, attention=False, cache=False, scores=False, residual=False, router=False):
+    check_boot(guest, attention, cache, scores, residual, router)
     guest.send(b"reboot\r")
-    check_boot(guest, attention, cache, scores, residual)
+    check_boot(guest, attention, cache, scores, residual, router)
