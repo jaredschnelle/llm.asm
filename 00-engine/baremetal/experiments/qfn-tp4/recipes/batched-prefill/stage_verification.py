@@ -114,7 +114,9 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None):
+    if qkv_weights:
+        gather=verify_qsa=True
     if verify_qsa and not gather:
         raise ValueError("--mtp-verify-qsa-inputs requires --mtp-gather-xh")
     if gather and not mixer_weights:
@@ -305,7 +307,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     sample_config=None
     if projection_capture:
         from projection_samples import pack
-        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa)
+        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights)
         shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
@@ -319,6 +321,9 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if gather:
         opts.append("PG_GATHER_XH")
         shutil.copyfile(HERE/"mtp_prefill_gather.inc",driver/"mtp_prefill_gather.inc")
+    if qkv_weights:
+        opts.append("PV_REPLAY_QKV")
+        shutil.copyfile(HERE/"mtp_prefill_qkv.inc",driver/"mtp_prefill_qkv.inc")
     if verify_qsa:
         opts.append("PQ_SAMPLE_INPUTS")
     if sample_config:
@@ -399,9 +404,10 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-inputs", nargs=2, type=Path, metavar=("NORM_WEIGHTS","PROJECTION_BUILD"))
     p.add_argument("--mtp-prefill-fc", action="store_true", help="run the uniform W8A8 draft FC control on each prefill window")
     p.add_argument("--mtp-projection-reference",type=Path,help="compare sparse FC rows against a validated stock capture (staging requires NumPy)")
+    p.add_argument("--mtp-prefill-qkv",type=Path,metavar="WEIGHTS_DIR",help="run captured draft W8A8 QKV projections on gathered inputs and compare sampled outputs")
     p.add_argument("--mtp-verify-qsa-inputs",action="store_true",help="compare post-gather attention input rows on every rank against the stock trace")
     p.add_argument("--mtp-gather-xh",action="store_true",help="gather owned draft FP16 rows through guest RAM and recast them on each rank")
     p.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     p.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv)

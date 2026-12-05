@@ -23,6 +23,9 @@ QSA_FIELDS = (
 )
 
 
+QKV_FIELDS = ((60,"qkv","BG_OUTPUT",4,4096),)
+
+
 def sampled_rows(folder, report, fields, case):
     samples = {}
     for tile in report["tiles"]:
@@ -61,7 +64,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -123,6 +126,27 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
         (fw/"build/pq_sample_plan.inc").write_text("\n".join(plan)+"\n")
         extra["qsa_file"],extra["qsa_sha256"] = write_masked_samples(
             fw/"build/pq_samples.ref",consumer_order,consumers)
+    if qkv_weights:
+        from check_prefill_qkv import validate_qkv
+        from prefill_qkv_replay import install as install_qkv
+        if not verify_qsa or stock.get("prefill_qkv_errors"):
+            raise ValueError("Draft QKV replay requires a validated input and projection capture")
+        qkv_samples={}
+        qkv_reports=[]
+        for case in range(len(reports)):
+            name=f"rank-{case}"
+            folder=capture/(name+"-prefill-qkv")
+            report=stock["cases"][name]
+            checked=validate_qkv(folder,report["prefill_qsa_inputs"])
+            if checked!=report.get("prefill_qkv"):
+                raise ValueError(f"Draft QKV observation changed for {name}")
+            qkv_reports.append(checked)
+            qkv_samples.update(sampled_rows(folder,checked,QKV_FIELDS,case))
+        if qkv_samples.keys()!=consumers.keys():
+            raise ValueError("Draft QKV samples differ from the observed input rows")
+        install_qkv(fw/"build",qkv_weights,qkv_reports)
+        extra["qkv_file"],extra["qkv_sha256"] = write_masked_samples(
+            fw/"build/pv_samples.ref",consumer_order,qkv_samples)
     plan = "".join(f"    dd {case},{rank},{pos}" +
                    (f",{mixer[case,rank,pos][0]}" if mixer_weights else "") + "\n"
                    for case,rank,pos in ordered)
@@ -163,6 +187,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "qkv_file" in config and "qsa_file" not in config:
+        raise ValueError("Draft QKV references require attention input references")
     if "mixer_file" not in config:
         if "qsa_file" in config:
             raise ValueError("Attention input references require mixer references")
@@ -172,11 +198,13 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        return (case,pos//512,depth>=58,rank,depth>=55,pos,depth)
+        return (case,pos//512,depth>=58,depth>=60,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
     if "qsa_file" in config:
         streams.append(_references(config["qsa_file"],config["qsa_sha256"],QSA_FIELDS,1))
+    if "qkv_file" in config:
+        streams.append(_references(config["qkv_file"],config["qkv_sha256"],QKV_FIELDS,1))
     yield from heapq.merge(*streams,key=order)
 
 

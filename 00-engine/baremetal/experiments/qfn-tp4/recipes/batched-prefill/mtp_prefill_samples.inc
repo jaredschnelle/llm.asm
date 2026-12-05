@@ -35,7 +35,9 @@
     sub eax,[bp_position]
     cmp eax,r14d
     jae .skip
-%if %2 == 2
+%if %2 == 3
+    pc_emit_field 60,BG_OUTPUT,16384
+%elif %2 == 2
     pc_emit_field 58,BP_X,5120
     test byte [rbp+12],2
     jz .skip
@@ -82,7 +84,8 @@ pc_sample_plan:
 pc_sample_plan_end:
 
 %ifdef PQ_SAMPLE_INPUTS
-pq_read_window:
+%macro pq_rank_samples 2
+%1:
     cmp dword [vf_depth],49
     jne .pass
     push r15
@@ -90,7 +93,7 @@ pq_read_window:
 .attention_inputs:
     mov edi,r15d
     call red_select
-    call pq_read_samples
+    call %2
     test eax,eax
     jz .failed
     inc r15d
@@ -105,7 +108,13 @@ pq_read_window:
     xor eax,eax
     ret
 
+%endmacro
+pq_rank_samples pq_read_window,pq_read_samples
 pc_read_phase pq_read_samples,2,pq_sample_plan
+%ifdef PV_REPLAY_QKV
+pq_rank_samples pv_read_window,pv_read_samples
+pc_read_phase pv_read_samples,3,pq_sample_plan
+%endif
 align 4,db 0
 pq_sample_plan:
 %include "build/pq_sample_plan.inc"

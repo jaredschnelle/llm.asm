@@ -14,6 +14,8 @@ import zlib
 
 CAPACITY=512*5120
 SHARD=62080
+SAMPLE_STAGE = {**dict.fromkeys(range(50,55),"projection"), **dict.fromkeys(range(55,58),"mixer"),
+                58:"attention_input", 59:"attention_input", 60:"qkv"}
 HEX=rb"([0-9a-fA-F]{16})"
 READY=rb"VERIFY READY gpa="+HEX
 CAL=rb"FOUR calibration cycles="+HEX+rb" pm_ticks="+HEX
@@ -204,8 +206,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
                 on_prompt(case,dict(totals[case]))
             continue
         case,pos,actual_depth,rank,rows,size,ticks=fields(guest)
-        if 50<=actual_depth<=59:
-            stage = "attention_input" if actual_depth>=58 else "mixer" if actual_depth>=55 else "projection"
+        if actual_depth in SAMPLE_STAGE:
+            stage = SAMPLE_STAGE[actual_depth]
             header=(case,pos,actual_depth,rank,rows,size)
             if (sample is None or sample[0]!=header or case!=len(done) or case not in (0,1)
                     or (watch_inputs and pos//512*512 != input_cursor[case])):
@@ -294,7 +296,7 @@ def verify(guest,directory,serial,configuration):
         result["mtp_gather_transport"]=cfg["mtp_gather_transport"]
     if cfg.get("projection_samples"):
         result["projection_policy"]="captured" if cfg.get("mtp_replay_fc") else "uniform W8A8"
-        result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k not in ("file","mixer_file","qsa_file")}
+        result["projection_reference"]={k:v for k,v in cfg["projection_samples"].items() if k not in ("file","mixer_file","qsa_file","qkv_file")}
     path=serial.with_suffix(".verification.json")
     def save():
         tmp=path.with_suffix(".partial")

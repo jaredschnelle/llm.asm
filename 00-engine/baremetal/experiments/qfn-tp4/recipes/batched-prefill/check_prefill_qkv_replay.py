@@ -1,0 +1,169 @@
+"""Exercise actual guest QKV uploads and launch descriptors using rank-local CPU buffers."""
+import argparse
+from collections import Counter
+import ctypes as ct
+import hashlib
+import json
+from pathlib import Path
+import struct
+import tempfile
+
+from check_prefill_gather import assemble
+from check_projection_replay import QMD_CONTROL, macro
+
+X, OUT, WEIGHT, PACK, SCALE=(i<<32 for i in range(32,37))
+QBYTES=4096*2560
+WEIGHT_BYTES=QBYTES+QBYTES//64
+CAPACITY=512*5120
+
+WRAPPER="""
+default rel
+%include "build/bt_kernels.inc"
+section .text
+global run
+run:
+    mov [bp_prompt_no],edi
+    mov [bp_position],esi
+    mov [set_rank],rdx
+    mov [copy_to_bank],rcx
+    mov [launch],r8
+    jmp pv_window
+%macro callback 2
+%1:
+    push rbp
+    mov rbp,rsp
+    and rsp,-16
+    call [%2]
+    mov rsp,rbp
+    pop rbp
+    ret
+%endmacro
+callback red_select,set_rank
+callback m2_dma_copy,copy_to_bank
+callback submit,launch
+bp_router: incbin "build/bp_router.sass"
+bp_router_end:
+bp_r8: incbin "build/bp_r8.sass"
+bp_r8_end:
+%include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"
+section .bss
+global descriptor,metadata,code,vf_buffer
+descriptor: resb 0x300
+metadata: resd 3
+bp_prompt_no: resd 1
+bp_position: resd 1
+code: resq 1
+set_rank: resq 1
+copy_to_bank: resq 1
+launch: resq 1
+vf_buffer: resb PC_DMA_BYTES
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+
+
+def check(image,capture,nasm):
+    fw=image/"firmware"
+    driver=fw/"drivers/nvidia_ga10x"
+    config=json.loads((image/"reload/verification.json").read_bytes())
+    cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
+    pins=json.loads((Path(__file__).resolve().parents[1]/"mtp/attention-weights.json").read_bytes())
+    constants=dict(PC_WIDTH=2560,BP_ROWS=512,PC_DMA_BYTES=CAPACITY,BP_X=X,BG_OUTPUT=OUT,
+                   PC_EMBED_WEIGHT=WEIGHT,PC_PACK=PACK,PC_SCALES=SCALE)
+    src="".join(f"%define {name} {value}\n" for name,value in constants.items())
+    for name,file in (("rec_ptr","ga10x_dn_rec.inc"),("rec_launch_shape","ga10x_dn_rec.inc"),
+                      ("bd_max_shared","ga10x_batch_deltanet.inc"),("pc_w8a8","mtp_prefill_fc.inc")):
+        src+=macro(driver/file,name)
+    upload=(driver/"mtp_prefill_mixer.inc").read_text().split("pm_upload:\n",1)[1].split("\n    ret\n",1)[0]
+    src+=QMD_CONTROL+"\nsection .text\npm_upload:\n"+upload+"\n    ret\n"+WRAPPER
+    select_type=ct.CFUNCTYPE(None,ct.c_uint32)
+    copy_type=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint32)
+    launch_type=ct.CFUNCTYPE(ct.c_int)
+    counts=Counter()
+    binaries={name:(fw/"build"/(name+".sass")).read_bytes() for name in ("bp_r8","bp_router")}
+    with tempfile.TemporaryDirectory() as temp:
+        lib=assemble(fw,Path(temp)/"check",src,nasm)
+        lib.run.argtypes=[ct.c_uint32,ct.c_uint32,select_type,copy_type,launch_type]
+        bank=[bytearray(WEIGHT_BYTES) for _ in range(4)]
+        dma=ct.addressof(ct.c_char.in_dll(lib,"vf_buffer"))
+        desc=ct.addressof(ct.c_char.in_dll(lib,"descriptor"))
+        def run_window(case,start,failure=None):
+            tiles=cases[f"rank-{case}"]["prefill_qkv"]["tiles"]
+            expected=[]
+            for rank in range(4):
+                for off in range(0,WEIGHT_BYTES,CAPACITY):
+                    expected.append(("upload",rank,off,min(CAPACITY,WEIGHT_BYTES-off)))
+                for t in tiles:
+                    if t["rank"]==rank and t["position"]//512==start//512:
+                        for op in t["launches"]:
+                            expected.append(("quant" if op["first_row"]<0 else "matmul",rank,t,op))
+            calls=0
+            active=-1
+            errors=[]
+            @select_type
+            def select(rank):
+                nonlocal active
+                active=rank
+            @copy_type
+            def write(dst,src,n):
+                nonlocal calls
+                try:
+                    kind,rank,off,size=expected[calls]
+                    assert (kind,rank,dst,src,n)==("upload",active,WEIGHT+off,0x1100000000,size)
+                    calls+=1
+                    if calls-1==failure:return 0
+                    bank[rank][off:off+n]=ct.string_at(dma,n)
+                    if off+n==WEIGHT_BYTES:
+                        assert hashlib.sha256(bank[rank]).hexdigest()==pins[f"MTP-r{rank}-qkv.bin"]["sha256"]
+                    return 1
+                except Exception as error:
+                    errors.append(repr(error))
+                    return 0
+            @launch_type
+            def launch():
+                nonlocal calls
+                try:
+                    kind,rank,t,op=expected[calls]
+                    pos,n=t["position"]-start,t["rows"]
+                    data=ct.string_at(desc,0x300)
+                    assert rank==active and 0<=pos<=512-n
+                    assert struct.unpack_from("<2I",data,48)==tuple(op["grid"][:2])
+                    assert struct.unpack_from("<6I",data,256)==tuple(op["block"]+op["grid"])
+                    if kind=="quant":
+                        name,regs,shared,fmt="bp_r8",27,9344,"<QIIQQ"
+                        args=(X+pos*5120,2560,2560,PACK,SCALE)
+                    else:
+                        assert kind=="matmul" and (struct.unpack_from("<I",data,68)[0]>>18)&63==26
+                        name,regs,shared,fmt="bp_router",230,102400,"<QQIIQQQII"
+                        args=(WEIGHT,WEIGHT+QBYTES,2560,4096,PACK,SCALE,OUT+pos*16384,4096,n)
+                    assert struct.unpack_from(fmt,data,0x260)==args
+                    size,r,s=(ct.c_uint32*3).in_dll(lib,"metadata")
+                    code=ct.string_at(ct.c_void_p.in_dll(lib,"code").value,size)
+                    assert (code,r,s)==(binaries[name],regs,shared)
+                    calls+=1
+                    return int(calls-1!=failure)
+                except Exception as error:
+                    errors.append(repr(error))
+                    return 0
+            result=lib.run(case,start,select,write,launch)
+            assert not errors,errors
+            if failure is not None:
+                assert result==0 and calls==failure+1
+            else:
+                assert result==1 and calls==len(expected)
+            return [item[0] for item in expected]
+        for case in range(2):
+            for start in range(0,config["length"],512):
+                counts.update(run_window(case,start))
+        ops=run_window(0,0)
+        for kind in ("upload","quant","matmul"):
+            stop=max(i for i,v in enumerate(ops) if v==kind)
+            run_window(0,0,stop)
+            run_window(0,0)
+    return dict(length=config["length"],uploads=counts["upload"],quantizations=counts["quant"],
+                matrix_submissions=counts["matmul"],retried_failures=3,physical_execution=False)
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ("image","capture","nasm"):parser.add_argument(name,type=Path)
+    args=parser.parse_args()
+    print(json.dumps(check(args.image.resolve(),args.capture.resolve(),args.nasm),indent=2))

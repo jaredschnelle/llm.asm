@@ -16,7 +16,7 @@
 %endif
 
 ; Source BF16 rows, W8 data and scales, FP32 output, step base. r13d counts rows.
-%macro pc_w8a8 5
+%macro pc_w8a8 5-6 PC_WIDTH
     hc_launch bp_r8,bp_r8_end,BP_R8_REGS,BP_R8_SHARED+1024,1,1,160,%5
     mov [rbx+12*4],r13d
     mov [rdi+0x0c],r13d
@@ -26,7 +26,7 @@
     rec_ptr 0x170,PC_PACK
     rec_ptr 0x178,PC_SCALES
     qs_submit
-    hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,1,20,256,(%5+1)
+    hc_launch bp_router,bp_router_end,BP_ROUTER_REGS,1024+101376,1,(%6/128),256,(%5+1)
     lea eax,[r13+127]
     shr eax,7
     mov [rbx+12*4],eax
@@ -35,11 +35,11 @@
     rec_ptr 0x160,%2
     rec_ptr 0x168,%3
     mov dword [rdi+0x170],PC_WIDTH
-    mov dword [rdi+0x174],PC_WIDTH
+    mov dword [rdi+0x174],%6
     rec_ptr 0x178,PC_PACK
     rec_ptr 0x180,PC_SCALES
     rec_ptr 0x188,%4
-    mov dword [rdi+0x190],PC_WIDTH
+    mov dword [rdi+0x190],%6
     mov [rdi+0x194],r13d
     qs_submit
 %endmacro
@@ -116,6 +116,14 @@ pc_window:
     call pq_read_window
     test eax,eax
     jz .failed
+%ifdef PV_REPLAY_QKV
+    call pv_window
+    test eax,eax
+    jz .failed
+    call pv_read_window
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
     mov eax,1
@@ -150,4 +158,8 @@ pc_weights: incbin "build/pw_fc_weights.bin"
 
 %ifdef PG_GATHER_XH
 %include "drivers/nvidia_ga10x/mtp_prefill_gather.inc"
+%endif
+
+%ifdef PV_REPLAY_QKV
+%include "drivers/nvidia_ga10x/mtp_prefill_qkv.inc"
 %endif

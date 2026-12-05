@@ -15,11 +15,7 @@ from projection_replay import compile_plan, QUANT, ROWS_Q, GEMV, XPACK, PACKED, 
 # Widely separated virtual bases expose a swapped tensor or incorrectly scaled row.
 BUFFERS=("PW_EN","PW_HN","PC_EMBED_WEIGHT","PC_HIDDEN_WEIGHT","PC_EMBED_FC","PC_HIDDEN_FC","PC_COMBINED","PC_PACK","PC_SCALES")
 BASE={name:(32+i)<<32 for i,name in enumerate(BUFFERS)}
-WRAPPER="""
-default rel
-%include "build/bt_kernels.inc"
-%define PC_WIDTH 2560
-%define PC_QBYTES 6553600
+QMD_CONTROL="""
 %macro hc_launch 8
     lea rdi,[descriptor]
     xor eax,eax
@@ -39,6 +35,14 @@ default rel
     test eax,eax
     jz .failed
 %endmacro
+"""
+
+WRAPPER="""
+default rel
+%include "build/bt_kernels.inc"
+%define PC_WIDTH 2560
+%define PC_QBYTES 6553600
+"""+QMD_CONTROL+"""
 %include "drivers/nvidia_ga10x/projection_ops.inc"
 section .text
 global run

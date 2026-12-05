@@ -1,0 +1,101 @@
+{
+  "scope": "Assembled x86 guest code with four modeled rank-local memory banks and captured-dispatch fixtures. SM86 arithmetic parity on DHD awaits matched physical stock and guest runs.",
+  "stock_capture": "pending",
+  "physical_execution": false,
+  "shared_guest_ram_gather": true,
+  "unsupported_or_corrupt_staging_cases_rejected": [
+    "unsupported BF16 GEMM",
+    "wrong symbol",
+    "different block",
+    "changed activation offset",
+    "changed row count",
+    "cross-window tile",
+    "missing quantizer",
+    "short quantized tile",
+    "changed bp_router.sass",
+    "changed bp_r8.sass",
+    "misplaced rank shard",
+    "missing checkpoint shard",
+    "failed stock trace",
+    "missing stock QKV report",
+    "modified input digest",
+    "modified sample count",
+    "changed local query field"
+  ],
+  "prior_attention_input_only_smoke_efi_bit_identical": true,
+  "projection_unit_tests_passed": 10,
+  "controls": [
+    {
+      "guest_dispatch": {
+        "length": 64,
+        "uploads": 40,
+        "quantizations": 8,
+        "matrix_submissions": 8,
+        "retried_failures": 3,
+        "physical_execution": false
+      },
+      "sample_protocol": {
+        "prompt_tokens": 64,
+        "verified_sample_descriptors": 156,
+        "verified_sample_bytes": 2218144,
+        "rejected_stage_faults": 11,
+        "rejected_protocol_faults": 22,
+        "rejected_mixer_reference_faults": 5,
+        "rejected_attention_reference_faults": 5,
+        "qkv_descriptors": 16,
+        "qkv_bytes": 262144,
+        "rejected_qkv_reference_faults": 5,
+        "attention_descriptors": 32,
+        "attention_bytes": 163840,
+        "mixer_descriptors": 38,
+        "mixer_bytes": 143520,
+        "physical_execution": false
+      },
+      "prior_fc_replay_passed": true,
+      "no_gpu_qemu_boots": 2,
+      "identical_across_two_builds": [
+        "BOOTX64_BATCH.EFI",
+        "pv_plan.inc",
+        "pv_weights.bin",
+        "pv_samples.ref"
+      ],
+      "efi_sha256": "0f9c2f184ef6fdad951336da3c7fc7a80e03fbaf0e51f94c4136a5539917ff70"
+    },
+    {
+      "guest_dispatch": {
+        "length": 1094,
+        "uploads": 120,
+        "quantizations": 40,
+        "matrix_submissions": 40,
+        "retried_failures": 3,
+        "physical_execution": false
+      },
+      "sample_protocol": {
+        "prompt_tokens": 1094,
+        "verified_sample_descriptors": 476,
+        "verified_sample_bytes": 6144448,
+        "rejected_stage_faults": 11,
+        "rejected_protocol_faults": 23,
+        "rejected_mixer_reference_faults": 5,
+        "rejected_attention_reference_faults": 5,
+        "qkv_descriptors": 80,
+        "qkv_bytes": 1310720,
+        "rejected_qkv_reference_faults": 5,
+        "attention_descriptors": 152,
+        "attention_bytes": 778240,
+        "mixer_descriptors": 84,
+        "mixer_bytes": 287168,
+        "physical_execution": false
+      },
+      "prior_fc_replay_passed": true,
+      "no_gpu_qemu_boots": 2,
+      "identical_across_two_builds": [
+        "BOOTX64_BATCH.EFI",
+        "pv_plan.inc",
+        "pv_weights.bin",
+        "pv_samples.ref"
+      ],
+      "efi_sha256": "d71a085e3dc80325a863dc79822d1f0e16322c70d2ed285f8f03d773ce921e9e"
+    }
+  ]
+}

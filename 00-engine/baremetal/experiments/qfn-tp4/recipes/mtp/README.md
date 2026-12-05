@@ -892,3 +892,15 @@ in columns 0–3071 and identical key and value weights in columns 3072–4095.
 For matching inputs and dispatches, the validator compares the sampled key
 and value columns bit for bit across ranks. The grouped comparison count
 and the total sampled row count are reported independently. [Stock QKV observer checks](prefill-qkv-trace-check.json)
+
+Use `--mtp-prefill-qkv WEIGHTS_DIR` to run the captured draft QKV projection
+in the guest after the four ranks gather their packed activations through
+shared guest RAM. The weights directory supplies the four pinned
+`MTP-r*-qkv.bin` shards. The replay accepts the observed W8A8 quantizer and
+matrix kernel with supported geometry. Staging rejects other dispatches.
+For each stock chunk, the verifier copies the first and last 4,096-element
+FP32 output rows from each rank with the copy engine and compares them
+bit for bit. It records QKV readback bytes and time separately from host
+comparison time. The diagnostic uploads each rank's weights per guest
+window, so its elapsed time includes weight staging. Physical output
+parity and throughput require a matched four-card run. [Guest draft QKV controls](prefill-guest-qkv-check.json)
