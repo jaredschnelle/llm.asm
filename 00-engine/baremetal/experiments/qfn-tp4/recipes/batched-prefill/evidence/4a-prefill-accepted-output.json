@@ -174,5 +174,37 @@
       "max_abs_error": 2.1211417333688587e-07,
       "max_scaled_error": 2.1211417333688587e-07
     }
-  ]
+  ],
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1744,
+      "verified_sample_bytes": 63881840,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3292,
+      "verified_sample_bytes": 84252848,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3368,
+      "verified_sample_bytes": 82523888,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    }
+  }
 }
