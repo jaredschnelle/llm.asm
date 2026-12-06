@@ -51,8 +51,8 @@
     qs_submit
 %endmacro
 
-%macro ma_project_heads 5
-    hc_launch mp_gemv,mp_gemv_end,40,4096,256,1,160,%5+4
+%macro ma_project_heads 5-7 mp_gemv,mp_gemv_end
+    hc_launch %6,%7,40,4096,256,1,160,%5+4
     rec_ptr 0x160,MA_QW
     rec_ptr 0x168,MA_QW+4096*2560
     mov dword [rdi+0x170],2560

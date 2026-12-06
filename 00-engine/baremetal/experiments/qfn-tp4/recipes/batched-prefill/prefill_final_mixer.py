@@ -12,6 +12,12 @@ PROGRAMS = {
 }
 
 
+def attention_macro(name):
+    src=(Path(__file__).resolve().parent.parent/"mtp"/"attention_guest.inc").read_text()
+    start=src.index("%macro "+name+" ")
+    return src[start:src.index("%endmacro",start)+9]+"\n"
+
+
 def install(build, capture, stock, media, length):
     from check_prefill_final_head import validate
     from check_prefill_expert_residual import checked_file
@@ -26,9 +32,7 @@ def install(build, capture, stock, media, length):
         if hashlib.sha256((build/name).read_bytes()).hexdigest()!=pin:
             raise ValueError(f"Unexpected SM86 final mixer program {name}")
     # This is the same single-row kernel ABI used by the standalone MTP guest.
-    src=(Path(__file__).resolve().parent.parent/"mtp"/"attention_guest.inc").read_text()
-    start=src.index("%macro ma_mixer ")
-    (build/"zm_dispatch.inc").write_text(src[start:src.index("%endmacro",start)+9]+"\n")
+    (build/"zm_dispatch.inc").write_text(attention_macro("ma_mixer"))
     reads, refs = [], bytearray()
     for case in range(2):
         name=f"rank-{case}"

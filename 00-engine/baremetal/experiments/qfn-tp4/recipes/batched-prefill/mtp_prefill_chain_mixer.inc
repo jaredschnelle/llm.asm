@@ -32,7 +32,11 @@ cm_run:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CQ_VERIFY_HEADS
+    call cq_project
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -44,3 +48,7 @@ cm_run:
     pop rbp
     pop rbx
     ret
+
+%ifdef CQ_VERIFY_HEADS
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_heads.inc"
+%endif

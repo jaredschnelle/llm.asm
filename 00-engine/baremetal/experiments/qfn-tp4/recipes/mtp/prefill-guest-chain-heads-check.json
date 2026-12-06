@@ -1,0 +1,42 @@
+{
+  "execution": "Assembled guest with mocked GPU dispatch, synthetic projection rows and GPU-absent QEMU boots.",
+  "physical_chained_head_parity": false,
+  "input": "Live BF16 output of the first chained attention mixer",
+  "additional_vram_bytes": 0,
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "989c69361cd9bb7b5d8200ca6e4b0a1a51f3b7f5e91d70e1598e60811a452e1b",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "985748871ae39ea3b18f4a5f3c45c7686137727f9adeea387a2e764db28a68f7",
+      "dispatch": {
+        "rank_weight_uploads": 8,
+        "kernel_dispatches": 8,
+        "checked_endpoints": 8,
+        "checked_failures": 24,
+        "physical_execution": false
+      },
+      "all_protocol_endpoints": 744,
+      "rejected_protocol_faults": 250,
+      "rejected_stage_faults": 60
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "4656ebefc1caad8c2fa5a75774ce712d2704854b82b7f1a35cbf954d92f9e9c8",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "d35e422a43bd2308b2f88806be7d84a948e803046a164e98e97d2daacb95aee3",
+      "dispatch": {
+        "rank_weight_uploads": 8,
+        "kernel_dispatches": 8,
+        "checked_endpoints": 8,
+        "checked_failures": 24,
+        "physical_execution": false
+      },
+      "all_protocol_endpoints": 2292,
+      "rejected_protocol_faults": 251,
+      "rejected_stage_faults": 60
+    }
+  }
+}

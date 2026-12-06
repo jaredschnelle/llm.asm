@@ -45,29 +45,22 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,nasm):
+def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
-    source+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+WRAPPER
-    programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
-    weight,residual,part=0x2100000000,0x2200000000,0x2300000000
-    hh=part+4*10*336*4
-    inv=(hh+640+255)&~255
-    injection=weight+6894080
-    x=injection+256
-    xh=x+5120
-    buffers={105:(injection,16),106:(x,5120),107:(xh,5120)}
+    source+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+wrapper
     with TemporaryDirectory() as tmp:
-        lib=assemble(fw,Path(tmp)/"mixer",source,nasm)
+        lib=assemble(fw,Path(tmp)/"guest",source,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
 
         def run(depth,fail=None):
             plan=[]
             for rank in range(4):
-                plan.extend([(0,rank,0),(2,rank,0)])
-                plan.extend((3,rank,slot) for slot in range(3))
+                plan.append((0,rank,0))
+                plan.extend((2,rank,slot) for slot in range(len(uploads[rank])))
+                plan.extend((3,rank,slot) for slot in range(kernels))
                 if depth==49:
                     plan.extend((4,rank,field) for field in buffers)
             calls=[];samples=[];errors=[]
@@ -81,11 +74,12 @@ def check(image,nasm):
                     if kind==0:
                         assert a==rank
                     elif kind==2:
-                        assert (a,c)==(weight,6894080)
+                        addr,size,digest=uploads[rank][field]
+                        assert (a,c)==(addr,size)
                         if fail is None:
-                            assert hashlib.sha256(ct.string_at(b,c)).hexdigest()==WEIGHTS_SHA
+                            assert hashlib.sha256(ct.string_at(b,c)).hexdigest()==digest
                     elif kind==3:
-                        check_launch(ct.string_at(a,0x200),field,programs,weight,residual,part,hh,inv,injection,x,xh)
+                        check_launch(field,ct.string_at(a,0x200))
                     elif kind==4:
                         assert (a,b)==buffers[field] and c==(rank<<32|field<<24|length<<8|1)
                         samples.append((length,field,rank))
@@ -103,8 +97,24 @@ def check(image,nasm):
         failures=[i for i,kind in enumerate(events) if kind]
         for i in failures:
             run(49,i)
-    return samples,dict(rank_weight_uploads=4,kernel_dispatches=12,checked_endpoints=len(samples),
+    return samples,dict(rank_weight_uploads=events.count(2),kernel_dispatches=events.count(3),checked_endpoints=len(samples),
                         checked_failures=len(failures),physical_execution=False)
+
+
+def check(image,nasm):
+    fw=image/"firmware"
+    programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
+    weight,residual,part=0x2100000000,0x2200000000,0x2300000000
+    hh=part+4*10*336*4
+    inv=(hh+640+255)&~255
+    injection=weight+6894080
+    x=injection+256
+    xh=x+5120
+    buffers={105:(injection,16),106:(x,5120),107:(xh,5120)}
+    uploads=[[(weight,6894080,WEIGHTS_SHA)] for _ in range(4)]
+    def launch(slot,desc):
+        check_launch(desc,slot,programs,weight,residual,part,hh,inv,injection,x,xh)
+    return exercise(image,nasm,WRAPPER,uploads,3,buffers,launch)
 
 
 if __name__=="__main__":

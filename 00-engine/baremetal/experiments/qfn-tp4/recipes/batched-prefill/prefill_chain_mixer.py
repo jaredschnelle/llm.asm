@@ -1,5 +1,7 @@
 """Pack the first chained draft attention row observed at the stock QSA consumer."""
 import hashlib
+import json
+from pathlib import Path
 
 from prefill_attention_combine import HEADER
 from prefill_ffn_replay import final_references
@@ -7,27 +9,52 @@ from prefill_ffn_replay import final_references
 FIELDS = ((105,"injection",16,4),(106,"x",5120,2),(107,"xh",5120,2))
 
 
-def install(build,capture,stock,length):
-    from check_prefill_chain_mixer import validate
+def pack_rows(path,capture,stock,length,stage,upstream,fields,validate):
     from check_prefill_expert_residual import checked_file
 
-    if stock.get("prefill_chain_mixer_errors"):
-        raise ValueError("Stock chained attention mixer capture failed")
+    if stock.get(stage+"_errors"):
+        raise ValueError(f"Stock {stage} capture failed")
     data=bytearray()
     for case in range(2):
         name=f"rank-{case}"
         state=stock["cases"][name]
-        folder=capture/(name+"-prefill-chain-mixer")
-        report=validate(folder,capture/(name+"-prefill-chain-projection"),state["prefill_chain_projection"])
-        if report!=state.get("prefill_chain_mixer") or report["positions"][0]!=length:
-            raise ValueError(f"Changed first chained attention mixer receipt for {name}")
+        folder=capture/(name+"-"+stage.replace("_","-"))
+        report=validate(folder,capture/(name+"-"+upstream.replace("_","-")),state[upstream])
+        if report!=state.get(stage) or report["positions"][0]!=length:
+            raise ValueError(f"Changed {stage} receipt for {name}")
         for rank in range(4):
-            for depth,field,size,_ in FIELDS:
+            for depth,field,size,_ in fields:
                 row=checked_file(folder,report,f"r{rank}-p{length}-{field}")
                 data.extend(HEADER.pack(case,length,depth,rank,1,size)+row)
-    path=build/"cm_samples.ref"
     path.write_bytes(data)
     return str(path.resolve()),hashlib.sha256(data).hexdigest()
+
+
+HEAD_FIELDS = ((108,"qkv",16384,4),(109,"index",2560,4))
+
+
+def install(build,capture,stock,length):
+    from check_prefill_chain_mixer import validate
+    return pack_rows(build/"cm_samples.ref",capture,stock,length,"prefill_chain_mixer",
+                     "prefill_chain_projection",FIELDS,validate)
+
+
+def install_heads(build,capture,stock,length):
+    from check_prefill_chain_heads import validate
+    from prefill_final_mixer import attention_macro
+    kernels=json.loads((Path(__file__).resolve().parent.parent/"mtp/attention-guest-check.json").read_bytes())
+    pins=kernels["verified_stock_kernel_sha256"]
+    for name,stock_name in (("zh_gemv.sass","mp-gemv.bin"),("gate.sass","gate.sass")):
+        if hashlib.sha256((build/name).read_bytes()).hexdigest()!=pins[stock_name]:
+            raise ValueError(f"Changed chained attention projection program {name}")
+    (build/"cq_dispatch.inc").write_text(attention_macro("ma_project_heads"))
+    return pack_rows(build/"cq_samples.ref",capture,stock,length,"prefill_chain_heads",
+                     "prefill_chain_mixer",HEAD_FIELDS,validate)
+
+
+def head_references(config):
+    yield from final_references(config,"chain_heads",HEAD_FIELDS,"chained attention projection",
+                                positions=(config["ffn_length"],))
 
 
 def references(config):

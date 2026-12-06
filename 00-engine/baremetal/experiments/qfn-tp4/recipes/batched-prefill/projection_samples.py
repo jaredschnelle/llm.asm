@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -222,6 +222,10 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                                                     from prefill_chain_mixer import install as install_mixer
                                                     extra["chain_mixer_file"],extra["chain_mixer_sha256"]=install_mixer(
                                                         fw/"build",capture,stock,length)
+                                                    if chain_heads:
+                                                        from prefill_chain_mixer import install_heads
+                                                        extra["chain_heads_file"],extra["chain_heads_sha256"]=install_heads(
+                                                            fw/"build",capture,stock,length)
             if verify_attention_projection:
                 from prefill_attention_combine import install_projection
                 extra["attention_projection_file"],extra["attention_projection_sha256"] = install_projection(fw/"build",qkv_weights,capture,stock)
@@ -282,6 +286,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "chain_heads_file" in config and "chain_mixer_file" not in config:
+        raise ValueError("Chained QKV and index require the preceding mixer")
     if "chain_mixer_file" in config and "chain_projection_file" not in config:
         raise ValueError("Chained attention mixer requires the first chained projection")
     if "chain_projection_file" in config and "draft_head_file" not in config:
@@ -332,7 +338,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105),rank,pos,depth)
+            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
@@ -392,6 +398,9 @@ def references(config):
     if "chain_mixer_file" in config:
         from prefill_chain_mixer import references as chain_mixer_references
         streams.append(chain_mixer_references(config))
+    if "chain_heads_file" in config:
+        from prefill_chain_mixer import head_references
+        streams.append(head_references(config))
     yield from heapq.merge(*streams,key=order)
 
 
