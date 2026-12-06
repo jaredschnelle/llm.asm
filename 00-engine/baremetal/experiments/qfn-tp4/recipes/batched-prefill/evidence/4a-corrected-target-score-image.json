@@ -1,0 +1,76 @@
+{
+  "iso_sha256": "17af40daf3a1c1e43bc6254a87ec875b342928ef539ee8c6966396045c7ddaa5",
+  "efi_sha256": "cdc123da4dd4b535bfbb059bef7d3a9230014800e007df5bc3b96ad89996d982",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "matched_sample_descriptors": 3072,
+  "injected_score_mismatches": 96,
+  "unchanged_host_reference_files": 45,
+  "corrected_prefill_caller": {
+    "prompt_length": 1094,
+    "kernel_submissions": 24,
+    "uploads": 40,
+    "injected_failures": 64,
+    "kernel_literals_sha256": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+    "scopes": [
+      "first sparse caller transition",
+      "native assembled launch ABI",
+      "private GPU scratch ranges"
+    ],
+    "physical_execution": false
+  },
+  "target_score_dispatch": {
+    "rank_weight_uploads": 4,
+    "kernel_dispatches": 12,
+    "checked_endpoints": 4,
+    "checked_failures": 20,
+    "physical_execution": false
+  },
+  "no_device_two_boot_serial_sha256": {
+    "matched": "45f0c5fe51d8cb6388aa7d392f8161510c2825c62ccbe35fd9d45fc1e2fbfcbc",
+    "assigned": "45f0c5fe51d8cb6388aa7d392f8161510c2825c62ccbe35fd9d45fc1e2fbfcbc"
+  },
+  "transport": "shared guest RAM",
+  "next_output_workspace": {
+    "gather": [
+      "0x2040ff5100",
+      "0x2041055d00"
+    ],
+    "gated": [
+      "0x2041055d00",
+      "0x2041058d00"
+    ],
+    "projection": [
+      "0x2017440580",
+      "0x201744a580"
+    ],
+    "gates": [
+      "0x2000100000",
+      "0x2000110000"
+    ],
+    "weight": [
+      "0x2000200000",
+      "0x20005cf000"
+    ],
+    "score": [
+      "0x20413bc900",
+      "0x20413d4c00"
+    ],
+    "private_cache": [
+      "0x204444e000",
+      "0x20444dd140"
+    ],
+    "resident_state": [
+      "0x2043f15b00",
+      "0x204444dfc0"
+    ],
+    "residual": [
+      "0x2000010000",
+      "0x2000038000"
+    ],
+    "injection": [
+      "0x2000082000",
+      "0x2000082040"
+    ]
+  },
+  "scope": "Matched corrected score-capable image verified in software. Physical score parity and throughput are pending."
+}
