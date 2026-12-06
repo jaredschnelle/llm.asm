@@ -120,5 +120,31 @@
       "serial_sha256": "f9e596587f2eabd2594bd0c15b9075cb2f3322b2b93ffac81fd18eaa91ce5721",
       "iso_sha256": "9cd326337eb013fcb6023d00ee6f244f8ea136961d243a75541d65614d25fa7c"
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1592,
+      "verified_sample_bytes": 59189792,
+      "rejected_trunk_result_faults": 128,
+      "rejected_trunk_index_faults": 352,
+      "rejected_layer3_expert_faults": 192
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3140,
+      "verified_sample_bytes": 77418400,
+      "rejected_trunk_result_faults": 128,
+      "rejected_trunk_index_faults": 352,
+      "rejected_layer3_expert_faults": 192
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3216,
+      "verified_sample_bytes": 75688400,
+      "rejected_trunk_result_faults": 128,
+      "rejected_trunk_index_faults": 352,
+      "rejected_layer3_expert_faults": 192
+    }
   }
 }
