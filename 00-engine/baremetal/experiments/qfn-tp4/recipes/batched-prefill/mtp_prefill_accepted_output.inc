@@ -30,6 +30,11 @@ s2_project_accepted_attention:
     jb .rank
 %ifdef S2_ACCEPTED_RESIDUAL
     call s2_reduce_accepted_output
+%ifdef S2_ACCEPTED_FFN
+    test eax,eax
+    jz .done
+    call s2_mix_accepted_ffn
+%endif
 %else
     mov eax,1
 %endif
@@ -49,4 +54,8 @@ s2_project_accepted_attention:
 ; OD_PART holds four local projections. Accumulate in rank order and apply
 ; the four injection vectors to the residual that entered draft attention.
 chain_reduce s2_reduce_accepted_output,OD_PART,AA_INJ,197,0x415201,PW_LENGTH,0,4,AP_SUM
+%endif
+
+%ifdef S2_ACCEPTED_FFN
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc"
 %endif

@@ -84,3 +84,45 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_attention.inc"', body)
         success = 17
     return exercise(image,nasm,wrapper,uploads,5,[outputs]*4,check_kernel,success=success)
+
+
+def check_ffn(image, nasm):
+    """Verify the three FFN launches consume the reduced rows and pinned FFN weights."""
+    from prefill_ffn_replay import WEIGHT_HASH
+
+    build = image / "firmware/build"
+    flags = json.loads((build / "s2_target_flags.json").read_bytes())
+    assert "S2_ACCEPTED_FFN" in flags
+    names = "AP_SUM AA_MIX AA_INJ AA_X AA_XH AA_PART AA_HH AA_RINV".split()
+    v = image_symbols(image, {name:name for name in names}, flags)
+    constants = "".join(f"%define {name} {v[name]}\n" for name in names)
+    kernel_names = ("hc_down","hc_mid","hc_up")
+    kernel_data = [(build/f"{name}.sass").read_bytes() for name in kernel_names]
+    wrapper = "default rel\n"+constants+"""
+section .text
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp s2_mix_accepted_ffn
+""" + HOST_CALLS + """
+%include "build/zm_dispatch.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc"
+pf_weights: incbin "build/pf_weights.bin"
+"""
+    for name in kernel_names:
+        wrapper += f'{name}: incbin "build/{name}.sass"\n{name}_end:\n'
+    wrapper += """
+section .bss
+descriptor: resb 0x300
+callback: resq 1
+vf_depth: resd 1
+vf_buffer: resq 1
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+    def kernel(rank, slot, desc):
+        check_launch(desc,slot,kernel_data,v["AA_MIX"],v["AP_SUM"],v["AA_PART"],v["AA_HH"],
+                     v["AA_RINV"],v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=4)
+    uploads=[[(v["AA_MIX"],6894080,WEIGHT_HASH)] for _ in range(4)]
+    buffers={199:(v["AA_INJ"],64),200:(v["AA_X"],20480),201:(v["AA_XH"],20480)}
+    return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,kernel)

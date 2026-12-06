@@ -1,0 +1,38 @@
+; The preceding attention residual is resident in AP_SUM on every rank.
+; The FFN mixer can now reuse the attention mixer's weights and scratch.
+s2_mix_accepted_ffn:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    xor r15d,r15d
+.rank:
+    mov edi,r15d
+    call red_select
+    mov rdi,AA_MIX
+    lea rsi,[pf_weights]
+    mov edx,6894080
+    call pm_upload
+    test eax,eax
+    jz .done
+    ma_mixer AA_MIX,0x414600,AP_SUM,4,AA_INJ,AA_X,AA_XH,AA_PART,AA_HH,AA_RINV
+    zh_sample AA_INJ,4*16,199,PW_LENGTH
+    zh_sample AA_X,4*5120,200,PW_LENGTH
+    zh_sample AA_XH,4*5120,201,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .rank
+    mov eax,1
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+.failed:
+    xor eax,eax
+    jmp .done

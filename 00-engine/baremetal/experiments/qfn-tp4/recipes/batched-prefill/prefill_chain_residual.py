@@ -50,10 +50,14 @@ def expert_references(config):
 FOUR_ROW_FIELDS = ((197,"attention-sum",4*10240), (198,"ffn-residual",4*40960))
 
 
-def install_accepted(build, capture, stock, length):
+FFN_FIELDS = ((199,"ffn-inject",4*16), (200,"ffn-x",4*5120), (201,"ffn-xh",4*5120))
+
+
+def install_accepted(build, capture, stock, length, *, ffn=False):
     import struct
     from verify_mtp_full_scores import source
 
+    fields = FFN_FIELDS if ffn else FOUR_ROW_FIELDS
     data=bytearray()
     for case in ("rank-0","rank-1"):
         hashes=stock["cases"][case]["file_sha256"]
@@ -61,23 +65,26 @@ def install_accepted(build, capture, stock, length):
             prefix=f"s0-r{rank}-p0-"
             if source(capture/case,hashes,prefix+"pos",4)!=struct.pack("<i",length):
                 raise ValueError(f"Wrong opening residual position in {case}, rank {rank}")
-            for _,field,size in FOUR_ROW_FIELDS:
+            for _,field,size in fields:
                 data.extend(source(capture/case,hashes,prefix+field,size))
-    path=build/"ad_residual.ref"
+    path=build/("ad_ffn.ref" if ffn else "ad_residual.ref")
     path.write_bytes(data)
     return str(path.resolve()),hashlib.sha256(data).hexdigest()
 
 
-def accepted_references(config):
+def accepted_references(config, *, ffn=False):
     from pathlib import Path
 
-    data=Path(config["accepted_residual_file"]).read_bytes()
-    if len(data)!=8*sum(size for _,_,size in FOUR_ROW_FIELDS) or hashlib.sha256(data).hexdigest()!=config["accepted_residual_sha256"]:
-        raise ValueError("Invalid four-row draft residual reference")
+    fields = FFN_FIELDS if ffn else FOUR_ROW_FIELDS
+    key = "accepted_ffn" if ffn else "accepted_residual"
+    data=Path(config[key+"_file"]).read_bytes()
+    if len(data)!=8*sum(size for _,_,size in fields) or hashlib.sha256(data).hexdigest()!=config[key+"_sha256"]:
+        raise ValueError(f"Invalid four-row draft reference for {key}")
     view=memoryview(data)
     offset=0
     for case in range(2):
         for rank in range(4):
-            for tag,field,size in FOUR_ROW_FIELDS:
-                yield (case,config["ffn_length"],tag,rank,1,size),"four-row draft "+field,4,view[offset:offset+size]
+            for tag,field,size in fields:
+                width = 2 if field in ("ffn-x","ffn-xh") else 4
+                yield (case,config["ffn_length"],tag,rank,1,size),"four-row draft "+field,width,view[offset:offset+size]
                 offset+=size
