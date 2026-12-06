@@ -1,0 +1,164 @@
+{
+  "scope": "Stock Chevron capture on DHD. Validate the input to both layer-three sparse openings against the preceding private cache, index ring, pool and accepted position.",
+  "physical_uefi_execution": false,
+  "validated": [
+    {
+      "case": 0,
+      "rank": 0,
+      "accepted_rows": 3,
+      "position": 1097,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "129b6f17178343356ed351249aa270329161108c8b0c2f63d0f35d6077974558",
+      "incoming_pool_bytes": 32768,
+      "incoming_pool_sha256": "b2fbf72ebdbfb94bbe04139158d0ee92b6d5a18296ef64154cef3e128394bb58",
+      "incoming_kv_bytes": 0,
+      "incoming_kv_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "case": 0,
+      "rank": 1,
+      "accepted_rows": 3,
+      "position": 1097,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "129b6f17178343356ed351249aa270329161108c8b0c2f63d0f35d6077974558",
+      "incoming_pool_bytes": 32768,
+      "incoming_pool_sha256": "ffef0c148d170d31f3bfaa51c8481ec76a15703fc931d34ebacfbeb6b6770da8",
+      "incoming_kv_bytes": 0,
+      "incoming_kv_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "case": 0,
+      "rank": 2,
+      "accepted_rows": 3,
+      "position": 1097,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "129b6f17178343356ed351249aa270329161108c8b0c2f63d0f35d6077974558",
+      "incoming_pool_bytes": 4608,
+      "incoming_pool_sha256": "639982f0df069456b5cd4a1e3015ddd5929a2aabee3945e6d68f9363aad49bde",
+      "incoming_kv_bytes": 8320,
+      "incoming_kv_sha256": "899c87d62aca320c8d88617622b80b708b2f64620f12a10b291233b4fb95c659"
+    },
+    {
+      "case": 0,
+      "rank": 3,
+      "accepted_rows": 3,
+      "position": 1097,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "129b6f17178343356ed351249aa270329161108c8b0c2f63d0f35d6077974558",
+      "incoming_pool_bytes": 0,
+      "incoming_pool_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "incoming_kv_bytes": 0,
+      "incoming_kv_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "case": 1,
+      "rank": 0,
+      "accepted_rows": 4,
+      "position": 1098,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "841be01ba16a11b8af4723e661edafab550a02b1907101f586a509fc65f45d10",
+      "incoming_pool_bytes": 32768,
+      "incoming_pool_sha256": "7846c87117a17dee2e255b1ad75900238ea23840f20cdafbac0c41e192bd7a66",
+      "incoming_kv_bytes": 0,
+      "incoming_kv_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "case": 1,
+      "rank": 1,
+      "accepted_rows": 4,
+      "position": 1098,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "841be01ba16a11b8af4723e661edafab550a02b1907101f586a509fc65f45d10",
+      "incoming_pool_bytes": 32768,
+      "incoming_pool_sha256": "912d4cdb802ae84b49cccd64b8e0aefaace3aa2fa723de05f0a4c0ee0577c18f",
+      "incoming_kv_bytes": 0,
+      "incoming_kv_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "case": 1,
+      "rank": 2,
+      "accepted_rows": 4,
+      "position": 1098,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "841be01ba16a11b8af4723e661edafab550a02b1907101f586a509fc65f45d10",
+      "incoming_pool_bytes": 4608,
+      "incoming_pool_sha256": "572a3c3ee9d8255088a1de14bf39b191fb9c970fa94ceadfb5c38f664c5061f2",
+      "incoming_kv_bytes": 8320,
+      "incoming_kv_sha256": "e4869088ca31579f571bdbc91caa2cbf63debafd8db44dd3342e5f616ca9eac4"
+    },
+    {
+      "case": 1,
+      "rank": 3,
+      "accepted_rows": 4,
+      "position": 1098,
+      "incoming_ring_bytes": 16384,
+      "incoming_ring_sha256": "841be01ba16a11b8af4723e661edafab550a02b1907101f586a509fc65f45d10",
+      "incoming_pool_bytes": 0,
+      "incoming_pool_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "incoming_kv_bytes": 0,
+      "incoming_kv_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "rejected_resigned_inputs": [
+    {
+      "case": 0,
+      "key": "s0-r2-qsa3-p0-kv-in",
+      "reason": "Captured incoming KV differs from the preceding opening"
+    },
+    {
+      "case": 0,
+      "key": "s1-r2-qsa3-p0-kv-in",
+      "reason": "Captured incoming KV differs from the preceding opening"
+    },
+    {
+      "case": 0,
+      "key": "s1-r1-qsa3-p0-tail-in",
+      "reason": "Index state changed between target openings"
+    },
+    {
+      "case": 0,
+      "key": "s1-r2-qsa3-pool-in",
+      "reason": "Index state changed between target openings"
+    },
+    {
+      "case": 0,
+      "key": "s0-r3-accepted",
+      "reason": "Second sparse opening starts outside the accepted target prefix"
+    },
+    {
+      "case": 0,
+      "key": "s1-r1-qsa3-layout",
+      "reason": "Wrong cache stripe"
+    },
+    {
+      "case": 1,
+      "key": "s0-r2-qsa3-p0-kv-in",
+      "reason": "Captured incoming KV differs from the preceding opening"
+    },
+    {
+      "case": 1,
+      "key": "s1-r2-qsa3-p0-kv-in",
+      "reason": "Captured incoming KV differs from the preceding opening"
+    },
+    {
+      "case": 1,
+      "key": "s1-r1-qsa3-p0-tail-in",
+      "reason": "Index state changed between target openings"
+    },
+    {
+      "case": 1,
+      "key": "s1-r2-qsa3-pool-in",
+      "reason": "Index state changed between target openings"
+    },
+    {
+      "case": 1,
+      "key": "s0-r3-accepted",
+      "reason": "Second sparse opening starts outside the accepted target prefix"
+    },
+    {
+      "case": 1,
+      "key": "s1-r1-qsa3-layout",
+      "reason": "Wrong cache stripe"
+    }
+  ]
+}
