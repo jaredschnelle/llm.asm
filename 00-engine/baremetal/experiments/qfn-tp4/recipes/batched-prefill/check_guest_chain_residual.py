@@ -4,7 +4,6 @@ import hashlib
 import json
 from pathlib import Path
 import struct
-import sys
 from tempfile import TemporaryDirectory
 
 from check_guest_chain_combine import COPY
@@ -57,13 +56,32 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,expert=False):
     recipe=Path(__file__).resolve().parents[1]/"mtp"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     asm=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
-    asm+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+WRAPPER
+    wrapper=WRAPPER
+    source_addr,gate_addr,first=PART,INJ,117
+    suffix,field="output","output"
+    if expert:
+        suffix,field="experts","partial"
+        first,gate_addr=125,INJ+256
+        base=PART+0x100000
+        source_addr=((base+41748+255)&~255)+55*32*128*2
+        wrapper=wrapper.replace("jmp cr_reduce","jmp cx_reduce").replace("red_dispatch_at:", """
+%define CX_VERIFY_EXPERT_RESIDUAL
+%define CT_RESULT (CO_Y+0x100000)
+%define CT_BYTES 41748
+%define CT_JOBS (CT_RESULT+8896)
+%define CT_JW (CT_RESULT+15472)
+%define CT_NJ (CT_RESULT+41728)
+%define CF_INJ (CM_INJ+256)
+%define CF_XH (CF_INJ+5376)
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_experts.inc"
+red_dispatch_at:""")
+    asm+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+wrapper
     digest=hashlib.sha256((fw/"build/exit_write.sass").read_bytes()).hexdigest()
     assert digest in (recipe/"residual-check.json").read_text()
     traces=[]
@@ -71,21 +89,21 @@ def check(image,capture,nasm):
         lib=assemble(fw,Path(tmp)/"residual",asm,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
         for case in range(2):
-            folder=capture/f"rank-{case}-prefill-chain-output"
-            rows=[(folder/f"r{rank}-p{length}-output").read_bytes() for rank in range(4)]
+            folder=capture/f"rank-{case}-prefill-chain-{suffix}"
+            rows=[(folder/f"r{rank}-p{length}-{field}").read_bytes() for rank in range(4)]
             assert all(len(row)==ROW for row in rows)
             def run(depth=49,fail=None):
                 banks=[[None]*4 for _ in range(4)]
                 operations=[]
                 for source in range(4):
-                    operations.append((5,source,RAM,PART,ROW))
+                    operations.append((5,source,RAM,source_addr,ROW))
                     for dest in range(4):
                         operations.append((5,dest,BANK+source*ROW,RAM,ROW))
                 for dest in range(4):
                     operations.extend([(2,dest),(6,dest)])
-                    if depth==49:operations.append((4,dest,117,SUM,ROW))
+                    if depth==49:operations.append((4,dest,first,SUM,ROW))
                     operations.append((3,dest))
-                    if depth==49:operations.append((4,dest,118,RES,4*ROW))
+                    if depth==49:operations.append((4,dest,first+1,RES,4*ROW))
                 calls=0;rank=None;bounce=None;errors=[];trace=[]
                 @CALL
                 def cb(event,a,b,c):
@@ -109,7 +127,7 @@ def check(image,capture,nasm):
                             addr,n,regs,shared=struct.unpack_from("<QIII",desc,0x30)
                             assert (regs,shared)==(22,0) and hashlib.sha256(ct.string_at(addr,n)).hexdigest()==digest
                             assert struct.unpack_from("<6I",desc)==(512,1,1,1,1,1)
-                            assert struct.unpack_from("<3Q",desc,0x160)==(RES,INJ,SUM)
+                            assert struct.unpack_from("<3Q",desc,0x160)==(RES,gate_addr,SUM)
                         else:
                             _,_,level,src,sz=op
                             assert (a,b,c)==(src,sz,(rank<<32)|(level<<24)|(length<<8)|1)
@@ -129,4 +147,9 @@ def check(image,capture,nasm):
 
 
 if __name__=="__main__":
-    print(json.dumps(check(*map(Path,sys.argv[1:]))[1]))
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("image",type=Path);p.add_argument("capture",type=Path);p.add_argument("nasm",type=Path)
+    p.add_argument("--expert",action="store_true")
+    a=p.parse_args()
+    print(json.dumps(check(a.image,a.capture,a.nasm,a.expert)[1]))

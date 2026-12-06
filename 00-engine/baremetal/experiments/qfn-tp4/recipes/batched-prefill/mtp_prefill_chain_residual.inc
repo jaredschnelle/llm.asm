@@ -6,7 +6,9 @@
 %if CR_BANK < CO_Y+CR_ROW || CR_SUM+CR_ROW > ZH_MAP
 %error "Chained reduction overlaps the projected row or live draft data"
 %endif
-cr_reduce:
+; label, source partial, injection, first sample, launch tag, optional successor.
+%macro chain_reduce 5-6
+%1:
     push rbx
     push r12
     push r13
@@ -15,7 +17,7 @@ cr_reduce:
 .source:
     mov edi,r12d
     call red_select
-    mov rsi,CO_Y
+    mov rsi,%2
     mov rdi,0x1100000000
     mov edx,CR_ROW
     call m2_dma_copy
@@ -57,18 +59,18 @@ cr_reduce:
     call red_dispatch_at
     test eax,eax
     jz .failed
-    zh_sample CR_SUM,CR_ROW,117,PW_LENGTH
-    hc_launch exit_write,exit_write_end,22,0,1,1,512,0x435201
+    zh_sample CR_SUM,CR_ROW,%4,PW_LENGTH
+    hc_launch exit_write,exit_write_end,22,0,1,1,512,%5
     rec_ptr 0x160,ZC_SUM
-    rec_ptr 0x168,CM_INJ
+    rec_ptr 0x168,%3
     rec_ptr 0x170,CR_SUM
     qs_submit
-    zh_sample ZC_SUM,40960,118,PW_LENGTH
+    zh_sample ZC_SUM,40960,(%4+1),PW_LENGTH
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CF_VERIFY_FFN
-    call cf_run
+%if %0==6
+    call %6
 %else
     mov eax,1
 %endif
@@ -81,6 +83,13 @@ cr_reduce:
     pop r12
     pop rbx
     ret
+%endmacro
+
+%ifdef CF_VERIFY_FFN
+chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201,cf_run
+%else
+chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201
+%endif
 
 %ifdef CF_VERIFY_FFN
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_ffn.inc"

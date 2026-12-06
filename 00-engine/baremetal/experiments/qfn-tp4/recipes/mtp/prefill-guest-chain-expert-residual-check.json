@@ -1,0 +1,49 @@
+{
+  "evidence": "Synthetic four-rank streams with pinned expert weights. The guest gathers DN32 partials through shared guest RAM, reduces them and applies the FFN injection.",
+  "physical_execution": false,
+  "stock_observer_sha256": "29325178af80cdb881ef8605d8f2c3894790bb9a5f49422a88bab61d7379e865",
+  "cases": {
+    "smoke": {
+      "efi_sha256": "535bd9399172b978afc20036571bc722fefc62b1cf994cc64bb46f545fe49fbe",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "7d32b0722c2eb8c02e62177318aaa60182f6237b2201f18bf7132c166cad12bc",
+      "dispatch": {
+        "prompts": 2,
+        "source_reads_per_prompt": 4,
+        "receiver_writes_per_prompt": 16,
+        "reductions_per_prompt": 4,
+        "residual_updates_per_prompt": 4,
+        "checked_failure_exits": 80,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 880,
+      "rejected_chained_expert_residual_faults": 48,
+      "rejected_stage_faults": 77,
+      "rejected_protocol_faults": 352
+    },
+    "full": {
+      "efi_sha256": "4cda133551d13d9ae794508d812f47ff4e17512c845875f8a0d7dba848e048db",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "f29c9d5266174522b16512ffc679f0a116b1a48f635872ed7f62005419e21814",
+      "dispatch": {
+        "prompts": 2,
+        "source_reads_per_prompt": 4,
+        "receiver_writes_per_prompt": 16,
+        "reductions_per_prompt": 4,
+        "residual_updates_per_prompt": 4,
+        "checked_failure_exits": 80,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 2428,
+      "rejected_chained_expert_residual_faults": 48,
+      "rejected_stage_faults": 77,
+      "rejected_protocol_faults": 353
+    }
+  }
+}

@@ -39,7 +39,11 @@ ce_run:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CX_VERIFY_EXPERT_RESIDUAL
+    call cx_reduce
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -47,6 +51,14 @@ ce_run:
     pop r15
     pop rbx
     ret
+
+%ifdef CX_VERIFY_EXPERT_RESIDUAL
+; The router and its weight staging space are retired after DN32.
+%if CR_SUM+CR_ROW > CE_ACT || CE_OUT+10240 > ZH_MAP
+%error "Chained expert collective overlaps a live producer"
+%endif
+chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802
+%endif
 
 align 128,db 0
 ce_gu: incbin "build/experts_gu.sass"
