@@ -1,0 +1,30 @@
+{
+  "execution": "Deferred host-copy queue and linked stock capture library",
+  "physical_chained_head_parity": false,
+  "observer_sha256": "f46951f1f94bcc339478aa07bc18842ff7f265c7bc72b5f06ecad408ce9c5638",
+  "identical_builds": 2,
+  "observed_positions": [
+    "prompt length",
+    "prompt length + 1"
+  ],
+  "logical_ranks": 4,
+  "host_mock_fields": 40,
+  "rejected_call_sequences": [
+    "early",
+    "missing",
+    "duplicate",
+    "deferred",
+    "bad query interval",
+    "wrong stream"
+  ],
+  "fields": [
+    "position",
+    "query-heads",
+    "x",
+    "qkv",
+    "index"
+  ],
+  "qkv_f32_columns": 4096,
+  "replicated_kv_columns": 1024,
+  "replicated_index_f32_columns": 640
+}

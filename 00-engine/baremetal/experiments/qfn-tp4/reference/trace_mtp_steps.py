@@ -373,7 +373,7 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
     target_ple=target_ple or target_prefix
     target_layer0=target_layer0 or target_ple
     target_dn=target_dn or target_layer0
-    source=Path(__file__).with_suffix(".cpp")
+    source=Path(__file__).resolve().with_suffix(".cpp")
     src=runtime/"src/flash";library=runtime/"build/libqflash.so"
     same(sha(src/"flash.h"),"f53a8881229293babe1c51edb8a70cd3f013fa33a7b0d72efa40b36c975bb165","stock Worker header")
     if output.exists():raise FileExistsError(output)
@@ -499,6 +499,7 @@ def capture(args):
     final_head_errors = {}
     chain_projection_errors = {}
     chain_mixer_errors = {}
+    chain_heads_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -582,6 +583,10 @@ def capture(args):
             mixer_folder=root/(case+"-prefill-chain-mixer")
             mixer_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_MIXER"]=str(mixer_folder)
+        if args.prefill_chain_heads:
+            heads_folder=root/(case+"-prefill-chain-heads")
+            heads_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_HEADS"]=str(heads_folder)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -733,12 +738,20 @@ def capture(args):
                     state["prefill_chain_mixer"]=verify_chain_mixer(mixer_folder,chain_folder,state["prefill_chain_projection"])
                 except (ValueError,OSError) as error:
                     chain_mixer_errors[case]=str(error)
+                if args.prefill_chain_heads and case not in chain_mixer_errors:
+                    from check_prefill_chain_heads import validate as verify_chain_heads
+                    try:
+                        state["prefill_chain_heads"]=verify_chain_heads(heads_folder,mixer_folder,state["prefill_chain_mixer"])
+                    except (ValueError,OSError) as error:
+                        chain_heads_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_heads_errors:
+        report["prefill_chain_heads_errors"]=chain_heads_errors
     if chain_mixer_errors:
         report["prefill_chain_mixer_errors"]=chain_mixer_errors
     if chain_projection_errors:
@@ -808,6 +821,8 @@ def capture(args):
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if chain_projection_errors:
         raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
+    if chain_heads_errors:
+        raise ValueError(f"Stock chained QKV and index capture failed: {chain_heads_errors}")
     if chain_mixer_errors:
         raise ValueError(f"Stock chained attention mixer validation failed: {chain_mixer_errors}")
     if final_head_errors:
@@ -825,6 +840,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-heads",action="store_true",help="capture QKV and index outputs from both completed post-prefill draft attention calls")
         sub.add_argument("--prefill-chain-mixer",action="store_true",help="capture the mixed activations at both post-prefill draft attention calls")
         sub.add_argument("--prefill-chain-projection",action="store_true",help="capture both post-prefill draft projection rows at the attention mixer")
         sub.add_argument("--prefill-final-head",type=lambda s:Path(s).resolve(),metavar="DRAFT_MEDIA",help="verify the final prefill mixer input and the balanced draft head score shards")
@@ -854,6 +870,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_chain_mixer |= a.prefill_chain_heads
     a.prefill_chain_projection |= a.prefill_chain_mixer
     if a.prefill_chain_projection and not a.prefill_final_head:
         p.error("--prefill-chain-projection requires --prefill-final-head")

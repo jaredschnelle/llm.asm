@@ -4,6 +4,8 @@
 namespace flash {
 void final_mixer_input(const void* residual,const void* carry,const void* x,int rows,bool inject,cudaStream_t stream);
 void final_mixer_output();
+void chain_qsa_output(int rank,int rows,bool deferred,int q0,int q1,int ld,int index_width,
+                      const int* position,const void* x,const float* qkv,const float* index,cudaStream_t stream);
 void chain_qsa_input(int rank,int rows,const int* position,const void* residual,const void* injection,
                      const void* x,const void* xh,cudaStream_t stream);
 void chain_projection_input(int rank,int rows,bool inject,const int* tokens,const int* position,

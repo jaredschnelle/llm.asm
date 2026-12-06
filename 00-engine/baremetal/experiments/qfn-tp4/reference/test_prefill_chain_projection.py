@@ -92,6 +92,44 @@ class ChainTests(unittest.TestCase):
                             ("xh",lambda b:b[2:4]+b[:2]+b[4:])):
             reject([fields/f"r{r}-p64-{name}" for r in range(4)],change)
 
+    def test_chained_qkv_and_index(self):
+        from check_prefill_chain_mixer import validate as mixer
+        from check_prefill_chain_heads import validate as heads
+        program=self.root/"observer"
+        subprocess.run(["c++","-std=c++20","-Wall","-Wextra","-Werror","-O2",
+                        Path(__file__).with_name("check_chain_projection_trace.cpp"),"-o",program],check=True)
+        for mode in ("valid","early","missing","duplicate","deferred","bad-layout","wrong-stream"):
+            subprocess.run([program,self.capture,self.root/mode,"heads-"+mode],check=True)
+        inp=self.root/"valid/qsa"
+        out=self.root/"valid/heads"
+        upstream=mixer(inp,self.capture,self.check())
+        receipt=heads(out,inp,upstream)
+        self.assertEqual((receipt["rank_rows"],len(receipt["file_sha256"])),(8,40))
+        for pos in (64,65):
+            for rank in range(4):
+                prefix=f"r{rank}-p{pos}-"
+                indices=np.arange(640,dtype="<f4")
+                qkv=np.arange(4096,dtype="<f4")+pos
+                qkv[:3072]+=4096*rank
+                self.assertEqual((out/(prefix+"qkv")).read_bytes(),qkv.tobytes())
+                self.assertEqual((out/(prefix+"index")).read_bytes(),(-indices-pos).tobytes())
+        def reject(folder,file,change):
+            p=folder/("r2-p65-"+file);before=p.read_bytes()
+            p.write_bytes(change(before))
+            try:
+                with self.assertRaises(ValueError):heads(out,inp,upstream)
+            finally:p.write_bytes(before)
+        for field in ("position","query-heads","x","index"):
+            reject(out,field,lambda b:bytes([b[0]^1])+b[1:])
+        reject(out,"qkv",lambda b:b[:-1]+bytes([b[-1]^1]))
+        reject(out,"qkv",lambda b:struct.pack("<f",float("nan"))+b[4:])
+        reject(out,"index",lambda b:struct.pack("<f",float("nan"))+b[4:])
+        for field in ("index","qkv"):
+            reject(out,field,lambda b:b[:-4])
+        reject(inp,"x",lambda b:b[:-1]+bytes([b[-1]^1]))
+        (out/"unexpected").touch()
+        with self.assertRaises(ValueError):heads(out,inp,upstream)
+
     def test_common_corruption(self):
         for name in ("embedding","combined","en","hn"):
             paths=[self.capture/f"r{r}-p64-{name}" for r in range(4)]

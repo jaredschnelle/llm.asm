@@ -58,7 +58,13 @@ int main(int argc,char** argv) {
     fs::path input(argv[1]),out(argv[2]);
     const std::string mode=argv[3];
     assert(fs::create_directory(out));
-    const bool mixer=mode.starts_with("mixer-");
+    const bool heads=mode.starts_with("heads-");
+    const bool mixer=heads || mode.starts_with("mixer-");
+    const fs::path projected=out/"heads";
+    if (heads) {
+        assert(fs::create_directory(projected));
+        setenv("QFN_PREFILL_CHAIN_HEADS",projected.c_str(),1);
+    } else unsetenv("QFN_PREFILL_CHAIN_HEADS");
     const fs::path mixed=out/"qsa";
     if (mixer) {
         assert(fs::create_directory(mixed));
@@ -94,15 +100,28 @@ int main(int argc,char** argv) {
             chain_qsa_input(rank,1,&pos,sum.data(),inj,x.data(),xh.data(),
                             mode=="mixer-wrong-stream" ? nullptr : stream);
         };
+        std::vector<float> qkv(4096),index(640);
+        for (int i=0;i<4096;++i) qkv[i]=float(i+pos+(i<3072 ? rank*4096 : 0));
+        for (int i=0;i<640;++i) index[i]=float(-i-pos);
+        auto output=[&] {
+            chain_qsa_output(rank,1,mode=="heads-deferred",6*rank,6*(rank+1)+(mode=="heads-bad-layout"),
+                             4096,640,&pos,x.data(),qkv.data(),index.data(),
+                             mode=="heads-wrong-stream" ? nullptr : stream);
+        };
         if (mode=="mixer-early") consume();
         if (mode!="missing") sample();
+        if (mode=="heads-early") output();
         if (mixer && mode!="mixer-early" && mode!="mixer-missing") consume();
         if (mode=="mixer-duplicate") consume();
+        if (heads && mode!="heads-early" && mode!="heads-missing") output();
+        if (mode=="heads-duplicate") output();
         if (mode=="duplicate") sample();
         assert(before==synchronizations);
         finish_chain_row();
         assert(allocations==0 && copies.empty());
-        if (mixer && mode!="mixer-valid")
+        if (heads && mode!="heads-valid")
+            assert(fs::exists(projected/(pre+"error")) && !fs::exists(projected/(pre+"qkv")));
+        if (mixer && !heads && mode!="mixer-valid")
             assert(fs::exists(mixed/(pre+"error")) && !fs::exists(mixed/(pre+"x")));
         if (mode=="valid" || mixer) {
             for (auto field:{"token","position","embedding","carry","en","hn","fe","fh","combined"})

@@ -299,6 +299,12 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     stock(this,layer,li,pos,m);
 #ifdef QFN_PREFILL_QKV
     if (pf_ && li==-1 && &layer==&mtp_) prefill_trace::end_qsa(qsa_deferred_);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    // The nondeferred stock path joins its optional parallel index stream before returning.
+    if (!pf_ && li==-1 && &layer==&mtp_)
+        chain_qsa_output(p_.rank,m,qsa_deferred_,p_.q0,p_.q1,layer.qkv.n,layer.idx.n,curpos_,x_,
+                         qsa_split_ && qsa_buf_ ? projB_ : proj_,proj2_,st_);
+#endif
 #endif
     if (record) {
         const int ql=p_.q1-p_.q0, ld=layer.qkv.n;

@@ -11,7 +11,15 @@ struct ChainMixerRow {
     float residual[RW],injection[4];
     uint16_t x[H],xh[H];
 };
+struct ChainHeadsRow {
+    int position,layout[2];
+    uint16_t x[H];
+    float qkv[4096],index[640];
+};
 struct ChainObservation {
+    ChainHeadsRow* heads=nullptr;
+    bool heads_seen=false, heads_invalid=false;
+    std::string heads_prefix;
     ChainMixerRow* mixer=nullptr;
     bool mixer_seen=false, mixer_invalid=false;
     std::string mixer_prefix;
@@ -32,6 +40,11 @@ void start_chain_row(int rank,int position,int token,cudaStream_t stream) {
     if (const char* mixer=std::getenv("QFN_PREFILL_CHAIN_MIXER")) {
         chain_row.mixer_prefix=std::string(mixer)+suffix;
         CUDA_CHECK(cudaHostAlloc(reinterpret_cast<void**>(&chain_row.mixer),sizeof(ChainMixerRow),cudaHostAllocPortable));
+    }
+    if (const char* folder=std::getenv("QFN_PREFILL_CHAIN_HEADS")) {
+        if (!chain_row.mixer) std::abort();
+        chain_row.heads_prefix=std::string(folder)+suffix;
+        CUDA_CHECK(cudaHostAlloc(reinterpret_cast<void**>(&chain_row.heads),sizeof(ChainHeadsRow),cudaHostAllocPortable));
     }
     chain_row.token=token;
     chain_row.rank=rank;
@@ -64,6 +77,18 @@ void finish_chain_row() {
             field("x",m.x); field("xh",m.xh);
         }
         CUDA_CHECK(cudaFreeHost(c.mixer));
+    }
+    if (c.heads) {
+        if (!c.heads_seen || c.heads_invalid || c.mixer_invalid || c.invalid) {
+            const char error[]="Missing, deferred or inconsistent chained QSA projection";
+            save(c.heads_prefix+"error",error,sizeof(error)-1);
+        } else {
+            const auto& h=*c.heads;
+            auto field=[&](const char* name,const auto& data){save(c.heads_prefix+name,&data,sizeof(data));};
+            field("position",h.position); field("query-heads",h.layout); field("x",h.x);
+            field("qkv",h.qkv); field("index",h.index);
+        }
+        CUDA_CHECK(cudaFreeHost(c.heads));
     }
     CUDA_CHECK(cudaFreeHost(c.row));
     c=ChainObservation{};
@@ -105,4 +130,24 @@ void chain_qsa_input(int rank,int rows,const int* position,const void* residual,
     };
     auto& m=*c.mixer;
     copy(m.position,position); copy(m.residual,residual); copy(m.injection,injection); copy(m.x,x); copy(m.xh,xh);
+}
+
+void chain_qsa_output(int rank,int rows,bool deferred,int q0,int q1,int ld,int index_width,
+                      const int* position,const void* x,const float* qkv,const float* index,cudaStream_t stream) {
+    auto& c=chain_row;
+    if (!c.heads) return;
+    if (!c.mixer_seen || c.heads_seen || c.mixer_invalid || deferred || rows!=1 || rank!=c.rank ||
+        stream!=c.stream || q0!=6*rank || q1!=q0+6 || ld!=4096 || index_width!=640 ||
+        !position || !x || !qkv || !index) {
+        c.heads_invalid=true;
+        return;
+    }
+    c.heads_seen=true;
+    auto& h=*c.heads;
+    h.layout[0]=q0;
+    h.layout[1]=q1;
+    auto copy=[&](auto& dest,const void* src) {
+        CUDA_CHECK(cudaMemcpyAsync(&dest,src,sizeof(dest),cudaMemcpyDeviceToHost,stream));
+    };
+    copy(h.position,position); copy(h.x,x); copy(h.qkv,qkv); copy(h.index,index);
 }
