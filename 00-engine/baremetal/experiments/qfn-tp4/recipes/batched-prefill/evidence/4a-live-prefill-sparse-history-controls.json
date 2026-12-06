@@ -1,0 +1,120 @@
+{
+  "stage": "Retain the first sparse layer\u2019s prefill index ring and owned pooled keys in rank-local VRAM",
+  "iso_sha256": "e12aa7e23f11efae620803a83ba353caf472eb2f7a1089109e055b60aeed6ba0",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "retained_bytes_per_rank": 49408,
+  "checks": [
+    {
+      "input": "64-token fixture",
+      "prompt_tokens": 64,
+      "samples": 1392,
+      "rejected_history_corruptions": 32,
+      "gpu_absent_boots": 2
+    },
+    {
+      "input": "1094-token fixture",
+      "prompt_tokens": 1094,
+      "samples": 2940,
+      "rejected_history_corruptions": 32,
+      "gpu_absent_boots": 2
+    },
+    {
+      "input": "matched Chevron capture",
+      "prompt_tokens": 1094,
+      "samples": 3016,
+      "rejected_history_corruptions": 32,
+      "gpu_absent_boots": 2
+    }
+  ],
+  "assigned_runner_absent_device_boots": 2,
+  "verified_native_launches": [
+    {
+      "prompt_length": 64,
+      "kernel_submissions": 8,
+      "uploads": 16,
+      "injected_failures": 24,
+      "kernel_literals_sha256": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+      "scopes": [
+        "native assembled launch ABI",
+        "private GPU scratch ranges"
+      ],
+      "physical_execution": false
+    },
+    {
+      "prompt_length": 1094,
+      "kernel_submissions": 24,
+      "uploads": 40,
+      "injected_failures": 64,
+      "kernel_literals_sha256": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+      "scopes": [
+        "native assembled launch ABI",
+        "private GPU scratch ranges"
+      ],
+      "physical_execution": false
+    }
+  ],
+  "archived_operand_pool_reconstruction": {
+    "owned_groups": [
+      [
+        128,
+        128,
+        17,
+        0
+      ],
+      [
+        128,
+        128,
+        17,
+        0
+      ]
+    ],
+    "compared_bf16_values": 69888,
+    "exact_bf16_values": 69767,
+    "max_absolute_error": 0.0078125,
+    "beyond_bf16_or_trig_tolerance": 0,
+    "layer3_packet_crc32": "0x9d10e68",
+    "scope": "CPU reconstruction from raw archived prefill projections and the model packet. GPU dispatch parity is pending."
+  },
+  "controls": {
+    "opt_out": {
+      "smoke": {
+        "prior_references": 41,
+        "efi_sha256": "071ce0e28f39fa3be22612b2e0cc92a994595d789c10e599dbead15865c478cc"
+      },
+      "full": {
+        "prior_references": 41,
+        "efi_sha256": "7f2a43e290b41019c240cf39523bcb1387d3ca40cf604fe7f355b1356dcfadd9"
+      }
+    },
+    "rejected": [
+      "stage without target prefix",
+      "protocol without target prefix",
+      "unmatched SM86 module",
+      "changed packed digest",
+      "truncated and rehashed history",
+      "p0-tail-in corrupt digest",
+      "p0-tail-in independently rehashed",
+      "pool-in corrupt digest",
+      "pool-in independently rehashed",
+      "layout corrupt digest",
+      "layout independently rehashed"
+    ],
+    "program_sections": {
+      "target_index_globals.bin": "118a8790e02f0d06df7fc2e5c17894a97ca08cf48dbf2c0ca48835437a771a41",
+      "target_index_rows.sass": "8f86c4a291780f844bc9e87f72527bc9a09055e250c4ec3009510395eb3ac29b",
+      "target_index_rows.cb2": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+      "target_index_tail.sass": "a425be21402190e4fdd73e7bb23f4b91e278e48902b7dc316c814a63ec872caf"
+    },
+    "packed_history_sha256": "7e4632d3118fbe06f70e74cc5e51d9081bd02e580b8271915c47faf07ceb192f"
+  },
+  "cuda_module_relocations": {
+    "constant_bank_two": "120 pinned literal bytes",
+    "constant_bank_four": {
+      "0x08": "24-byte zero MmPos",
+      "0x10": "136-byte stock default YaRN",
+      "0x70": "144-byte CUDA angle-reduction table"
+    }
+  },
+  "physical_execution": false,
+  "scope": "Software and GPU-absent boots. Physical matching of the rank-local prefill history requires the next selected four-GPU image."
+}

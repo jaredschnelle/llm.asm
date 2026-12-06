@@ -16,6 +16,7 @@ STAGES = {
     "dn0": ("target_dn", FIELDS, "target DeltaNet"),
     "layer0": ("target_layer0", LAYER0_FIELDS, "target layer zero"),
     "ple1": ("target_ple", PLE_FIELDS, "target PLE"),
+    "index3": ("target_history", ((151,"ring",16384),(152,"pool",129*256)), "target sparse history"),
     "prefix2": ("target_prefix", ((150,"exit",4*40960),), "target layer-two exit"),
 }
 
@@ -52,5 +53,5 @@ def references(config,*,layer0=False,ple=False,stage="dn0"):
     for case in range(2):
         for rank in range(4):
             for depth,field,size in fields:
-                yield (case,config["ffn_length"],depth,rank,1,size),label+" "+field,4,view[offset:offset+size]
+                yield (case,config["ffn_length"],depth,rank,1,size),label+" "+field,(2 if field=="pool" else 4),view[offset:offset+size]
                 offset+=size

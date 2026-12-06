@@ -61,6 +61,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     with_experts="S2_TARGET_LAYER0" in flags
     with_ple="S2_TARGET_PLE" in flags
     with_prefix="S2_TARGET_PREFIX" in flags
+    with_history="S2_TARGET_HISTORY" in flags
+    names.discard("S2_TARGET_HISTORY")
+    if with_history:
+        names.update(("BQH_CACHE_BASE","CT_TAIL","CT_POOL"))
+        code="%define S2_TARGET_HISTORY 1\n"+code
     layers=range(3 if with_prefix else 1)
     names.difference_update(("S2_TARGET_LAYER0","S2_TARGET_PLE","S2_TARGET_PREFIX"))
     if with_prefix:code="%define S2_TARGET_PREFIX 1\n"+code
@@ -96,6 +101,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         h0,s0,c0,r0=slots(0)
         readbacks={138:(h0,30720),139:(s0,786432),140:(v["OD_PART"],40960),
                    141:(c0,40960),142:(r0+v["REC_PENDING_BYTES"]//2,49536),150:(v["HC_R"],163840)}
+        if with_history:
+            readbacks.update({151:(v["BQH_CACHE_BASE"]+v["CT_TAIL"],16384),
+                              152:(v["BQH_CACHE_BASE"]+v["CT_POOL"],129*256)})
         trace=[];events=[];errors=[];moves=[];zeros=[];phases=[];failure=None
         samples_enabled=True
 
@@ -129,7 +137,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     assert n==8 and ct.string_at(b,n)==bytes([1,0,0,0,0,0,0,0])
                 elif tag in readbacks:
                     assert samples_enabled and b==length and (a,n)==readbacks[tag]
-                    assert layer==(2 if tag==150 else 0)
+                    assert layer==(2 if tag>=150 else 0)
                     trace.append((b,tag,rank))
                 elif tag>=0x444e11:
                     q=lambda off:ct.c_uint64.from_address(a+off).value
@@ -159,7 +167,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             if fail is not None:assert len(events)==fail+1
         run()
         expected=[(length,field,rank) for rank in range(4) for field in range(138,143)]
-        if with_prefix:expected.extend((length,150,r) for r in range(4))
+        if with_prefix:expected.extend((length,depth,r) for r in range(4) for depth in range(150,153 if with_history else 151))
         assert trace==expected
         expected_phases=[(4,0)]
         if with_experts:expected_phases.append((9,0))
@@ -174,6 +182,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             tags=[t for t,r in events if r==rank and t not in (4,9,10)]
             expected_tags=[3,3,2,2,3,138,139]+forward+[140,141,142]
             if with_prefix:expected_tags+=2*([3,3,2,2]+forward)+[150]
+            if with_history:expected_tags.extend((151,152))
             assert tags==expected_tags,(rank,tags)
             descriptor=ct.addressof(ct.c_uint8.in_dll(lib,"od_desc"))+rank*v["OD_DESC_BYTES"]
             assert ct.c_uint64.from_address(descriptor+24).value==retained+0x200000*layers[-1]

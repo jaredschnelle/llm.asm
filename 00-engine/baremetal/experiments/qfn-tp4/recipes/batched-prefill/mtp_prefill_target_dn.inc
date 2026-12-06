@@ -107,6 +107,10 @@ s2_target_dn:
     mov edi,r15d
     call red_select
     zh_sample HC_R,4*HC_ROW,150,PW_LENGTH
+%ifdef S2_TARGET_HISTORY
+    zh_sample BQH_CACHE_BASE+CT_TAIL,16384,151,PW_LENGTH
+    zh_sample BQH_CACHE_BASE+CT_POOL,129*256,152,PW_LENGTH
+%endif
     inc r15d
     cmp r15d,4
     jb .exit_rank
