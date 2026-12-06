@@ -503,6 +503,7 @@ def capture(args):
     chain_prepared_errors = {}
     chain_receive_errors = {}
     chain_score_errors = {}
+    chain_router_errors = {}
     chain_ffn_errors = {}
     chain_residual_errors = {}
     chain_output_errors = {}
@@ -594,6 +595,10 @@ def capture(args):
             heads_folder=root/(case+"-prefill-chain-heads")
             heads_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_HEADS"]=str(heads_folder)
+        if args.prefill_chain_router:
+            ct_folder=root/(case+"-prefill-chain-router")
+            ct_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_ROUTER"]=str(ct_folder)
         if args.prefill_chain_ffn:
             cf_folder=root/(case+"-prefill-chain-ffn")
             cf_folder.mkdir()
@@ -826,12 +831,21 @@ def capture(args):
                                                     state["prefill_chain_ffn"]=verify_chain_ffn(cf_folder,cr_folder,state["prefill_chain_residual"])
                                                 except (ValueError,OSError) as error:
                                                     chain_ffn_errors[case]=str(error)
+                                                if args.prefill_chain_router and case not in chain_ffn_errors:
+                                                    from check_prefill_chain_router import validate as verify_chain_router
+                                                    try:
+                                                        state["prefill_chain_router"]=verify_chain_router(ct_folder,cf_folder,
+                                                            state["prefill_chain_ffn"],args.prefill_chain_router.read_bytes())
+                                                    except (ValueError,OSError) as error:
+                                                        chain_router_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_router_errors:
+        report["prefill_chain_router_errors"]=chain_router_errors
     if chain_ffn_errors:
         report["prefill_chain_ffn_errors"]=chain_ffn_errors
     if chain_residual_errors:
@@ -917,6 +931,8 @@ def capture(args):
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if chain_projection_errors:
         raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
+    if chain_router_errors:
+        raise ValueError(f"Stock chained fused router failed: {chain_router_errors}")
     if chain_ffn_errors:
         raise ValueError(f"Stock chained FFN mixer failed: {chain_ffn_errors}")
     if chain_residual_errors:
@@ -950,6 +966,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-router",type=lambda path:Path(path).resolve(),metavar="MTP_ROUTER_WEIGHTS",help="verify the fused one-row router, top ten experts and local job list")
         sub.add_argument("--prefill-chain-ffn",action="store_true",help="capture chained FFN activations at the MoE input")
         sub.add_argument("--prefill-chain-residual",action="store_true",help="verify both chained LL16 attention sums and consumed residuals")
         sub.add_argument("--prefill-chain-output",action="store_true",help="capture both one-row W8 output projections on every rank")
@@ -987,6 +1004,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_chain_ffn |= a.prefill_chain_router is not None
     a.prefill_chain_residual |= a.prefill_chain_ffn
     a.prefill_chain_output |= a.prefill_chain_residual
     a.prefill_chain_combine |= a.prefill_chain_output

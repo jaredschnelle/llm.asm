@@ -356,8 +356,14 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
 
 void Worker::moe(Layer& layer,int m) {
 #if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
-    if (!pf_ && &layer==&mtp_)
+    bool chain_router=false;
+    if (!pf_ && &layer==&mtp_) {
         prefill_trace::chained_ffn_row(true,p_.rank,m,R_,inj_,x_,xh_,mtp_.hcm.uq,mtp_.hcm.us,mtp_.hcm.norm,st_);
+        const auto cold=ctab(layer);
+        const prefill_trace::ChainRouterArgs buffers{layer.router8.q,layer.router8.s,x_,rfpart_,rfcnt_,rlog_,gsel_,gw_,gsh_,
+            layer.stats,layer.gmap,layer.groups,cold.ptr,cold.touch,layer.ndev,jobs_,jw_,njobs_,coldcnt_};
+        chain_router=prefill_trace::begin_chain_router(buffers,curpos_,p_.rank,m,maxjob_,st_);
+    }
 #endif
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
     if (&layer==&mtp_) prefill_trace::before_draft_experts();
@@ -380,6 +386,9 @@ void Worker::moe(Layer& layer,int m) {
 #endif
 #endif
     stock(this,layer,m);
+#if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
+    if (chain_router) prefill_trace::end_chain_router(st_);
+#endif
 #ifdef QFN_CAPTURE_ROUTER
     if (route) prefill_trace::end_router();
 #endif
