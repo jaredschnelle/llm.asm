@@ -1,6 +1,8 @@
 // Observe the receive pointers in the kernel arguments after any stock xpull
 // redirection. Record the ring generation on both sides of the one-row QSA.
+#include "prefill_chain_score.inc"
 struct ChainReceive {
+    ChainScore score;
     int rank=0;
     std::string prefix;
     const float *queries=nullptr,*inbox=nullptr;
@@ -11,6 +13,10 @@ struct ChainReceive {
 
     void launch(const char* name,std::array<unsigned,7> grid,void** args,cudaStream_t st) {
         if (prefix.empty() || !name) return;
+        if (!std::strcmp(name,"_ZN5flash12k_attn_mergeENS_7AttnDstEi")) {
+            score.merge(grid,args,st==stream);
+            return;
+        }
         const bool send=!std::strcmp(name,send_query);
         constexpr char decode[]="_ZN5flash9k_qsa_decEPKfPKhS3_S1_S1_PKiNS_7AttnDstENS_4PlanENS_4XchgES5_S5_iS5_S5_bNS_5KvMapES5_";
         constexpr char basic[]="_ZN5flash12k_qsa_attn_bEPKfPKhS3_S1_S1_PKiPfNS_4PlanENS_4XchgES5_S5_iS5_";
@@ -37,6 +43,7 @@ struct ChainReceive {
             if (kind==1) valid &= grid[2]==1 && grid[6]==0;
             if (kind==2) valid &= !*static_cast<const bool*>(args[14]);
             if (kind==3) valid &= *static_cast<const int*>(args[9])==1;
+            if (valid) score.producer(kind,grid,plan,args);
             consumer=kind; inbox=x.recv[rank]; flags=x.flags[rank];
         }
     }
@@ -65,6 +72,7 @@ struct ChainReceive {
         const unsigned data[]={unsigned(valid),consumer,before,after,expected%2,first[0],first[1],first[2],first[3],
                                last[0],last[1],last[2],last[3]};
         write_file(prefix+"layout",data,sizeof(data));
+        score.finish();
         *this=ChainReceive{};
     }
 };

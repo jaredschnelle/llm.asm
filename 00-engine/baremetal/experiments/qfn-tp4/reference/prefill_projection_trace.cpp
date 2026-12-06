@@ -320,12 +320,18 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
     auto& r=chained_receiver;
     if (!r.prefix.empty()) std::abort();
     r.prefix=std::string(dir)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+    if (const char* score=std::getenv("QFN_PREFILL_CHAIN_SCORE"))
+        r.score.prefix=std::string(score)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
         CUDA_CHECK(cudaStreamSynchronize(stream));
         CUDA_CHECK(cudaMemcpy(&r.before,seq,sizeof(r.before),cudaMemcpyDefault));
     }
+}
+void collect_chain_score(int rank,int rows,bool deferred,const float* bank,unsigned bank_id,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    r.score.capture(bank,bank_id,stream,r.valid && r.consumer && r.rank==rank && rows==1 && !deferred && stream==r.stream);
 }
 void end_chain_receive() { chained_receiver.finish(); }
 #endif

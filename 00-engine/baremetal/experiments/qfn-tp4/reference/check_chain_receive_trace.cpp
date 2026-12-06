@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -17,7 +18,7 @@ int cudaMemcpy(void* dst,const void* src,size_t n,int mode) {
     return 0;
 }
 #define CUDA_CHECK(expr) assert((expr)==0)
-namespace flash { struct Plan { int ngpu,rank,q0,q1; }; constexpr int PFM=512; }
+namespace flash { struct Plan { int ngpu,rank,q0,q1; int period=4,own0=0,own=1; }; constexpr int PFM=512; }
 struct QueryExchangeArgs { float* recv[4]; unsigned* flags[4]; unsigned *seq,*done,*scnt; };
 constexpr char send_query[]="_ZN5flash8k_qxsendEPKfiNS_4XchgENS_4PlanE";
 constexpr char tc2_float[]="_ZN5flash14k_qsa_attn_tc2ILi2ELb0EEEvPKfPKhS4_S2_S2_PKiNS_7AttnDstENS_4PlanENS_4XchgEiS6_NS_5KvMapE";
@@ -33,6 +34,8 @@ int main(int argc,char** argv) {
     const fs::path root=argv[1];const std::string mode=argv[2];
     const size_t stride=flash::PFM*1536;
     std::vector<float> slots(8*stride,-1);
+    const bool score=mode.starts_with("score-");
+    if (score) fs::create_directory(root/"score");
     float q=0;
     const float* qp=&q;
     for (int pos:{64,65}) for (int rank=0;rank<4;++rank) {
@@ -42,6 +45,7 @@ int main(int argc,char** argv) {
         unsigned flags[4]={next,next,next,next};
         flags[rank]=next-1;
         r.prefix=root.string()+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-";
+        if (score) r.score.prefix=(root/"score"/fs::path(r.prefix).filename()).string();
         r.before=sequence; r.rank=rank; r.sequence=&sequence; r.queries=qp; r.stream=&q;
         QueryExchangeArgs send{},receive{};
         send.seq=receive.seq=&sequence;
@@ -49,6 +53,7 @@ int main(int argc,char** argv) {
         send.recv[rank]=&q;
         receive.recv[rank]=slots.data();receive.flags[rank]=flags;
         flash::Plan plan{4,rank,rank*6,rank*6+6};
+        plan.period=256; plan.own0=64*rank; plan.own=64;
         int rows=1; bool half=false;
         void* args[17]{}; args[0]=&qp;args[1]=&rows;args[2]=&send;args[3]=&plan;
         if (mode!="missing-send") r.launch(send_query,{3,1,1,256,1,1,0},args,&q);
@@ -63,9 +68,38 @@ int main(int argc,char** argv) {
             kernel="_ZN5flash12k_qsa_attn_bEPKfPKhS3_S1_S1_PKiPfNS_4PlanENS_4XchgES5_S5_iS5_";
             grid={24,1,1,256,1,1,0};
         }
+        std::array<std::array<float,24*258>,4> parts{};
+        std::array<const float*,8> dst{};
+        int split_count=int(grid[2]);
+        for (int i=0;i<split_count;++i) dst[i]=parts[i].data();
+        bool basic=grid[0]==24,dec=grid[0]==2;
+        const int* selection=mode=="score-sparse"?&rows:nullptr;
+        if (score) {
+            args[6]=basic ? static_cast<void*>(&dst[0]) : static_cast<void*>(&dst);
+            if (basic || dec) args[9]=&selection;
+            if (mode=="score-alias" && split_count>1) dst[1]=dst[0];
+        }
         if (mode=="wrong-grid") grid[1]=2;
         if (mode=="wrong-sequence") receive.seq=nullptr;
         r.launch(kernel,grid,args,mode=="wrong-stream" ? nullptr : &q);
+        if (score) {
+            void* merge_args[]={&dst,&split_count};
+            const char* merge="_ZN5flash12k_attn_mergeENS_7AttnDstEi";
+            if (mode=="score-changed-dest") dst[0]=&q;
+            if (split_count>1 && mode!="score-no-merge") {
+                if (mode=="score-wrong-count") ++split_count;
+                r.launch(merge,{24,1,1,256,1,1,0},merge_args,&q);
+                if (mode=="score-extra-merge") r.launch(merge,{24,1,1,256,1,1,0},merge_args,&q);
+            }
+            const int keys=std::max(0,std::min(64,pos+1-rank*64));
+            for (int head=0;head<24;++head) {
+                if (keys) for (int i=0;i<256;++i) parts[0][head*258+i]=float(rank+pos+head+i);
+                parts[0][head*258+256]=keys ? float(head) : -std::numeric_limits<float>::infinity();
+                parts[0][head*258+257]=float(keys);
+            }
+            if (mode!="score-missing-return")
+                r.score.capture(mode=="score-wrong-bank"?&q:parts[0].data(),rank%2,&q,mode!="score-deferred");
+        }
         if (mode=="duplicate") r.launch(kernel,grid,args,&q);
         for (int owner=0;owner<4;++owner) {
             auto off=((next%2)*4+owner)*stride;

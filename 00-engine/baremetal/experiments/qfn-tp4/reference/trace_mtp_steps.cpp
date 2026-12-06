@@ -304,6 +304,8 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     if (!pf_ && li==-1 && &layer==&mtp_) {
         chain_qsa_output(p_.rank,m,qsa_deferred_,p_.q0,p_.q1,layer.qkv.n,layer.idx.n,curpos_,x_,
                          qsa_split_ && qsa_buf_ ? projB_ : proj_,proj2_,st_);
+        const bool alternate=qsa_split_ && qsa_buf_;
+        prefill_trace::collect_chain_score(p_.rank,m,qsa_deferred_,alternate?attnB_:attn_x_,alternate,st_);
         if (chain_watches_prepared()) {
             const auto map=kvmap(layer);
             chain_prepared_output(p_.rank,p_.q0,qbuf_,rbcur_,p_.period,p_.own0,p_.own,map.pt!=nullptr,
