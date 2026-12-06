@@ -1,0 +1,43 @@
+; Keep the gated input alive while staging this rank's W8 O projection.
+%define CO_W ((CB_OUT+3072+255)&~255)
+%define CO_Y ZH_W
+%if CO_W+PO_WEIGHT > ZH_MAP || CO_Y+10240 > CB_OUT
+%error "Chained attention projection overlaps live data"
+%endif
+co_project:
+    push rbx
+    push r15
+    xor r15d,r15d
+.rank:
+    mov edi,r15d
+    call red_select
+    imul eax,r15d,PO_WEIGHT
+    lea rsi,[po_weights]
+    add rsi,rax
+    mov rdi,CO_W
+    mov edx,PO_WEIGHT
+    call pm_upload
+    test eax,eax
+    jz .failed
+    hc_launch zh_gemv,zh_gemv_end,40,4096,160,1,160,0x434f01
+    rec_ptr 0x160,CO_W
+    rec_ptr 0x168,CO_W+PO_QBYTES
+    mov dword [rdi+0x170],1536
+    rec_ptr 0x178,CB_OUT
+    mov dword [rdi+0x180],1536
+    rec_ptr 0x188,CO_Y
+    mov dword [rdi+0x190],2560
+    mov dword [rdi+0x194],1
+    qs_submit
+    zh_sample CO_Y,10240,116,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .rank
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop rbx
+    ret

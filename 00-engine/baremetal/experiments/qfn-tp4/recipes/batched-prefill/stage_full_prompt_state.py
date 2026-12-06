@@ -254,6 +254,7 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-chain-prepared",action="store_true",help="verify prepared chained query and KV heads and the persistent cache after one append")
     parser.add_argument("--mtp-prefill-chain-exchange",action="store_true",help="replicate the first chained FP32 query row across all four ranks and compare each receiver")
     parser.add_argument("--mtp-prefill-chain-score",type=Path,metavar="KERNEL_DIR",help="verify the first chained dense attention score on all ranks")
+    parser.add_argument("--mtp-prefill-chain-output",action="store_true",help="verify the first chained W8 attention projection on every rank")
     parser.add_argument("--mtp-prefill-chain-combine",action="store_true",help="verify the first chained gated attention output across four ranks")
     parser.add_argument("--mtp-prefill-chain-heads",action="store_true",help="compare the first chained QKV and index projections with stock")
     parser.add_argument("--mtp-prefill-chain-mixer",action="store_true",help="verify the first chained attention mixer against the stock QSA inputs")
@@ -279,6 +280,8 @@ if __name__ == "__main__":
     parser.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     parser.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     args = parser.parse_args()
+    if args.mtp_prefill_chain_output and not args.mtp_prefill_chain_combine:
+        parser.error("--mtp-prefill-chain-output requires --mtp-prefill-chain-combine")
     if args.mtp_prefill_chain_combine and not args.mtp_prefill_chain_score:
         parser.error("--mtp-prefill-chain-combine requires --mtp-prefill-chain-score")
     if args.mtp_prefill_chain_score and not args.mtp_prefill_chain_exchange:
@@ -362,4 +365,4 @@ if __name__ == "__main__":
             # The downstream verifier shares the established four-rank runtime and media.
             parent=args.output.with_name(args.output.name+"-decode-runtime")
             stage(args.parent,args.capture,parent,decode_row=True,decode_library=args.decode_library)
-        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare,args.mtp_verify_prefill_cache,args.mtp_verify_query_receive,args.mtp_verify_attention_partials,args.mtp_verify_attention_combine,args.mtp_verify_attention_projection,args.mtp_verify_attention_residual,args.mtp_prefill_ffn_mixer,args.mtp_prefill_router,args.mtp_prefill_expert_quant,args.mtp_prefill_expert_jobs,args.mtp_prefill_expert_weights,args.mtp_prefill_expert_gate,args.mtp_prefill_expert_down,args.mtp_prefill_expert_residual,args.mtp_prefill_draft_carry,args.mtp_prefill_final_mixer,args.mtp_prefill_draft_head,args.mtp_prefill_chain_projection,args.mtp_prefill_chain_mixer,args.mtp_prefill_chain_heads,args.mtp_prefill_chain_prepared,args.mtp_prefill_chain_exchange,args.mtp_prefill_chain_score,args.mtp_prefill_chain_combine)
+        build(parent,args.output,args.logits_reference.resolve(),64 if args.smoke else 1094,outputs,args.atol,args.rtol,args.mtp_prefill_inputs,args.mtp_prefill_fc,args.mtp_projection_reference,args.mtp_replay_library,args.mtp_prefill_mixer,args.mtp_gather_xh,args.mtp_verify_qsa_inputs,args.mtp_prefill_qkv,args.mtp_prefill_index,args.mtp_prefill_prepare,args.mtp_verify_prefill_cache,args.mtp_verify_query_receive,args.mtp_verify_attention_partials,args.mtp_verify_attention_combine,args.mtp_verify_attention_projection,args.mtp_verify_attention_residual,args.mtp_prefill_ffn_mixer,args.mtp_prefill_router,args.mtp_prefill_expert_quant,args.mtp_prefill_expert_jobs,args.mtp_prefill_expert_weights,args.mtp_prefill_expert_gate,args.mtp_prefill_expert_down,args.mtp_prefill_expert_residual,args.mtp_prefill_draft_carry,args.mtp_prefill_final_mixer,args.mtp_prefill_draft_head,args.mtp_prefill_chain_projection,args.mtp_prefill_chain_mixer,args.mtp_prefill_chain_heads,args.mtp_prefill_chain_prepared,args.mtp_prefill_chain_exchange,args.mtp_prefill_chain_score,args.mtp_prefill_chain_combine,args.mtp_prefill_chain_output)

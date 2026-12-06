@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -236,6 +236,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                 extra["cache_file"],extra["cache_sha256"]=pack_cache(
                     build/"pp_cache.ref",stock,capture,build/"pp_layout.bin",length,outputs)
                 extra.update(cache_length=length,cache_horizon=reply_horizon(length,outputs))
+                if chain_output:
+                    from prefill_chain_output import install as install_chain_output
+                    extra["chain_output_file"],extra["chain_output_sha256"]=install_chain_output(build,capture,stock,length)
                 if chain_combine:
                     from prefill_chain_combine import install as install_chain_combine
                     extra["chain_combine_file"],extra["chain_combine_sha256"]=install_chain_combine(build,capture,stock,length)
@@ -297,6 +300,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "chain_output_file" in config and "chain_combine_file" not in config:
+        raise ValueError("Chained W8 output requires a combined row")
     if "chain_combine_file" in config and "chain_score_file" not in config:
         raise ValueError("Chained attention combine requires active score partials")
     if "chain_score_file" in config and not config.get("chain_exchange"):
@@ -357,7 +362,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115),rank,pos,depth)
+            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115)+(depth>=116),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
@@ -432,6 +437,9 @@ def references(config):
     if "chain_combine_file" in config:
         from prefill_chain_combine import references as combine_references
         streams.append(combine_references(config))
+    if "chain_output_file" in config:
+        from prefill_chain_output import references as output_references
+        streams.append(output_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

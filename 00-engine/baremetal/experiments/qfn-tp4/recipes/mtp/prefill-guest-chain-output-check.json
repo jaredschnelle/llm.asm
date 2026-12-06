@@ -1,0 +1,43 @@
+{
+  "evidence": "Synthetic stock inputs and outputs exercise the host protocol for both prompts. The native fixture executes the assembled dispatch and validates each rank's packed weights, kernel and descriptors. Physical numerical parity awaits a matched four-card capture.",
+  "physical_chained_output_parity": false,
+  "stock_observer_sha256": "543c8e26c87ff25a470ac8378a6d8720bcb16b3358f6107bce3edaa99a09a65e",
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "c4fd3e626db27cf0e6086e9978ad94ea88b5e252bab941bcfdfbf092e4aa2850",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "f12447cf59ad66d0152bdd97775b62abe0e6df5e918717c41eeb3e618e3fa906",
+      "dispatch": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 4,
+        "checked_endpoints": 4,
+        "checked_failures": 12,
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 800,
+      "rejected_chained_output_faults": 16,
+      "rejected_stage_faults": 67,
+      "rejected_protocol_faults": 292
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "008841759469a7380b3aa503261e0972dbdf715393202aa99659135dc5f199d1",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "ccfdd9407711090da25b508a0fb5c819f3ab0d6438bb3a9a14914908ae35af68",
+      "dispatch": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 4,
+        "checked_endpoints": 4,
+        "checked_failures": 12,
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 2348,
+      "rejected_chained_output_faults": 16,
+      "rejected_stage_faults": 67,
+      "rejected_protocol_faults": 293
+    }
+  }
+}

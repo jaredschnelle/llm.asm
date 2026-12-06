@@ -56,7 +56,11 @@ cb_combine:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CO_VERIFY_OUTPUT
+    call co_project
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -66,3 +70,7 @@ cb_combine:
     pop r12
     pop rbx
     ret
+
+%ifdef CO_VERIFY_OUTPUT
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_output.inc"
+%endif
