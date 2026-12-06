@@ -168,6 +168,28 @@ def accept_references(config, *, second=False):
             yield (case,config["ffn_length"],283 if second else 178,rank,1,48), ("second opening acceptance" if second else "opening acceptance"), 4, raw[offset:offset+48]
 
 
+def accepted_reply_prefixes(config):
+    """Join the prefill prediction and the two verified emissions for each request."""
+    replies=[[window[2]] for window in config["opening_windows"]]
+    for second in (False,True):
+        positions=[config["ffn_length"]+len(reply)-1 for reply in replies]
+        replicas={}
+        for key,_,_,buf in accept_references(config,second=second):
+            case,_,_,rank,_,_=key
+            pos,advance,old,accepted,_,_,count,*tokens=struct.unpack("<12i",buf)
+            if (old!=positions[case] or pos!=old+advance or not 1<=advance<=4 or
+                    count!=advance or accepted!=advance-1):
+                raise ValueError("Invalid cursor or emission width in acceptance reference")
+            if tokens[4]!=0x7ac0ffee or tokens[count:4]!=[-1]*(4-count):
+                raise ValueError("Invalid padding or guard in acceptance reference")
+            if rank==0:
+                replicas[case]=buf
+                replies[case].extend(tokens[:count])
+            elif buf!=replicas[case]:
+                raise ValueError("Rank disagrees on acceptance record")
+    return replies
+
+
 DRAFT_PROJECTION_BYTES = 4 * 40960
 
 

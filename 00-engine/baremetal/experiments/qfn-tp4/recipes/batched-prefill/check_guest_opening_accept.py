@@ -77,16 +77,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,nasm,*,second=False):
+def control_source(image):
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
-    cfg=json.loads((image/"reload/verification.json").read_bytes())["projection_samples"]
     names="S2_ACCEPT s2_dn_shadow_offset TR_DN_STATE TR_QS_STATE OD_STLEN HD_IDS PW_LENGTH".split()
     layout=image_symbols(image,{n:n for n in names},flags)
-    base=layout["S2_ACCEPT"]
-    length=layout["PW_LENGTH"]
-    assert base==layout["TR_DN_STATE"]+36*0x200000-256
+    assert layout["S2_ACCEPT"]==layout["TR_DN_STATE"]+36*0x200000-256
     prefix="".join(f"%define {n} {v}\n" for n,v in layout.items() if n!="S2_ACCEPT")
     for file,names in (("ga10x_open_sparse.inc",("qs_upload","qs_submit")),("ga10x_dn_rec.inc",("rec_ptr",)),
                        ("mtp_prefill_draft_head.inc",("zh_sample",))):
@@ -94,6 +91,15 @@ def check(image,nasm,*,second=False):
             prefix+=macro(driver/file,name)
     if "S2_NEXT_ACCEPT" in flags:
         prefix+="%define S2_NEXT_ACCEPT 1\n"
+    return flags,layout,prefix
+
+
+def check(image,nasm,*,second=False):
+    fw=image/"firmware"
+    flags,layout,prefix=control_source(image)
+    cfg=json.loads((image/"reload/verification.json").read_bytes())["projection_samples"]
+    base=layout["S2_ACCEPT"]
+    length=layout["PW_LENGTH"]
     tag=283 if second else 178
     gold={(t[0],t[3]):buf for t,_,_,buf in accept_references(cfg,second=second)}
     starts=[length,length]

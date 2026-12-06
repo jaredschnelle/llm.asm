@@ -24,6 +24,17 @@ s2_accept_opening:
     mov [s2_accept_input+8],rax
     mov rax,[s2_tokens]
     mov [s2_accept_input+32],rax
+%ifdef S2_ACCEPT_STREAM
+    cmp dword [s2_dn_step],1
+    jne .collect
+    mov edi,[s2_tokens+8]
+    mov esi,PW_LENGTH
+    mov edx,AS_CAPACITY
+    call as_reset
+    test eax,eax
+    jz .failed
+.collect:
+%endif
     xor r15d,r15d
 .rank:
     mov edi,r15d
@@ -50,16 +61,70 @@ s2_accept_opening:
 %ifdef S2_NEXT_ACCEPT
 .next_rank:
 %endif
+%ifdef S2_ACCEPT_STREAM
+    ; Verification already left this exact record in the coherent DMA buffer.
+    cmp dword [vf_depth],49
+    je .offer
+    mov rdi,0x1100000000
+    mov rsi,S2_ACCEPT+16
+    mov edx,48
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+.offer:
+    lfence
+    lea rsi,[vf_buffer]
+    lea rdx,[s2_tokens]
+    mov edi,r15d
+    call as_offer_compact
+    test eax,eax
+    jz .failed
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPT_STREAM
+    cmp dword [s2_dn_step],2
+    jne .accepted
+    xor r15d,r15d
+.publish:
+    show32 s2_reply_prompt,[bp_prompt_no]
+    show32 s2_reply_index,r15d
+    lea rax,[as_output]
+    mov eax,[rax+r15*4]
+    mov [s2_reply_word],eax
+    show32 s2_reply_id,[s2_reply_word]
+    call nl
+    inc r15d
+    cmp r15d,[as_length]
+    jb .publish
+.accepted:
+%endif
     mov eax,1
     pop r15
     ret
 .failed:
+%ifdef S2_ACCEPT_STREAM
+    call as_discard
+%endif
     xor eax,eax
     pop r15
     ret
+
+%ifdef S2_ACCEPT_STREAM
+%include "accepted_stream_guest.inc"
+%ifdef MS_CPU_SIMULATION
+section .data
+%endif
+s2_reply_prompt: db "QFN MTP REPLY prompt=",0
+s2_reply_index: db " index=",0
+s2_reply_id: db " token=",0
+align 4,db 0
+s2_reply_word: dd 0
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%endif
 
 align 16,db 0
 s2_accept_code: incbin "build/s2_accept.sass"

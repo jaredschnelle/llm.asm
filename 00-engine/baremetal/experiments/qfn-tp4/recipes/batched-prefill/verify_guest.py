@@ -17,6 +17,7 @@ SHARD=62080
 SAMPLE_STAGE = {**dict.fromkeys(range(50,55),"projection"), **dict.fromkeys(range(55,58),"mixer"),
                 58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index", 62:"prepared_heads", 63:"prepared_heads", 64:"prefill_cache", **dict.fromkeys(range(65,69),"query_receive"),69:"attention_partial",70:"attention_combine",71:"attention_projection",72:"attention_residual", **dict.fromkeys(range(73,76),"ffn_mixer"), **dict.fromkeys(range(76,81),"draft_router"), **dict.fromkeys(range(81,84),"expert_quant"), **dict.fromkeys(range(84,87),"expert_jobs"),87:"expert_down",88:"expert_residual",89:"draft_carry",90:"draft_carry",91:"final_mixer", **dict.fromkeys(range(92,96),"draft_head"), **dict.fromkeys(range(96,105),"chain_projection"), **dict.fromkeys(range(105,108),"chain_mixer"), **dict.fromkeys((108,109),"chain_heads"), **dict.fromkeys(range(110,113),"chain_prepared"),113:"chain_exchange",114:"chain_score",115:"chain_combine",116:"chain_output",117:"chain_residual",118:"chain_residual",**dict.fromkeys(range(119,122),"chain_ffn"),122:"chain_router",123:"chain_experts",124:"chain_experts",125:"chain_expert_residual",126:"chain_expert_residual",127:"chain_carry",128:"chain_final_mixer",129:"chain_final_mixer",**dict.fromkeys(range(130,135),"chain_draft_head"),135:"target_window",136:"target_inputs",137:"target_inputs",**dict.fromkeys(range(138,143),"target_dn"),**dict.fromkeys(range(143,146),"target_layer0"),**dict.fromkeys(range(146,150),"target_ple"),150:"target_prefix",151:"target_history",152:"target_history",153:"target_sparse_projection",154:"target_sparse_projection",**dict.fromkeys(range(155,158),"target_sparse_prepare"),158:"target_query_exchange",159:"target_causal_score",160:"target_attention_output",161:"target_attention_output",**dict.fromkeys(range(162,165),"target_layer3"),**dict.fromkeys(range(165,176),"trunk_history"),176:"target_trunk_logits",177:"target_trunk_ids",178:"opening_accept",179:"accepted_projection",**dict.fromkeys(range(180,184),"accepted_attention"),**dict.fromkeys(range(184,193),"accepted_prepared"),193:"accepted_exchange",194:"accepted_score",195:"accepted_output",196:"accepted_projection_partial",197:"accepted_attention_sum",198:"accepted_residual",**dict.fromkeys(range(199,202),"accepted_ffn"),202:"accepted_router",203:"accepted_expert_gate",204:"accepted_expert_down",205:"accepted_expert_sum",206:"accepted_expert_residual",207:"accepted_carry",208:"accepted_final_mixer",209:"accepted_final_mixer",210:"accepted_head_local",211:"accepted_head_gather",212:"accepted_head_ids",213:"accepted_proposal",**dict.fromkeys(range(214,218),"followup_projection"),**dict.fromkeys(range(218,222),"followup_attention"),**dict.fromkeys(range(222,228),"followup_prepared"),228:"followup_exchange",229:"followup_score",230:"followup_gated_output",231:"followup_output_projection",232:"followup_attention_sum",233:"followup_residual",**dict.fromkeys(range(234,237),"followup_ffn"),237:"followup_router",238:"followup_expert_gate",239:"followup_expert_down",240:"followup_expert_sum",241:"followup_expert_residual",242:"followup_carry",243:"followup_final_mixer",244:"followup_final_mixer",**dict.fromkeys(range(245,249),"followup_head"),**dict.fromkeys(range(249,256),"last_proposal"),256:"next_window",257:"next_target_inputs",258:"next_target_inputs",**dict.fromkeys(range(259,262),"next_target_dn"),**dict.fromkeys(range(262,265),"next_target_experts"),**dict.fromkeys(range(265,268),"next_target_ple"),268:"next_target_prefix",**dict.fromkeys(range(269,274),"next_target_sparse"),274:"next_target_exchange",275:"next_target_score",276:"next_target_output",277:"next_target_output",**dict.fromkeys(range(278,281),"next_target_layer3"),281:"next_target_logits",282:"next_target_ids",283:"next_accept"}
 HEX=rb"([0-9a-fA-F]{16})"
+REPLY=rb"QFN MTP REPLY prompt="+HEX+rb" index="+HEX+rb" token="+HEX
 READY=rb"VERIFY READY gpa="+HEX
 CAL=rb"FOUR calibration cycles="+HEX+rb" pm_ticks="+HEX
 DATA=rb"VERIFY DATA prompt="+HEX+rb" pos="+HEX+rb" depth="+HEX+rb" rank="+HEX+rb" rows="+HEX+rb" bytes="+HEX+rb" ticks="+HEX
@@ -178,8 +179,23 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     if config.get("mtp_replay_fc"):
         marker=PREFILL_REPLAY
     markers = [DATA,TIME,FINISH,FAIL]+([marker] if watch_inputs else [])
+    watch_reply=depth==49 and config.get("mtp_accepted_stream",False)
+    if watch_reply:
+        from prefill_target_trunk import accepted_reply_prefixes
+        expected_reply=accepted_reply_prefixes(config["projection_samples"])
+        reply=[[],[]]
+        accepted_cases=set()
+        reply_marker=len(markers)
+        markers.append(REPLY)
     while True:
         hit=guest.expect(markers,timeout=1200)
+        if watch_reply and hit==reply_marker:
+            case,index,token=fields(guest)
+            if (case not in accepted_cases or case!=len(done) or index!=len(reply[case]) or
+                    index>=len(expected_reply[case]) or token!=expected_reply[case][index]):
+                raise ValueError(f"Invalid committed reply at prompt {case}, index {index}, token {token}")
+            reply[case].append(token)
+            continue
         if hit==4:
             case,pos,rows=fields(guest)
             if (case!=len(done) or case not in (0,1) or pos!=input_cursor[case] or
@@ -204,6 +220,10 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
                 raise ValueError("Incomplete MTP prefill input coverage")
             if sample is not None and sample[0][0]<=case:
                 raise ValueError(f"Missing {sample[1]} sample {sample[0]}")
+            if watch_reply:
+                if reply[case]!=expected_reply[case]:
+                    raise ValueError(f"Incomplete committed reply for prompt {case}")
+                totals[case]["mtp_reply_ids"]=reply[case].copy()
             done.add(case)
             totals[case]["forward_s"]=ticks/hz
             if on_prompt is not None:
@@ -234,6 +254,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
                     raise RuntimeError(f"Guest failed to stop after a {stage} mismatch")
                 guest.expect_exact(b"m0> ",timeout=60)
                 raise ProjectionMismatch(case,rank,pos,field,error,timer,stage)
+            if watch_reply and actual_depth==283 and rank==3:
+                accepted_cases.add(case)
             guest.send(b"+")
             sample=next(samples,None)
             continue

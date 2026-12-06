@@ -1,0 +1,131 @@
+{
+  "scope": "The host executes the assembled guest reply publisher with instrumented readbacks and the pinned stock scalar acceptance kernel. Each request includes the prefill prediction and two four-rank speculative emissions.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "unchanged_reference_files": 84,
+      "diagnostic_records": 2416,
+      "iso_sha256": "e1e2dc94c097241321d46d64b52c126b55e269ad5d948a3e439fa8577b2f6faf",
+      "previous_efi_sha256": "3b4ef0d1e6e588f514c2cf8339a117ed6d0e30d423f401041aafa1ade9e69e89",
+      "efi_sha256": "2ae8092b3b5665e38f9dd6efb13f371fca6a4f361c20c6f74465b30162ebb4f9",
+      "native": {
+        "replies": [
+          [
+            248046,
+            18,
+            3000,
+            33,
+            12705,
+            143
+          ],
+          [
+            248046,
+            94734,
+            4321
+          ]
+        ],
+        "replica_and_order_faults": 60,
+        "readback_failures": 16,
+        "extra_copy_engine_calls_per_case": {
+          "verification": 0,
+          "other_depth": 8
+        },
+        "physical_execution": false
+      }
+    },
+    "full": {
+      "unchanged_reference_files": 84,
+      "diagnostic_records": 3964,
+      "iso_sha256": "cd42cc62615561fd2b46b2423db43160b10171efa904898254f55685d5fe4246",
+      "previous_efi_sha256": "fa1c8882fdee5cfa4d3667af96c713e0731fb307af09184eb9e1578ef635da97",
+      "efi_sha256": "d24897ffe443a015c5d8ee3a1de1c5e37ba4641247d1eefb884cceb424e8054e",
+      "native": {
+        "replies": [
+          [
+            71093,
+            18,
+            3000,
+            33,
+            12705,
+            143
+          ],
+          [
+            2,
+            94734,
+            4321
+          ]
+        ],
+        "replica_and_order_faults": 60,
+        "readback_failures": 16,
+        "extra_copy_engine_calls_per_case": {
+          "verification": 0,
+          "other_depth": 8
+        },
+        "physical_execution": false
+      }
+    },
+    "matched": {
+      "unchanged_reference_files": 84,
+      "diagnostic_records": 4040,
+      "iso_sha256": "8245de8070f7f3516803d5d081e36b66e1283629c1bcf28ab509627572748a35",
+      "previous_efi_sha256": "b9836f9984b0f0c330460603103b5fba5802997aa8f96036efc3498de46234ac",
+      "efi_sha256": "a3f31b1dbe13da3b0fb0fb7556158fce6ac0169b62b204941e12618b7a4cfd67",
+      "native": {
+        "replies": [
+          [
+            71093,
+            12305,
+            198,
+            12237,
+            198,
+            33,
+            12705,
+            1577
+          ],
+          [
+            2,
+            417,
+            12705,
+            1577,
+            26930,
+            11669
+          ]
+        ],
+        "replica_and_order_faults": 60,
+        "readback_failures": 16,
+        "extra_copy_engine_calls_per_case": {
+          "verification": 0,
+          "other_depth": 8
+        },
+        "physical_execution": false
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4ba5e652b84d06c1b94687f3a7d30471854663e73bc129a00ab09f57475bae4b",
+      "iso_sha256": "e1e2dc94c097241321d46d64b52c126b55e269ad5d948a3e439fa8577b2f6faf"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "0501f08d74e41cbd62ad4bc998eec5f0d17af54a7fb7f8cbfb586fc2412dd8f8",
+      "iso_sha256": "cd42cc62615561fd2b46b2423db43160b10171efa904898254f55685d5fe4246"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2",
+      "iso_sha256": "8245de8070f7f3516803d5d081e36b66e1283629c1bcf28ab509627572748a35"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2",
+      "iso_sha256": "8245de8070f7f3516803d5d081e36b66e1283629c1bcf28ab509627572748a35"
+    }
+  },
+  "verifier_unit_tests": 11,
+  "matched_archive_sha256": [
+    "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+    "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84"
+  ]
+}

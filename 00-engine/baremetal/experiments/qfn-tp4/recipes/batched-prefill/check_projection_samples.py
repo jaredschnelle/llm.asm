@@ -3,6 +3,7 @@ import argparse
 import ctypes as ct
 import hashlib
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -1486,6 +1487,12 @@ def check(image,capture,nasm):
                 fail_at=selected if attempts==0 else None
                 assert run(case,pos,min(512,length-pos),slot,49,emit)==attempts and not errors,errors
                 assert trace[before:]==(job[:job.index(selected)+1] if attempts==0 else job)
+    if cfg.get("mtp_accepted_stream"):
+        committed=[[w[2]] for w in cfg["projection_samples"]["opening_windows"]]
+        for case,words in enumerate(committed):
+            for tag in (178,283):
+                row=struct.unpack("<12i",expected[case,length,tag,0])
+                words.extend(row[7:7+row[6]])
     zeros=bytes(v.SHARD*4)
     class Logits:
         def read(self,*args): return zeros
@@ -1500,6 +1507,9 @@ def check(image,capture,nasm):
                         if req==case and (length-1 if depth>=73 else token)//512==pos//512:
                             buf=reordered.get(key,expected[key]) if use_reordered else expected[key]
                             yield record(v.DATA,case,token,depth,rank,1,len(buf),100),buf,key
+                            if cfg.get("mtp_accepted_stream") and (depth,rank)==(283,3):
+                                for index,word in enumerate(committed[case]):
+                                    yield record(v.REPLY,case,index,word),None,None
                     yield record(v.PREFILL_REPLAY if cfg.get("mtp_replay_fc") else v.PREFILL_FC,case,pos,min(512,length-pos)),None,None
                 for token in range(length-1,length-1+cfg["outputs"]):
                     for rank in range(4):
@@ -1507,7 +1517,8 @@ def check(image,capture,nasm):
                 yield record(v.TIME,case,1234),None,None
         entries=list(records())
         if framing=="window marker too late":
-            boundary=next(i for i,(_,buf,key) in enumerate(entries) if buf is None and key is None)
+            marker=v.PREFILL_REPLAY if cfg.get("mtp_replay_fc") else v.PREFILL_FC
+            boundary=next(i for i,(line,_,_) in enumerate(entries) if re.fullmatch(marker,line))
             entries[boundary],entries[boundary+1]=entries[boundary+1],entries[boundary]
         for line,buf,key in entries:
             if key is not None and key==(frame_key or original[0]):
@@ -1831,6 +1842,8 @@ def check(image,capture,nasm):
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
         assert all(t["dma_submissions"]==4*cfg["outputs"] for t in results)
+        if cfg.get("mtp_accepted_stream"):
+            assert [t["mtp_reply_ids"] for t in results]==committed
     protocol()
     if compare_jobs:
         protocol(use_reordered=True)

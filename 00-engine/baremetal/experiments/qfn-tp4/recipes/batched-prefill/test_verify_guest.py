@@ -77,6 +77,46 @@ class VerificationTest(unittest.TestCase):
         self.assertEqual(len(records),8)
         return results
 
+    def test_committed_reply(self):
+        # Isolate reply framing from projection numerics with one small sample per rank.
+        payload = bytes(48)
+        samples = [((case, 64, 283, rank, 1, 48), "second acceptance", 4, payload)
+                   for case in range(2) for rank in range(4)]
+        expected = [[17, 23, 11], [9, 3]]
+        config = dict(length=64, outputs=1, atol=0, rtol=0, mtp_accepted_stream=True,
+                      projection_samples={"fixture": True})
+        def transcript(fault):
+            yield record(v.CAL, 300000000, 357954)
+            yield record(v.READY, 0x100000)
+            for case, words in enumerate(expected):
+                replies = [record(v.REPLY, case, i, word) for i, word in enumerate(words)]
+                if case == 0:
+                    if fault == "wrong ID": replies[0] = record(v.REPLY, 0, 0, 18)
+                    if fault == "wrong prompt": replies[0] = record(v.REPLY, 1, 0, 17)
+                    if fault == "missing": replies.pop()
+                    if fault == "duplicate": replies.insert(1, replies[0])
+                    if fault == "reversed": replies[:2] = reversed(replies[:2])
+                    if fault == "early": yield replies.pop(0)
+                for rank in range(4):
+                    yield record(v.DATA, case, 64, 283, rank, 1, 48, 100)
+                yield from replies
+                for rank in range(4):
+                    yield record(v.DATA, case, 63, 49, rank, 1, v.SHARD*4, 100)
+                yield record(v.TIME, case, 3000)
+            yield v.FINISH
+            yield b"m0> "
+        ram, refs = Mock(), Mock()
+        ram.tensor.side_effect = lambda gpa, size: bytes(size)
+        refs.read.return_value = bytes(v.SHARD*4)
+        def run(fault=None):
+            with patch("projection_samples.references", return_value=iter(samples)), patch(
+                    "prefill_target_trunk.accepted_reply_prefixes", return_value=expected):
+                return v.run_boot(Transcript(transcript(fault)), ram, config, refs, 49, [])
+        self.assertEqual([case["mtp_reply_ids"] for case in run()], expected)
+        for fault in ("wrong ID", "wrong prompt", "missing", "duplicate", "reversed", "early"):
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, "committed reply"):
+                run(fault)
+
     def test_mtp_window_coverage(self):
         base=list(smoke_lines())
         def marked(first,second):
