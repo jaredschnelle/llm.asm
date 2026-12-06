@@ -16,7 +16,9 @@ struct ChainHeadsRow {
     uint16_t x[H];
     float qkv[4096],index[640];
 };
+#include "prefill_chain_prepared.inc"
 struct ChainObservation {
+    ChainPreparedObservation prepared;
     ChainHeadsRow* heads=nullptr;
     bool heads_seen=false, heads_invalid=false;
     std::string heads_prefix;
@@ -45,6 +47,10 @@ void start_chain_row(int rank,int position,int token,cudaStream_t stream) {
         if (!chain_row.mixer) std::abort();
         chain_row.heads_prefix=std::string(folder)+suffix;
         CUDA_CHECK(cudaHostAlloc(reinterpret_cast<void**>(&chain_row.heads),sizeof(ChainHeadsRow),cudaHostAllocPortable));
+    }
+    if (const char* dir=std::getenv("QFN_PREFILL_CHAIN_PREPARED")) {
+        if (!chain_row.heads) std::abort();
+        chain_row.prepared.begin(dir,suffix,position);
     }
     chain_row.token=token;
     chain_row.rank=rank;
@@ -77,6 +83,11 @@ void finish_chain_row() {
             field("x",m.x); field("xh",m.xh);
         }
         CUDA_CHECK(cudaFreeHost(c.mixer));
+    }
+    if (c.prepared.row) {
+        const bool valid=c.seen && c.mixer_seen && c.heads_seen && !c.invalid && !c.mixer_invalid &&
+                         !c.heads_invalid && c.heads->position==c.prepared.position;
+        c.prepared.finish(valid);
     }
     if (c.heads) {
         if (!c.heads_seen || c.heads_invalid || c.mixer_invalid || c.invalid) {
@@ -150,4 +161,26 @@ void chain_qsa_output(int rank,int rows,bool deferred,int q0,int q1,int ld,int i
         CUDA_CHECK(cudaMemcpyAsync(&dest,src,sizeof(dest),cudaMemcpyDeviceToHost,stream));
     };
     copy(h.position,position); copy(h.x,x); copy(h.qkv,qkv); copy(h.index,index);
+}
+
+bool chain_watches_prepared() { return chain_row.prepared.row!=nullptr; }
+
+void chain_prepared_output(int rank,int q0,const float* qb,const int* base,int period,int first,int width,
+                           bool mapped,const uint8_t* k,const uint8_t* v,const float* ks,const float* vs,
+                           cudaStream_t stream) {
+    auto& c=chain_row;
+    auto& p=c.prepared;
+    if (!p.row) return;
+    if (!c.heads_seen || c.heads_invalid || p.seen || rank!=c.rank || stream!=c.stream ||
+        q0!=6*rank || !qb || !k || !v || !ks || !vs || first<0 || width<=0 ||
+        period<=0 || width>period || first>period-width) {
+        p.invalid=true;
+        return;
+    }
+    p.seen=true;
+    p.period=period; p.first=first; p.width=width; p.mapped=mapped;
+    p.k=k; p.v=v; p.ks=ks; p.vs=vs;
+    if (base) CUDA_CHECK(cudaMemcpyAsync(&p.row->base,base,sizeof(int),cudaMemcpyDeviceToHost,stream));
+    CUDA_CHECK(cudaMemcpyAsync(p.row->query,qb+q0*256,sizeof(p.row->query),cudaMemcpyDeviceToHost,stream));
+    CUDA_CHECK(cudaMemcpyAsync(p.row->kv,qb+24*256,sizeof(p.row->kv),cudaMemcpyDeviceToHost,stream));
 }

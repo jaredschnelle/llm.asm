@@ -130,6 +130,42 @@ class ChainTests(unittest.TestCase):
         (out/"unexpected").touch()
         with self.assertRaises(ValueError):heads(out,inp,upstream)
 
+    def test_prepared_heads_and_cache(self):
+        from check_prefill_chain_mixer import validate as mixer
+        from check_prefill_chain_heads import validate as heads
+        from check_prefill_chain_prepared import validate as prepared
+        program=self.root/"observer"
+        subprocess.run(["c++","-std=c++20","-Wall","-Wextra","-Werror","-O2",
+                        Path(__file__).with_name("check_chain_projection_trace.cpp"),"-o",program],check=True)
+        for mode in ("valid","early","missing","duplicate","deferred","nonzero-base","bad-stripe","wrong-stream"):
+            subprocess.run([program,self.capture,self.root/mode,"prepared-"+mode],check=True)
+        valid=self.root/"valid"
+        upstream=heads(valid/"heads",valid/"qsa",mixer(valid/"qsa",self.capture,self.check()))
+        layouts=[[4,r,1,r%2] for r in range(4)]
+        def verify():return prepared(valid/"prepared",valid/"heads",upstream,layouts)
+        result=verify()
+        self.assertEqual(result["owners"],{"64":{"rank":0,"slot":16},"65":{"rank":1,"slot":16}})
+        self.assertEqual(len(result["file_sha256"]),26)
+        for rank in range(4):
+            for pos in (64,65):
+                query=(np.arange(6*256,dtype="<f4")+6*rank*256+pos).tobytes()
+                self.assertEqual((valid/"prepared"/f"r{rank}-p{pos}-prepared-q").read_bytes(),query)
+        def reject(file,offset,data):
+            p=valid/"prepared"/file
+            original=p.read_bytes()
+            p.write_bytes(original[:offset]+data+original[offset+len(data):])
+            try:
+                with self.assertRaises(ValueError):verify()
+            finally:p.write_bytes(original)
+        reject("r0-p64-layout",24,struct.pack("<i",17))
+        reject("r3-p65-prepared-q",0,struct.pack("<f",float("nan")))
+        reject("r2-p65-prepared-kv",2048,struct.pack("<f",0))
+        for off in (0,512,1024,1032):
+            reject("r0-p64-cache",off,b"\xff")
+        extra=valid/"prepared/r2-p64-cache"
+        extra.write_bytes(bytes(1040))
+        with self.assertRaises(ValueError):verify()
+
     def test_common_corruption(self):
         for name in ("embedding","combined","en","hn"):
             paths=[self.capture/f"r{r}-p64-{name}" for r in range(4)]

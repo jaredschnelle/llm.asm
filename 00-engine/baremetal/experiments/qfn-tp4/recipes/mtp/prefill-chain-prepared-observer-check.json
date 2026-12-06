@@ -1,0 +1,25 @@
+{
+  "execution": "Stock-linked observer and host mock with deferred copies",
+  "physical_chain_cache_parity": false,
+  "library_sha256": "00b32e7aebbca8cc1c22037b040f50c8d449ca0a27ee2eabb7d206adc0dd3d99",
+  "identical_builds": 2,
+  "positions": 2,
+  "ranks": 4,
+  "files_checked": 26,
+  "negative_call_controls": [
+    "early",
+    "missing",
+    "duplicate",
+    "deferred",
+    "nonzero base",
+    "invalid stripe",
+    "wrong stream"
+  ],
+  "cache_bytes_per_owner": 1040,
+  "cache_checks": [
+    "K and V codes",
+    "K and V scales",
+    "owner and slot",
+    "absence on nonowners"
+  ]
+}

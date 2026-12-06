@@ -13,7 +13,7 @@
 namespace fs=std::filesystem;
 constexpr int H=2560, RW=4*H;
 using cudaStream_t=void*;
-constexpr int cudaHostAllocPortable=1, cudaMemcpyDeviceToHost=2;
+constexpr int cudaHostAllocPortable=1, cudaMemcpyDeviceToHost=2, cudaMemcpyDefault=4;
 #define CUDA_CHECK(expr) do { if ((expr)!=0) std::abort(); } while(false)
 struct Copy { void* dst; const void* src; size_t bytes; cudaStream_t st; };
 std::vector<Copy> copies;
@@ -31,6 +31,10 @@ int cudaMemcpyAsync(void* dst,const void* src,size_t bytes,int kind,cudaStream_t
     assert(kind==cudaMemcpyDeviceToHost && st);
     copies.push_back({dst,src,bytes,st});
     return 0;
+}
+int cudaMemcpy(void* dst,const void* src,size_t bytes,int kind) {
+    assert(kind==cudaMemcpyDefault && copies.empty());
+    std::memcpy(dst,src,bytes); return 0;
 }
 int cudaStreamSynchronize(cudaStream_t st) {
     for (const auto& c:copies) {
@@ -58,7 +62,13 @@ int main(int argc,char** argv) {
     fs::path input(argv[1]),out(argv[2]);
     const std::string mode=argv[3];
     assert(fs::create_directory(out));
-    const bool heads=mode.starts_with("heads-");
+    const bool prepared=mode.starts_with("prepared-");
+    const bool heads=prepared || mode.starts_with("heads-");
+    const fs::path ready=out/"prepared";
+    if (prepared) {
+        assert(fs::create_directory(ready));
+        setenv("QFN_PREFILL_CHAIN_PREPARED",ready.c_str(),1);
+    } else unsetenv("QFN_PREFILL_CHAIN_PREPARED");
     const bool mixer=heads || mode.starts_with("mixer-");
     const fs::path projected=out/"heads";
     if (heads) {
@@ -103,8 +113,29 @@ int main(int argc,char** argv) {
         std::vector<float> qkv(4096),index(640);
         for (int i=0;i<4096;++i) qkv[i]=float(i+pos+(i<3072 ? rank*4096 : 0));
         for (int i=0;i<640;++i) index[i]=float(-i-pos);
+        std::vector<float> qb(28*256);
+        std::vector<uint8_t> kcache(18*512,0xde),vcache(18*512,0xad);
+        std::vector<float> ks(18*2,-1.f),vs(18*2,-1.f);
+        int base=mode=="prepared-nonzero-base" ? 1 : 0;
+        for (int i=0;i<24*256;++i) qb[i]=float(i+pos);
+        for (int i=0;i<1024;++i) {
+            const int h=i/256;
+            float scale=1<<h;
+            qb[24*256+i]=(i%2 ? -448.f : 448.f)*scale;
+            if (prepared && i>=512) qkv[3072+i]=qb[24*256+i];
+            if (rank==(pos%4)) {
+                (i<512 ? kcache : vcache)[(pos/4)*512+i%512]=i%2 ? 0xfe : 0x7e;
+                (i<512 ? ks : vs)[(pos/4)*2+(h%2)]=scale;
+            }
+        }
+        auto prepare=[&] {
+            chain_prepared_output(rank,6*rank,qb.data(),rank%2 || base ? &base : nullptr,
+                                  4,rank,mode=="prepared-bad-stripe" ? 0 : 1,rank%2,
+                                  kcache.data(),vcache.data(),ks.data(),vs.data(),
+                                  mode=="prepared-wrong-stream" ? nullptr : stream);
+        };
         auto output=[&] {
-            chain_qsa_output(rank,1,mode=="heads-deferred",6*rank,6*(rank+1)+(mode=="heads-bad-layout"),
+            chain_qsa_output(rank,1,(mode=="heads-deferred" || mode=="prepared-deferred"),6*rank,6*(rank+1)+(mode=="heads-bad-layout"),
                              4096,640,&pos,x.data(),qkv.data(),index.data(),
                              mode=="heads-wrong-stream" ? nullptr : stream);
         };
@@ -113,13 +144,18 @@ int main(int argc,char** argv) {
         if (mode=="heads-early") output();
         if (mixer && mode!="mixer-early" && mode!="mixer-missing") consume();
         if (mode=="mixer-duplicate") consume();
+        if (mode=="prepared-early") prepare();
         if (heads && mode!="heads-early" && mode!="heads-missing") output();
         if (mode=="heads-duplicate") output();
+        if (prepared && mode!="prepared-early" && mode!="prepared-missing") prepare();
+        if (mode=="prepared-duplicate") prepare();
         if (mode=="duplicate") sample();
         assert(before==synchronizations);
         finish_chain_row();
         assert(allocations==0 && copies.empty());
-        if (heads && mode!="heads-valid")
+        if (prepared && mode!="prepared-valid")
+            assert(fs::exists(ready/(pre+"error")) && !fs::exists(ready/(pre+"prepared-q")));
+        if (!prepared && heads && mode!="heads-valid")
             assert(fs::exists(projected/(pre+"error")) && !fs::exists(projected/(pre+"qkv")));
         if (mixer && !heads && mode!="mixer-valid")
             assert(fs::exists(mixed/(pre+"error")) && !fs::exists(mixed/(pre+"x")));
