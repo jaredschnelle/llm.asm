@@ -52,3 +52,6 @@ s2_project_target_sparse:
 %ifdef S2_TARGET_CAUSAL_SCORE
 %include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"
 %endif
+%ifdef S2_TARGET_ATTENTION_OUTPUT
+%include "drivers/nvidia_ga10x/mtp_prefill_target_output.inc"
+%endif

@@ -42,10 +42,19 @@ s2_score_target_rows:
     test eax,eax
     jz .done
     zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,159,PW_LENGTH
+%ifdef S2_TARGET_ATTENTION_OUTPUT
+    call s2_publish_target_score
+    test eax,eax
+    jz .done
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_TARGET_ATTENTION_OUTPUT
+    call s2_target_attention_output
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop r14

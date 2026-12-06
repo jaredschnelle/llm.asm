@@ -1,0 +1,156 @@
+{
+  "transport": "Four producers share fenced copy-engine readbacks in guest RAM. Each consumer combines and projects all four target rows.",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "host_reference": {
+    "checked_records": 16,
+    "reference_bytes": 425984,
+    "reference_sha256": "3a9f2192db8f6184e76549f4d6ea6642d97186c7c8e086fcd0ad82dd4f6233a9",
+    "old_reference_files": 45,
+    "reproduced_score_only_efi_sha256": "cdc123da4dd4b535bfbb059bef7d3a9230014800e007df5bc3b96ad89996d982",
+    "rejected_pack_corruptions": [
+      "target_output_sha256",
+      "target_output_file"
+    ],
+    "matched_output_sentinels_absent_from_efi": true
+  },
+  "staged_pair_kernels": {
+    "qs_combine.sass": "db4d9e19c687e341009356498d57b4aff7924873504b6d40e317c2614ff0688d",
+    "qsa_w8.sass": "f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67"
+  },
+  "assembled_control": {
+    "smoke": {
+      "sample_order": [
+        [
+          64,
+          160,
+          0
+        ],
+        [
+          64,
+          161,
+          0
+        ],
+        [
+          64,
+          160,
+          1
+        ],
+        [
+          64,
+          161,
+          1
+        ],
+        [
+          64,
+          160,
+          2
+        ],
+        [
+          64,
+          161,
+          2
+        ],
+        [
+          64,
+          160,
+          3
+        ],
+        [
+          64,
+          161,
+          3
+        ]
+      ],
+      "producer_reads": 4,
+      "receiver_uploads": 4,
+      "gather_bytes": 396288,
+      "kernel_dispatches": 8,
+      "checked_failures": 112,
+      "physical_execution": false
+    },
+    "matched": {
+      "sample_order": [
+        [
+          1094,
+          160,
+          0
+        ],
+        [
+          1094,
+          161,
+          0
+        ],
+        [
+          1094,
+          160,
+          1
+        ],
+        [
+          1094,
+          161,
+          1
+        ],
+        [
+          1094,
+          160,
+          2
+        ],
+        [
+          1094,
+          161,
+          2
+        ],
+        [
+          1094,
+          160,
+          3
+        ],
+        [
+          1094,
+          161,
+          3
+        ]
+      ],
+      "producer_reads": 4,
+      "receiver_uploads": 4,
+      "gather_bytes": 396288,
+      "kernel_dispatches": 8,
+      "checked_failures": 112,
+      "physical_execution": false
+    }
+  },
+  "unchanged_standalone_images": {
+    "checked": {
+      "rank_output": "0xe2533bd",
+      "reproduced_efi_sha256": "3c9c4b1e7a54e62a20fe10ca06a5bb872ba8b9b1ea692f66fa1acdeddd82152d"
+    },
+    "final": {
+      "rank_output": "0xe2533bd",
+      "reproduced_efi_sha256": "39a857256a31bec6775422cf5f014dce8612b502ca7825b7f2c8d2d1dc5881a4"
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "iso_sha256": "43b87008d59e98de86bb4f0b20bc0d54a58cbad4def9ff3ed20392bf9ab3f37e",
+      "serial_sha256": "bbfafcf7828a795acf29b81884ad36ee7b6d251e0ddb73c88f9768605fdcf9de",
+      "verified_no_device_boots": 2
+    },
+    "full": {
+      "iso_sha256": "7902eb91a9cacf9b3a62f7e83c13b0459fa4ca78a111d79882f3ce31a1d21988",
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4",
+      "verified_no_device_boots": 2
+    },
+    "matched": {
+      "iso_sha256": "39e224f798d71b15024a74969cc6c8cca6fe26ab2a8ec500d77b48c9c603232e",
+      "serial_sha256": "bcf7a37d0c1d2b47fb85ee2273c7142b75d88d57ab83b53531c57cd5ca99f72a",
+      "verified_no_device_boots": 2
+    },
+    "assigned": {
+      "iso_sha256": "39e224f798d71b15024a74969cc6c8cca6fe26ab2a8ec500d77b48c9c603232e",
+      "serial_sha256": "bcf7a37d0c1d2b47fb85ee2273c7142b75d88d57ab83b53531c57cd5ca99f72a",
+      "verified_no_device_boots": 2
+    }
+  },
+  "corrupted_projection_kernel_rejected": true,
+  "scope": "Assembled CPU control, stock reference integrity and absent-device boots. Hardware validation of these two new outputs is pending."
+}

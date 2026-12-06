@@ -78,6 +78,13 @@ def check_projection_rows(shards, batches):
                 atol=1e-5, rtol=1e-5)
 
 
+def check_output_kernels(build):
+    binaries = {"qs_combine.sass":"db4d9e19c687e341009356498d57b4aff7924873504b6d40e317c2614ff0688d",
+                "qsa_w8.sass":"f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67"}
+    if any(hashlib.sha256((build/k).read_bytes()).hexdigest()!=v for k,v in binaries.items()):
+        raise ValueError("Unexpected target combine or projection kernel")
+
+
 def install(fw, descriptor, trace, cases):
     constants = (fw/"build/tr_constants.inc").read_text()
     for name,expected in (("TR_QS_OUT",PACKET_OFFSET),("TR_QS_REFS",PACKET_OFFSET+4*WEIGHT_BYTES)):
@@ -85,10 +92,7 @@ def install(fw, descriptor, trace, cases):
         if not match or int(match[1])!=expected:
             raise ValueError("Unexpected projection offset in guest firmware")
     shards = weights(descriptor)
-    binaries = {"qs_combine.sass":"db4d9e19c687e341009356498d57b4aff7924873504b6d40e317c2614ff0688d",
-                "qsa_w8.sass":"f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67"}
-    if any(hashlib.sha256((fw/"build"/k).read_bytes()).hexdigest()!=v for k,v in binaries.items()):
-        raise ValueError("Unexpected target combine or projection kernel")
+    check_output_kernels(fw/"build")
     # OD_PART feeds the following layer's collective. Its check covers exactly
     # four output rows. MS_AB has a separately allocated trailing guard.
     report = {}

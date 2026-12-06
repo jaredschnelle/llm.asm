@@ -391,7 +391,9 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if target_output:
             from target_sparse_output import install as install_output
             record["target_attention_output"]=install_output(fw,target_layer0,trace,meta["cases"] if hw else None)
-            shutil.copyfile(HERE/"target_output_guest.inc",fw/"target_output_guest.inc")
+            source = (HERE/"target_output_guest.inc").read_text().replace(
+                '%include "target_output_kernels.inc"', (HERE/"target_output_kernels.inc").read_text())
+            (fw/"target_output_guest.inc").write_text(source)
             s="%define MD_TARGET_OUT 1\n"+s
         if target_layer3:
             from target_layer0_references import pack_references

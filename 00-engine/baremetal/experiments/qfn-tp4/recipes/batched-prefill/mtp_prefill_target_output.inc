@@ -1,0 +1,74 @@
+; Each rank contributes four score rows before any rank combines them.
+%define S2_ALL_PARTS MD_WARP
+%define S2_GATED (S2_ALL_PARTS+16*S2_SCORE_ROW)
+%if S2_GATED+4*1536*2 > S2_SCORE_SPLIT || QS_OUT_BYTES != 1536*2560 || TR_QS_REFS-TR_QS_OUT != 4*(QS_OUT_BYTES+QS_OUT_BYTES/64)
+%error "Target attention output exceeds score scratch or the layer packet"
+%endif
+
+s2_publish_target_score:
+    ; A successful tag 159 already placed all four rows in vf_buffer.
+    cmp dword [vf_depth],49
+    je .publish
+    mov rdi,0x1100000000
+    mov rsi,S2_SCORE_PART
+    mov edx,4*S2_SCORE_ROW
+    call m2_dma_copy
+    test eax,eax
+    jz .done
+.publish:
+    mfence
+    jmp to_collect
+.done:
+    ret
+
+%define MS_PART_ROW S2_SCORE_ROW
+%include "drivers/nvidia_ga10x/target_output_kernels.inc"
+%undef MS_PART_ROW
+
+s2_target_attention_output:
+    push rbx
+    push r12
+    push r15
+    xor r15d,r15d
+.rank:
+    mov edi,r15d
+    call red_select
+    mov rdi,S2_ALL_PARTS
+    lea rsi,[ms_partials_cpu]
+    mov edx,16*S2_SCORE_ROW
+    call pm_upload
+    test eax,eax
+    jz .failed
+    to_combine_heads S2_ALL_PARTS,S2_GATED
+    zh_sample S2_GATED,4*1536*2,160,PW_LENGTH
+    imul eax,r15d,QS_OUT_BYTES+QS_OUT_BYTES/64
+    lea rsi,[tr_slab+TR_QS_OUT]
+    add rsi,rax
+    mov rdi,HC_W
+    mov edx,QS_OUT_BYTES+QS_OUT_BYTES/64
+    call pm_upload
+    test eax,eax
+    jz .failed
+    to_project_heads S2_GATED
+    zh_sample OD_PART,4*2560*4,161,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .rank
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop r12
+    pop rbx
+    ret
+
+%ifdef MS_CPU_SIMULATION
+section .data
+%endif
+align 8,db 0
+ms_partials_cpu: times 16*S2_SCORE_ROW db 0
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif

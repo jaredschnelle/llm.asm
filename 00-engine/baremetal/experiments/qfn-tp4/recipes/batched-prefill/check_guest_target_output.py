@@ -1,0 +1,147 @@
+"""Run the assembled score publication, gated combine and W8 output with instrumented GPU calls."""
+import ctypes as ct
+import json
+import struct
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check_guest_draft_head import CALL, HOST_CALLS
+from check_guest_target_dn import image_symbols
+from check_prefill_gather import assemble
+from check_projection_replay import macro
+from prefill_target_score import PARTIAL_BYTES, references
+
+
+def check(image, nasm):
+    fw = image/"firmware"
+    driver = fw/"drivers/nvidia_ga10x"
+    cfg = json.loads((image/"reload/verification.json").read_bytes())
+    flags = json.loads((fw/"build/s2_target_flags.json").read_bytes())
+    fields = ("MD_BOUNDS MD_WARP S2_SCORE_SPLIT S2_SCORE_PART S2_ALL_PARTS S2_GATED ZH_MAP HC_W "
+              "QSA_QY OD_PART QS_OUT_BYTES TR_QS_OUT TR_QS_REFS QS_COMBINE_REGS QS_COMBINE_SHARED").split()
+    a = image_symbols(image, {n:n for n in fields}, flags)
+    size = a["QS_OUT_BYTES"] * 65 // 64
+    assert a["S2_GATED"] == a["MD_WARP"]+4*PARTIAL_BYTES and a["S2_GATED"]+12288 <= a["S2_SCORE_SPLIT"]
+    pos = cfg["length"]
+    rows = {(t[0],t[3]):bytes(raw) for t,_,_,raw in references(cfg["projection_samples"])}
+    defs = "".join(f"%define {n} {v}\n" for n,v in a.items() if not n.startswith("S2_"))
+    source = defs + f"%define PW_LENGTH {pos}\n%define MS_CPU_SIMULATION 1\n%define S2_TARGET_ATTENTION_OUTPUT 1\n"
+    for name in ("rec_ptr", "rec_launch_shape"):
+        source += macro(driver/"ga10x_dn_rec.inc", name)
+    source += macro(driver/"mtp_prefill_draft_head.inc", "zh_sample") + """
+default rel
+section .text
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp s2_score_target_rows
+; Score kernel descriptors have their own check. Supply their captured outputs.
+%macro md_score_dispatch 6
+    mov eax,1
+    ret
+%endmacro
+""" + HOST_CALLS + """
+%include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_target_output.inc"
+qs_comb_code: incbin "build/qs_combine.sass"
+qs_comb_end:
+qsa_w8: incbin "build/qsa_w8.sass"
+qsa_w8_end:
+section .bss
+global vf_buffer,rank_weights
+vf_buffer: resb 4*S2_SCORE_ROW
+rank_weights: resb TR_QS_REFS-TR_QS_OUT
+tr_slab equ rank_weights-TR_QS_OUT
+callback: resq 1
+vf_depth: resd 1
+md_splits: resd 1
+md_slots: resd 1
+md_warp_count: resd 1
+descriptor: resb 0x300
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+    with TemporaryDirectory() as tmp:
+        lib = assemble(fw,Path(tmp)/"guest",source,nasm)
+        lib.run.argtypes = [CALL,ct.c_int]
+        buf = ct.addressof(ct.c_char.in_dll(lib,"vf_buffer"))
+        weights = ct.addressof(ct.c_char.in_dll(lib,"rank_weights"))
+        kernels = [(fw/"build"/n).read_bytes() for n in ("qs_combine.sass","qsa_w8.sass")]
+
+        def trial(case, depth, fail=None):
+            events, samples, errors = [], [], []
+            selected = None
+            joined = b"".join(rows[case,r] for r in range(4))
+            @CALL
+            def event(kind,x,y,z):
+                nonlocal selected
+                try:
+                    if kind == 0:
+                        selected = x
+                        assert selected in range(4)
+                        label = "select"
+                    elif kind == 2 and x == a["MD_BOUNDS"]:
+                        assert z == 512
+                        label = "bounds"
+                    elif kind == 5 or (kind == 4 and (z>>24)&255 == 159):
+                        assert (x,y) == (a["S2_SCORE_PART"],PARTIAL_BYTES)
+                        if kind == 5:
+                            assert depth != 49 and z == buf
+                        else:
+                            assert depth == 49 and z == (selected<<32|159<<24|pos<<8|1)
+                        ct.memmove(buf,rows[case,selected],PARTIAL_BYTES)
+                        label = "read scores"
+                    elif kind == 2:
+                        if x == a["S2_ALL_PARTS"]:
+                            assert z == len(joined) and ct.string_at(y,z) == joined
+                            label = "gather"
+                        else:
+                            assert (x,y,z) == (a["HC_W"],weights+selected*size,size)
+                            label = "weights"
+                        ct.memset(buf,0xa5,PARTIAL_BYTES)
+                    elif kind == 3:
+                        pkt = ct.string_at(x,0x200)
+                        shape = struct.unpack_from("<6I",pkt)
+                        ptr,n,regs,shared = struct.unpack_from("<QIII",pkt,0x30)
+                        if shape == (256,1,1,6,4,1):
+                            assert (regs,shared)==(a["QS_COMBINE_REGS"],a["QS_COMBINE_SHARED"])
+                            assert struct.unpack_from("<3QI",pkt,0x160)==(a["S2_ALL_PARTS"],a["QSA_QY"],a["S2_GATED"],selected)
+                            kernel, label = kernels[0], "combine"
+                        else:
+                            assert shape==(160,1,1,160,1,1) and (regs,shared)==(40,4096)
+                            assert struct.unpack_from("<2QI4xQI4xQ2I",pkt,0x160)==(a["HC_W"],a["HC_W"]+a["QS_OUT_BYTES"],1536,a["S2_GATED"],1536,a["OD_PART"],2560,4)
+                            kernel, label = kernels[1], "project"
+                        assert n==len(kernel) and ct.string_at(ptr,n)==kernel
+                    else:
+                        assert kind == 4 and depth == 49
+                        tag = (z>>24)&255
+                        assert z == (selected<<32|tag<<24|pos<<8|1)
+                        assert (x,y)=={160:(a["S2_GATED"],12288),161:(a["OD_PART"],40960)}[tag]
+                        samples.append((pos,tag,selected))
+                        label = str(tag)
+                    events.append((selected,label))
+                    return int(len(events)-1 != fail)
+                except Exception as exc:
+                    errors.append((kind,selected,repr(exc)))
+                    return 0
+            value=lib.run(event,depth)
+            assert not errors,errors
+            plan=[(r,k) for r in range(4) for k in ("select","bounds","read scores")]
+            kinds=("select","gather","combine","160","weights","project","161") if depth==49 else ("select","gather","combine","weights","project")
+            plan.extend((r,k) for r in range(4) for k in kinds)
+            assert events == (plan if fail is None else plan[:fail+1])
+            assert value == int(fail is None)
+            return samples, events
+
+        failures=0
+        for case in range(2):
+            for depth in (49,24):
+                samples,events=trial(case,depth)
+                for idx,(_,label) in enumerate(events):
+                    if label!="select":
+                        trial(case,depth,idx)
+                        failures+=1
+                assert trial(case,depth)==(samples,events)
+        samples,_=trial(0,49)
+    return samples, dict(producer_reads=4,receiver_uploads=4,gather_bytes=4*PARTIAL_BYTES,
+                         kernel_dispatches=8,checked_failures=failures,physical_execution=False)
