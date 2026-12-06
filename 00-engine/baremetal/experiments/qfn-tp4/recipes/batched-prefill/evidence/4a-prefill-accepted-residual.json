@@ -142,5 +142,40 @@
       "transport": "shared guest RAM",
       "physical_execution": false
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1760,
+      "verified_sample_bytes": 65520240,
+      "rejected_accepted_residual_faults": 128,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3308,
+      "verified_sample_bytes": 85891248,
+      "rejected_accepted_residual_faults": 128,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3384,
+      "verified_sample_bytes": 84162288,
+      "rejected_accepted_residual_faults": 128,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    }
   }
 }
