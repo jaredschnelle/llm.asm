@@ -1,3 +1,4 @@
+#include <algorithm>
 // Exercise the stock callback and ring snapshot on ordinary memory.
 #include <array>
 #include <cassert>
@@ -34,7 +35,10 @@ int main(int argc,char** argv) {
     const fs::path root=argv[1];const std::string mode=argv[2];
     const size_t stride=flash::PFM*1536;
     std::vector<float> slots(8*stride,-1);
-    const bool score=mode.starts_with("score-");
+    const bool combine=mode.starts_with("combine-");
+    const bool score=combine || mode.starts_with("score-");
+    std::vector<float> inbox(combine ? 8*flash::PFM*6*258 : 0,-7.f);
+    if (combine) fs::create_directory(root/"combine");
     if (score) fs::create_directory(root/"score");
     float q=0;
     const float* qp=&q;
@@ -97,7 +101,47 @@ int main(int argc,char** argv) {
                 parts[0][head*258+256]=keys ? float(head) : -std::numeric_limits<float>::infinity();
                 parts[0][head*258+257]=float(keys);
             }
-            if (mode!="score-missing-return")
+            std::array<float,4096> qkv{};
+            std::array<uint16_t,1536> out{};
+            unsigned part_seq=sequence;
+            if (combine) {
+                r.combine.prefix=(root/"combine"/fs::path(r.prefix).filename()).string();
+                r.combine.sequence=&part_seq;r.combine.before=part_seq;
+                for (unsigned i=0;i<qkv.size();++i) qkv[i]=float(rank+pos+i);
+                for (unsigned i=0;i<out.size();++i) out[i]=0x3f00+(i%64);
+                unsigned ready[4]={next,next,next,next};
+                QueryExchangeArgs wire{},local{};
+                wire.seq=local.seq=&part_seq;wire.recv[rank]=&q;
+                local.recv[rank]=inbox.data();local.flags[rank]=ready;
+                for (int owner=0;owner<4;++owner) {
+                    const int count=std::clamp(pos+1-owner*64,0,64);
+                    auto at=inbox.data()+((next%2)*4+owner)*flash::PFM*6*258;
+                    for (int i=0;i<6;++i) {
+                        for (int d=0;d<256;++d) at[i*258+d]=count ? float(owner+pos+rank*6+i+d) : 0.f;
+                        at[i*258+256]=count ? float(rank*6+i) : -std::numeric_limits<float>::infinity();
+                        at[i*258+257]=float(count);
+                    }
+                }
+                const float* orig=parts[0].data();const float* proj=qkv.data();const uint16_t* output=out.data();
+                int ld=4096,ldo=1536,gate=1536;
+                void* sender[]={&orig,&rows,&wire,&plan};
+                void* consumer[]={&orig,&rows,&proj,&ld,&output,&ldo,&local,&plan,&gate};
+                if (mode!="combine-missing-send")
+                    r.launch("_ZN5flash7k_xsendEPKfiNS_4XchgENS_4PlanE",{3,1,1,256,1,1,0},sender,&q);
+                if (mode=="combine-wrong-src") orig=&q;
+                if (mode=="combine-wrong-offset") ++gate;
+                if (mode=="combine-wrong-stride") --ld;
+                if (mode=="combine-wrong-seq") local.seq=&sequence;
+                constexpr char comb[]="_ZN5flash11k_qsa_comb2EPKfiS1_iP13__nv_bfloat16iNS_4XchgENS_4PlanEi";
+                r.launch(comb,{6,1,1,256,1,1,0},consumer,mode=="combine-wrong-stream"?nullptr:&q);
+                if (mode=="combine-duplicate") r.launch(comb,{6,1,1,256,1,1,0},consumer,&q);
+                part_seq=mode=="combine-no-advance"?sequence:next;
+                if (mode=="combine-stale") --ready[(rank+1)%4];
+                r.score.capture(parts[0].data(),rank%2,&q,true);
+                r.combine.capture(rank,mode=="combine-wrong-bank"?&q:qkv.data(),
+                                  mode=="combine-wrong-output"?nullptr:out.data(),&q,r.score.valid);
+            }
+            if (!combine && mode!="score-missing-return")
                 r.score.capture(mode=="score-wrong-bank"?&q:parts[0].data(),rank%2,&q,mode!="score-deferred");
         }
         if (mode=="duplicate") r.launch(kernel,grid,args,&q);

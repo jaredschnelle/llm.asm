@@ -153,7 +153,7 @@ void Worker::forward_mtp(const int* tokens, int pos, int m, bool chain, int* out
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
         start_chain_row(p_.rank,pos,source,st_);
 #ifdef QFN_PREFILL_QKV
-        prefill_trace::begin_chain_receive(p_.rank,pos,qbuf_,xqseq_,st_);
+        prefill_trace::begin_chain_receive(p_.rank,pos,qbuf_,xqseq_,xseq_,st_);
 #endif
 #endif
         save_carry(filename(p_.rank,pos,"chain-input"), Rmin_, st_);

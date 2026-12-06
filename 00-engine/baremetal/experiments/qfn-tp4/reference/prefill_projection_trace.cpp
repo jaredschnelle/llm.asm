@@ -314,7 +314,7 @@ void snapshot(const std::string& path, const void* src, size_t width, int rows, 
 }
 }
 #if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
-void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,cudaStream_t stream) {
+void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,const unsigned* part_seq,cudaStream_t stream) {
     const char* dir=std::getenv("QFN_PREFILL_CHAIN_RECEIVE");
     if (!dir) return;
     auto& r=chained_receiver;
@@ -322,16 +322,25 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
     r.prefix=std::string(dir)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     if (const char* score=std::getenv("QFN_PREFILL_CHAIN_SCORE"))
         r.score.prefix=std::string(score)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+    if (const char* dir=std::getenv("QFN_PREFILL_CHAIN_COMBINE")) {
+        r.combine.prefix=std::string(dir)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+        r.combine.sequence=part_seq;
+        r.combine.valid=part_seq!=nullptr && !r.score.prefix.empty();
+    }
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
         CUDA_CHECK(cudaStreamSynchronize(stream));
         CUDA_CHECK(cudaMemcpy(&r.before,seq,sizeof(r.before),cudaMemcpyDefault));
+        if (!r.combine.prefix.empty() && r.combine.valid)
+            CUDA_CHECK(cudaMemcpy(&r.combine.before,part_seq,sizeof(r.combine.before),cudaMemcpyDefault));
     }
 }
-void collect_chain_score(int rank,int rows,bool deferred,const float* bank,unsigned bank_id,cudaStream_t stream) {
+void collect_chain_score(int rank,int rows,bool deferred,const float* bank,unsigned bank_id,const float* qkv,const void* gated,cudaStream_t stream) {
     auto& r=chained_receiver;
-    r.score.capture(bank,bank_id,stream,r.valid && r.consumer && r.rank==rank && rows==1 && !deferred && stream==r.stream);
+    const bool matched=r.valid && r.consumer && r.rank==rank && rows==1 && !deferred && stream==r.stream;
+    r.score.capture(bank,bank_id,stream,matched);
+    r.combine.capture(rank,qkv,gated,stream,matched && r.score.valid && r.score.finished);
 }
 void end_chain_receive() { chained_receiver.finish(); }
 #endif

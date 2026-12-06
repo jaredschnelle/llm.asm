@@ -503,6 +503,7 @@ def capture(args):
     chain_prepared_errors = {}
     chain_receive_errors = {}
     chain_score_errors = {}
+    chain_combine_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -590,6 +591,10 @@ def capture(args):
             heads_folder=root/(case+"-prefill-chain-heads")
             heads_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_HEADS"]=str(heads_folder)
+        if args.prefill_chain_combine:
+            cb_folder=root/(case+"-prefill-chain-combine")
+            cb_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_COMBINE"]=str(cb_folder)
         if args.prefill_chain_score:
             score_folder=root/(case+"-prefill-chain-score")
             score_folder.mkdir()
@@ -779,12 +784,21 @@ def capture(args):
                                         state["prefill_chain_receive"],state["layouts"])
                                 except (ValueError,OSError) as error:
                                     chain_score_errors[case]=str(error)
+                                if args.prefill_chain_combine and case not in chain_score_errors:
+                                    from check_prefill_chain_combine import validate as verify_combine
+                                    try:
+                                        state["prefill_chain_combine"]=verify_combine(cb_folder,score_folder,heads_folder,
+                                            state["prefill_chain_score"],state["prefill_chain_heads"])
+                                    except (ValueError,OSError) as error:
+                                        chain_combine_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_combine_errors:
+        report["prefill_chain_combine_errors"]=chain_combine_errors
     if chain_score_errors:
         report["prefill_chain_score_errors"]=chain_score_errors
     if chain_receive_errors:
@@ -862,6 +876,8 @@ def capture(args):
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if chain_projection_errors:
         raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
+    if chain_combine_errors:
+        raise ValueError(f"Stock chained attention combine failed: {chain_combine_errors}")
     if chain_score_errors:
         raise ValueError(f"Stock chained score validation failed: {chain_score_errors}")
     if chain_receive_errors:
@@ -887,6 +903,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-combine",action="store_true",help="capture the FP32 partial exchange and gated BF16 row on both draft chains")
         sub.add_argument("--prefill-chain-score",action="store_true",help="capture rank-local softmax results after the observed attention split merge")
         sub.add_argument("--prefill-chain-receive",action="store_true",help="compare all receiver slots from the two chained rows with the originating stock heads")
         sub.add_argument("--prefill-chain-prepared",action="store_true",help="capture prepared Q/K/V and the newly written owner cache slot on both chains")
@@ -920,6 +937,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_chain_score |= a.prefill_chain_combine
     a.prefill_chain_receive |= a.prefill_chain_score
     a.prefill_chain_prepared |= a.prefill_chain_receive
     a.prefill_chain_heads |= a.prefill_chain_prepared

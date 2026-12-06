@@ -1,7 +1,9 @@
 // Observe the receive pointers in the kernel arguments after any stock xpull
 // redirection. Record the ring generation on both sides of the one-row QSA.
 #include "prefill_chain_score.inc"
+#include "prefill_chain_combine.inc"
 struct ChainReceive {
+    ChainCombine combine;
     ChainScore score;
     int rank=0;
     std::string prefix;
@@ -16,6 +18,14 @@ struct ChainReceive {
         if (!std::strcmp(name,"_ZN5flash12k_attn_mergeENS_7AttnDstEi")) {
             score.merge(grid,args,st==stream);
             return;
+        }
+        if (!combine.prefix.empty()) {
+            const bool partial_send=!std::strcmp(name,"_ZN5flash7k_xsendEPKfiNS_4XchgENS_4PlanE");
+            if (partial_send || !std::strcmp(name,"_ZN5flash11k_qsa_comb2EPKfiS1_iP13__nv_bfloat16iNS_4XchgENS_4PlanEi")) {
+                combine.launch(partial_send,grid,args,rank,valid && st==stream,score);
+                return;
+            }
+            if (std::strstr(name,"k_xsend") || std::strstr(name,"k_qsa_comb")) combine.valid=false;
         }
         const bool send=!std::strcmp(name,send_query);
         constexpr char decode[]="_ZN5flash9k_qsa_decEPKfPKhS3_S1_S1_PKiNS_7AttnDstENS_4PlanENS_4XchgES5_S5_iS5_S5_bNS_5KvMapES5_";
@@ -73,6 +83,7 @@ struct ChainReceive {
                                last[0],last[1],last[2],last[3]};
         write_file(prefix+"layout",data,sizeof(data));
         score.finish();
+        combine.finish();
         *this=ChainReceive{};
     }
 };
