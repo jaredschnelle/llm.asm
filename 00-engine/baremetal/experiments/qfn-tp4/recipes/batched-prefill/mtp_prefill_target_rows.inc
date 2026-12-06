@@ -56,7 +56,11 @@ s2_prepare_target_rows:
     cmp r15d,4
     jb .rank
     mov dword [s2_rows_valid],1
+%ifdef S2_TARGET_DN
+    call s2_target_dn
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     mov dword [s2_rows_valid],0
@@ -70,3 +74,6 @@ align 8,db 0
 s2_target_residual: times 4*HC_ROW db 0
 s2_target_ple: times 4*5120 db 0
 s2_rows_valid: dd 0
+%ifdef S2_TARGET_DN
+%include "drivers/nvidia_ga10x/mtp_prefill_target_dn.inc"
+%endif

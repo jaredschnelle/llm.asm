@@ -1,0 +1,107 @@
+{
+  "execution": "Native guest x86 checks the CE and kernel descriptors, with instrumented GPU commands. Stock capture supplies numerical references.",
+  "physical_execution_of_target_deltanet": false,
+  "matched_numerical_uefi_result": false,
+  "stock_inputs": [
+    "live prefill convolution history",
+    "live prefill recurrent matrix"
+  ],
+  "stock_outputs": [
+    "four-row output partial",
+    "pending convolution rows",
+    "odd recurrent pending bank"
+  ],
+  "controls": {
+    "smoke_opt_out": {
+      "unchanged_reference_files": 37,
+      "unchanged_efi_sha256": "46658892648f006c2aca23a46bcd0eb182f78d940e3e395c263ebf135d6d1924"
+    },
+    "full_opt_out": {
+      "unchanged_reference_files": 37,
+      "unchanged_efi_sha256": "4baf1e1442fe64457b59864a840151550ba861cae3e3ef3143d4beb82483a135"
+    },
+    "matched_input_and_output_reference_bytes": 7588864,
+    "stock_reference_sha256": "c8c874ef365bedd183904d752990fc095160105d8ce7c4c3998e9fb1b2fb19b6",
+    "rejected_dependency_and_reference_faults": 5,
+    "matched_phase_0_software_oracle": "archived prefill state extent and matched stock four-row target trace",
+    "prior_target_forward_unchanged_sha256": "accdb2b672f07bf26df7a730beb490058d7247ff99667adc31126e9f3bdc342f",
+    "four_rank_schedule": {
+      "kernels_per_opening": 20,
+      "copy_and_launch_failure_points_checked": 109,
+      "state_sources": "live rank-local prefill history and matrix",
+      "accept_count": 0,
+      "opening_step": 1,
+      "ordinary_decode_state_preserved": true,
+      "successful_retry": true
+    }
+  },
+  "next_layer0_experts_reference": {
+    "reference": "matched stock MTP3",
+    "reference_bytes": 1311360,
+    "reference_sha256": "a3833311f25cda742a243e0de172f8b0a8abd8e37b2cf2eb040bf94d423aab81",
+    "comparison": "post-flush residual before layer-one PLE",
+    "expert_down": "DN32 one warp",
+    "rows": 4,
+    "opening0_per_prompt_bytes": 327840,
+    "opening0_sha256": [
+      "b799134b4e82c860f8c3ddf76484a6dcf20cd696a544c14a64c019b7eee2726d",
+      "58ec9416e1568bbdf082c5506d9c051aff3705b954b322a61c0ed670c77da9e2"
+    ]
+  },
+  "images": {
+    "smoke fixture": {
+      "verified_protocol_descriptors": 1312,
+      "rejected_delta_fields": 40,
+      "absent_device_boots": 2,
+      "reference_sha256": "19d15d0a580170abd4dce9473efe0f01dc54b38b97420272ecf0dc87b3b0e1ba"
+    },
+    "full fixture": {
+      "verified_protocol_descriptors": 2860,
+      "rejected_delta_fields": 40,
+      "absent_device_boots": 2,
+      "reference_sha256": "3430c7bdb8bd066135a0524a380121a5c44dcb5fd8d5b7a0a5f5dbefdaa5786d"
+    },
+    "matched Chevron": {
+      "verified_protocol_descriptors": 2936,
+      "rejected_delta_fields": 40,
+      "absent_device_boots": 2,
+      "reference_sha256": "c8c874ef365bedd183904d752990fc095160105d8ce7c4c3998e9fb1b2fb19b6"
+    }
+  },
+  "verified_gpu_virtual_ranges": {
+    "target_dn_trial": [
+      138578844416,
+      138580123584
+    ],
+    "prefill_dn_slots": [
+      137975824384,
+      138051321856
+    ],
+    "target_rows": [
+      138572188416,
+      138572372736
+    ],
+    "live_proposals": [
+      138572157172,
+      138572157196
+    ],
+    "output_scratch": [
+      137829023744,
+      137829328256
+    ],
+    "dense_kv": [
+      138097459200,
+      138110042112
+    ],
+    "ple_history": [
+      138073342208,
+      138073710848
+    ],
+    "target_expert_groups": [
+      138110042112,
+      138435459072
+    ]
+  },
+  "matched_iso_sha256": "e4035be9e62c631c1e8b328142cf4ee7879a32ab7c9ee8d34a74b4a0f013c5a9",
+  "matched_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0"
+}

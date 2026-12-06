@@ -100,11 +100,12 @@ def read_layout(efi):
         return dict(zip(FIELDS,struct.unpack_from("<16Q",image,at+8)))
 
 
-def image_symbols(guest,fields):
+def image_symbols(guest,fields,flags=None):
     fw=guest/"firmware"
-    flags="GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV VF_TAIL=70 QFN_STREAM_OUTPUTS=512".split()
-    features="QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK"
-    flags += ["QFN_BATCH_"+key for key in features.split()]
+    if flags is None:
+        flags="GA10X_PAIR GA10X_FOUR GA10X_REDUCTION GA10X_QFN_W4 QFN_DN_CONV FAST_DEV VF_TAIL=70 QFN_STREAM_OUTPUTS=512".split()
+        features="QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK"
+        flags += ["QFN_BATCH_"+key for key in features.split()]
     with TemporaryDirectory() as tmp:
         root=Path(tmp)
         src=root/"probe.asm"

@@ -64,9 +64,14 @@ ck_lookup:
 ck_range:
     ud2
 """
+    with_target_dn="target_dn_file" in samples
+    if with_target_dn:source="%define S2_TARGET_DN 1\n"+source
     source+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+host+block+input_source(fw)
     for inc in ("mtp_prefill_target_window.inc","mtp_prefill_target_rows.inc"):
         source+="\nsection .text\n"+(driver/inc).read_text().replace("align 8,db 0","section .data\nalign 8,db 0")
+    if with_target_dn:
+        source=source.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_dn.inc"',
+                              'section .text\ns2_target_dn:\n    mov edi,7\n    jmp dispatch\nsection .data')
     source+="""
 %include "build/ple_meta.inc"
 dc_shards:
@@ -104,18 +109,22 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         with mapped_input_media(lib,ngram.resolve().parent,media/"deltanet.vmdk") as (_,disk_length):
             disk_size=ct.c_uint64.in_dll(lib,"disk_bytes")
 
-            def run(case,depth=49,fail=None,broken_disk=False,bad_window=False):
+            def run(case,depth=49,fail=None,broken_disk=False,bad_window=False,fail_target=False):
                 ids=windows[case]
                 word("bp_prompt_no").value=case
                 word("seq_token").value=ids[2]
                 word("reads").value=0
                 disk_size.value=0 if broken_disk else disk_length
-                uploads={};trace=[];operations=[];errors=[];rank=None
+                uploads={};trace=[];operations=[];errors=[];rank=None;target_calls=0
 
                 @CALL
                 def callback(event,a,b,c):
-                    nonlocal rank
+                    nonlocal rank,target_calls
                     try:
+                        if event==7:
+                            assert with_target_dn and valid.value==1 and len(uploads)==8
+                            target_calls+=1
+                            return int(not fail_target)
                         assert valid.value==0
                         if event==0:
                             rank=a
@@ -148,7 +157,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                         errors.append(repr(exc))
                         return 0
                 success=fail is None and not (broken_disk or bad_window)
-                assert lib.run(callback,depth)==valid.value==int(success) and not errors,errors
+                assert lib.run(callback,depth)==int(success and not fail_target) and not errors,errors
+                assert valid.value==int(success) and target_calls==int(success and with_target_dn)
                 if success:
                     assert word("reads").value==64 and len(uploads)==8
                     assert len(trace)==(8 if depth==49 else 0)
@@ -160,6 +170,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             traces=[run(case) for case in range(2)]
             run(0,depth=24)
             for i in range(16):run(0,fail=i)
+            if with_target_dn:run(1,fail_target=True)
             run(1,broken_disk=True)
             run(0,bad_window=True)
             run(1)

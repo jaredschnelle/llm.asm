@@ -12,14 +12,14 @@ HIST, MATRIX = 3 * 2560 * 4, 12 * 128 * 128 * 4
 OUTPUTS = (("partial", 4 * 2560 * 4), ("conv-pending", 4 * 2560 * 4), ("rec-pending", 4 * 12 * 258 * 4))
 
 
-def forward(fw):
+def forward(fw, controls="tw_step"):
     path = fw / "drivers/nvidia_ga10x/ga10x_open_dn.inc"
     if hashlib.sha256(path.read_bytes()).hexdigest() != "3e17a7525e3bcad939acc9533630e2747574af00c39180dfc83b9bfecdb8124e":
         raise ValueError("Unexpected four-row DeltaNet program")
     program = path.read_text().split("od_rank:\n",1)[1].split("; rsi = first rank descriptor",1)[0]
     start = program.index("    ; A new sequence starts")
     end = program.index("    hc_launch gate_sass", start)
-    program = program[:start] + "    qs_upload OD_STEP,[tw_step],8\n" + program[end:]
+    program = program[:start] + f"    qs_upload OD_STEP,[{controls}],8\n" + program[end:]
     program = program.replace("    lea rbp,[od_desc]\n    add rbp,[r14+16]\n","")
     skip = ("od_compare ", "show32 od_prefix,", "say od_pass")
     (fw / "target_dn_forward.inc").write_text("td_forward:\n" + "\n".join(
