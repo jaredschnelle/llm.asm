@@ -1,0 +1,102 @@
+"""Check the draft KV handoff from the two single-row appends to the four-row opening."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import struct
+
+import numpy as np
+
+from prefill_cache_reference import PLANES
+from prefill_chain_prepared import references
+from trace_mtp_steps import FIRST, PROMPT
+from verify_mtp_cache import encode_fp8, equal
+from verify_mtp_full_scores import local_cache, source
+
+
+def replay(layout, before, tokens, read):
+    """Update the owner slots and compare every plane, including unused rows."""
+    if layout.length != PROMPT + 2 or tuple(tokens) != tuple(range(PROMPT, PROMPT + 4)):
+        raise ValueError("Expected the first four-row opening after two draft appends")
+    if struct.unpack("<i", read("p0-pos", 4)) != (PROMPT,):
+        raise ValueError("Trace and staged opening positions differ")
+    if struct.unpack("<4i", read("layout", 16))[:3] != layout[:3]:
+        raise ValueError("Trace and staged cache stripes differ")
+
+    history = layout.count(PROMPT)
+    prefix = {field: read("prefix-" + field, history * width) for field, width in PLANES}
+    input_rows = layout.count(PROMPT) - layout.count(FIRST)
+    local_cache(prefix, read("p0-kv-in", input_rows * 1040), layout[:4], PROMPT)
+    after = bytearray(before)
+    writes = []
+    for row, token in enumerate(tokens):
+        slot = layout.slot(token)
+        if slot is None:
+            continue
+        if slot >= layout.capacity:
+            raise ValueError("Draft cache write exceeds staged capacity")
+        raw = read(f"p0-prepared-kv-{row}", 4096)
+        codes, scales = encode_fp8(np.frombuffer(raw, "<f4").reshape(1, 4, 256))
+        record = codes.tobytes() + scales.tobytes()
+        base = offset = 0
+        for _, width in PLANES:
+            dst = base + slot * width
+            after[dst:dst+width] = record[offset:offset+width]
+            base += layout.capacity * width
+            offset += width
+        writes.append(token)
+
+    high = PROMPT + 4
+    boundary_rows = layout.count(high) - layout.count(FIRST)
+    packed, positions = local_cache(prefix, read("p0-kv-out", boundary_rows * 1040), layout[:4], high)
+    # The independent trace reconstruction packs planes tightly. The guest keeps
+    # full-capacity planes, including reserved rows beyond the active history.
+    used = len(positions)
+    base = offset = 0
+    for field, width in PLANES:
+        end = base + layout.capacity * width
+        equal(after[base:base+used*width], packed[offset:offset+used*width], f"opening {field}")
+        equal(before[base:base+history*width], prefix[field], f"incoming {field} prefix")
+        equal(after[base+used*width:end], before[base+used*width:end], f"unused {field} slots")
+        base = end
+        offset += max(1, used) * width
+    return after, writes
+
+
+def check(image, capture):
+    manifest = (capture / "manifest.json").read_bytes()
+    cfg = json.loads((image / "reload/verification.json").read_bytes())["projection_samples"]
+    if cfg["stock_manifest_sha256"] != hashlib.sha256(manifest).hexdigest():
+        raise ValueError("Staged references and Chevron capture use different manifests")
+    cases = json.loads(manifest)["cases"]
+    records = []
+    schedule = [[], []]
+    tokens = range(PROMPT, PROMPT+4)
+    for header, _, layout, before in references(cfg, second=True):
+        case, _, depth, rank, _, _ = header
+        if depth != 112:
+            continue
+        name = f"rank-{case}"
+        def read(field, size):
+            return source(capture / name, cases[name]["file_sha256"], f"s0-r{rank}-{field}", size)
+        after, writes = replay(layout, before, tokens, read)
+        schedule[case].extend(writes)
+        records.append(dict(case=case, rank=rank, owned_writes=writes, capacity=layout.capacity,
+                            checked_bytes=len(after), incoming_sha256=hashlib.sha256(before).hexdigest(),
+                            outgoing_sha256=hashlib.sha256(after).hexdigest()))
+    if [(r["case"], r["rank"]) for r in records] != [(c, r) for c in range(2) for r in range(4)]:
+        raise ValueError("Incomplete cache handoff")
+    if any(sorted(rows) != list(tokens) for rows in schedule):
+        raise ValueError("Missing or overlapping writes across the four ranks")
+    return dict(scope="CPU replay of the captured four-row draft KV update after the two prior appends",
+                physical_execution=False, prompt_tokens=PROMPT, stock_manifest_sha256=cfg["stock_manifest_sha256"],
+                replaced_positions_per_prompt=list(tokens)[:2], appended_positions_per_prompt=list(tokens)[2:],
+                verified_bytes=sum(r["checked_bytes"] for r in records), ranks=records)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("image", type=Path)
+    parser.add_argument("capture", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(check(args.image, args.capture), indent=2))
