@@ -701,6 +701,18 @@ def check(image,capture,nasm):
                     buf=(capture/f"rank-{case}"/f"s0-r{rank}-qsa3-p0-{name}").read_bytes()
                     assert len(buf)==n
                     expected[case,length,tag,rank]=buf
+    target_trunk="target_trunk_file" in cfg["projection_samples"]
+    if target_trunk:
+        from check_target_head_control import check as check_target_head
+        from check_guest_target_trunk import check as check_trunk
+        check_trunk(image,nasm)
+        trunk_samples=check_target_head(image,nasm,prefill=True)["samples"]
+        for case in range(2):
+            for rank in range(4):
+                for tag,field,size in ((176,"target-logits",4*62080*4),(177,"p0-tokens",16)):
+                    buf=(capture/f"rank-{case}"/f"s0-r{rank}-{field}").read_bytes()
+                    assert len(buf)==size
+                    expected[case,length,tag,rank]=buf
     with_trunk="trunk_history_file" in cfg["projection_samples"]
     if with_trunk:
         for case in range(2):
@@ -980,6 +992,8 @@ def check(image,capture,nasm):
                 trace.extend((case,token,depth,rank) for token,depth,rank in output_rows)
             if target_layer3:
                 trace.extend((case,token,depth,rank) for token,depth,rank in layer3_trace)
+            if target_trunk:
+                trace.extend((case,token,depth,rank) for token,depth,rank in trunk_samples)
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -1094,6 +1108,10 @@ def check(image,capture,nasm):
                 return
             if diagnostic is not None:
                 assert diagnostic in str(exc),exc
+            if depth in (176,177):
+                assert exc.stage=={176:"target_trunk_logits",177:"target_trunk_ids"}[depth] and exc.details["rank"]==rank
+                assert "target trunk" in str(exc) and guest.sent[-1]==b"!"
+                return
             if 165<=depth<=175:
                 assert exc.stage=="trunk_history" and exc.details["rank"]==rank
                 assert f"target trunk index layer-{4*(depth-164)+3}" in str(exc) and guest.sent[-1]==b"!"
@@ -1244,7 +1262,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152),("target_sparse_projection",153,154),("target_sparse_prepare",155,157),("target_query_exchange",158,158),("target_causal_score",159,159),("target_attention_output",160,161),("target_layer3",162,164),("trunk_history",165,175)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152),("target_sparse_projection",153,154),("target_sparse_prepare",155,157),("target_query_exchange",158,158),("target_causal_score",159,159),("target_attention_output",160,161),("target_layer3",162,164),("trunk_history",165,175),("target_trunk_logits",176,176),("target_trunk_ids",177,177)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -1513,6 +1531,17 @@ def check(image,capture,nasm):
                     for row in range(4):
                         protocol(key,fault_byte=(row+1)*len(expected[key])//4-1)
                         projection_faults+=1
+    result_faults=0
+    if target_trunk:
+        for case in range(2):
+            for rank in range(4):
+                for depth in (176,177):
+                    key=(case,length,depth,rank)
+                    row_bytes=len(expected[key])//4
+                    for row in range(4):
+                        for offset in (row*row_bytes,(row+1)*row_bytes-1):
+                            protocol(key,fault_byte=offset)
+                            result_faults+=1
     trunk_faults=0
     if with_trunk:
         for case in range(2):
@@ -1596,7 +1625,7 @@ def check(image,capture,nasm):
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
-    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_chained_cache_faults=cache_faults,
+    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_chained_cache_faults=cache_faults,
                 rejected_chained_exchange_faults=exchange_faults,
                 rejected_second_exchange_faults=second_exchange_faults,rejected_stale_query_rows=stale_query_faults,rejected_chained_score_faults=score_faults,rejected_second_score_faults=second_score_faults,
                 rejected_chained_combine_faults=combine_faults[0],rejected_second_combine_faults=combine_faults[1],

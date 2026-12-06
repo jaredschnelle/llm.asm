@@ -7,7 +7,16 @@
 %endif
 
 s2_prepare_target_sparse:
+%ifdef S2_TARGET_TRUNK
+    mov eax,[fm_desc]
+    shr eax,2
+    shl eax,20
+    mov rsi,BQH_CACHE_BASE
+    add rsi,rax
+    bd_copy S2_SPARSE_CACHE,rsi,S2_SPARSE_BYTES
+%else
     bd_copy S2_SPARSE_CACHE,BQH_CACHE_BASE,S2_SPARSE_BYTES
+%endif
     hc_launch bs_prep,bs_prep_end,BS_PREP_REGS,BS_PREP_SHARED,10,4,256,0x515305
     rec_ptr 0x160,QSA_QY
     rec_ptr 0x168,QS_NORM
@@ -38,9 +47,16 @@ s2_prepare_target_sparse:
     inc r14d
     cmp r14d,4
     jb .row
+%ifdef S2_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .skip_layer_three_samples
+%endif
     zh_sample QS_QB,4*28*1024,155,PW_LENGTH
     zh_sample QS_IQ,4*512*4,156,PW_LENGTH
     zh_sample S2_SPARSE_CACHE,S2_SPARSE_BYTES,157,PW_LENGTH
+%ifdef S2_TARGET_TRUNK
+.skip_layer_three_samples:
+%endif
     mov eax,1
     ret
 .failed:

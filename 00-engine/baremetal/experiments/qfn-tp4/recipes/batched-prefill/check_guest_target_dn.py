@@ -63,7 +63,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     with_prefix="S2_TARGET_PREFIX" in flags
     with_history="S2_TARGET_HISTORY" in flags
     with_trunk="S2_TRUNK_HISTORY" in flags
-    names.difference_update(("S2_TARGET_HISTORY","S2_TRUNK_HISTORY","S2_TARGET_SPARSE_PROJECTION"))
+    names.difference_update(("S2_TARGET_HISTORY","S2_TRUNK_HISTORY","S2_TARGET_TRUNK","S2_TARGET_SPARSE_PROJECTION"))
     if with_trunk:
         code="%define S2_TRUNK_HISTORY 1\n"+code
     if with_history:

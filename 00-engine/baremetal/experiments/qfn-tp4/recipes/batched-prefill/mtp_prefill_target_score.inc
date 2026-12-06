@@ -41,7 +41,14 @@ s2_score_target_rows:
     call s2_dispatch_target_score
     test eax,eax
     jz .done
+%ifdef S2_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .skip_layer_three_samples
+%endif
     zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,159,PW_LENGTH
+%ifdef S2_TARGET_TRUNK
+.skip_layer_three_samples:
+%endif
 %ifdef S2_TARGET_ATTENTION_OUTPUT
     call s2_publish_target_score
     test eax,eax

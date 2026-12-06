@@ -19,7 +19,14 @@ s2_exchange_target_queries:
     call ts_upload_queries
     test eax,eax
     jz .done
+%ifdef S2_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .skip_layer_three_samples
+%endif
     zh_sample QS_QB,4*MS_QROW,158,PW_LENGTH
+%ifdef S2_TARGET_TRUNK
+.skip_layer_three_samples:
+%endif
     inc r15d
     cmp r15d,4
     jb .receiver

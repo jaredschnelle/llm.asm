@@ -1,13 +1,21 @@
 ; HC_R still contains each rank's four target rows from layer two.
 ; Only the layer packet supplies weights. KV and prefill history are untouched.
 s2_project_target_sparse:
+%ifdef S2_TARGET_TRUNK
+    mov edi,3
+s2_project_trunk_sparse:
+%endif
     push rbx
     push r12
     push r13
     push r14
     push r15
+%ifdef S2_TARGET_TRUNK
+    mov [fm_desc],edi
+%else
     mov dword [fm_desc],3
     mov edi,3
+%endif
     call tr_load
     test eax,eax
     jz .failed
@@ -17,8 +25,15 @@ s2_project_target_sparse:
     call red_select
     mov r13d,r15d
 %include "target_sparse_forward.inc"
+%ifdef S2_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .skip_layer_three_samples
+%endif
     zh_sample QSA_QY,4*QSA_QROWS*4,153,PW_LENGTH
     zh_sample QSA_IY,4*QSA_IROWS*4,154,PW_LENGTH
+%ifdef S2_TARGET_TRUNK
+.skip_layer_three_samples:
+%endif
 %ifdef S2_TARGET_SPARSE_PREPARE
     call s2_prepare_target_sparse
     test eax,eax

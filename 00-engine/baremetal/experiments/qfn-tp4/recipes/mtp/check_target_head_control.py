@@ -119,19 +119,45 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(guest, nasm):
+def check(guest, nasm, *, prefill=False):
     fw = guest / "firmware"
-    base = read_layout(fw / "build/BOOTX64_BATCH.EFI")["base"]
+    if prefill:
+        from check_target_layout import image_symbols
+        flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
+        assert "S2_TARGET_TRUNK" in flags
+        values=image_symbols(guest,{"base":"M2_VA_SMOKE_VRAM","length":"PW_LENGTH"},flags)
+        base=values["base"]
+    else:
+        base = read_layout(fw / "build/BOOTX64_BATCH.EFI")["base"]
     driver = fw / "drivers/nvidia_ga10x"
     header = (driver / "ga10x_output_head.inc").read_text().split("%if ", 1)[0]
     macros = (driver / "ga10x_open_sparse.inc").read_text()
     for name in ("qs_upload", "qs_submit"):
         part = macros[macros.index("%macro " + name):]
         header += part[:part.index("%endmacro") + len("%endmacro")] + "\n"
+    asm=ASM
+    if prefill:
+        from check_projection_replay import macro
+        header+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")
+        header+=f"%define PW_LENGTH {values['length']}\n"
+        asm=asm.replace("mb_refs_at:", """vf_emit:
+    cmp ecx,r15d
+    jne .bad
+    cmp r10d,1
+    jne .bad
+    mov rdi,rsi
+    mov esi,r9d
+    mov r9d,r8d
+    jmp event
+.bad:
+    xor eax,eax
+    ret
+mb_refs_at:""")
+        asm=asm.replace("events: resd 1","global vf_depth\nvf_depth: resd 1\nevents: resd 1")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
         source = path / "control.asm"
-        source.write_text(f"%define M2_VA_SMOKE_VRAM {base}\n" + header + ASM)
+        source.write_text(f"%define M2_VA_SMOKE_VRAM {base}\n" + header + asm)
         env = dict(os.environ, LD_LIBRARY_PATH=str(ROOT / "sysroot/usr/lib/x86_64-linux-gnu"))
         subprocess.run([nasm, "-I" + str(fw) + "/", "-felf64", "-Wall", "-Werror",
                         source, "-o", path / "control.o"], env=env, check=True)
@@ -143,6 +169,7 @@ def check(guest, nasm):
         trace = ((ct.c_uint64 * 4) * 1024).in_dll(dll, "trace")
         expected = (ct.c_int * 4).in_dll(dll, "expected")
         computed = (ct.c_int * 4).in_dll(dll, "computed")
+        if prefill:ct.c_uint32.in_dll(dll,"vf_depth").value=49
         for opening in range(4):
             expected[:] = [opening * 100 + i for i in range(4)]
             computed[:] = expected[:]
@@ -169,6 +196,8 @@ def check(guest, nasm):
                 assert (dst, n) == (weights, 1552 * 2600)
                 src, output, width = take(0x484401, rank)
                 assert (src, output, width & 0xffffffff) == (weights, logits + tile * 1552 * 4, 2560)
+            if prefill:
+                assert take(176,rank)==(logits,values["length"],62080*16)
             dst, src, n = take(2, rank)
             if rank == 0:
                 maps = src
@@ -180,10 +209,20 @@ def check(guest, nasm):
         for rank in range(4):
             start, _, dst = take(0x484403, rank)
             assert (start, dst) == (pairs, pairs + 128)
-            assert take(5, rank) == (0x1100000000, pairs + 128, 16)
+            if prefill:
+                assert take(177,rank)==(pairs+128,values["length"],16)
+            else:
+                assert take(5, rank) == (0x1100000000, pairs + 128, 16)
         assert at == len(ops)
         for index in range(at):
             assert dll.run(index, -1) == 0 and count.value == index + 1, index
+        if prefill:
+            ct.c_uint32.in_dll(dll,"vf_depth").value=24
+            assert dll.run(-1,-1)==1 and count.value==at-8
+            timing_ops=[(row[0]&0xffffffff,row[0]>>32,*row[1:]) for row in trace[:count.value]]
+            assert timing_ops==[op for op in ops if op[0] not in (176,177)]
+            return dict(checked_operations_per_opening=at,failed_operations_rejected=at,
+                        samples=[(values["length"],op[0],op[1]) for op in ops if op[0] in (176,177)])
         for rank in range(4):
             assert dll.run(-1, rank) == 0 and count.value == at - (3 - rank) * 2
     return dict(execution="native staged x86 with instrumented device operations",

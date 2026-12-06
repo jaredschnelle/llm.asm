@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=False, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=False, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -279,6 +279,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                                                             if target_attention_output:
                                                                 from prefill_target_score import install_output
                                                                 extra["target_output_file"],extra["target_output_sha256"]=install_output(build,capture,stock,length)
+                if target_trunk:
+                    from prefill_target_trunk import install as install_trunk
+                    extra["target_trunk_file"],extra["target_trunk_sha256"]=install_trunk(build,capture,stock)
                 if target_trunk_history:
                     from sparse_prefill_history import install_reference
                     extra["trunk_history_file"], extra["trunk_history_sha256"] = install_reference(build, capture, stock, length, trunk=True)
@@ -391,6 +394,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "target_trunk_file" in config and not ("trunk_history_file" in config and "target_layer3_file" in config):
+        raise ValueError("Full target trunk requires live layer three and all sparse index slots")
     if "trunk_history_file" in config and "target_history_file" not in config:
         raise ValueError("Trunk history requires the sparse prefill index kernels")
     if "target_layer3_file" in config and "target_output_file" not in config:
@@ -520,6 +525,8 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
+        if depth in (176,177):
+            return (case,config["ffn_length"],2,11+(depth==177),rank,pos,depth)
         if 165<=depth<=175:
             # The guest samples the later index slots immediately after layer
             # three’s ring and pool on this rank, before advancing the rank.
@@ -668,6 +675,9 @@ def references(config):
         streams.append(target_dn_references(config,stage="layer3"))
     if "trunk_history_file" in config:
         streams.append(target_dn_references(config,stage="trunk_index"))
+    if "target_trunk_file" in config:
+        from prefill_target_trunk import references as trunk_references
+        streams.append(trunk_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

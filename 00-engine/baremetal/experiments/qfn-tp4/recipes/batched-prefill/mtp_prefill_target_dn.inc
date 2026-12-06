@@ -123,6 +123,11 @@ s2_target_dn:
     jb .exit_rank
 %ifdef S2_TARGET_SPARSE_PROJECTION
     call s2_project_target_sparse
+%ifdef S2_TARGET_TRUNK
+    test eax,eax
+    jz .failed
+    call s2_run_target_trunk
+%endif
 %else
     mov eax,1
 %endif
@@ -152,4 +157,9 @@ s2_dn_descriptor: times OD_DESC_BYTES db 0
 %endif
 %ifdef S2_TARGET_SPARSE_PROJECTION
 %include "drivers/nvidia_ga10x/mtp_prefill_target_sparse.inc"
+%endif
+
+%ifdef S2_TARGET_TRUNK
+%include "drivers/nvidia_ga10x/mtp_prefill_target_trunk.inc"
+%include "target_head_guest.inc"
 %endif

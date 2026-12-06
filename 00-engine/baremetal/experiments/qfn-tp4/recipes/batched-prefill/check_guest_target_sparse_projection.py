@@ -24,6 +24,10 @@ def check(image, nasm):
     v = image_symbols(image, {name: name for name in names}, flags)
     header = "".join(f"%define {name} {value}\n" for name, value in v.items())
     stub = STUB.replace("call td_run", "call s2_project_target_sparse").replace("hc_decode_window:", "hc_decode_mixer:")
+    trunk="S2_TARGET_TRUNK" in flags
+    if trunk:
+        header+="%define S2_TARGET_TRUNK 1\n"
+        stub=stub.replace("    call s2_project_target_sparse","    test edi,edi\n    jz .first\n    call s2_project_trunk_sparse\n    jmp .end\n.first:\n    call s2_project_target_sparse\n.end:")
     stub = stub.replace("    lea rdi,[packet]\n%endmacro", """    lea rdi,[packet]
     mov dword [rdi],%3
     mov dword [rdi+4],%4
@@ -153,10 +157,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             rows.append((v["PW_LENGTH"],158,rank))
     if scoring:
         expected.append((7,3))
-    def run(depth=49):
+    def run(depth=49,layer=0):
         check_calls.clear()
         word("vf_depth").value=depth
-        return lib.run()
+        return lib.run(layer)
     fail_at=0
     assert run()==1 and check_calls==expected
     for fail_at in range(1,len(expected)+1):
@@ -164,4 +168,14 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     fail_at=0
     assert run(24)==1 and check_calls==[e for e in expected if not 153<=e[0]<=158]
     assert run()==1 and check_calls==expected
+    if trunk:
+        no_samples=[e for e in expected if not 153<=e[0]<=158]
+        for layer in range(7,48,4):
+            later=list(no_samples)
+            later[0]=(4,layer,layer)
+            for i,e in enumerate(later):
+                if e[0]==3 and e[3]==v["BQH_CACHE_BASE"]:
+                    later[i]=(*e[:3],e[3]+(layer//4)*0x100000,e[4])
+            assert run(49,layer)==1 and check_calls==later
+            assert run(24,layer)==1 and check_calls==later
     return rows

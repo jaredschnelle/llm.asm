@@ -7,8 +7,13 @@
 
 s2_publish_target_score:
     ; A successful tag 159 already placed all four rows in vf_buffer.
+%ifdef S2_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .read
+%endif
     cmp dword [vf_depth],49
     je .publish
+.read:
     mov rdi,0x1100000000
     mov rsi,S2_SCORE_PART
     mov edx,4*S2_SCORE_ROW
@@ -40,7 +45,14 @@ s2_target_attention_output:
     test eax,eax
     jz .failed
     to_combine_heads S2_ALL_PARTS,S2_GATED
+%ifdef S2_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .skip_160
+%endif
     zh_sample S2_GATED,4*1536*2,160,PW_LENGTH
+%ifdef S2_TARGET_TRUNK
+.skip_160:
+%endif
     imul eax,r15d,QS_OUT_BYTES+QS_OUT_BYTES/64
     lea rsi,[tr_slab+TR_QS_OUT]
     add rsi,rax
@@ -50,13 +62,28 @@ s2_target_attention_output:
     test eax,eax
     jz .failed
     to_project_heads S2_GATED
+%ifdef S2_TARGET_TRUNK
+    cmp dword [fm_desc],3
+    jne .skip_161
+%endif
     zh_sample OD_PART,4*2560*4,161,PW_LENGTH
+%ifdef S2_TARGET_TRUNK
+.skip_161:
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
 %ifdef S2_TARGET_LAYER3
     lea rdi,[fm_desc]
+%ifdef S2_TARGET_TRUNK
+    mov eax,[rdi]
+    cmp eax,47
+    ja .failed
+    and eax,3
+    cmp eax,3
+%else
     cmp dword [rdi],3
+%endif
     jne .failed
     call tm_layer
 %else

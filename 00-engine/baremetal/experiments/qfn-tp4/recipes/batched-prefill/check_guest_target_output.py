@@ -27,6 +27,8 @@ def check(image, nasm):
     defs = "".join(f"%define {n} {v}\n" for n,v in a.items() if not n.startswith("S2_"))
     source = defs + f"%define PW_LENGTH {pos}\n%define MS_CPU_SIMULATION 1\n%define S2_TARGET_ATTENTION_OUTPUT 1\n"
     layer3="S2_TARGET_LAYER3" in flags
+    trunk="S2_TARGET_TRUNK" in flags
+    if trunk:source+="%define S2_TARGET_TRUNK 1\n"
     if layer3:
         source+="%define S2_TARGET_LAYER3 1\n"
     for name in ("rec_ptr", "rec_launch_shape"):
@@ -107,7 +109,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     elif kind == 5 or (kind == 4 and (z>>24)&255 == 159):
                         assert (x,y) == (a["S2_SCORE_PART"],PARTIAL_BYTES)
                         if kind == 5:
-                            assert depth != 49 and z == buf
+                            assert (depth != 49 or (trunk and layer!=3)) and z == buf
                         else:
                             assert depth == 49 and z == (selected<<32|159<<24|pos<<8|1)
                         ct.memmove(buf,rows[case,selected],PARTIAL_BYTES)
@@ -121,7 +123,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                             label = "weights"
                         ct.memset(buf,0xa5,PARTIAL_BYTES)
                     elif kind == 6:
-                        assert layer3 and selected==3 and x==3
+                        assert layer3 and selected==3 and x==layer
                         label="layer three"
                     elif kind == 3:
                         pkt = ct.string_at(x,0x200)
@@ -151,12 +153,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             value=lib.run(event,depth)
             assert not errors,errors
             plan=[(r,k) for r in range(4) for k in ("select","bounds","read scores")]
-            kinds=("select","gather","combine","160","weights","project","161") if depth==49 else ("select","gather","combine","weights","project")
+            kinds=("select","gather","combine","160","weights","project","161") if depth==49 and (not trunk or layer==3) else ("select","gather","combine","weights","project")
             plan.extend((r,k) for r in range(4) for k in kinds)
-            if layer3 and layer==3:
+            valid_layer=layer==3 or (trunk and 3<=layer<=47 and layer%4==3)
+            if layer3 and valid_layer:
                 plan.append((3,"layer three"))
             assert events == (plan if fail is None else plan[:fail+1])
-            assert value == int(fail is None and layer==3)
+            assert value == int(fail is None and valid_layer)
             return samples, events
 
         failures=0
@@ -169,6 +172,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                         failures+=1
                 if layer3:
                     trial(case,depth,layer=2)
+                    if trunk:
+                        for layer in range(7,48,4):trial(case,depth,layer=layer)
+                        trial(case,depth,layer=51)
                 assert trial(case,depth)==(samples,events)
         samples,_=trial(0,49)
     return samples, dict(producer_reads=4,receiver_uploads=4,gather_bytes=4*PARTIAL_BYTES,

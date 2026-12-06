@@ -1,0 +1,124 @@
+{
+  "scope": "First four-row target opening through layer 47. Native control-flow tests, host reference bindings and boots without assigned GPUs. Physical target logits, accepted-state reuse and MTP3 throughput are pending.",
+  "binding": {
+    "smoke": {
+      "reference_sha256": "ecf7249d0c282c727850b2e18dddaff3ad3e219ed651a9c82f758b70ae7fa722",
+      "records": 16,
+      "bytes": 7946368,
+      "existing_reference_files": 48,
+      "opt_out_reproduced_efi_sha256": "cf39c9d09495be512961012213949104024ab0239c45f15742bba8257f144776",
+      "invalid_references_rejected": 2,
+      "iso_sha256": "df98c60ee24706103c8ecaf7693ca3085e92eae4a370d9355dd0bc78b1df6a82",
+      "matched_id_replicas": 8,
+      "case_token_sha256": {
+        "A": "e32c1626f486cccc578b004d88a410496de9e4da1adaf741056871603666576b",
+        "B": "d5032e3a8aca6005d10eee830f794ad6ebdcf435db34219bac4c20eee784a8b5"
+      }
+    },
+    "full": {
+      "reference_sha256": "ecf7249d0c282c727850b2e18dddaff3ad3e219ed651a9c82f758b70ae7fa722",
+      "records": 16,
+      "bytes": 7946368,
+      "existing_reference_files": 48,
+      "opt_out_reproduced_efi_sha256": "9fc81d0f510ff74b26e641745dc4272a5590abf4aae2f387d2b9fc5848f31650",
+      "invalid_references_rejected": 2,
+      "iso_sha256": "36f3eae6de243e96b5b01e5558cfd42e8a2ab35f7cbe9223ce56b674e80ac6ef",
+      "matched_id_replicas": 8,
+      "case_token_sha256": {
+        "A": "e32c1626f486cccc578b004d88a410496de9e4da1adaf741056871603666576b",
+        "B": "d5032e3a8aca6005d10eee830f794ad6ebdcf435db34219bac4c20eee784a8b5"
+      }
+    },
+    "matched": {
+      "reference_sha256": "6838c6226ce97566fee60e2aabe4190cefad5697892f8a76603a089c57aa9814",
+      "records": 16,
+      "bytes": 7946368,
+      "existing_reference_files": 48,
+      "opt_out_reproduced_efi_sha256": "c68708b290839f22679f92a92b7cf2dae1839ff6bc2aae4bfa914dcf1043e6bd",
+      "invalid_references_rejected": 2,
+      "iso_sha256": "9cd326337eb013fcb6023d00ee6f244f8ea136961d243a75541d65614d25fa7c",
+      "matched_id_replicas": 8,
+      "case_token_sha256": {
+        "A": "ebdafc717b1921962524ae070dedfe58879be41f0edfc2f71249f68ae2c4f20e",
+        "B": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+      }
+    }
+  },
+  "native_trunk": {
+    "deltanet_layers": 33,
+    "rank_forwards": 132,
+    "sparse_layers": 11,
+    "expert_calls_outside_sparse": 33,
+    "head_calls": 1,
+    "dma_calls": 528,
+    "injected_failures": 738
+  },
+  "native_head": {
+    "checked_operations_per_opening": 512,
+    "failed_operations_rejected": 512,
+    "samples": [
+      [
+        64,
+        176,
+        0
+      ],
+      [
+        64,
+        176,
+        1
+      ],
+      [
+        64,
+        176,
+        2
+      ],
+      [
+        64,
+        176,
+        3
+      ],
+      [
+        64,
+        177,
+        0
+      ],
+      [
+        64,
+        177,
+        1
+      ],
+      [
+        64,
+        177,
+        2
+      ],
+      [
+        64,
+        177,
+        3
+      ]
+    ]
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "b8073b12945d0f1e7833621e2ac7e2edf5941bef6a2864e9929b4a2d521314dc",
+      "iso_sha256": "df98c60ee24706103c8ecaf7693ca3085e92eae4a370d9355dd0bc78b1df6a82"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4",
+      "iso_sha256": "36f3eae6de243e96b5b01e5558cfd42e8a2ab35f7cbe9223ce56b674e80ac6ef"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "f9e596587f2eabd2594bd0c15b9075cb2f3322b2b93ffac81fd18eaa91ce5721",
+      "iso_sha256": "9cd326337eb013fcb6023d00ee6f244f8ea136961d243a75541d65614d25fa7c"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "f9e596587f2eabd2594bd0c15b9075cb2f3322b2b93ffac81fd18eaa91ce5721",
+      "iso_sha256": "9cd326337eb013fcb6023d00ee6f244f8ea136961d243a75541d65614d25fa7c"
+    }
+  }
+}
