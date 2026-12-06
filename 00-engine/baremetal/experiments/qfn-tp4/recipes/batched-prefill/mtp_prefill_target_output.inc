@@ -54,7 +54,14 @@ s2_target_attention_output:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_TARGET_LAYER3
+    lea rdi,[fm_desc]
+    cmp dword [rdi],3
+    jne .failed
+    call tm_layer
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax

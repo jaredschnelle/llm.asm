@@ -26,6 +26,9 @@ def check(image, nasm):
     rows = {(t[0],t[3]):bytes(raw) for t,_,_,raw in references(cfg["projection_samples"])}
     defs = "".join(f"%define {n} {v}\n" for n,v in a.items() if not n.startswith("S2_"))
     source = defs + f"%define PW_LENGTH {pos}\n%define MS_CPU_SIMULATION 1\n%define S2_TARGET_ATTENTION_OUTPUT 1\n"
+    layer3="S2_TARGET_LAYER3" in flags
+    if layer3:
+        source+="%define S2_TARGET_LAYER3 1\n"
     for name in ("rec_ptr", "rec_launch_shape"):
         source += macro(driver/"ga10x_dn_rec.inc", name)
     source += macro(driver/"mtp_prefill_draft_head.inc", "zh_sample") + """
@@ -44,6 +47,22 @@ run:
 """ + HOST_CALLS + """
 %include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"
 %include "drivers/nvidia_ga10x/mtp_prefill_target_output.inc"
+%ifdef S2_TARGET_LAYER3
+tm_layer:
+    lea rax,[fm_desc]
+    cmp rdi,rax
+    jne .bad
+    mov esi,[rdi]
+    mov edi,6
+    jmp dispatch
+.bad:
+    xor eax,eax
+    ret
+section .data
+global fm_desc
+fm_desc: dd 3
+section .text
+%endif
 qs_comb_code: incbin "build/qs_combine.sass"
 qs_comb_end:
 qsa_w8: incbin "build/qsa_w8.sass"
@@ -68,9 +87,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         weights = ct.addressof(ct.c_char.in_dll(lib,"rank_weights"))
         kernels = [(fw/"build"/n).read_bytes() for n in ("qs_combine.sass","qsa_w8.sass")]
 
-        def trial(case, depth, fail=None):
+        def trial(case, depth, fail=None, layer=3):
             events, samples, errors = [], [], []
             selected = None
+            if layer3:
+                ct.c_uint32.in_dll(lib,"fm_desc").value=layer
             joined = b"".join(rows[case,r] for r in range(4))
             @CALL
             def event(kind,x,y,z):
@@ -99,6 +120,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                             assert (x,y,z) == (a["HC_W"],weights+selected*size,size)
                             label = "weights"
                         ct.memset(buf,0xa5,PARTIAL_BYTES)
+                    elif kind == 6:
+                        assert layer3 and selected==3 and x==3
+                        label="layer three"
                     elif kind == 3:
                         pkt = ct.string_at(x,0x200)
                         shape = struct.unpack_from("<6I",pkt)
@@ -129,8 +153,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             plan=[(r,k) for r in range(4) for k in ("select","bounds","read scores")]
             kinds=("select","gather","combine","160","weights","project","161") if depth==49 else ("select","gather","combine","weights","project")
             plan.extend((r,k) for r in range(4) for k in kinds)
+            if layer3 and layer==3:
+                plan.append((3,"layer three"))
             assert events == (plan if fail is None else plan[:fail+1])
-            assert value == int(fail is None)
+            assert value == int(fail is None and layer==3)
             return samples, events
 
         failures=0
@@ -141,6 +167,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     if label!="select":
                         trial(case,depth,idx)
                         failures+=1
+                if layer3:
+                    trial(case,depth,layer=2)
                 assert trial(case,depth)==(samples,events)
         samples,_=trial(0,49)
     return samples, dict(producer_reads=4,receiver_uploads=4,gather_bytes=4*PARTIAL_BYTES,

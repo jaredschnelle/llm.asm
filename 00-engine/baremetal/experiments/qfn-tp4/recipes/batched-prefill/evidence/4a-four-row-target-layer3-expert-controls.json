@@ -1,0 +1,194 @@
+{
+  "transport": "Copy engine transfers via shared guest RAM",
+  "scope": "Native x86 and host-reference controls for the four-row target layer-three attention reduction, FFN mixer, router, experts and residual flush. Physical parity for the new stage is pending.",
+  "binding": {
+    "predecessor_efi_sha256": "9f94b17295004f4f7e450cdf56c9be5cc2b0e2156986d3dbb6e3efecb212667d",
+    "identical_earlier_reference_files": 46,
+    "host_only_layer3_records": 24,
+    "reference_bytes": 1639680,
+    "reference_sha256": "9615bff4f87c1b94d7eadd2d48abccf2d2642cc3492c012023b905bff2f18155",
+    "canonical_four_opening_pack_sha256": "4168294e743c19658111f765443915f2aac1774fcbec349931ae84abd6c496f9",
+    "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "negative_controls": [
+      "target_layer3_sha256",
+      "target_layer3_file",
+      "missing predecessor"
+    ]
+  },
+  "model_disk": {
+    "unchanged_extents": 204,
+    "descriptor_sha256": "2567fa4c3dad457546b84c63ba60d91488e10cb574f909a73c7e24e4b72c7257"
+  },
+  "native": {
+    "smoke": {
+      "prompt_length": 64,
+      "layer3_sample_sequence": [
+        [
+          64,
+          162,
+          0
+        ],
+        [
+          64,
+          163,
+          0
+        ],
+        [
+          64,
+          164,
+          0
+        ],
+        [
+          64,
+          162,
+          1
+        ],
+        [
+          64,
+          163,
+          1
+        ],
+        [
+          64,
+          164,
+          1
+        ],
+        [
+          64,
+          162,
+          2
+        ],
+        [
+          64,
+          163,
+          2
+        ],
+        [
+          64,
+          164,
+          2
+        ],
+        [
+          64,
+          162,
+          3
+        ],
+        [
+          64,
+          163,
+          3
+        ],
+        [
+          64,
+          164,
+          3
+        ]
+      ],
+      "earlier_layer0_samples": 12,
+      "attention_output_faults_rejected": 116,
+      "wrong_layer_rejected_in_diagnostic_and_timing_modes": true,
+      "simulated_expert_job_counts_by_rank": [
+        0,
+        1,
+        2,
+        205
+      ]
+    },
+    "matched": {
+      "prompt_length": 1094,
+      "layer3_sample_sequence": [
+        [
+          1094,
+          162,
+          0
+        ],
+        [
+          1094,
+          163,
+          0
+        ],
+        [
+          1094,
+          164,
+          0
+        ],
+        [
+          1094,
+          162,
+          1
+        ],
+        [
+          1094,
+          163,
+          1
+        ],
+        [
+          1094,
+          164,
+          1
+        ],
+        [
+          1094,
+          162,
+          2
+        ],
+        [
+          1094,
+          163,
+          2
+        ],
+        [
+          1094,
+          164,
+          2
+        ],
+        [
+          1094,
+          162,
+          3
+        ],
+        [
+          1094,
+          163,
+          3
+        ],
+        [
+          1094,
+          164,
+          3
+        ]
+      ],
+      "earlier_layer0_samples": 12,
+      "attention_output_faults_rejected": 116,
+      "wrong_layer_rejected_in_diagnostic_and_timing_modes": true,
+      "simulated_expert_job_counts_by_rank": [
+        0,
+        1,
+        2,
+        205
+      ]
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "iso_sha256": "5312690223635a9c58831d6aac3c2df0c069009e6e1b2196fd2d33808d6105ee",
+      "serial_sha256": "bbfafcf7828a795acf29b81884ad36ee7b6d251e0ddb73c88f9768605fdcf9de",
+      "completed_boots": 2
+    },
+    "full": {
+      "iso_sha256": "3b0a0c2fd37c0977470d23a28e93c8e1c4e7d446db6265e0eddc7d1105894cf3",
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4",
+      "completed_boots": 2
+    },
+    "matched": {
+      "iso_sha256": "e08dbfdb1a1d3d5687e95e0b5f5ce47ec7de0b59de7cd81fe9d359834935b8e3",
+      "serial_sha256": "bcf7a37d0c1d2b47fb85ee2273c7142b75d88d57ab83b53531c57cd5ca99f72a",
+      "completed_boots": 2
+    },
+    "assigned": {
+      "iso_sha256": "e08dbfdb1a1d3d5687e95e0b5f5ce47ec7de0b59de7cd81fe9d359834935b8e3",
+      "serial_sha256": "bcf7a37d0c1d2b47fb85ee2273c7142b75d88d57ab83b53531c57cd5ca99f72a",
+      "completed_boots": 2
+    }
+  }
+}

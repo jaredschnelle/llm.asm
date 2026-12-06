@@ -30,6 +30,7 @@ def compile_probe(guest, root, live=False):
     values = image_symbols(guest, {k:k for k in tokens},flags)
     header = "".join(f"%define {k} {v}\n" for k,v in values.items())
     if live and "S2_TARGET_PREFIX" in flags:header+="%define S2_TARGET_PREFIX 1\n"
+    if live and "S2_TARGET_LAYER3" in flags:header+="%define S2_TARGET_LAYER3 1\n"
     if (fw/"target_prefix_guest.inc").is_file():header+="%define MD_TARGET_PREFIX 1\n"
     if (fw/"build/t3_refs.bin").is_file():header+="%define MD_TARGET_LAYER3 1\nglobal t3_reference\n"
     wrapper = """
@@ -143,7 +144,7 @@ vf_emit:
     return ct.CDLL(str(lib)),values
 
 
-def check(guest,live=False):
+def check(guest,live=False,*,live_layer=0):
     with TemporaryDirectory() as tmp:
         lib,v = compile_probe(guest,Path(tmp),live)
     def addr(name):return ct.addressof(ct.c_ubyte.in_dll(lib,name))
@@ -155,6 +156,11 @@ def check(guest,live=False):
     tables = {0:"tm_reference"}
     if (guest/"firmware/build/t3_refs.bin").is_file():
         tables[3]="t3_reference"
+    tags=(143,144,145)
+    if live and live_layer==3:
+        assert "S2_TARGET_LAYER3" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
+        tables={3:None}
+        tags=(162,163,164)
     reference_tables = {} if live else tables
     for layer,table in reference_tables.items():
         delta=30*layer
@@ -189,9 +195,9 @@ def check(guest,live=False):
                 ptrs=("RT_JOBS","RT_NJ","RT_JW","HC_XH","XP_ACT") if tag==gu else ("RT_JOBS","RT_NJ","XP_ACT","XP_Y")
                 assert struct.unpack("<"+"Q"*len(ptrs),ct.string_at(a+0x160,8*len(ptrs)))==tuple(v[k] for k in ptrs)
                 assert u32(a+0x160+8*len(ptrs)).value==4
-            elif tag in (143,144,145):
+            elif tag in tags:
                 assert live and b==v["PW_LENGTH"]
-                assert (a,n)=={143:(v["HC_R"],residual),144:(v["RT_IDS"],route),145:(v["XP_Y"],partial)}[tag]
+                assert (a,n)=={tags[0]:(v["HC_R"],residual),tags[1]:(v["RT_IDS"],route),tags[2]:(v["XP_Y"],partial)}[tag]
             elif tag==6:assert (b,n)==(v["RT_NJ"],4)
             elif tag==5:
                 assert a==0x1100000000
@@ -238,14 +244,14 @@ def check(guest,live=False):
                 assert [b for t,b in rank_events if t==5]==([v["RT_JOBS"]] if count else [])+([] if live else [v["HC_R"]])
                 assert sum(t==7 for t,b in rank_events)==count
             if live:
-                trace=[(b,t,r) for t,r,b,n in events if t in (143,144,145)]
-                assert trace==[(v["PW_LENGTH"],t,r) for r in range(4) for t in (143,144,145)]
+                trace=[(b,t,r) for t,r,b,n in events if t in tags]
+                assert trace==[(v["PW_LENGTH"],t,r) for r in range(4) for t in tags]
                 for r in range(4):
-                    tags=[t for t,rank,_,_ in events if rank==r]
-                    assert tags.index(4)<tags.index(143)
+                    rank_order=[t for t,rank,_,_ in events if rank==r]
+                    assert rank_order.index(4)<rank_order.index(tags[0])
     if live:
         word("vf_depth").value=24
-        assert run(0)==1 and not any(tag in (143,144,145) for tag,_,_,_ in events)
+        assert run(0)==1 and not any(tag in tags for tag,_,_,_ in events)
         assert sum(tag==down for tag,_,_,_ in events)==4
         word("vf_depth").value=49
     batched_prefix=live and "S2_TARGET_PREFIX" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
@@ -257,11 +263,11 @@ def check(guest,live=False):
             assert sum(t==7 for t,r,b,n in events)==208
             if batched_prefix:
                 assert [b for t,r,b,n in events if t==1]==[v["OD_PART"],v["XP_Y"]]
-                assert not any(t in (143,144,145) for t,r,b,n in events)
+                assert not any(t in (143,144,145,162,163,164) for t,r,b,n in events)
                 for rank in range(4):
                     assert [t for t,r,b,n in events if r==rank and t in (router,gu,down,4)]==[router,gu,down,4]
         word("fm_desc").value=0
-    sample_faults = (143,144,145) if live else ("residual",)
+    sample_faults = tags if live else ("residual",)
     for layer in tables:
         word("fm_desc").value=layer
         for fault in ("count","outside","unaligned","disk",*sample_faults,1,2,3,4,5,6,router,gu,down):

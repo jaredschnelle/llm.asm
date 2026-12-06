@@ -9,12 +9,16 @@ FIELDS=((138,"history-in",30720),(139,"state-in",786432),(140,"partial",40960),
 LAYER0_FIELDS=((143,"exit",163840),(144,"route",160),(145,"partial",40960))
 
 
+LAYER3_FIELDS=tuple((tag+19,field,size) for tag,field,size in LAYER0_FIELDS)
+
+
 PLE_FIELDS=((146,"seed",9*40960),(147,"exit",4*40960),(148,"pending",4*40960),(149,"history",9*40960))
 
 
 STAGES = {
     "qsa3": ("target_sparse_projection", ((153,"p0-qkv-projection",4*4096*4),(154,"p0-index-projection",4*640*4)), "target sparse projection"),
     "dn0": ("target_dn", FIELDS, "target DeltaNet"),
+    "layer3": ("target_layer3", LAYER3_FIELDS, "target layer three"),
     "layer0": ("target_layer0", LAYER0_FIELDS, "target layer zero"),
     "ple1": ("target_ple", PLE_FIELDS, "target PLE"),
     "index3": ("target_history", ((151,"ring",16384),(152,"pool",129*256)), "target sparse history"),
@@ -34,7 +38,7 @@ def install(build,capture,stock,*,layer0=False,ple=False,stage="dn0"):
         for rank in range(4):
             for _,field,size in fields:
                 data=source(capture/name,stock["cases"][name]["file_sha256"],f"s0-r{rank}-{stem}-{field}",size)
-                replicated=(stem in ("ple1","prefix2") or stem=="layer0" and field in ("exit","route")
+                replicated=(stem in ("ple1","prefix2") or stem in ("layer0","layer3") and field in ("exit","route")
                             or stem=="qsa3" and field=="p0-index-projection")
                 if replicated and replicas.setdefault(field,data)!=data:
                     raise ValueError(f"Stock {stem} {field} differs between ranks for {name}")

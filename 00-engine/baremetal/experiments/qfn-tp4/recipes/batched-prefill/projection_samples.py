@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=False, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=False, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -279,6 +279,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                                                             if target_attention_output:
                                                                 from prefill_target_score import install_output
                                                                 extra["target_output_file"],extra["target_output_sha256"]=install_output(build,capture,stock,length)
+                if target_layer3:
+                    from prefill_target_dn import install as install_target
+                    extra["target_layer3_file"],extra["target_layer3_sha256"]=install_target(build,capture,stock,stage="layer3")
                 if chain_final_mixer:
                     from prefill_chain_final_mixer import install as install_chain_final
                     extra["chain_final_mixer_file"],extra["chain_final_mixer_sha256"]=install_chain_final(build,capture,stock,length,second=second_chain_final_mixer)
@@ -385,6 +388,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "target_layer3_file" in config and "target_output_file" not in config:
+        raise ValueError("Layer three requires attention output references")
     if "target_output_file" in config and "target_score_file" not in config:
         raise ValueError("Target attention output requires score references")
     if "target_score_file" in config and not config.get("target_sparse_exchange"):
@@ -510,8 +515,8 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        if 135<=depth<=161:
-            return (case,config["ffn_length"],2,(depth>135)+(depth>=138)+(depth>=143)+(depth>=146)+(depth>=150)+(depth>=153)+(depth>=158)+(depth>=159)+(depth>=160),rank,pos,depth)
+        if 135<=depth<=164:
+            return (case,config["ffn_length"],2,(depth>135)+(depth>=138)+(depth>=143)+(depth>=146)+(depth>=150)+(depth>=153)+(depth>=158)+(depth>=159)+(depth>=160)+(depth>=162),rank,pos,depth)
         if depth>=73:
             return (case,config["ffn_length"],depth>=96 and pos>config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115)+(depth>=116)+(depth>=117)+(depth>=119)+(depth>=122)+(depth>=123)+(depth>=125)+(depth>=127)+(depth>=128)+(depth>=130)+(depth>=132),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
@@ -650,6 +655,8 @@ def references(config):
                                     if "target_output_file" in config:
                                         from prefill_target_score import output_references
                                         streams.append(output_references(config))
+    if "target_layer3_file" in config:
+        streams.append(target_dn_references(config,stage="layer3"))
     yield from heapq.merge(*streams,key=order)
 
 
