@@ -1,0 +1,61 @@
+{
+  "execution": "Two GPU-absent QEMU boots per image, synthetic protocol and mocked physical dispatch on four ranks for each of two prompts.",
+  "physical_chained_prepared_parity": false,
+  "input": "Live QKV from first chained draft row and persistent prompt cache.",
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "6a649deb0de842e54952cad376539dec1e85f85dc92545db58e30ae1005474f4",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "989c69361cd9bb7b5d8200ca6e4b0a1a51f3b7f5e91d70e1598e60811a452e1b",
+      "dispatch_by_prompt": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 12,
+          "checked_failures": 20,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 12,
+          "checked_failures": 20,
+          "physical_execution": false
+        }
+      ],
+      "verified_sample_descriptors": 768,
+      "rejected_protocol_faults": 268,
+      "rejected_stage_faults": 63,
+      "rejected_chained_cache_faults": 12
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "fb36dfa75d23bcab91544b26a88d36ba0049193bdf250d7bb13dfa5abbd1f7ef",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "4656ebefc1caad8c2fa5a75774ce712d2704854b82b7f1a35cbf954d92f9e9c8",
+      "dispatch_by_prompt": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 12,
+          "checked_failures": 20,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 12,
+          "checked_failures": 20,
+          "physical_execution": false
+        }
+      ],
+      "verified_sample_descriptors": 2316,
+      "rejected_protocol_faults": 269,
+      "rejected_stage_faults": 63,
+      "rejected_chained_cache_faults": 12
+    }
+  }
+}

@@ -55,14 +55,14 @@ def check(image,nasm):
     pointers=[{0x160:weight,0x168:weight+4096*2560,0x178:x,0x188:qkv},
               {0x160:index_weight,0x170:x,0x180:index}]
     ints=[{0x170:2560,0x180:2560,0x190:4096,0x194:1},{0x168:2560,0x178:2560,0x188:640,0x18c:1}]
-    def launch(slot,desc):
+    def launch(rank,slot,desc):
         code,size,regs,shared=struct.unpack_from("<QIII",desc,0x30)
         assert (regs,shared)==((40,4096),(44,4096))[slot]
         assert size==len(programs[slot]) and ct.string_at(code,size)==programs[slot]
         assert struct.unpack_from("<6I",desc)==shapes[slot]
         assert all(struct.unpack_from("<Q",desc,k)[0]==v for k,v in pointers[slot].items())
         assert all(struct.unpack_from("<I",desc,k)[0]==v for k,v in ints[slot].items())
-    return exercise(image,nasm,WRAPPER,uploads,2,{108:(qkv,16384),109:(index,2560)},launch)
+    return exercise(image,nasm,WRAPPER,uploads,2,[{108:(qkv,16384),109:(index,2560)}]*4,launch)
 
 
 if __name__=="__main__":

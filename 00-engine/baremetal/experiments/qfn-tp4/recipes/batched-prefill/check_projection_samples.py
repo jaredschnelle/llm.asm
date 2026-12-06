@@ -298,6 +298,7 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_cp = "chain_prepared_file" in cfg["projection_samples"]
     compare_heads = "chain_heads_file" in cfg["projection_samples"]
     compare_chain_mixer = "chain_mixer_file" in cfg["projection_samples"]
     compare_chain = "chain_projection_file" in cfg["projection_samples"]
@@ -479,6 +480,27 @@ def check(image,capture,nasm):
             for rank in range(4):
                 for depth,field in ((108,"qkv"),(109,"index")):
                     expected[case,length,depth,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+        if compare_cp:
+            folder=capture/(name+"-prefill-chain-prepared")
+            for rank in range(4):
+                pre=f"r{rank}-p{length}-"
+                for depth,field in ((110,"prepared-q"),(111,"prepared-kv")):
+                    expected[case,length,depth,rank]=(folder/(pre+field)).read_bytes()
+                slot,=struct.unpack_from("<i",(folder/(pre+"layout")).read_bytes(),24)
+                before=expected[case,length-1,64,rank]
+                cap=len(before)//1040
+                after=bytearray(before)
+                if slot>=0:
+                    row=(folder/(pre+"cache")).read_bytes()
+                    for width,base in ((512,0),(512,512),(8,1024),(8,1032)):
+                        start=base*cap+slot*width
+                        assert 0<=slot<cap and not any(before[start:start+width])
+                        after[start:start+width]=row[base:base+width]
+                expected[case,length,112,rank]=bytes(after)
+    cp_trace=[[],[]]
+    if compare_cp:
+        from check_guest_chain_prepared import check as check_cp
+        cp_trace,_=check_cp(image,capture,nasm)
     heads_trace=[]
     if compare_heads:
         from check_guest_chain_heads import check as check_chain_heads
@@ -594,6 +616,7 @@ def check(image,capture,nasm):
             trace.extend((case,token,depth,rank) for token,depth,rank in chain_trace[case])
             trace.extend((case,token,depth,rank) for token,depth,rank in mixer_trace)
             trace.extend((case,token,depth,rank) for token,depth,rank in heads_trace)
+            trace.extend((case,token,depth,rank) for token,depth,rank in cp_trace[case])
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -637,7 +660,7 @@ def check(image,capture,nasm):
     zeros=bytes(v.SHARD*4)
     class Logits:
         def read(self,*args): return zeros
-    def protocol(fault=None, framing=None, frame_key=None, use_reordered=False):
+    def protocol(fault=None, framing=None, frame_key=None, use_reordered=False, fault_byte=-1, diagnostic=None):
         lines=[record(v.CAL,300000000,357954),record(v.READY,0x100000)]
         buffers=[]
         def records():
@@ -673,7 +696,9 @@ def check(image,capture,nasm):
                     line=record(v.DATA,req,token,depth,rank,1,size,100)
             lines.append(line)
             if fault is not None and key==fault:
-                buffers.append(buf[:-1]+bytes([buf[-1]^1]))
+                changed=bytearray(buf)
+                changed[fault_byte]^=1
+                buffers.append(bytes(changed))
                 lines.extend([record(v.STOP,key[0],1234),b"m0> "])
                 break
             if buf is not None:
@@ -699,6 +724,11 @@ def check(image,capture,nasm):
                 assert exc.stage=="prefill_cache" and exc.details["case"]==case and exc.details["rank"]==rank
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
+                return
+            if diagnostic is not None:
+                assert diagnostic in str(exc),exc
+            if depth in (110,111,112):
+                assert exc.stage=="chain_prepared" and "chained draft preparation" in str(exc) and guest.sent[-1]==b"!"
                 return
             if depth in (108,109):
                 assert exc.stage=="chain_heads" and "chained attention projection" in str(exc) and guest.sent[-1]==b"!"
@@ -765,7 +795,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -786,17 +816,39 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final),(92,compare_head),(93,compare_head),(94,compare_head),(95,compare_head),*((d,compare_chain) for d in range(96,105)),*((d,compare_chain_mixer) for d in range(105,108)),(108,compare_heads),(109,compare_heads)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final),(92,compare_head),(93,compare_head),(94,compare_head),(95,compare_head),*((d,compare_chain) for d in range(96,105)),*((d,compare_chain_mixer) for d in range(105,108)),(108,compare_heads),(109,compare_heads),*((d,compare_cp) for d in range(110,113))):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
         for framing in ("drop","duplicate","wrong rank","wrong position","wrong field","wrong byte count"):
             protocol(framing=framing,frame_key=consumer)
             extra_faults+=1
+    cache_faults=0
+    if compare_cp:
+        for case in range(2):
+            state=receipt["cases"][f"rank-{case}"]
+            owner=state["prefill_chain_prepared"]["owners"][str(length)]
+            key=(case,length,112,owner["rank"])
+            cap=len(expected[key])//1040
+            for field,width,plane in (("k",512,0),("v",512,512),("ks",8,1024),("vs",8,1032)):
+                offset=plane*cap+owner["slot"]*width
+                protocol(key,fault_byte=offset,diagnostic=f"{field} plane, token {length}, byte 0")
+                cache_faults+=1
+            # Flip an old token and a still-unused row while preserving the new owner's bytes.
+            for token in (0,length+1):
+                for rank,(period,first,width,_) in enumerate(state["layouts"]):
+                    local=token%period-first
+                    if 0<=local<width:
+                        slot=token//period*width+local
+                        label=f"token {token}" if token<length else f"unused slot {slot}"
+                        protocol((case,length,112,rank),fault_byte=slot*512,diagnostic=f"k plane, {label}, byte 0")
+                        cache_faults+=1
+                        break
+        assert cache_faults==12
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
-    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),
+    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_chained_cache_faults=cache_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),

@@ -62,7 +62,7 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
                 plan.extend((2,rank,slot) for slot in range(len(uploads[rank])))
                 plan.extend((3,rank,slot) for slot in range(kernels))
                 if depth==49:
-                    plan.extend((4,rank,field) for field in buffers)
+                    plan.extend((4,rank,field) for field in buffers[rank])
             calls=[];samples=[];errors=[]
             @CALL
             def call(event,a,b,c):
@@ -79,9 +79,9 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
                         if fail is None:
                             assert hashlib.sha256(ct.string_at(b,c)).hexdigest()==digest
                     elif kind==3:
-                        check_launch(field,ct.string_at(a,0x200))
+                        check_launch(rank,field,ct.string_at(a,0x200))
                     elif kind==4:
-                        assert (a,b)==buffers[field] and c==(rank<<32|field<<24|length<<8|1)
+                        assert (a,b)==buffers[rank][field] and c==(rank<<32|field<<24|length<<8|1)
                         samples.append((length,field,rank))
                     return int(index!=fail)
                 except Exception as error:
@@ -112,9 +112,9 @@ def check(image,nasm):
     xh=x+5120
     buffers={105:(injection,16),106:(x,5120),107:(xh,5120)}
     uploads=[[(weight,6894080,WEIGHTS_SHA)] for _ in range(4)]
-    def launch(slot,desc):
+    def launch(rank,slot,desc):
         check_launch(desc,slot,programs,weight,residual,part,hh,inv,injection,x,xh)
-    return exercise(image,nasm,WRAPPER,uploads,3,buffers,launch)
+    return exercise(image,nasm,WRAPPER,uploads,3,[buffers]*4,launch)
 
 
 if __name__=="__main__":

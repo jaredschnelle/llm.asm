@@ -39,7 +39,11 @@ cq_project:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CP_VERIFY_PREPARED
+    call cp_prepare
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -51,3 +55,7 @@ cq_project:
     pop rbp
     pop rbx
     ret
+
+%ifdef CP_VERIFY_PREPARED
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_prepared.inc"
+%endif

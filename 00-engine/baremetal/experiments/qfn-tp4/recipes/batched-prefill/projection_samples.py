@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -236,6 +236,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                 extra["cache_file"],extra["cache_sha256"]=pack_cache(
                     build/"pp_cache.ref",stock,capture,build/"pp_layout.bin",length,outputs)
                 extra.update(cache_length=length,cache_horizon=reply_horizon(length,outputs))
+                if chain_prepared:
+                    from prefill_chain_prepared import install as install_chain_prepared
+                    extra["chain_prepared_file"],extra["chain_prepared_sha256"]=install_chain_prepared(build,capture,stock,length)
         if replay_index and index_samples.keys()!=consumers.keys():
             raise ValueError("Draft index samples differ from the observed input rows")
         if qkv_samples.keys()!=consumers.keys():
@@ -286,6 +289,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "chain_prepared_file" in config and not {"chain_heads_file","cache_file"}<=config.keys():
+        raise ValueError("Chained preparation requires QKV and the committed cache prefix")
     if "chain_heads_file" in config and "chain_mixer_file" not in config:
         raise ValueError("Chained QKV and index require the preceding mixer")
     if "chain_mixer_file" in config and "chain_projection_file" not in config:
@@ -338,7 +343,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108),rank,pos,depth)
+            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
@@ -401,6 +406,9 @@ def references(config):
     if "chain_heads_file" in config:
         from prefill_chain_mixer import head_references
         streams.append(head_references(config))
+    if "chain_prepared_file" in config:
+        from prefill_chain_prepared import references as prepared_chain_references
+        streams.append(prepared_chain_references(config))
     yield from heapq.merge(*streams,key=order)
 
 
