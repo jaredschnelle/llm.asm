@@ -1,0 +1,179 @@
+{
+  "scope": "First-opening acceptance using live draft proposals and the target head. Host controls and no-device boots. GPU acceptance, state reuse across openings and performance are pending.",
+  "binding": {
+    "smoke": {
+      "cases": {
+        "A": {
+          "accepted": 0,
+          "emitted": 1,
+          "next_position": 65,
+          "emission_sha256": "7d8e29fa389a36cca29bc0f07a7892dddd6f9070b9e33d12dce8ce3569f81810"
+        },
+        "B": {
+          "accepted": 0,
+          "emitted": 1,
+          "next_position": 65,
+          "emission_sha256": "9b6a2846ab9d053b761d2b8275a8a843b37e84db33eb8342caeb6fc4892cca48"
+        }
+      },
+      "reference_sha256": "e62273e0edc01726a39fdf0cbd913d07dedff8e9cab4ad87cb3923290a6f592e",
+      "reference_bytes": 384,
+      "record_bytes": 48,
+      "records": 8,
+      "earlier_reference_files": 49,
+      "kernel_sha256": "ca0354adac3b0e1cc4a5bbff370b04e5551768bc27a8c7bc36ce7a8b8de5e1fc",
+      "opt_out_efi_sha256": "bea038e62cce9591d2d75595497ceb23e7866c68370aae8596312baaf170275e",
+      "iso_sha256": "b29a49bffe1c3708697345c3bb226ae6b466171d7ad517cd73a2fe21bd2eb7a7"
+    },
+    "full": {
+      "cases": {
+        "A": {
+          "accepted": 0,
+          "emitted": 1,
+          "next_position": 1095,
+          "emission_sha256": "7d8e29fa389a36cca29bc0f07a7892dddd6f9070b9e33d12dce8ce3569f81810"
+        },
+        "B": {
+          "accepted": 0,
+          "emitted": 1,
+          "next_position": 1095,
+          "emission_sha256": "9b6a2846ab9d053b761d2b8275a8a843b37e84db33eb8342caeb6fc4892cca48"
+        }
+      },
+      "reference_sha256": "3e4613c71ceb0170d5967d49f9e168284d593fab9795a85f84516c19fed580df",
+      "reference_bytes": 384,
+      "record_bytes": 48,
+      "records": 8,
+      "earlier_reference_files": 49,
+      "kernel_sha256": "ca0354adac3b0e1cc4a5bbff370b04e5551768bc27a8c7bc36ce7a8b8de5e1fc",
+      "opt_out_efi_sha256": "02d4a0ee32aff3e46ec8c9cc6d560aab4f36fa30ca9041c8cacf98ac58514507",
+      "iso_sha256": "21926992db410a5bc17dbc2e9fa55c08121670cc0db23014ccb2e72ec5efd873"
+    },
+    "matched": {
+      "cases": {
+        "A": {
+          "accepted": 2,
+          "emitted": 3,
+          "next_position": 1097,
+          "emission_sha256": "8b5f7caadd555aac089c07f0661d9e8d08caa4b7e144efa040ef6e8b9837e543"
+        },
+        "B": {
+          "accepted": 3,
+          "emitted": 4,
+          "next_position": 1098,
+          "emission_sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+        }
+      },
+      "reference_sha256": "4db94d780c5c4652c478ab04e92045072fce97cdd6353e45c762eeb8d3846d6f",
+      "reference_bytes": 384,
+      "record_bytes": 48,
+      "records": 8,
+      "earlier_reference_files": 49,
+      "kernel_sha256": "ca0354adac3b0e1cc4a5bbff370b04e5551768bc27a8c7bc36ce7a8b8de5e1fc",
+      "opt_out_efi_sha256": "bc23f9638c166575704a9392c97f2a402a26ff36cc3b93aa30c6e329fbd35b9b",
+      "iso_sha256": "db2ee831c079d72e35eabd732360e321cf137999498157d0b0577f4092881192"
+    }
+  },
+  "native": {
+    "smoke": {
+      "acceptance": {
+        "samples": [
+          [
+            64,
+            178,
+            0
+          ],
+          [
+            64,
+            178,
+            1
+          ],
+          [
+            64,
+            178,
+            2
+          ],
+          [
+            64,
+            178,
+            3
+          ]
+        ],
+        "peak_bytes": 64,
+        "result_bytes": 48,
+        "rejected_operations": 40,
+        "kernel_bytes": 3840
+      },
+      "trunk": {
+        "deltanet_layers": 33,
+        "rank_forwards": 132,
+        "sparse_layers": 11,
+        "expert_calls_outside_sparse": 33,
+        "head_calls": 1,
+        "dma_calls": 528,
+        "injected_failures": 739
+      }
+    },
+    "matched": {
+      "acceptance": {
+        "samples": [
+          [
+            1094,
+            178,
+            0
+          ],
+          [
+            1094,
+            178,
+            1
+          ],
+          [
+            1094,
+            178,
+            2
+          ],
+          [
+            1094,
+            178,
+            3
+          ]
+        ],
+        "peak_bytes": 64,
+        "result_bytes": 48,
+        "rejected_operations": 40,
+        "kernel_bytes": 3840
+      },
+      "trunk": {
+        "deltanet_layers": 33,
+        "rank_forwards": 132,
+        "sparse_layers": 11,
+        "expert_calls_outside_sparse": 33,
+        "head_calls": 1,
+        "dma_calls": 528,
+        "injected_failures": 739
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "566f622805b18929338af9d27b008cc773ebc8c54234b501f100d4f7324048c2",
+      "iso_sha256": "b29a49bffe1c3708697345c3bb226ae6b466171d7ad517cd73a2fe21bd2eb7a7"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89",
+      "iso_sha256": "21926992db410a5bc17dbc2e9fa55c08121670cc0db23014ccb2e72ec5efd873"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "9d8b2f28529e550e70d954c009bb41457e169935187429956701edcca367be18",
+      "iso_sha256": "db2ee831c079d72e35eabd732360e321cf137999498157d0b0577f4092881192"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "9d8b2f28529e550e70d954c009bb41457e169935187429956701edcca367be18",
+      "iso_sha256": "db2ee831c079d72e35eabd732360e321cf137999498157d0b0577f4092881192"
+    }
+  }
+}

@@ -82,6 +82,11 @@ s2_run_target_trunk:
     cmp dword [fm_desc],48
     jb .layer
     call th_head
+%ifdef S2_TARGET_ACCEPT
+    test eax,eax
+    jz .failed
+    call s2_accept_opening
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -90,3 +95,7 @@ s2_run_target_trunk:
     mov [fm_desc],ecx
     pop r15
     ret
+
+%ifdef S2_TARGET_ACCEPT
+%include "drivers/nvidia_ga10x/mtp_prefill_opening_accept.inc"
+%endif

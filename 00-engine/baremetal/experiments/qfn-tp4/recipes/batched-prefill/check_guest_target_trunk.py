@@ -66,7 +66,13 @@ def check(image,nasm):
     table=stream[stream.index("od_desc:"):stream.index("tr_records:")]
     source="default rel\n"+"".join(f"%define {n} {k}\n" for n,k in v.items())
     source+=macro(dr/"ga10x_batch_deltanet.inc","bd_copy")+macro(dr/"ga10x_open_sparse.inc","qs_upload")
-    source+=WRAPPER+descriptors+(dr/"mtp_prefill_target_trunk.inc").read_text()
+    code=(dr/"mtp_prefill_target_trunk.inc").read_text()
+    with_accept="S2_TARGET_ACCEPT" in flags
+    if with_accept:
+        source+="%define S2_TARGET_ACCEPT 1\n"
+        code=code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_opening_accept.inc"',
+                          's2_accept_opening:\n    mov ecx,8\n    jmp event')
+    source+=WRAPPER+descriptors+code
     source+="\nsection .data\nglobal od_desc\n"+table+"""
 section .bss
 global fm_desc,rec_zeros,s2_dn_descriptor,tr_slab
@@ -111,6 +117,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             previous_rank=3
             expected.append((5,layer,3,address("fm_desc")))
         expected.append((7,48,3))
+        if with_accept:expected.append((8,48,3))
         seen=[]
         @op
         def record(a,b,size,tag,rank,layer):

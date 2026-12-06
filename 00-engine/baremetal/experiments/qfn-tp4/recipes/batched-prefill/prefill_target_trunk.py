@@ -60,3 +60,55 @@ def references(config):
             for rank in range(4):
                 yield (case, config["ffn_length"], depth, rank, 1, size), "target trunk " + label, 4, view[offset:offset+size]
                 offset += size
+
+
+def install_accept_kernel(cubin, build):
+    import json
+    from build_projection_kernels import section_data
+    from verify_mtp_accept import KERNELS, MTP
+    code = section_data(cubin, KERNELS["accept"][0])
+    pinned = json.loads((MTP / "accept-check.json").read_bytes())["kernels"]["accept"]
+    if hashlib.sha256(code).hexdigest() != pinned["sha256"]:
+        raise ValueError("Unexpected stock SM86 acceptance kernel")
+    (build / "s2_accept.sass").write_bytes(code)
+
+
+def install_accept_reference(build, capture, stock, length, windows, trunk_config):
+    import struct
+    from verify_mtp_full_scores import source
+    from verify_mtp_accept import EOS
+
+    records = bytearray()
+    for (case, _, depth, rank, _, _), _, _, raw in references(trunk_config):
+        if depth != 177:
+            continue
+        name = f"rank-{case}"
+        hashes = stock["cases"][name]["file_sha256"]
+        def words(field, count):
+            buf = source(capture / name, hashes, f"s0-r{rank}-{field}", 4*count)
+            return list(struct.unpack(f"<{count}i", buf))
+        window = windows[case]
+        targets = list(struct.unpack("<4i", raw))
+        accepted = next((i for i, (v,t) in enumerate(zip(window[3:], targets))
+                         if v != t or t in (EOS, EOS+2)), 3)
+        width = accepted + 1
+        emitted = [width, *targets[:width]]
+        history = window[:2+width][-2:]
+        if (words("accepted",1) != [accepted] or words("emitted",width+1) != emitted
+                or words("post-history",2) != history or words("post-pos",2) != [length+width,width]):
+            raise ValueError(f"Opening acceptance differs from Chevron on {name}, rank {rank}")
+        records.extend(struct.pack("<12i", length+width,width,length,accepted,*history,
+                                   *emitted,*([-1]*(4-width)),0x7ac0ffee))
+    path = build / "s2_opening_accept.ref"
+    path.write_bytes(records)
+    return str(path.resolve()), hashlib.sha256(records).hexdigest()
+
+
+def accept_references(config):
+    raw = Path(config["opening_accept_file"]).read_bytes()
+    if len(raw) != 8*48 or hashlib.sha256(raw).hexdigest() != config["opening_accept_sha256"]:
+        raise ValueError("Invalid opening acceptance references")
+    for case in range(2):
+        for rank in range(4):
+            offset = (4*case+rank)*48
+            yield (case,config["ffn_length"],178,rank,1,48), "opening acceptance", 4, raw[offset:offset+48]
