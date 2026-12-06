@@ -75,7 +75,11 @@ s2_score_target_rows:
     jmp .done
 
 s2_dispatch_target_score:
+%ifdef S2_PERSISTENT_TARGET_CACHE
+    md_score_dispatch QS_QB,[s2_sparse_address],4,MD_WARP,S2_SCORE_SPLIT,S2_SCORE_PART
+%else
     md_score_dispatch QS_QB,S2_SPARSE_CACHE,4,MD_WARP,S2_SCORE_SPLIT,S2_SCORE_PART
+%endif
 
 %include "drivers/nvidia_ga10x/dense_tile_bounds.inc"
 %ifdef MS_CPU_SIMULATION

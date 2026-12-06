@@ -21,10 +21,14 @@ def check(image, nasm):
         names.extend("""S2_DN_STATE OD_STLEN PC_WEIGHT CT_LAYER_BYTES CT_TAIL CT_POOL
                         BQH_CACHE_BASE QS_QB QS_IQ BS_PREP_REGS BS_PREP_SHARED
                         BS_INDEX_REGS BS_INDEX_SHARED""".split())
+    persistent="S2_PERSISTENT_TARGET_CACHE" in flags
+    if persistent:
+        names.extend("M2_VA_SMOKE_VRAM PF_ARENA_MIB ZC_SUM HC_ROW".split())
     v = image_symbols(image, {name: name for name in names}, flags)
     header = "".join(f"%define {name} {value}\n" for name, value in v.items())
     stub = STUB.replace("call td_run", "call s2_project_target_sparse").replace("hc_decode_window:", "hc_decode_mixer:")
     trunk="S2_TARGET_TRUNK" in flags
+    if persistent:header+="%define S2_PERSISTENT_TARGET_CACHE 1\n"
     if trunk:
         header+="%define S2_TARGET_TRUNK 1\n"
         stub=stub.replace("    call s2_project_target_sparse","    test edi,edi\n    jz .first\n    call s2_project_trunk_sparse\n    jmp .end\n.first:\n    call s2_project_target_sparse\n.end:")
@@ -65,8 +69,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     scoring = "S2_TARGET_CAUSAL_SCORE" in flags
     if scoring:
         header += "%define S2_TARGET_CAUSAL_SCORE 1\n"
+        cache_read="    mov rdi,[s2_sparse_address]\n" if persistent else ""
         routine = routine.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"',
-                                  's2_score_target_rows:\n    mov r9d,7\n    jmp event')
+                                  's2_score_target_rows:\n'+cache_read+'    mov r9d,7\n    jmp event')
     with TemporaryDirectory() as tmp:
         lib = assemble(fw, Path(tmp)/"sparse", header+stub+SAMPLE_STUB+macros+routine+data, nasm)
     word = lambda name: ct.c_uint32.in_dll(lib, name)
@@ -103,6 +108,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             event = (tag,rank,a,b-slab,size)
         elif tag in packets:
             event = (tag,rank,*packet(a,packets[tag]))
+        elif tag==7 and persistent:
+            event=(tag,rank,a)
         elif tag==6:
             event = (tag,rank,a,ct.string_at(b,size),size)
         elif tag==3 or 153<=tag<=158:
@@ -131,7 +138,12 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             pos=v["PW_LENGTH"]
             private=(v["S2_DN_STATE"]+2*0x200000+v["OD_STLEN"]+255)&~255
             extent=v["CT_POOL"]+129*256
-            assert private+v["CT_LAYER_BYTES"]<=v["S2_DN_STATE"]+v["PC_WEIGHT"]
+            if persistent:
+                private=v["M2_VA_SMOKE_VRAM"]+(v["PF_ARENA_MIB"]-8)*1024*1024
+                stride=(extent+255)&~255
+                assert private>=v["ZC_SUM"]+4*v["HC_ROW"] and 12*stride<=8*1024*1024
+            else:
+                assert private+v["CT_LAYER_BYTES"]<=v["S2_DN_STATE"]+v["PC_WEIGHT"]
             expected.extend([(3,rank,private,v["BQH_CACHE_BASE"],extent),
                              (prep,rank,26,1152,10,4,256,v["QSA_QY"],v["QS_NORM"],v["QS_QB"],private,rank,pos)])
             for row in range(4):
@@ -156,7 +168,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             expected.append((158,rank,v["QS_QB"],v["PW_LENGTH"],size))
             rows.append((v["PW_LENGTH"],158,rank))
     if scoring:
-        expected.append((7,3))
+        expected.append((7,3,private) if persistent else (7,3))
     def run(depth=49,layer=0):
         check_calls.clear()
         word("vf_depth").value=depth
@@ -175,7 +187,12 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             later[0]=(4,layer,layer)
             for i,e in enumerate(later):
                 if e[0]==3 and e[3]==v["BQH_CACHE_BASE"]:
-                    later[i]=(*e[:3],e[3]+(layer//4)*0x100000,e[4])
+                    dst=e[2]+(layer//4)*stride if persistent else e[2]
+                    later[i]=(e[0],e[1],dst,e[3]+(layer//4)*0x100000,e[4])
+                elif persistent and e[0]==7:
+                    later[i]=(7,e[1],private+(layer//4)*stride)
+                elif persistent and e[0] in (prep,index_row):
+                    later[i]=tuple(word+(layer//4)*stride if word in (private,private+v["CT_TAIL"],private+v["CT_POOL"]) else word for word in e)
             assert run(49,layer)==1 and check_calls==later
             assert run(24,layer)==1 and check_calls==later
     return rows

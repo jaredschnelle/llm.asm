@@ -496,7 +496,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         if target_accept:
             from prefill_target_trunk import install_accept_kernel
             install_accept_kernel(target_history,fw/"build")
-            opts.append("S2_TARGET_ACCEPT")
+            opts.extend(("S2_TARGET_ACCEPT","S2_PERSISTENT_TARGET_CACHE"))
             shutil.copyfile(HERE/"mtp_prefill_opening_accept.inc",driver/"mtp_prefill_opening_accept.inc")
         head=fw/"target_head_guest.inc"
         patch(head,"    jb .tile\n","    jb .tile\n    zh_sample HD_LOGITS,HD_ROWS*16,176,PW_LENGTH\n")
@@ -653,6 +653,9 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         # Use the ordinary checked VRAM reservation. Short prompts fit inside
         # the existing extent. Full prompts need 64 MiB more per selected GPU.
         arena_mib = (960 if length==64 else 1024) + (16 if expert_down else 0) + (8 if final_mixer else 0) + (48 if draft_head else 0) + (16 if chain_projection else 0)
+        # Keep the twelve target-opening caches above the original prefill arena.
+        if target_accept:
+            arena_mib += 8
         opts.extend(["PF_VERIFY_FFN",f"PF_ARENA_MIB={arena_mib}"])
         if arena_mib!=960:
             patch(file("m2"),"add rax,960*1024*1024","add rax,PF_ARENA_MIB*1024*1024")

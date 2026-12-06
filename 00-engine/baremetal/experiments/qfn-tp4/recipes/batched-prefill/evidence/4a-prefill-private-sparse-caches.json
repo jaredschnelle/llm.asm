@@ -1,0 +1,80 @@
+{
+  "scope": "First four-row opening with separate rank-local KV, scale, index ring and pool storage for each sparse layer. Assembled address and dispatch controls, reference data in simulated device RAM and unassigned GPU boot tests. Subsequent openings and physical comparisons remain pending.",
+  "binding": {
+    "smoke": {
+      "earlier_references": 50,
+      "reserved_mib_per_rank": 1056,
+      "previous_reserved_mib_per_rank": 1048,
+      "previous_efi_sha256": "038a3417200603c41ee047e8747b0c91527cee7836b2fe26ce858ef4fc3edd1a",
+      "iso_sha256": "95828b7a0e4049cb1b7774082385661fe2acbc38baaffb2bf03deed55afbb01d"
+    },
+    "full": {
+      "earlier_references": 50,
+      "reserved_mib_per_rank": 1120,
+      "previous_reserved_mib_per_rank": 1112,
+      "previous_efi_sha256": "1854ad4ef0affd6b6400d48dbaf40f0a67a0d01d6369d0d4644d06bd9665a9f8",
+      "iso_sha256": "c74f8e6bad20cc48e20bfed56f5fb15fba383cf53c7978c4745c75778f5626ba"
+    },
+    "matched": {
+      "earlier_references": 50,
+      "reserved_mib_per_rank": 1120,
+      "previous_reserved_mib_per_rank": 1112,
+      "previous_efi_sha256": "cb9f341dcb919c2da952dfa0e26855ef888cc2c34c0a83dc84f94491b57bad84",
+      "iso_sha256": "ee7ab511d9b7cb3ee1a2110f74f0959f70a43141ed6901e9c7202d7648ff9a3d"
+    }
+  },
+  "seeding": {
+    "scope": "Assembled guest DMA descriptors with host-simulated copies of authenticated Chevron prefill state; the receiver is re-read after all twelve slots have been seeded.",
+    "physical_execution": false,
+    "cases": 2,
+    "ranks": 4,
+    "layers": 12,
+    "transfers": 96,
+    "state_bytes_per_layer": 586048,
+    "aligned_stride": 586240,
+    "reserved_bytes_per_rank": 8388608,
+    "verified_payload_bytes": 56260608,
+    "untouched_guard_bytes": 10848256,
+    "retained_sha256": "4f3f7903a71df94773359656519c35691317cec7cf5e7c6ed22512cb8371ec0e"
+  },
+  "native": {
+    "smoke": {
+      "rank_weight_uploads": 48,
+      "kernel_dispatches": 132,
+      "checked_endpoints": 48,
+      "checked_failures": 228,
+      "cache_slots": 12,
+      "physical_execution": false
+    },
+    "matched": {
+      "rank_weight_uploads": 48,
+      "kernel_dispatches": 144,
+      "checked_endpoints": 48,
+      "checked_failures": 240,
+      "cache_slots": 12,
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "566f622805b18929338af9d27b008cc773ebc8c54234b501f100d4f7324048c2",
+      "iso_sha256": "95828b7a0e4049cb1b7774082385661fe2acbc38baaffb2bf03deed55afbb01d"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89",
+      "iso_sha256": "c74f8e6bad20cc48e20bfed56f5fb15fba383cf53c7978c4745c75778f5626ba"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "9d8b2f28529e550e70d954c009bb41457e169935187429956701edcca367be18",
+      "iso_sha256": "ee7ab511d9b7cb3ee1a2110f74f0959f70a43141ed6901e9c7202d7648ff9a3d"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "9d8b2f28529e550e70d954c009bb41457e169935187429956701edcca367be18",
+      "iso_sha256": "ee7ab511d9b7cb3ee1a2110f74f0959f70a43141ed6901e9c7202d7648ff9a3d"
+    }
+  }
+}

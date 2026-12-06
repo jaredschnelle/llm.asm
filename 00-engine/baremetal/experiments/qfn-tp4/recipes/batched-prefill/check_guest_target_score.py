@@ -15,6 +15,8 @@ def check(image, capture, nasm):
     fw = image / "firmware"
     flags = json.loads((fw/"build/s2_target_flags.json").read_bytes())
     names = "MD_BOUNDS MD_WARP S2_SCORE_SPLIT S2_SCORE_PART ZH_MAP QS_QB S2_SPARSE_CACHE".split()
+    persistent="S2_PERSISTENT_TARGET_CACHE" in flags
+    if persistent:names.append("S2_CACHE_STRIDE")
     addr = image_symbols(image,{name:name for name in names},flags)
     pins = json.loads((Path(__file__).resolve().parent.parent/"mtp/full-score-kernels.json").read_bytes())["kernels"]
     kernels = ("mtp_dense_warps","mtp_dense_merge_warps","mtp_dense_merge_splits")
@@ -35,6 +37,11 @@ run:
     mov [vf_depth],esi
     jmp s2_score_target_rows
 """+const+HOST_CALLS+'\n%include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"\n'
+    if persistent:
+        # Exercise the score kernel on every private layer address, including
+        # ones far beyond the first slot. The preparation probe checks its writer.
+        wrapper="%define S2_PERSISTENT_TARGET_CACHE 1\n"+wrapper
+        wrapper+="\nsection .data\ns2_sparse_address: dq TEST_CACHE\nsection .text\n"
     for name, kernel in zip(("md_warp","md_merge_w","md_merge_s"),kernels):
         wrapper+=f'{name}: incbin "build/{kernel}.sass"\n{name}_end:\n'
     wrapper+="""
@@ -69,12 +76,19 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         shape=((32,1,1,2,count*4,4),(256,1,1,24,count,4),(256,1,1,24,4,1))[slot]
         assert struct.unpack_from("<6I",packet)==shape
         if slot==0:
-            assert struct.unpack_from("<3QI4xQ",packet,0x160)==(addr["QS_QB"],addr["S2_SPARSE_CACHE"],addr["MD_WARP"],516,addr["MD_BOUNDS"])
+            assert struct.unpack_from("<3QI4xQ",packet,0x160)==(addr["QS_QB"],cache_address,addr["MD_WARP"],516,addr["MD_BOUNDS"])
         elif slot==1:
             dest=addr["S2_SCORE_PART"] if count==1 else addr["S2_SCORE_SPLIT"]
             assert struct.unpack_from("<2Q",packet,0x160)==(addr["MD_WARP"],dest)
         else:
             assert count>1 and struct.unpack_from("<2QI",packet,0x160)==(addr["S2_SCORE_SPLIT"],addr["S2_SCORE_PART"],count)
 
-    return exercise(image,nasm,wrapper,uploads,[2+int(c>1) for c in counts],
-                    [{159:(addr["S2_SCORE_PART"],partial)} for _ in counts],launch)
+    slots=12 if persistent else 1
+    totals={}
+    for slot in range(slots):
+        cache_address=addr["S2_SPARSE_CACHE"]+slot*addr.get("S2_CACHE_STRIDE",0)
+        trace,stats=exercise(image,nasm,f"%define TEST_CACHE {cache_address}\n"+wrapper,uploads,
+                             [2+int(c>1) for c in counts],[{159:(addr["S2_SCORE_PART"],partial)} for _ in counts],launch)
+        for key in ("rank_weight_uploads","kernel_dispatches","checked_endpoints","checked_failures"):
+            totals[key]=totals.get(key,0)+stats[key]
+    return trace,dict(totals,cache_slots=slots,physical_execution=False)
