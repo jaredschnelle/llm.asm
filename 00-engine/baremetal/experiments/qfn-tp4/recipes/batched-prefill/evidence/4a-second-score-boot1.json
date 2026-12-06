@@ -1,0 +1,44 @@
+{
+  "physical_run": "pair-vfio-7khnA6",
+  "invocation": "3f0006dd1df142fe97a06214e765d5ad",
+  "boot": 1,
+  "status": "pass",
+  "iso_sha256": "811ffe18476f3943450901d97ea78f59b8d353fe4d430b0df8af0d44274f173e",
+  "capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "serial_prefix_bytes": 490323,
+  "serial_prefix_sha256": "b93df769ece2eddb812a39e4933ee11c749c7ebff470b7e6702dee7b3edf1726",
+  "prompt_tokens": 1094,
+  "outputs": 2,
+  "prompts": [
+    {
+      "prompt": "A",
+      "target_positions": [
+        1093,
+        1094
+      ],
+      "bit_identical_target_shards": 8,
+      "passing_draft_samples": 1356,
+      "corrected_router_position": 1094,
+      "corrected_router_ranks": 4,
+      "second_score_position": 1095,
+      "second_score_ranks": 4,
+      "chain_score_dma_bytes_including_both_positions": 198144
+    },
+    {
+      "prompt": "B",
+      "target_positions": [
+        1093,
+        1094
+      ],
+      "bit_identical_target_shards": 8,
+      "passing_draft_samples": 1356,
+      "corrected_router_position": 1094,
+      "corrected_router_ranks": 4,
+      "second_score_position": 1095,
+      "second_score_ranks": 4,
+      "chain_score_dma_bytes_including_both_positions": 198144
+    }
+  ],
+  "transport": "shared guest RAM",
+  "scope": "First guest boot. The same QEMU invocation entered boot 2. Linux restoration and matched UEFI throughput are pending."
+}
