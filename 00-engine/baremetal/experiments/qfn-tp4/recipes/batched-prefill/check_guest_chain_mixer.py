@@ -129,9 +129,32 @@ pm_weights: incbin""")
     return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,launch)
 
 
+def check_final(image,nasm):
+    fw=image/"firmware"
+    programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
+    weight,residual,part=0x2100000000,0x2200000000,0x2300000000
+    hh=part+4*10*336*4
+    inv=(hh+640+255)&~255
+    x=inv+256
+    xh=x+5120
+    wrapper=WRAPPER.replace("jmp cm_run","jmp cz_run").replace("pm_weights: incbin", """
+%define ZM_X (MA_RINV+256)
+%define ZM_XH (ZM_X+5120)
+%define EC_CARRY 0x2000000000
+%define CZ_VERIFY_CHAIN_FINAL_MIXER 1
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_carry.inc"
+zm_weights: incbin "build/zm_weights.bin"
+pm_weights: incbin""")
+    pin="6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
+    def launch(rank,slot,desc):
+        check_launch(desc,slot,programs,weight,residual,part,hh,inv,0,x,xh)
+    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{128:(x,5120),129:(xh,5120)}]*4,launch)
+
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
     p.add_argument("--ffn",action="store_true")
+    p.add_argument("--final",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.nasm.resolve(),a.ffn)[1]))
+    print(json.dumps((check_final(a.image,a.nasm) if a.final else check(a.image,a.nasm,a.ffn))[1]))

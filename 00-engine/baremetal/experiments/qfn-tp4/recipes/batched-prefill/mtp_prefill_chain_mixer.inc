@@ -28,7 +28,9 @@
     test eax,eax
     jz .failed
     ma_mixer CM_W,%3,ZC_SUM,1,%4,%5,%6
+%if %4
     zh_sample %4,16,%7,PW_LENGTH
+%endif
     zh_sample %5,5120,%7+1,PW_LENGTH
     zh_sample %6,5120,%7+2,PW_LENGTH
     inc r15d

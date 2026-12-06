@@ -298,6 +298,7 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_cz = "chain_final_mixer_file" in cfg["projection_samples"]
     compare_ck = "chain_carry_file" in cfg["projection_samples"]
     compare_cx = "chain_expert_residual_file" in cfg["projection_samples"]
     compare_ce = "chain_experts_file" in cfg["projection_samples"]
@@ -562,6 +563,15 @@ def check(image,capture,nasm):
             folder=capture/(name+"-prefill-chain-expert-residual")
             for rank in range(4):
                 expected[case,length,127,rank]=(folder/f"r{rank}-p{length}-after").read_bytes()
+        if compare_cz:
+            folder=capture/(name+"-prefill-chain-final-mixer")
+            for rank in range(4):
+                for level,field in ((128,"head-input"),(129,"xh")):
+                    expected[case,length,level,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+    cz_trace=[]
+    if compare_cz:
+        from check_guest_chain_mixer import check_final
+        cz_trace,_=check_final(image,nasm)
     ck_trace=[]
     if compare_ck:
         from check_guest_chain_carry import check as check_ck
@@ -732,6 +742,7 @@ def check(image,capture,nasm):
             trace.extend((case,token,depth,rank) for token,depth,rank in ce_trace)
             trace.extend((case,token,depth,rank) for token,depth,rank in cx_trace[case])
             trace.extend((case,token,depth,rank) for token,depth,rank in ck_trace)
+            trace.extend((case,token,depth,rank) for token,depth,rank in cz_trace)
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -842,6 +853,9 @@ def check(image,capture,nasm):
                 return
             if diagnostic is not None:
                 assert diagnostic in str(exc),exc
+            if depth in (128,129):
+                assert exc.stage=="chain_final_mixer" and "chained final mixer" in str(exc) and guest.sent[-1]==b"!"
+                return
             if depth==127:
                 assert exc.stage=="chain_carry" and "chained draft carry" in str(exc) and guest.sent[-1]==b"!"
                 return
@@ -940,7 +954,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -961,7 +975,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final),(92,compare_head),(93,compare_head),(94,compare_head),(95,compare_head),*((d,compare_chain) for d in range(96,105)),*((d,compare_chain_mixer) for d in range(105,108)),(108,compare_heads),(109,compare_heads),*((d,compare_cp) for d in range(110,113)),(113,compare_exchange),(114,compare_score),(115,compare_cb),(116,compare_co),(117,compare_cr),(118,compare_cr),*((d,compare_cf) for d in range(119,122)),(122,compare_ct),(123,compare_ce),(124,compare_ce),(125,compare_cx),(126,compare_cx),(127,compare_ck)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final),(92,compare_head),(93,compare_head),(94,compare_head),(95,compare_head),*((d,compare_chain) for d in range(96,105)),*((d,compare_chain_mixer) for d in range(105,108)),(108,compare_heads),(109,compare_heads),*((d,compare_cp) for d in range(110,113)),(113,compare_exchange),(114,compare_score),(115,compare_cb),(116,compare_co),(117,compare_cr),(118,compare_cr),*((d,compare_cf) for d in range(119,122)),(122,compare_ct),(123,compare_ce),(124,compare_ce),(125,compare_cx),(126,compare_cx),(127,compare_ck),(128,compare_cz),(129,compare_cz)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
@@ -1063,12 +1077,20 @@ def check(image,capture,nasm):
                 for offset in (0,10240,20480,30720,40959):
                     protocol((case,length,127,rank),fault_byte=offset)
                     carry_faults+=1
+    final_faults=0
+    if compare_cz:
+        for case in range(2):
+            for rank in range(4):
+                for depth in (128,129):
+                    for offset in (0,5119):
+                        protocol((case,length,depth,rank),fault_byte=offset)
+                        final_faults+=1
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
     return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_chained_cache_faults=cache_faults,
                 rejected_chained_exchange_faults=exchange_faults,rejected_chained_score_faults=score_faults,
-                rejected_chained_combine_faults=combine_faults,rejected_chained_output_faults=output_faults,rejected_chained_residual_faults=residual_faults,rejected_chained_ffn_faults=ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,
+                rejected_chained_combine_faults=combine_faults,rejected_chained_output_faults=output_faults,rejected_chained_residual_faults=residual_faults,rejected_chained_ffn_faults=ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),
