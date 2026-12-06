@@ -1,0 +1,45 @@
+{
+  "run": "pair-vfio-K6Qefo",
+  "invocation": "de56e146b9b34792a7600c614d9fc1bd",
+  "boot": 1,
+  "prompt_tokens_per_case": 1094,
+  "results": [
+    {
+      "case": 0,
+      "matched_resident_proposals": [
+        12305,
+        198,
+        464
+      ],
+      "matching_ranks": 4,
+      "draft_diagnostics": 1436,
+      "bit_identical_target_shards": 8
+    },
+    {
+      "case": 1,
+      "matched_resident_proposals": [
+        417,
+        12705,
+        1577
+      ],
+      "matching_ranks": 4,
+      "draft_diagnostics": 1436,
+      "bit_identical_target_shards": 8
+    }
+  ],
+  "target_positions": [
+    1093,
+    1094
+  ],
+  "stock_capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "iso_sha256": "e85a68bf8cef9211a0534b4e75b67b3ded410dc2adcc98fd3d6e5386df296024",
+  "guest_rank_map": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "serial_prefix_bytes": 517683,
+  "serial_prefix_sha256": "ce86846595606709919973834cb1c701a034d94d0ac9c05d35a1d048b0dbbcf8",
+  "scope": "First physical boot. Speculative target acceptance and throughput are pending."
+}
