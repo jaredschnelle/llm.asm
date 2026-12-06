@@ -1,0 +1,94 @@
+{
+  "stage": "Layer-one PLE applied to four live rows after the first target block",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "iso_sha256": "d641db47fb1506ce796fbe622bcd26264263af2e908b944d8e2b838f3b69d2a4",
+  "reference_sha256": "b3f5f6b106d459109ec1758aac8f641609835fc38714e5d1d2811f552d4a68a4",
+  "checks": [
+    {
+      "input": "smoke_fixture",
+      "prompt_tokens": 64,
+      "protocol_descriptors": 1368,
+      "rejected_injected_PLE_row_faults": 208,
+      "absent_device_boots": 2
+    },
+    {
+      "input": "full_fixture",
+      "prompt_tokens": 1094,
+      "protocol_descriptors": 2916,
+      "rejected_injected_PLE_row_faults": 208,
+      "absent_device_boots": 2
+    },
+    {
+      "input": "matched_stock",
+      "prompt_tokens": 1094,
+      "protocol_descriptors": 2992,
+      "rejected_injected_PLE_row_faults": 208,
+      "absent_device_boots": 2
+    }
+  ],
+  "controls": {
+    "opt_out": {
+      "smoke": {
+        "references": 39,
+        "efi_sha256": "3f8490fa9fcc0a87fc76b7a9dce0dc1a86a8cb3186da3b7c79deda766d77811c"
+      },
+      "full": {
+        "references": 39,
+        "efi_sha256": "16ca6f9cd892075aeb8422d953205c2aa1c73d34e885ce646c3ebae4f7f93332"
+      }
+    },
+    "prior_forward_identical": true,
+    "invalid_capture_digest_rejected": true,
+    "invalid_replica_rejected": true,
+    "unexpected_history_commit_rejected": true,
+    "invalid_reference_rejected": true,
+    "missing_prerequisite_rejected": true
+  },
+  "native_dispatch": {
+    "ranks": 4,
+    "kernels_per_rank": 5,
+    "failure_points_checked": 56,
+    "sample_fields_per_rank": 4,
+    "disabled_diagnostics_and_retry_checked": true
+  },
+  "reference_replay": {
+    "stock_projection_control": {
+      "key": {
+        "max_abs": 6.020069122314453e-05,
+        "rms": 3.4073241549335787e-06,
+        "ref_peak": 1.2528963088989258
+      },
+      "val": {
+        "max_abs": 3.039836883544922e-05,
+        "rms": 3.537291698572356e-06,
+        "ref_peak": 0.23480908572673798
+      }
+    },
+    "0": {
+      "pending": {
+        "max_abs": 0.0009918308176882218,
+        "rms": 0.00010677281254969134,
+        "ref_peak": 13.753931999206543
+      },
+      "exit": {
+        "max_abs": 9.868843488244211e-06,
+        "rms": 6.895666731608435e-07,
+        "ref_peak": 0.23246319591999054
+      }
+    },
+    "1": {
+      "pending": {
+        "max_abs": 0.0018878213180126835,
+        "rms": 0.00017300741733305145,
+        "ref_peak": 11.509013175964355
+      },
+      "exit": {
+        "max_abs": 5.353317508804446e-05,
+        "rms": 3.086086618788382e-06,
+        "ref_peak": 0.24537286162376404
+      }
+    }
+  },
+  "method": "The CPU replay uses the actual four n-gram input rows, compiled guest weight packet, stock layer-zero residual and archived prefill history. Host arithmetic approximates GPU projection and gating.",
+  "physical_execution": false
+}

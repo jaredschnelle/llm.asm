@@ -14,6 +14,22 @@ from check_target_dn_flow import STUB
 from check_target_layout import image_symbols
 
 
+SAMPLE_STUB = """
+vf_emit:
+    cmp ecx,[rank]
+    jne .bad
+    cmp r10d,1
+    jne .bad
+    mov rdi,rsi
+    mov esi,r9d
+    mov r9d,r8d
+    jmp event
+.bad:
+    xor eax,eax
+    ret
+"""
+
+
 def check(image,nasm):
     fw=image/"firmware";driver=fw/"drivers/nvidia_ga10x"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
@@ -43,26 +59,17 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     names=set(re.findall(r"\b(?:OD|REC|HC|OUT|DN|QFN|TR|ZC|BD|S2|PC|PW)_[A-Z0-9_]+\b",code+forward+descriptors+table+data))
     names.update(("PW_LENGTH","REC_LOG","REC_PAD"))
     with_experts="S2_TARGET_LAYER0" in flags
-    names.discard("S2_TARGET_LAYER0")
+    with_ple="S2_TARGET_PLE" in flags
+    names.difference_update(("S2_TARGET_LAYER0","S2_TARGET_PLE"))
+    if with_ple:
+        code="%define S2_TARGET_PLE 1\n"+code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_ple.inc"',
+            'section .text\ns2_apply_target_ple:\n    mov r9d,10\n    jmp event\nsection .data')
     if with_experts:
         code="%define S2_TARGET_LAYER0 1\n"+code.replace('%include "target_layer0_guest.inc"',
             'section .text\ntm_layer:\n    mov r9d,9\n    jmp event\nsection .data')
     v=image_symbols(image,{n:n for n in sorted(names)},flags)
     prefix="".join(f"%define {n} {value}\n" for n,value in v.items() if n!="S2_DN_STATE")
-    stub=STUB.replace("call td_run","call s2_target_dn")+"""
-vf_emit:
-    cmp ecx,[rank]
-    jne .bad
-    cmp r10d,1
-    jne .bad
-    mov rdi,rsi
-    mov esi,r9d
-    mov r9d,r8d
-    jmp event
-.bad:
-    xor eax,eax
-    ret
-"""
+    stub=STUB.replace("call td_run","call s2_target_dn")+SAMPLE_STUB
     macros=""
     for file,names in (("ga10x_open_sparse.inc",["qs_upload"]),("ga10x_open_dn.inc",["od_matrix","od_state_ptr","od_issue"]),
                        ("ga10x_batch_deltanet.inc",["bd_copy"]),("mtp_prefill_draft_head.inc",["zh_sample"])):
@@ -88,6 +95,8 @@ vf_emit:
                 if len(events)-1==failure:return 0
                 if tag==4:
                     assert a==0 and word("fm_desc").value==0
+                elif tag==10:
+                    assert with_ple and events[-2]==(9,3)
                 elif tag==9:
                     assert with_experts and a==ct.addressof(word("fm_desc")) and word("fm_desc").value==0
                 elif tag==3:
@@ -135,11 +144,12 @@ vf_emit:
         run()
         expected=[(length,field,rank) for rank in range(4) for field in range(138,143)]
         assert trace==expected
-        if with_experts:assert events[-1]==(9,3) and events.count((9,3))==1
+        if with_ple:assert events[-2:]==[(9,3),(10,3)]
+        elif with_experts:assert events[-1]==(9,3)
         assert moves==[(r,*copy) for r in range(4) for copy in copies]
         assert zeros==[(r,addr,n) for r in range(4) for addr,n in ((conv,40960),(rp,v["REC_PENDING_BYTES"]))]
         for rank in range(4):
-            tags=[t for t,r in events if r==rank and t not in (4,9)]
+            tags=[t for t,r in events if r==rank and t not in (4,9,10)]
             expected_tags=[3,3,2,2,3,138,139,2,2,2,5,2,2,0x444e11,3,3,3,3,0x444e12,0x444e13,0x444e14,2,2,0x444e15,140,141,142]
             assert tags==expected_tags,(rank,tags)
             descriptor=ct.addressof(ct.c_uint8.in_dll(lib,"od_desc"))+rank*v["OD_DESC_BYTES"]

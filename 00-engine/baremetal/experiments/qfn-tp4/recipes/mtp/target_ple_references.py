@@ -19,8 +19,7 @@ KERNELS = {
 }
 
 
-def install(fw,descriptor,trace,cases):
-    from verify_mtp_full_scores import source
+def forward(fw):
     build=fw/"build"
     for name,digest in KERNELS.items():
         if hashlib.sha256((build/name).read_bytes()).hexdigest()!=digest:
@@ -31,6 +30,12 @@ def install(fw,descriptor,trace,cases):
     body=driver.decode().split("lp_dispatch:\n",1)[1].split("ga10x_live_ple:",1)[0]
     (fw/"target_ple_forward.inc").write_text("tp_forward:\n"+"\n".join(
         line for line in body.split("\n") if not line.strip().startswith("hc_check ")))
+
+
+def install(fw,descriptor,trace,cases):
+    from verify_mtp_full_scores import source
+    forward(fw)
+    build=fw/"build"
     sectors=[]; refs=bytearray()
     with open_prefill_state(build,descriptor) as (rows,read):
         for prompt,case in enumerate(("rank-0","rank-1")):

@@ -55,6 +55,11 @@ s2_target_dn:
 %ifdef S2_TARGET_LAYER0
     lea rdi,[fm_desc]
     call tm_layer
+%ifdef S2_TARGET_PLE
+    test eax,eax
+    jz .failed
+    call s2_apply_target_ple
+%endif
 %else
     mov eax,1
 %endif
@@ -73,4 +78,7 @@ s2_dn_step: dd 1,0
 s2_dn_descriptor: times OD_DESC_BYTES db 0
 %ifdef S2_TARGET_LAYER0
 %include "target_layer0_guest.inc"
+%endif
+%ifdef S2_TARGET_PLE
+%include "drivers/nvidia_ga10x/mtp_prefill_target_ple.inc"
 %endif

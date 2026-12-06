@@ -10,12 +10,16 @@ def xh_order(k):
     return (i & ~63) | (i & 1) | ((i >> 2) & 14) | ((i & 6) << 3)
 
 
-def matrix(qbuf, sbuf, n, k):
+def unpack_w4_rows(qbuf, n, k):
     words = np.frombuffer(qbuf, "<u4").reshape(n//16,k//64,8,4,4,1)
     nibble = ((words >> (4*np.arange(8,dtype="<u4"))) & 15).astype(np.int8)
     q = nibble.reshape(n//16,k//64,8,4,4,2,2,2).transpose(0,7,2,1,4,6,3,5)
+    return q.reshape(n,k).astype("<f4")-8
+
+
+def matrix(qbuf, sbuf, n, k):
     scales = np.frombuffer(sbuf,"<f2").reshape(n//16,k//128,16).transpose(0,2,1)
-    return q.reshape(n,k).astype("<f4")-8, scales.reshape(n,k//128).astype("<f4")*16
+    return unpack_w4_rows(qbuf,n,k), scales.reshape(n,k//128).astype("<f4")*16
 
 
 def chunks(q,s,xh):
