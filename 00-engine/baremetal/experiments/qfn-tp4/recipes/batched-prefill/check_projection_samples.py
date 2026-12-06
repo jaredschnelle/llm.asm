@@ -298,6 +298,7 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_head = "draft_head_file" in cfg["projection_samples"]
     compare_final = "final_mixer_file" in cfg["projection_samples"]
     compare_carry = "draft_carry_file" in cfg["projection_samples"]
     compare_er = "expert_residual_file" in cfg["projection_samples"]
@@ -454,6 +455,15 @@ def check(image,capture,nasm):
         if compare_final:
             for rank in range(4):
                 expected[case,length-1,91,rank]=(capture/f"rank-{case}-prefill-final-head"/f"r{rank}-head-input").read_bytes()
+        if compare_head:
+            folder=capture/(name+"-prefill-final-head")
+            for rank in range(4):
+                for depth,field in [(92,"logits"),(93,"pair"),(94,"gathered"),(95,"id")]:
+                    expected[case,length-1,depth,rank]=(folder/f"r{rank}-{field}").read_bytes()
+    head_trace=[]
+    if compare_head:
+        from check_guest_draft_head import check as check_head
+        head_trace,_=check_head(image,nasm)
     job_trace=[[],[]]
     if compare_jobs:
         from check_guest_router import check as check_router
@@ -549,6 +559,7 @@ def check(image,capture,nasm):
                 assert run(case,pos,min(512,length-pos),19,49,emit)==1 and not errors,errors
             if compare_final:
                 assert run(case,pos,min(512,length-pos),20,49,emit)==1 and not errors,errors
+            trace.extend((case,token,depth,rank) for token,depth,rank in head_trace)
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -655,6 +666,9 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if 92<=depth<=95:
+                assert exc.stage=="draft_head" and "balanced draft head" in str(exc) and guest.sent[-1]==b"!"
+                return
             if depth==91:
                 assert exc.stage=="final_mixer" and "draft mixer BF16" in str(exc) and guest.sent[-1]==b"!"
                 return
@@ -708,7 +722,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -729,7 +743,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final),(92,compare_head),(93,compare_head),(94,compare_head),(95,compare_head)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)

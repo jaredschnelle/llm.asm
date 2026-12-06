@@ -33,6 +33,11 @@ zm_run:
     cmp r15d,4
     jb .rank
     call zm_read_final
+%ifdef ZH_VERIFY_HEAD
+    test eax,eax
+    jz .failed
+    call zh_run
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -48,3 +53,6 @@ align 8,db 0
 zm_weights: incbin "build/zm_weights.bin"
 zm_weights_end:
 final_reads zm_read_final,"build/zm_reads.inc"
+%ifdef ZH_VERIFY_HEAD
+%include "drivers/nvidia_ga10x/mtp_prefill_draft_head.inc"
+%endif

@@ -1,0 +1,49 @@
+{
+  "execution": "Assembled CPU dispatch controls, QEMU read-only media export and GPU-absent boots",
+  "physical_head_parity": false,
+  "references": "Archived head rows paired with synthetic residuals for verifier controls",
+  "transfer": "Guest RAM gathers four 8-byte local winners and replicates the 32-byte table",
+  "preserved_extents": 203,
+  "guest_sectors": 240958052,
+  "qemu_verified_weight_and_map_bytes": 170655744,
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "fe98ed0db070956afc60e9ee668b6bbe49cb01d0ec97a00b271f6efc8be31721",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_final_mixer_sha256": "3d180014d40f72e79b6f83b7a63a2a846d2de95d9c7b636d5c9f2443e480af73",
+      "head_observations": 32,
+      "all_protocol_endpoints": 632,
+      "rejected_stage_faults": 46,
+      "rejected_protocol_faults": 166,
+      "dispatch": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 52,
+        "physical_execution": false
+      }
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "e288b6324cac38fbdf0a0ad248b940174300f2235482e409bbd6dba3812deb8f",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_final_mixer_sha256": "7837a6fac229bfddda77e232481a90c03b56bde040c4be3d0e6868489cd42ad9",
+      "head_observations": 32,
+      "all_protocol_endpoints": 2180,
+      "rejected_stage_faults": 46,
+      "rejected_protocol_faults": 167,
+      "dispatch": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 52,
+        "physical_execution": false
+      }
+    }
+  }
+}

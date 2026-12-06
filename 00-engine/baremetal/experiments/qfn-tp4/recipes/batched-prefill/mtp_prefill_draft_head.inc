@@ -1,0 +1,136 @@
+; Compute the first draft proposal from the final mixer BF16 vector.
+%define ZH_W ((ZM_XH+5120+255)&~255)
+%define ZH_MAP (ZH_W+42598400)
+%define ZH_LOG (ZH_MAP+65536)
+%define ZH_PAIR (ZH_LOG+65536)
+%define ZH_ALL (ZH_PAIR+256)
+%define ZH_ID (ZH_ALL+256)
+%if ZH_ID+256 > M2_VA_SMOKE_VRAM+PF_ARENA_MIB*1024*1024
+%error "Draft head exceeds rank-local VRAM"
+%endif
+
+%macro zh_sample 3
+    cmp dword [vf_depth],49
+    jne %%skip
+    mov rsi,%1
+    mov edx,%2
+    mov ecx,r15d
+    mov r8d,%3
+    mov r9d,PW_LENGTH-1
+    mov r10d,1
+    call vf_emit
+    test eax,eax
+    jz .failed
+%%skip:
+%endmacro
+
+zh_run:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    xor r15d,r15d
+.rank:
+    mov edi,r15d
+    call red_select
+    mov eax,r15d
+    shl eax,4
+    lea rbp,[zh_extents]
+    add rbp,rax
+    mov r12d,[rbp]
+    mov r13d,[rbp+4]
+    add r13d,[rbp+12]
+    mov r14,ZH_W
+.chunk:
+    mov ebx,262144
+    cmp r13d,ebx
+    cmovb ebx,r13d
+    mov eax,r12d
+    mov edx,ebx
+    call vb_read
+    test rax,rax
+    jz .failed
+    mov rsi,rax
+    mov rdi,r14
+    mov edx,ebx
+    call pm_upload
+    test eax,eax
+    jz .failed
+    add r14,rbx
+    mov eax,ebx
+    shr eax,9
+    add r12d,eax
+    sub r13d,ebx
+    jnz .chunk
+
+    hc_launch zh_gemv,zh_gemv_end,40,4096,1024,1,64,0x5a4801
+    rec_ptr 0x160,ZH_W
+    rec_ptr 0x168,ZH_W+16384*2560
+    mov dword [rdi+0x170],2560
+    rec_ptr 0x178,ZM_X
+    mov dword [rdi+0x180],2560
+    rec_ptr 0x188,ZH_LOG
+    mov dword [rdi+0x190],16384
+    mov dword [rdi+0x194],1
+    qs_submit
+    hc_launch hd_local,hd_local_end,13,256,1,1,1024,0x5a4802
+    rec_ptr 0x160,ZH_LOG
+    mov dword [rdi+0x168],16384
+    rec_ptr 0x170,ZH_PAIR
+    rec_ptr 0x178,ZH_MAP
+    qs_submit
+    zh_sample ZH_LOG,65536,92
+    zh_sample ZH_PAIR,8,93
+    mov rdi,0x1100000000
+    mov rsi,ZH_PAIR
+    mov edx,8
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    lfence
+    mov rax,[vf_buffer]
+    lea rdi,[zh_pairs]
+    mov [rdi+r15*8],rax
+    inc r15d
+    cmp r15d,4
+    jb .rank
+    xor r15d,r15d
+.merge:
+    mov edi,r15d
+    call red_select
+    mov rdi,ZH_ALL
+    lea rsi,[zh_pairs]
+    mov edx,32
+    call pm_upload
+    test eax,eax
+    jz .failed
+    hc_launch hd_final,hd_final_end,30,0,1,1,32,0x5a4803
+    rec_ptr 0x160,ZH_ALL
+    mov dword [rdi+0x168],4
+    mov dword [rdi+0x16c],1
+    rec_ptr 0x170,ZH_ID
+    qs_submit
+    zh_sample ZH_ALL,32,94
+    zh_sample ZH_ID,4,95
+    inc r15d
+    cmp r15d,4
+    jb .merge
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+align 8,db 0
+zh_pairs: times 4 dq 0
+zh_extents: incbin "build/zh_extents.bin"
+zh_gemv: incbin "build/zh_gemv.sass"
+zh_gemv_end:

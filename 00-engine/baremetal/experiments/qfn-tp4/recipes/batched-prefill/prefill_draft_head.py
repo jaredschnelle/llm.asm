@@ -1,0 +1,85 @@
+"""Stage the balanced four-rank draft head and its stock endpoint observations."""
+import hashlib
+import json
+from pathlib import Path
+import shlex
+import struct
+
+from prefill_attention_combine import HEADER
+from prefill_ffn_replay import final_references
+
+FIELDS = [(92,"logits",65536,4),(93,"pair",8,4),(94,"gathered",32,4),(95,"id",4,4)]
+GEMV = "f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67"
+ARGMAX = {"head_local.sass":"7da858cdbd82c97cfeb56bab0cb566f24669f47df82314e9b1b60ec5eba330fb",
+          "head_final.sass":"77a850da255eafd4f963f55918ac28bc1ee2d797ebc2781388936d6ed33127fe"}
+
+
+def extent_rows(path):
+    return [shlex.split(line) for line in path.read_text().splitlines() if line.startswith("RW ")]
+
+
+def stage_disk(parent, source, dest):
+    prior = extent_rows(parent/"deltanet.vmdk")
+    descriptor = source/"draft.vmdk"
+    rows = extent_rows(descriptor)
+    if rows[:-1] != prior or rows[-1][2:] != ["FLAT","draft-weights.bin","0"]:
+        raise ValueError("Draft disk must extend the existing guest expert disk")
+    dest.mkdir()
+    for name in sorted({row[3] for row in prior}):
+        if not (parent/name).samefile(source/name):
+            raise ValueError(f"Different backing file for guest extent {name}")
+        (dest/name).symlink_to((parent/name).resolve(strict=True))
+    name = rows[-1][3]
+    backing = source/name
+    if backing.stat().st_size < int(rows[-1][1])*512:
+        raise ValueError("Truncated draft weight extent")
+    (dest/name).symlink_to(backing.resolve(strict=True))
+    (dest/"deltanet.vmdk").write_bytes(descriptor.read_bytes())
+    return tuple(sum(int(row[1]) for row in table) for table in (prior,rows))
+
+
+def install(build,capture,stock,source,gemv,length):
+    from verify_mtp_head import shards
+    from check_prefill_expert_residual import checked_file
+
+    code = gemv.read_bytes()
+    if hashlib.sha256(code).hexdigest() != GEMV:
+        raise ValueError("Unexpected balanced W8 GEMV kernel")
+    (build/"zh_gemv.sass").write_bytes(code)
+    for name,pin in ARGMAX.items():
+        if hashlib.sha256((build/name).read_bytes()).hexdigest() != pin:
+            raise ValueError(f"Unexpected argmax kernel {name}")
+    layout = json.loads((source/"draft-layout.json").read_bytes())["fields"]
+    extents = bytearray()
+    for rank,(weight,mapping) in enumerate(shards(source)):
+        prefix = f"MTP-r{rank}-head"
+        w = layout[prefix+".w8"]["sector"]
+        m = layout[prefix+"-map.bin"]["sector"]
+        if (len(weight),len(mapping)) != (42598400,65536) or m != w+len(weight)//512:
+            raise ValueError(f"Invalid contiguous head shard on rank {rank}")
+        extents.extend(struct.pack("<4I",w,len(weight),m,len(mapping)))
+    (build/"zh_extents.bin").write_bytes(extents)
+    packed = bytearray()
+    for case in range(2):
+        name = f"rank-{case}"
+        state = stock["cases"][name]
+        folder = capture/(name+"-prefill-final-head")
+        token = state["prefill_draft_carry"]["token"]
+        if token != length-1:
+            raise ValueError("Unexpected final head position")
+        # The preceding mixer verifies this receipt against the captured stock head.
+        receipt = state["prefill_final_head"]
+        for group in (FIELDS[:2],FIELDS[2:]):
+            for rank in range(4):
+                for depth,field,size,_ in group:
+                    value = checked_file(folder,receipt,f"r{rank}-{field}")
+                    if len(value) != size:
+                        raise ValueError(f"Wrong size for balanced head {field}")
+                    packed.extend(HEADER.pack(case,token,depth,rank,1,size)+value)
+    path = build/"zh_samples.ref"
+    path.write_bytes(packed)
+    return str(path.resolve()),hashlib.sha256(packed).hexdigest()
+
+
+def references(config):
+    yield from final_references(config,"draft_head",FIELDS,"balanced draft head")
