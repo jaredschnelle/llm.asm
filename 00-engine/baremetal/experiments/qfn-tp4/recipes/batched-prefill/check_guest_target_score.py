@@ -15,12 +15,12 @@ PINS = json.loads((Path(__file__).resolve().parent.parent/"mtp/full-score-kernel
 KERNELS = ("mtp_dense_warps","mtp_dense_merge_warps","mtp_dense_merge_splits")
 
 
-def check_launch(addr, count, slot, packet, query_address, cache_address, capacity):
+def check_launch(addr, count, slot, packet, query_address, cache_address, capacity, rows=4):
     pin=PINS[KERNELS[slot]]
     ptr,n,regs,shared=struct.unpack_from("<QIII",packet,0x30)
     assert (n,regs,shared)==(pin["code_bytes"],pin["registers"],pin["shared_bytes"])
     assert hashlib.sha256(ct.string_at(ptr,n)).hexdigest()==pin["sha256"]
-    shape=((32,1,1,2,count*4,4),(256,1,1,24,count,4),(256,1,1,24,4,1))[slot]
+    shape=((32,1,1,2,count*4,rows),(256,1,1,24,count,rows),(256,1,1,24,rows,1))[slot]
     assert struct.unpack_from("<6I",packet)==shape
     if slot==0:
         assert struct.unpack_from("<3QI4xQ",packet,0x160)==(query_address,cache_address,addr["MD_WARP"],capacity,addr["MD_BOUNDS"])

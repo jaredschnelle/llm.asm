@@ -11,11 +11,21 @@ from prefill_target_score import PARTIAL_BYTES
 from verify_mtp_dense_scores import tile_bounds
 
 
-def check(image, capture, nasm):
+def check(image, capture, nasm, *, followup=False):
     build = image/"firmware/build"
     flags = json.loads((build/"s2_target_flags.json").read_bytes())
     names = "AD_HEADS HT_CACHE AP_SUM AA_QY HC_ROW MD_BOUNDS MD_WARP S2_SCORE_ROW S2_SCORE_SPLIT S2_SCORE_PART ZH_MAP".split()
-    addr = image_symbols(image, {name:name for name in names}, flags)
+    fields = {name:name for name in names}
+    if followup:
+        assert "S2_FOLLOWUP_SCORE" in flags
+        fields["window_offset"]="s2_followup_position - image"
+    addr = image_symbols(image, fields, flags)
+    if followup:
+        with (build/"BOOTX64_BATCH.EFI").open("rb") as exe:
+            exe.seek(addr.pop("window_offset"))
+            assert struct.unpack("<2i",exe.read(8))==(0,1)
+    rows=1 if followup else 4
+    tag=229 if followup else 194
     scratch = (addr["MD_BOUNDS"], addr["S2_SCORE_PART"] + PARTIAL_BYTES)
     assert scratch[1] <= addr["ZH_MAP"]
     layouts = list(struct.iter_unpack("<4i", (build/"pp_layout.bin").read_bytes()))
@@ -45,23 +55,37 @@ s2_score_window: dd PW_LENGTH,4
 md_bounds_cpu: times 512 db 0
 section .text
 """ + score_storage()
+    if followup:
+        wrapper="%define S2_FOLLOWUP_SCORE 1\n"+wrapper.replace("jmp s2_score_accepted_rows","jmp s2_score_followup")
+        wrapper=wrapper.replace("s2_score_window: dd","s2_followup_position: dd LIVE_POSITION,1\ns2_score_window: dd")
     traces, stats = [], []
     for case in range(2):
-        counts, uploads, capacities = [], [], []
+        counts, uploads, capacities, visible = [], [], [], []
+        folder=capture/f"rank-{case}"
+        position=struct.unpack("<i",(folder/"s0-r0-p1-pos").read_bytes())[0] if followup else length
         for rank in range(4):
-            prefix = capture/f"rank-{case}"/f"s0-r{rank}-p0-score-layout"
+            prefix = folder/f"s0-r{rank}-p{int(followup)}-score-layout"
+            if followup:
+                assert (folder/f"s0-r{rank}-p1-pos").read_bytes()==struct.pack("<i",position)
             count = struct.unpack("<7i",prefix.read_bytes())[2]
             geometry = layouts[4*case+rank]
-            table = tile_bounds(geometry[:3],length,4,count,geometry[3])
+            table = tile_bounds(geometry[:3],position,rows,count,geometry[3])
             uploads.append([(addr["MD_BOUNDS"],512,hashlib.sha256(table).hexdigest())])
+            keys=struct.unpack_from("<i",table)[0]
+            assert keys==sum(geometry[1]<=p%geometry[0]<geometry[1]+geometry[2] for p in range(position+1))
+            visible.append(keys)
             counts.append(count)
             capacities.append(geometry[3])
 
         def launch(rank, slot, packet):
-            check_launch(addr,counts[rank],slot,packet,addr["AD_HEADS"],addr["HT_CACHE"],capacities[rank])
+            check_launch(addr,counts[rank],slot,packet,addr["AD_HEADS"],addr["HT_CACHE"],capacities[rank],rows=rows)
 
-        trace, checked = exercise(image,nasm,f"%define SCORE_CASE {case}\n"+wrapper,uploads,
-                                  [2+int(c>1) for c in counts],[{194:(addr["S2_SCORE_PART"],PARTIAL_BYTES)}]*4,launch)
+        trace, checked = exercise(image,nasm,f"%define SCORE_CASE {case}\n%define LIVE_POSITION {position}\n"+wrapper,uploads,
+                                  [2+int(c>1) for c in counts],[{tag:(addr["S2_SCORE_PART"],rows*(PARTIAL_BYTES//4))}]*4,launch)
         traces.append(trace)
-        stats.append(dict(checked,splits=counts,capacities=capacities))
+        result=dict(checked,splits=counts,capacities=capacities)
+        if followup:
+            assert sum(visible)==position+1
+            result.update(live_position=position,visible_keys=visible)
+        stats.append(result)
     return traces, stats

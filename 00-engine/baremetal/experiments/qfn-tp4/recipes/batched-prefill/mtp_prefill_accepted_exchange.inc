@@ -81,7 +81,11 @@ s2_exchange_followup_queries:
     cmp r15d,4
     jb .verify
 .success:
+%ifdef S2_FOLLOWUP_SCORE
+    call s2_score_followup
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     ret

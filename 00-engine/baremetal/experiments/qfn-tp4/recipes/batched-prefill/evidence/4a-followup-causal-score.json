@@ -1,0 +1,476 @@
+{
+  "scope": "Score the first new one-row draft proposal at its live post-acceptance position. Staged x86 code was executed on the host to check the launch geometry and buffers of the pinned GPU kernels.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "f7d980687d5222140bbe5f1ef46999976ffe8c5effc3a378947e6c8531306f7d",
+      "split_table_sha256": "6d9580c306ec163c6a375e297ebfe92e5273e475ff19b6fe97ebe5691cf807f2",
+      "prepared_reference_sha256": "4cfdb1115638e59d3a8d79a67586718f73e1120b5d9150e114871ac573802b5e",
+      "iso_sha256": "1854a3a480d426f8c1f334e002c55d6febf4d664b4a9a931d662ebf6ec13a438",
+      "previous_references": 64,
+      "previous_efi_sha256": "07b8f06ef5d5be34bfd4baff252d21b179b05539fd49c178b4ff03b8ad9a70c0",
+      "reference_records": 8,
+      "reference_payload_bytes": 198144,
+      "native": {
+        "scores": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 12,
+            "checked_endpoints": 4,
+            "checked_failures": 20,
+            "physical_execution": false,
+            "splits": [
+              8,
+              8,
+              8,
+              8
+            ],
+            "capacities": [
+              512,
+              512,
+              76,
+              1
+            ],
+            "live_position": 1097,
+            "visible_keys": [
+              512,
+              512,
+              74,
+              0
+            ]
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 12,
+            "checked_endpoints": 4,
+            "checked_failures": 20,
+            "physical_execution": false,
+            "splits": [
+              8,
+              8,
+              8,
+              8
+            ],
+            "capacities": [
+              512,
+              512,
+              76,
+              1
+            ],
+            "live_position": 1098,
+            "visible_keys": [
+              512,
+              512,
+              75,
+              0
+            ]
+          }
+        ],
+        "partial_sha256": {
+          "0-0": "3a191c715fed1321d0495d37d9e9388be9c22b0c1c56171798c65910e2f2c6e5",
+          "0-1": "355e9f028af67bd14cbc021eb8e184837e87890b4a35f6f8a36ed3823b533b78",
+          "0-2": "732bab606a80542543b2ddc43d8eaba572186debeb9e949ed346c0a1aa9b8fb1",
+          "0-3": "870ae3f286592ef28ed58a1b32f76f9384dc787111a5c99a2e041c41736cf35d",
+          "1-0": "1889e048f7e9cad94b11a1aacdef9bb80f57996436bf637a1051e6ba3d4648d2",
+          "1-1": "3177efbbf44a961c43c83bde28f362e897463cd4e905acb1125ee7d9e8f5303f",
+          "1-2": "a2be01a1dfe9e5d6abdac3cb90e3c3e6912f2eaf191a4d72063ea55dad45570b",
+          "1-3": "870ae3f286592ef28ed58a1b32f76f9384dc787111a5c99a2e041c41736cf35d"
+        },
+        "four_row_score": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 12,
+            "checked_endpoints": 4,
+            "checked_failures": 20,
+            "physical_execution": false,
+            "splits": [
+              8,
+              8,
+              8,
+              8
+            ],
+            "capacities": [
+              512,
+              512,
+              76,
+              1
+            ]
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 12,
+            "checked_endpoints": 4,
+            "checked_failures": 20,
+            "physical_execution": false,
+            "splits": [
+              8,
+              8,
+              8,
+              8
+            ],
+            "capacities": [
+              512,
+              512,
+              76,
+              1
+            ]
+          }
+        ],
+        "exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 1,
+          "owner_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 4,
+          "owner_read_bytes_per_prompt": 24576,
+          "receiver_write_bytes_per_prompt": 98304,
+          "diagnostic_bytes_per_prompt": 114688,
+          "checked_failure_exits": 24,
+          "distinct_receiver_kv_checked": true,
+          "shared_staging_clobber_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        }
+      }
+    },
+    "smoke": {
+      "reference_sha256": "94eca6ea92c82755335ac0afb9d3d60a76c86a8ebfda832e3c63a0bd32596b0f",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "1f74231d1e16fd4968f00fcc05243f0521e0c5ec31fc670d81d8c2f10c77290b",
+      "iso_sha256": "784bc2007dcad10bd3a3ca94b2293071c470f6ae8c20e5175a84cb688b3b169d",
+      "previous_references": 64,
+      "previous_efi_sha256": "751a15311506ee6bf21b5c4fa6d9d30e7f5656c9819a951fda18c553324472c7",
+      "reference_records": 8,
+      "reference_payload_bytes": 198144,
+      "native": {
+        "scores": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              1,
+              2,
+              8,
+              3
+            ],
+            "capacities": [
+              69,
+              1,
+              1,
+              1
+            ],
+            "live_position": 65,
+            "visible_keys": [
+              66,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              2,
+              8,
+              3,
+              1
+            ],
+            "capacities": [
+              21,
+              16,
+              16,
+              16
+            ],
+            "live_position": 65,
+            "visible_keys": [
+              18,
+              16,
+              16,
+              16
+            ]
+          }
+        ],
+        "partial_sha256": {
+          "0-0": "3bb0e639f4fcd2abef28033234a91015c5b070f68c8884c612ceeafa5806de43",
+          "0-1": "870ae3f286592ef28ed58a1b32f76f9384dc787111a5c99a2e041c41736cf35d",
+          "0-2": "870ae3f286592ef28ed58a1b32f76f9384dc787111a5c99a2e041c41736cf35d",
+          "0-3": "870ae3f286592ef28ed58a1b32f76f9384dc787111a5c99a2e041c41736cf35d",
+          "1-0": "f85f058738ec013efee70388c09f5e2895c7e5ebc939f408b83b7ea9887bb886",
+          "1-1": "481f4203b6498b8a80beb669f9c5bfddb6d0092ee991b52db4d18c80faeb6015",
+          "1-2": "770c576bdf181bcc68e851427bcaa77f58b675aa3e57b704f134fa7d5eb3f5f6",
+          "1-3": "429491c74c0a4933dce489637ffda5dc06b0f629cdeec732dbfb5d9e712df778"
+        },
+        "four_row_score": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              1,
+              2,
+              4,
+              8
+            ],
+            "capacities": [
+              69,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              2,
+              4,
+              8,
+              1
+            ],
+            "capacities": [
+              21,
+              16,
+              16,
+              16
+            ]
+          }
+        ],
+        "exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 1,
+          "owner_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 4,
+          "owner_read_bytes_per_prompt": 24576,
+          "receiver_write_bytes_per_prompt": 98304,
+          "diagnostic_bytes_per_prompt": 114688,
+          "checked_failure_exits": 24,
+          "distinct_receiver_kv_checked": true,
+          "shared_staging_clobber_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        }
+      }
+    },
+    "full": {
+      "reference_sha256": "09f3003cff1f7a63512a689ae5cbd03955d1b46d6ff48dac1cb35e965f3f2c4a",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "9fce9096c684d1a8026888989ec23b2218bcb48a2916626c96793d6a95c9e5e9",
+      "iso_sha256": "e4a9d62a921e738de85a493f60d4a81f51009fb22459385e7c1bf8aa98c11242",
+      "previous_references": 64,
+      "previous_efi_sha256": "fa53ee549213c20a381a72730e2d16e7c8c5b15d701f89db5537f705424d9574",
+      "reference_records": 8,
+      "reference_payload_bytes": 198144,
+      "native": {
+        "scores": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              1,
+              2,
+              8,
+              3
+            ],
+            "capacities": [
+              512,
+              512,
+              76,
+              1
+            ],
+            "live_position": 1095,
+            "visible_keys": [
+              512,
+              512,
+              72,
+              0
+            ]
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              2,
+              8,
+              3,
+              1
+            ],
+            "capacities": [
+              284,
+              272,
+              272,
+              272
+            ],
+            "live_position": 1095,
+            "visible_keys": [
+              280,
+              272,
+              272,
+              272
+            ]
+          }
+        ],
+        "partial_sha256": {
+          "0-0": "074c26888ccf8f032803a8fdf203544075b69be14a908277d89898553869efde",
+          "0-1": "800428841d454b041a77c9222c850e86df039af909719b868293220f0d54258c",
+          "0-2": "e4691f87445cec0a3287b6b76db4c61be609dd6ae306802e66d3a7bf0c5c86c0",
+          "0-3": "870ae3f286592ef28ed58a1b32f76f9384dc787111a5c99a2e041c41736cf35d",
+          "1-0": "5ee4b6257da0fd987384f787fa310c6e2af7ac3b0f9475bdde3d6bce3a37389a",
+          "1-1": "0b2bd764faf050206738c67680dbbbf94eba982c3f015f9914d717f2acd6b682",
+          "1-2": "d3c9f0ebe166ad592d28752cb841bc4a5ab9d38a7c8a5e96df20a9abdc5a6b2e",
+          "1-3": "0e9db49b1d775b376298302ae448ed62dd6d42544531ef1bd32e3b7634f86f1e"
+        },
+        "four_row_score": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              1,
+              2,
+              4,
+              8
+            ],
+            "capacities": [
+              512,
+              512,
+              76,
+              1
+            ]
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "splits": [
+              2,
+              4,
+              8,
+              1
+            ],
+            "capacities": [
+              284,
+              272,
+              272,
+              272
+            ]
+          }
+        ],
+        "exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 1,
+          "owner_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 4,
+          "owner_read_bytes_per_prompt": 24576,
+          "receiver_write_bytes_per_prompt": 98304,
+          "diagnostic_bytes_per_prompt": 114688,
+          "checked_failure_exits": 24,
+          "distinct_receiver_kv_checked": true,
+          "shared_staging_clobber_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        }
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "784bc2007dcad10bd3a3ca94b2293071c470f6ae8c20e5175a84cb688b3b169d",
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "e4a9d62a921e738de85a493f60d4a81f51009fb22459385e7c1bf8aa98c11242",
+      "serial_sha256": "35f965f976520ba21c547bb0d2d5e832435ca653088a8a50648d63c0a2ba0078"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "1854a3a480d426f8c1f334e002c55d6febf4d664b4a9a931d662ebf6ec13a438",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "1854a3a480d426f8c1f334e002c55d6febf4d664b4a9a931d662ebf6ec13a438",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    }
+  },
+  "reference_order": {
+    "matched": {
+      "existing_records": 3600,
+      "added_records": 8,
+      "total_records": 3608,
+      "unchanged_existing_bytes": true
+    },
+    "smoke": {
+      "existing_records": 1976,
+      "added_records": 8,
+      "total_records": 1984,
+      "unchanged_existing_bytes": true
+    },
+    "full": {
+      "existing_records": 3524,
+      "added_records": 8,
+      "total_records": 3532,
+      "unchanged_existing_bytes": true
+    }
+  },
+  "reference_controls": {
+    "matched": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "wrong_query_owner",
+        "zero_splits",
+        "excessive_splits",
+        "wrong_kernel",
+        "truncated_partial",
+        "stale_digest"
+      ]
+    },
+    "smoke": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "wrong_query_owner",
+        "zero_splits",
+        "excessive_splits",
+        "wrong_kernel",
+        "truncated_partial",
+        "stale_digest"
+      ]
+    },
+    "full": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "wrong_query_owner",
+        "zero_splits",
+        "excessive_splits",
+        "wrong_kernel",
+        "truncated_partial",
+        "stale_digest"
+      ]
+    }
+  }
+}

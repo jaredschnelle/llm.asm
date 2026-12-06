@@ -1,6 +1,7 @@
-; Score four live rows using the rank's actual cache capacity and causal layout.
-; Each rank holds all query heads and its own KV shard after the exchange.
-s2_score_accepted_rows:
+; Score a live query window against this rank's persistent draft cache.
+; Entry, row count, split table, live window, dispatch routine, diagnostic tag.
+%macro accepted_score 6
+%1:
     push rbx
     push rbp
     push r12
@@ -13,7 +14,7 @@ s2_score_accepted_rows:
     call red_select
     mov eax,[bp_prompt_no]
     lea eax,[rax*4+r15]
-    lea rdx,[ad_score_splits]
+    lea rdx,[%3]
     mov r10d,[rdx+rax*4]
     mov [md_splits],r10d
     lea edx,[r10*4]
@@ -23,7 +24,7 @@ s2_score_accepted_rows:
     add r12,rax
     mov r11d,[r12+12]
     mov [md_slots],r11d
-    lea rbx,[s2_score_window]
+    lea rbx,[%4]
     call md_fill_window
     test eax,eax
     jz .done
@@ -33,20 +34,26 @@ s2_score_accepted_rows:
     call pm_upload
     test eax,eax
     jz .done
-    call ad_dispatch_score
+    call %5
     test eax,eax
     jz .done
-    zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,194,PW_LENGTH
+    zh_sample S2_SCORE_PART,%2*S2_SCORE_ROW,%6,PW_LENGTH
+%if %2 == 4
 %ifdef S2_ACCEPTED_OUTPUT
     call s2_publish_verified_score
     test eax,eax
     jz .done
 %endif
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
+%if %2 == 4
 %ifdef S2_ACCEPTED_OUTPUT
     call s2_project_accepted_attention
+%else
+    mov eax,1
+%endif
 %else
     mov eax,1
 %endif
@@ -62,8 +69,17 @@ s2_score_accepted_rows:
     xor eax,eax
     jmp .done
 
-ad_dispatch_score:
-    md_score_dispatch AD_HEADS,HT_CACHE,4,MD_WARP,S2_SCORE_SPLIT,S2_SCORE_PART
+%5:
+    md_score_dispatch AD_HEADS,HT_CACHE,%2,MD_WARP,S2_SCORE_SPLIT,S2_SCORE_PART
+%endmacro
+
+accepted_score s2_score_accepted_rows,4,ad_score_splits,s2_score_window,ad_dispatch_score,194
+%ifdef S2_FOLLOWUP_SCORE
+accepted_score s2_score_followup,1,nx_score_splits,s2_followup_position,nx_dispatch_score,229
+align 4, db 0
+nx_score_splits: incbin "build/nx_score_splits.bin"
+times -(($-nx_score_splits)!=8*4) db 0
+%endif
 
 align 4, db 0
 ad_score_splits: incbin "build/ad_score_splits.bin"

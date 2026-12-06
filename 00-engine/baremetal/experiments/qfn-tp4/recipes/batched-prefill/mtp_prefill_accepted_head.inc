@@ -125,6 +125,9 @@ section .data
 %endif
 align 4,db 0
 s2_followup_position: dd 0
+%ifdef S2_FOLLOWUP_SCORE
+    dd 1                        ; md_fill_window takes (live position, row count)
+%endif
 %ifdef MS_CPU_SIMULATION
 section .text
 %endif

@@ -191,6 +191,11 @@ def check_followup(image, capture, nasm):
     wrapper = WRAPPER.replace("call s2_exchange_accepted_queries","call s2_exchange_followup_queries")
     source = "".join(f"%define {key} {val}\n" for key,val in v.items())
     source += f"%define S2_FOLLOWUP_EXCHANGE 1\n%define PW_LENGTH {length}\n"
+    success=1
+    if "S2_FOLLOWUP_SCORE" in flags:
+        source += "%define S2_FOLLOWUP_SCORE 1\n"
+        wrapper=wrapper.replace("section .bss","s2_score_followup:\n    mov eax,31\n    ret\nsection .bss")
+        success=31
     source += macro(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc","zh_sample")+wrapper
     manifest = json.loads((capture/"manifest.json").read_bytes())
     traces = []
@@ -235,7 +240,7 @@ def check_followup(image, capture, nasm):
                         return 0
                 outcome=lib.run(dispatch,depth,0)
                 assert not errors,errors
-                assert outcome==int(fail is None) and calls==events[:len(events) if fail is None else fail+1]
+                assert outcome==(success if fail is None else 0) and calls==events[:len(events) if fail is None else fail+1]
                 assert all(b[query_bytes:]==tail for b,tail in zip(banks,private))
                 assert staging[query_bytes:]==bytes([0x5a])*64
                 if fail is None:
