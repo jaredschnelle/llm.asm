@@ -1,0 +1,70 @@
+{
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "ffn_mixer_sha256": "5a28336c011836a33a216ebe338adc232a048bb926539a2764cf792846914e65",
+  "layer": 3,
+  "atol": 1e-06,
+  "rtol": 1e-05,
+  "openings": [
+    {
+      "case": "rank-0",
+      "opening": 0,
+      "values": 40960,
+      "bit_identical": 26159,
+      "max_absolute_error": 7.450580596923828e-09,
+      "attention_sum_sha256": "2ce12b5acca19d8ca00a8ebd410a8d36051a23d5df389d9edfd75b1062e6cc3e",
+      "attention_residual_sha256": "3f3da8f9e4e9647e66fa793ed32dd1b88e7da8f069e8756751e8d16dc06c5c3a"
+    },
+    {
+      "case": "rank-0",
+      "opening": 1,
+      "values": 40960,
+      "bit_identical": 28436,
+      "max_absolute_error": 1.4901161193847656e-08,
+      "attention_sum_sha256": "b259e73c3ef22b5b446dcb35fab7ce35d0dc5f060dcfa4332d2ffd57d318ceaa",
+      "attention_residual_sha256": "5730d1ff26a8588e734e390d47457ca19bd98c28072d0d49fc2e862e2c24294b"
+    },
+    {
+      "case": "rank-1",
+      "opening": 0,
+      "values": 40960,
+      "bit_identical": 33394,
+      "max_absolute_error": 7.450580596923828e-09,
+      "attention_sum_sha256": "42952ce6a76de05b9ae149f814a1c1db58204b2675bae0c783cbc78bbf5a9ff5",
+      "attention_residual_sha256": "bff4560b920800c00874a0a1a795d6184ff2f6be95e8dd4d44b5f99f6435bdeb"
+    },
+    {
+      "case": "rank-1",
+      "opening": 1,
+      "values": 40960,
+      "bit_identical": 25794,
+      "max_absolute_error": 1.4901161193847656e-08,
+      "attention_sum_sha256": "d9a305920e8671bf68b10028c7aa6948602b6266bfcbb0d6095531c7c1b2ed04",
+      "attention_residual_sha256": "c6fbd4383ef61321f706f26c07f12c35592a428bb31f2001bf062ebced5fa27c"
+    }
+  ],
+  "scope": "CPU replay uses captured four-rank partials for attention and experts. FFN injection gates are recomputed from the matched mixer weights.",
+  "rejected_controls": [
+    {
+      "change": "repeat rank 0 as rank 3",
+      "first_error": "Layer-three exit differs at row 0, lane 0"
+    },
+    {
+      "change": "previous opening residual",
+      "first_error": "Layer-three exit differs at row 0, lane 0"
+    },
+    {
+      "change": "zero attention injection",
+      "first_error": "Layer-three exit differs at row 0, lane 0"
+    },
+    {
+      "change": "nonfinite",
+      "first_error": "Layer-three exit differs at row 3, lane 10239"
+    },
+    {
+      "change": "truncated",
+      "first_error": "Wrong layer-three exit shape"
+    }
+  ],
+  "prior_layer0_replay_reproduced": true,
+  "prior_rank_w8_sha256_reproduced": true
+}

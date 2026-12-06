@@ -15,7 +15,7 @@ RESULT_BYTES = 4 * 2560 * 4
 PIN = Path(__file__).resolve().parents[1]/"recipes/mtp/target-output-weights.json"
 
 
-def weights(descriptor):
+def packet_span(descriptor, offset, size):
     matches = re.findall(r'^RW (\d+) FLAT "opening-L03.bin" (\d+)$', descriptor.read_text(), re.M)
     if len(matches) != 1:
         raise ValueError("Missing unique layer-three opening packet")
@@ -25,10 +25,18 @@ def weights(descriptor):
         header = f.read(24)
         if len(header)!=24 or struct.unpack("<8sIIII", header)!=(b"QFNTRNK1",1,3,1,sectors*512):
             raise ValueError("Unexpected layer-three packet header")
-        if PACKET_OFFSET+4*WEIGHT_BYTES > sectors*512:
-            raise ValueError("Output projection extends beyond layer packet")
-        f.seek(512*first+PACKET_OFFSET)
-        result = [f.read(WEIGHT_BYTES) for _ in range(4)]
+        if offset < 24 or size < 0 or offset+size > sectors*512:
+            raise ValueError("Invalid layer-three packet span")
+        f.seek(512*first+offset)
+        data = f.read(size)
+        if len(data) != size:
+            raise ValueError("Short layer-three packet")
+        return data
+
+
+def weights(descriptor):
+    data = packet_span(descriptor, PACKET_OFFSET, 4*WEIGHT_BYTES)
+    result = [data[i:i+WEIGHT_BYTES] for i in range(0,len(data),WEIGHT_BYTES)]
     hashes = [hashlib.sha256(v).hexdigest() for v in result]
     if hashes != json.loads(PIN.read_bytes())["rank_sha256"]:
         raise ValueError("Layer-three projection differs from the matched SM86 packet")

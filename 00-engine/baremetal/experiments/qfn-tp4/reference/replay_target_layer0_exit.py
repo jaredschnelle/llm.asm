@@ -15,16 +15,23 @@ from verify_mtp_residual import reduce_rows
 from verify_mtp_router import unpack_w8_tiles
 
 
-def gate_weights(packed,stage):
-    entry=json.loads((packed/"manifest.json").read_bytes())["L00-"+stage]
+def gate_weights(packed,stage,layer=0):
+    entry=json.loads((packed/"manifest.json").read_bytes())[f"L{layer:02}-{stage}"]
     data=(packed/entry["file"]).read_bytes()
     if not entry["inject"] or len(data)!=6894080 or hashlib.sha256(data).hexdigest()!=entry["sha256"]:
-        raise ValueError(f"Unexpected layer-zero {stage} mixer")
+        raise ValueError(f"Unexpected layer {layer} {stage} mixer")
     def field(name):
         offset,size=entry["parts"][name]
         return data[offset:offset+size]
     q,scales=unpack_w8_tiles(field("down_q"),field("down_scale"),RW)
     return (q*scales.astype(np.float64)[:,:,None]).reshape(ROWS,RW)[LOW:LOW+STREAMS]
+
+
+def injection_gates(residual,weight):
+    x=np.frombuffer(residual,"<f4").reshape(4,STREAMS,H).astype(np.float64)
+    invrms=1/np.sqrt((x*x).mean(axis=2,keepdims=True)+1e-6)
+    down=(x.astype("<f2").astype(np.float64)*invrms).reshape(4,RW) @ weight.T / STREAMS
+    return (2/(1+np.exp(-down))).astype("<f4").tobytes()
 
 
 def replay(capture,image,packed):
@@ -50,11 +57,8 @@ def replay(capture,image,packed):
             before=root/f"embedding-{case}.bin"
             before.write_bytes(inputs[case*stride:case*stride+4*40960])
             for slot,(layer,weight) in enumerate(zip(("dn0","layer0"),weights)):
-                x=np.frombuffer(before.read_bytes(),"<f4").reshape(4,STREAMS,H).astype(np.float64)
-                invrms=1/np.sqrt((x*x).mean(axis=2,keepdims=True)+1e-6)
-                down=(x.astype("<f2").astype(np.float64)*invrms).reshape(4,RW) @ weight.T / STREAMS
                 gates=root/"gates.f32"
-                gates.write_bytes((2/(1+np.exp(-down))).astype("<f4").tobytes())
+                gates.write_bytes(injection_gates(before.read_bytes(),weight))
                 partials=[]
                 for rank in range(4):
                     name=f"s0-r{rank}-{layer}-partial"
