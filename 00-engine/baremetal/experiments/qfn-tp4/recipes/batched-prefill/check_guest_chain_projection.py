@@ -50,7 +50,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm,second=False,*,followup=False):
+def check(image,capture,nasm,second=False,*,followup=False,last=False):
     fw=image/"firmware"
     build=fw/"build"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -74,6 +74,8 @@ qfn_text_embedding:""")
         wrapper="%define S2_VERIFY_DRAFT_HEAD 1\n"+wrapper
     base=BASE
     carry=CARRY
+    assert not last or followup
+    first_field=249 if last else 214
     read_position = False
     if followup:
         from check_guest_target_dn import image_symbols
@@ -87,7 +89,8 @@ qfn_text_embedding:""")
         wrapper=wrapper.replace("M2_VA_SMOKE_VRAM ZH_ID","M2_VA_SMOKE_VRAM "+hex(v["M2_VA_SMOKE_VRAM"])).replace("PF_ARENA_MIB 16","PF_ARENA_MIB "+str(v["PF_ARENA_MIB"]))
         wrapper=("%define S2_FOLLOWUP_PROJECTION 1\n"+f'%define AH_NEXT {v["AH_NEXT"]}\n%define S2_ACCEPT {v["S2_ACCEPT"]}\n'+wrapper)
         wrapper=wrapper.replace("pw_config: incbin","s2_next_draft_attention:\n    mov eax,19\n    ret\npw_config: incbin")
-        tokens=[int.from_bytes((capture/f"rank-{case}"/"s0-r0-p1-tokens").read_bytes(),"little") for case in range(2)]
+        proposal=2 if last else 1
+        tokens=[int.from_bytes((capture/f"rank-{case}"/f"s0-r0-p{proposal}-tokens").read_bytes(),"little") for case in range(2)]
         read_position = "S2_FOLLOWUP_PREPARED" in flags
         if read_position:
             positions = [struct.unpack("<I",(capture/f"rank-{case}"/"s0-r0-p1-pos").read_bytes())[0] for case in range(2)]
@@ -97,8 +100,13 @@ qfn_text_embedding:""")
         # Distinct lookup rows expose an incorrect token or source pointer in the upload.
         embeddings=[struct.pack("<I",t)*1280 for t in tokens]
         instantiation=(driver/"mtp_prefill_accepted_head.inc").read_text().split("%ifdef S2_FOLLOWUP_PROJECTION")[-1]
+        if last:
+            assert "S2_LAST_PROPOSAL" in flags
+            line,=[s for s in (driver/"mtp_prefill_last_proposal.inc").read_text().splitlines() if s.startswith("chained_projection nx_last_project,")]
+            instantiation+="\n"+line+"\nnx_last_attention:\n    mov eax,19\n    ret\n"
+            wrapper=wrapper.replace("jmp s2_project_next_draft","jmp nx_last_project")
         wrapper=wrapper.replace('pw_config: incbin', '%ifdef S2_FOLLOWUP_PROJECTION'+instantiation+'\npw_config: incbin')
-    input_id=v["AH_NEXT"] if followup else base+4*int(second and resident)
+    input_id=v["AH_NEXT"]+4*int(last) if followup else base+4*int(second and resident)
     token_pos=length+int(second)
     source+=f"%define PW_LENGTH {length}\n"+wrapper
     em=(base+12+255)&~255
@@ -126,7 +134,7 @@ qfn_text_embedding:""")
     if followup:
         import hashlib
         assert (em,en,combined,pos)==(v["ZC_EM"],v["ZC_EN"],v["ZC_SUM"],v["ZC_POS"])
-        assert input_id==v["S2_ACCEPT"]+64
+        assert input_id==v["S2_ACCEPT"]+64+4*int(last)
         slots=max(row[3] for row in struct.iter_unpack("<4i",(build/"pp_layout.bin").read_bytes()))
         spans=[(em,combined+40960-em),(carry,40960),(v["S2_ACCEPT"],76),(v["AP_SUM"],163840),(v["HT_CACHE"],slots*1040)]
         for idx,(start,size) in enumerate(spans):
@@ -156,7 +164,7 @@ qfn_text_embedding:""")
                 expected.extend((rank,event,slot) for event,slot in
                                 [(0,0),(5,0),(6,0),(2,0),(2,1),position_event,(2,3)]+[(3,i) for i in range(4)])
                 if depth==49:
-                    expected.extend((rank,4,d) for d in (range(214,218) if followup else range(96,105)))
+                    expected.extend((rank,4,d) for d in (range(first_field,first_field+4) if followup else range(96,105)))
             seen=[];samples=[];errors=[]
             @CALL
             def call(kind,a,b,c):
@@ -165,11 +173,11 @@ qfn_text_embedding:""")
                     assert kind==event
                     if kind==0: assert a==rank
                     elif kind==5:
-                        assert (a,b)==((input_id-48,52) if read_position else (input_id,4))
+                        assert (a,b)==((v["S2_ACCEPT"]+16,52+4*int(last)) if read_position else (input_id,4))
                         raw=struct.pack("<I",248320 if invalid else token+(rank==wrong_rank))
                         if read_position:
                             value=bad_position[1] if bad_position and rank==bad_position[0] else positions[case]
-                            raw=struct.pack("<I",value)+bytes([0xa5])*44+raw
+                            raw=struct.pack("<I",value)+bytes([0xa5])*(44+4*int(last))+raw
                         ct.memmove(c,raw,len(raw))
                     elif kind==6: assert a==(248320 if invalid else token)
                     elif kind==2:
@@ -186,12 +194,12 @@ qfn_text_embedding:""")
                         assert (reg,shared)==regs[slot] and struct.unpack_from("<6I",d)==shapes[slot]
                         assert n==len(programs[slot]) and ct.string_at(ptr,n)==programs[slot]
                         assert all(struct.unpack_from("<Q",d,off)[0]==value for off,value in ptrs[slot].items())
-                        if slot==4:assert struct.unpack_from("<i",d,0x170)[0]==0
+                        if slot==4:assert struct.unpack_from("<i",d,0x170)[0]==int(last)
                         if slot in (1,2):
                             assert all(struct.unpack_from("<I",d,off)[0]==2560 for off in (0x170,0x180,0x190))
                             assert struct.unpack_from("<I",d,0x194)[0]==(1 if slot==1 else 4)
                     elif kind==4:
-                        field=(fields[0],fields[1],fields[3],fields[8])[slot-214] if followup else fields[slot-96]
+                        field=(fields[0],fields[1],fields[3],fields[8])[slot-first_field] if followup else fields[slot-96]
                         assert (a,b)==field and c==(rank<<32|slot<<24|token_pos<<8|1)
                         samples.append((token_pos,slot,rank))
                     if fail==index or (kind==6 and invalid):return 0
@@ -205,7 +213,7 @@ qfn_text_embedding:""")
                 assert status==0 and len(seen)==limit
                 return expected,samples
             if read_position and status:
-                assert ct.c_uint32.in_dll(lib,"s2_followup_position").value==positions[case]
+                assert ct.c_uint32.in_dll(lib,"s2_followup_position").value==positions[case]+int(last)
             if wrong_rank is not None:
                 limit=expected.index((wrong_rank,5,0))+1
             elif invalid:
@@ -269,7 +277,7 @@ qfn_text_embedding:""")
     stats = dict(rank_seed_reads=4,rank_embeddings=4,kernel_dispatches=20 if followup else 16,samples_per_case=len(traces[0]),
                        checked_sequences=6 if second else 0,failure_cases=failure_count,rank_disagreements=3,invalid_id_cases=1,physical_execution=False)
     if read_position:
-        stats.update(seed_read_bytes=52,position_disagreements=3,invalid_positions=2)
+        stats.update(seed_read_bytes=52+4*int(last),position_disagreements=3,invalid_positions=2)
     return traces,stats
 
 

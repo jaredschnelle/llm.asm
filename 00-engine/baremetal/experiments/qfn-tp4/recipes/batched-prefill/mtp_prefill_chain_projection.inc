@@ -35,12 +35,12 @@
 
 ; A sixth argument supplies the live token buffer for a post-acceptance draft.
 ; In that mode the third argument is the offset from the current target position.
-%macro chained_projection 4-6
+%macro chained_projection 4-7
 %assign %%read_position 0
 %ifdef S2_FOLLOWUP_PREPARED
-%assign %%read_position (%0 == 6)
+%assign %%read_position (%0 >= 6)
 %endif
-%if %0 == 6
+%if %0 >= 6
     %define %%token %6
 %else
     %define %%token ZC_INPUT_ID(%2)
@@ -78,6 +78,9 @@
     lea edx,[rax-(PW_LENGTH+1)]
     cmp edx,3
     ja .failed
+%if %3 != 0
+    add eax,%3
+%endif
     test r15d,r15d
     jnz .check_position
     mov [s2_followup_position],eax
@@ -110,7 +113,7 @@
     call pm_upload
     test eax,eax
     jz .failed
-%if %0 == 6
+%if %0 >= 6
     hc_launch zc_setpos,zc_setpos_end,10,0,1,1,1,%4
     rec_ptr 0x160,ZC_POS
     rec_ptr 0x168,S2_ACCEPT+16
@@ -142,11 +145,16 @@
     zc_gemv ZC_EW,ZC_EN,ZC_FE,1,%4+2
     zc_gemv ZC_HW,ZC_HN,ZC_FH,4,%4+3
     mp_merge ZC_FE,ZC_FH,ZC_SUM,1,%4+4
-%if %0 == 6
-    zh_sample %%token,4,214,%2
-    zh_sample ZC_POS,4,215,%2
-    zh_sample EC_CARRY,40960,216,%2
-    zh_sample ZC_SUM,40960,217,%2
+%if %0 >= 6
+%if %0 == 7
+    %assign %%sample %7
+%else
+    %assign %%sample 214
+%endif
+    zh_sample %%token,4,%%sample,%2
+    zh_sample ZC_POS,4,%%sample+1,%2
+    zh_sample EC_CARRY,40960,%%sample+2,%2
+    zh_sample ZC_SUM,40960,%%sample+3,%2
 %else
     zh_sample %%token,4,96,%2
     zh_sample ZC_POS,4,97,%2
@@ -178,7 +186,7 @@
     pop rbx
     ret
 
-%if %0 != 6
+%if %0 < 6
 align 8, db 0
 %3: dd %2,0
 %endif

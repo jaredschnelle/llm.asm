@@ -133,6 +133,9 @@ section .text
 %endif
 %endif
 
-%ifdef S2_FOLLOWUP_HEAD
+%ifdef S2_LAST_PROPOSAL
+balanced_head nx_head,245,PW_LENGTH,0x4e4800,nx_last_project,AH_NEXT
+%include "drivers/nvidia_ga10x/mtp_prefill_last_proposal.inc"
+%elifdef S2_FOLLOWUP_HEAD
 balanced_head nx_head,245,PW_LENGTH,0x4e4800,0,AH_NEXT
 %endif

@@ -15,6 +15,14 @@
     mov eax,[bp_prompt_no]
     lea eax,[rax*4+r15]
     lea rdx,[%3]
+%ifdef S2_LAST_PROPOSAL
+%if %2 == 1
+    cmp byte [nx_last_active],0
+    je %%splits_ready
+    add rdx,8*4
+%%splits_ready:
+%endif
+%endif
     mov r10d,[rdx+rax*4]
     mov [md_splits],r10d
     lea edx,[r10*4]
@@ -85,6 +93,10 @@ accepted_score s2_score_followup,1,nx_score_splits,s2_followup_position,nx_dispa
 align 4, db 0
 nx_score_splits: incbin "build/nx_score_splits.bin"
 times -(($-nx_score_splits)!=8*4) db 0
+%ifdef S2_LAST_PROPOSAL
+    incbin "build/last_score_splits.bin"
+    times -(($-nx_score_splits)!=16*4) db 0
+%endif
 %endif
 
 align 4, db 0

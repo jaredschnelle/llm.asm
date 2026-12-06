@@ -11,11 +11,12 @@ from prefill_target_score import PARTIAL_BYTES
 from verify_mtp_dense_scores import tile_bounds
 
 
-def check(image, capture, nasm, *, followup=False):
+def check(image, capture, nasm, *, followup=False, last=False):
     build = image/"firmware/build"
     flags = json.loads((build/"s2_target_flags.json").read_bytes())
     names = "AD_HEADS HT_CACHE AP_SUM AA_QY HC_ROW MD_BOUNDS MD_WARP S2_SCORE_ROW S2_SCORE_SPLIT S2_SCORE_PART ZH_MAP".split()
     fields = {name:name for name in names}
+    assert not last or (followup and "S2_LAST_PROPOSAL" in flags)
     if followup:
         assert "S2_FOLLOWUP_SCORE" in flags
         fields["window_offset"]="s2_followup_position - image"
@@ -58,15 +59,18 @@ section .text
     if followup:
         wrapper="%define S2_FOLLOWUP_SCORE 1\n"+wrapper.replace("jmp s2_score_accepted_rows","jmp s2_score_followup")
         wrapper=wrapper.replace("s2_score_window: dd","s2_followup_position: dd LIVE_POSITION,1\ns2_score_window: dd")
+    proposal=2 if last else int(followup)
+    if followup and "S2_LAST_PROPOSAL" in flags:
+        wrapper="%define S2_LAST_PROPOSAL 1\n"+wrapper.replace("bp_prompt_no: dd SCORE_CASE",f"nx_last_active: db {int(last)}\nalign 4,db 0\nbp_prompt_no: dd SCORE_CASE")
     traces, stats = [], []
     for case in range(2):
         counts, uploads, capacities, visible = [], [], [], []
         folder=capture/f"rank-{case}"
-        position=struct.unpack("<i",(folder/"s0-r0-p1-pos").read_bytes())[0] if followup else length
+        position=struct.unpack("<i",(folder/f"s0-r0-p{proposal}-pos").read_bytes())[0] if followup else length
         for rank in range(4):
-            prefix = folder/f"s0-r{rank}-p{int(followup)}-score-layout"
+            prefix = folder/f"s0-r{rank}-p{proposal}-score-layout"
             if followup:
-                assert (folder/f"s0-r{rank}-p1-pos").read_bytes()==struct.pack("<i",position)
+                assert (folder/f"s0-r{rank}-p{proposal}-pos").read_bytes()==struct.pack("<i",position)
             count = struct.unpack("<7i",prefix.read_bytes())[2]
             geometry = layouts[4*case+rank]
             table = tile_bounds(geometry[:3],position,rows,count,geometry[3])

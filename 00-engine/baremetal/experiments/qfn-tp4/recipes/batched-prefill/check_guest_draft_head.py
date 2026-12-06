@@ -106,7 +106,7 @@ section .text
 """
 
 
-def check(image,nasm,chained=False,*,second=False,accepted=False,following=False):
+def check(image,nasm,chained=False,*,second=False,accepted=False,following=False,last=False):
     fw=image/"firmware"
     build=fw/"build"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -180,6 +180,7 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
         for name in ("ZM_X","ZM_XH","M2_VA_SMOKE_VRAM","PF_ARENA_MIB"):
             wrapper="\n".join(f"%define {name} {v[name]}" if line.startswith(f"%define {name} ") else line for line in wrapper.split("\n"))
         wrapper+="".join(f"%define {n} {v[n]}\n" for n in ("AA_X","S2_ACCEPT","TR_QS_STATE"))
+    assert not last or following
     if following:
         import hashlib
         from check_guest_target_dn import image_symbols
@@ -200,6 +201,7 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
         for i,(start,size) in enumerate(spans_in_use):
             assert all(start+size<=other or other+n<=start for other,n in spans_in_use[i+1:])
         assert [hashlib.sha256(code).hexdigest() for code in programs]==[GEMV,ARGMAX["head_local.sass"],ARGMAX["head_final.sass"]]
+        token+=4*int(last)
         pos=length
         local_fields,merged_fields=(245,),(246,247,248)
         buffers={245:(pair,8),246:(table,32),247:(token+4,4),248:(token,8)}
@@ -228,6 +230,14 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
     source+=guest.replace("zh_pairs: times 4 dq 0","section .bss\nzh_pairs: resq 4\nsection .text")+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n"
     if accepted or following:
         source += '\nsection .text\n%define MS_CPU_SIMULATION 1\n%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"\n'
+    if following and "S2_LAST_PROPOSAL" in flags:
+        driver=fw/"drivers/nvidia_ga10x"
+        body=(driver/"mtp_prefill_accepted_head.inc").read_text()
+        line,=[s for s in (driver/"mtp_prefill_last_proposal.inc").read_text().splitlines() if s.startswith("balanced_head nx_last_head,")]
+        body=body.replace('%include "drivers/nvidia_ga10x/mtp_prefill_last_proposal.inc"',line+"\nnx_last_project:\n    mov eax,31\n    ret")
+        source="%define S2_LAST_PROPOSAL 1\n"+source.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"',body)
+        if last:
+            source=source.replace("jmp nx_head","jmp nx_last_head")
     followup=accepted and "S2_FOLLOWUP_PROJECTION" in flags
     if followup:
         driver=fw/"drivers/nvidia_ga10x"
@@ -285,7 +295,7 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
                     errors.append((index,kind,repr(error)));return 0
             outcome=lib.run(call,depth)
             assert not errors,errors
-            expected_return=(23 if followup else 17 if with_window else 1) if failure is None else 0
+            expected_return=(23 if followup else 17 if with_window else 31 if following and not last and "S2_LAST_PROPOSAL" in flags else 1) if failure is None else 0
             assert outcome==expected_return and len(calls)==(len(plan) if failure is None else failure+1)
             return plan,samples
         plan,samples=run()

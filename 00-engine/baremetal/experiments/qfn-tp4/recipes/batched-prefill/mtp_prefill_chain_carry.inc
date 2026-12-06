@@ -58,7 +58,9 @@ chain_mixer_run c2_final_mixer,zm_weights,0x435a10,0,ZM_X,ZM_XH,127,PW_LENGTH+1
 
 %ifdef S2_FOLLOWUP_FINAL_MIXER
 chain_carry_copy nx_carry,PW_LENGTH,242,nx_final_mixer
-%ifdef S2_FOLLOWUP_HEAD
+%ifdef S2_LAST_PROPOSAL
+chain_mixer_run nx_final_mixer,zm_weights,0x4e5a00,0,ZM_X,ZM_XH,242,PW_LENGTH,nx_select_head
+%elifdef S2_FOLLOWUP_HEAD
 chain_mixer_run nx_final_mixer,zm_weights,0x4e5a00,0,ZM_X,ZM_XH,242,PW_LENGTH,nx_head
 %else
 chain_mixer_run nx_final_mixer,zm_weights,0x4e5a00,0,ZM_X,ZM_XH,242,PW_LENGTH

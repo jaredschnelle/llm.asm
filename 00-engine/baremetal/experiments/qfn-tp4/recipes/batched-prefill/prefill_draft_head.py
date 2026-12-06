@@ -295,10 +295,14 @@ def install_followup(build, capture, stock, length):
 
 
 def followup_references(config):
+    yield from _ordered_head_rows(config, "followup_head", FOLLOWUP_FIELDS, 1)
+
+
+def _ordered_head_rows(config, key, fields, boundary):
     pos = config["ffn_length"]
-    rows = final_references(config, "followup_head", FOLLOWUP_FIELDS, "following vocabulary head", [pos])
+    rows = final_references(config, key, fields, key, [pos])
     for case in range(2):
-        for group in (FOLLOWUP_FIELDS[:1], FOLLOWUP_FIELDS[1:]):
+        for group in (fields[:boundary], fields[boundary:]):
             for rank in range(4):
                 for depth, _, size, _ in group:
                     item = next(rows, None)
@@ -307,3 +311,58 @@ def followup_references(config):
                     yield item
     if next(rows,None) is not None:
         raise ValueError("Unexpected trailing following head result")
+
+
+LAST_FIELDS = [(249,"token",4,4), (250,"position",4,4), (251,"input carry",40960,4),
+               (252,"projection sum",40960,4), (253,"output carry",40960,4),
+               (254,"local winner",8,4), (255,"draft proposals",12,4)]
+
+
+def install_last(build, capture, stock, length):
+    from verify_mtp_full_scores import source
+    from verify_mtp_head import global_ids
+
+    records = bytearray()
+    splits = []
+    for case in range(2):
+        folder = capture/f"rank-{case}"
+        hashes = stock["cases"][folder.name]["file_sha256"]
+        def read(rank, field, size):
+            return source(folder, hashes, f"s0-r{rank}-{field}", size)
+        pairs = [read(r,"p2-head-pair",8) for r in range(4)]
+        winners = [struct.unpack("<fi",pair) for pair in pairs]
+        if any(not math.isfinite(score) or not 0 <= token < 248320 for score,token in winners):
+            raise ValueError("Invalid final draft local winner")
+        merged = global_ids(pairs)
+        rows = []
+        for rank in range(4):
+            accepted, = struct.unpack("<i", read(rank,"accepted",4))
+            first = read(rank,"p1-tokens",4)
+            second = read(rank,"p2-tokens",4)
+            position = read(rank,"p2-pos",4)
+            incoming = read(rank,"p2-input",40960)
+            final = read(rank,"p2-carry",40960)
+            proposals = first+second+merged
+            if (accepted not in range(4) or position != struct.pack("<i",length+accepted+2)
+                    or first != read(rank,"p0-ids",16)[4*accepted:4*accepted+4]
+                    or second != read(rank,"p1-ids",4) or incoming != read(rank,"p1-carry",40960)
+                    or final != read(rank,"p2-final",40960) or merged != read(rank,"p2-ids",4)
+                    or proposals != read(rank,"post-v",16)[4:]):
+                raise ValueError("Final draft call disagrees with the stock carry, position or target window")
+            low,high,count,*flags = struct.unpack("<7i", read(rank,"p2-score-layout",28))
+            if (low,high)!=(rank*6,(rank+1)*6) or not 1<=count<=8 or flags!=[0,0,1,0]:
+                raise ValueError("Unsupported final draft causal score layout")
+            splits.append(count)
+            rows.append((second,position,incoming,read(rank,"p2-combined",40960),final,pairs[rank],proposals))
+        for start,stop in ((0,4),(4,7)):
+            for rank,row in enumerate(rows):
+                for (depth,_,size,_),data in zip(LAST_FIELDS[start:stop],row[start:stop],strict=True):
+                    records.extend(HEADER.pack(case,length,depth,rank,1,size)+data)
+    (build/"last_score_splits.bin").write_bytes(struct.pack("<8I",*splits))
+    path = build/"last_proposal.ref"
+    path.write_bytes(records)
+    return str(path.resolve()),hashlib.sha256(records).hexdigest()
+
+
+def last_references(config):
+    yield from _ordered_head_rows(config,"last_proposal",LAST_FIELDS,4)
