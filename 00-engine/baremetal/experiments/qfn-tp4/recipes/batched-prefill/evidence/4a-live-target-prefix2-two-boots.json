@@ -1,0 +1,98 @@
+{
+  "run": "pair-vfio-7KUFf1",
+  "invocation": "febd46b58fb14e43beda41a738557d09",
+  "iso_sha256": "38557c14cee4ab3a1c45a1f5c725441478c197ebdce026efbff1008fe71e62c4",
+  "prompt_tokens": 1094,
+  "cases": [
+    {
+      "boot": 1,
+      "prompt": "A",
+      "matching_ranks": 4,
+      "layer2_exit_sha256": "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
+      "diagnostic_tensors": 1500,
+      "bit_identical_target_logit_shards": 8
+    },
+    {
+      "boot": 1,
+      "prompt": "B",
+      "matching_ranks": 4,
+      "layer2_exit_sha256": "11d5a382f0ce7314e370a454981fbda8a707af645df09bf1476d78c9dad747a5",
+      "diagnostic_tensors": 1500,
+      "bit_identical_target_logit_shards": 8
+    },
+    {
+      "boot": 2,
+      "prompt": "A",
+      "matching_ranks": 4,
+      "layer2_exit_sha256": "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
+      "diagnostic_tensors": 1500,
+      "bit_identical_target_logit_shards": 8
+    },
+    {
+      "boot": 2,
+      "prompt": "B",
+      "matching_ranks": 4,
+      "layer2_exit_sha256": "11d5a382f0ce7314e370a454981fbda8a707af645df09bf1476d78c9dad747a5",
+      "diagnostic_tensors": 1500,
+      "bit_identical_target_logit_shards": 8
+    }
+  ],
+  "serial_sha256": "4b2391ff6d7c5f7525949d98776bac611aa10d3818be9c6f9611ebe584fcec17",
+  "verification_sha256": "7058813fb72e008610b4418587d7caddf4cce495298074db8b2f9a2a5062f2e2",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "linux_restoration": {
+    "cards": {
+      "8c4c": {
+        "uuid": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+        "bdf": "0000:81:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "d09c": {
+        "uuid": "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c",
+        "bdf": "0000:82:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "c77d": {
+        "uuid": "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+        "bdf": "0000:83:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "6369": {
+        "uuid": "GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369",
+        "bdf": "0000:c1:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 1
+      },
+      "8bb7": {
+        "uuid": "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+        "bdf": "0000:c2:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      }
+    },
+    "gdm": "active",
+    "compute_clients": 0,
+    "checked_at": "2026-12-06T08:07:37.831300+00:00"
+  },
+  "physical_rank_assignments": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "inter_gpu_transport": "shared guest RAM",
+  "scope": "Two full-prompt boots through the first speculative four-row layer-two exit. Later target layers and throughput remain pending."
+}
