@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -67,6 +68,29 @@ class ChainTests(unittest.TestCase):
         path=self.handoff/"r3-p65-chain-ids"
         path.write_bytes(struct.pack("<2i",1023,11))
         with self.assertRaisesRegex(ValueError,"Changed producer"):self.check()
+
+    def test_mixer_consumer(self):
+        from check_prefill_chain_mixer import validate as mixer
+        program=self.root/"observer"
+        subprocess.run(["c++","-std=c++20","-Wall","-Wextra","-Werror","-O2",
+                        Path(__file__).with_name("check_chain_projection_trace.cpp"),"-o",program],check=True)
+        for case in ("mixer-valid","mixer-early","mixer-missing","mixer-duplicate","mixer-wrong-stream"):
+            subprocess.run([program,self.capture,self.root/case,case],check=True)
+        fields=self.root/"mixer-valid/qsa"
+        receipt=self.check()
+        self.assertEqual(len(mixer(fields,self.capture,receipt)["file_sha256"]),40)
+        def reject(paths,change):
+            before=paths[0].read_bytes()
+            for path in paths:path.write_bytes(change(before))
+            with self.assertRaises(ValueError):mixer(fields,self.capture,receipt)
+            for path in paths:path.write_bytes(before)
+        for pos in (64,65):
+            for name in ("position","residual","injection","x","xh"):
+                reject([fields/f"r0-p{pos}-{name}"],lambda b:bytes([b[0]^1])+b[1:])
+        for name,change in (("position",lambda _:struct.pack("<i",65)),("residual",lambda b:bytes(len(b))),
+                            ("injection",lambda b:struct.pack("<f",float("nan"))+b[4:]),
+                            ("xh",lambda b:b[2:4]+b[:2]+b[4:])):
+            reject([fields/f"r{r}-p64-{name}" for r in range(4)],change)
 
     def test_common_corruption(self):
         for name in ("embedding","combined","en","hn"):

@@ -1,0 +1,19 @@
+{
+  "backend": "host copies deferred until stream completion",
+  "verified_fields": 40,
+  "rank_rows": 8,
+  "rejected_captures": 14,
+  "rejected_call_sequences": 4,
+  "original_projection_modes": 5,
+  "physical_chain_mixer_parity": false,
+  "observer_sha256": "895115382a7a5c1114ce04b047d5d738f63c481106d4dead0041791ea5ec3965",
+  "identical_builds": 2,
+  "watched_consumer": "Two post-prefill draft QSA calls per rank, before QKV and index",
+  "fields": [
+    "position",
+    "residual",
+    "injection",
+    "x",
+    "xh"
+  ]
+}

@@ -218,6 +218,9 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
     using Fn=void(*)(Worker*,Layer&,int,int,int);
     static auto stock=original<Fn>("_ZN5flash6Worker3qsaERNS_5LayerEiii");
 #ifdef QFN_PREFILL_PROJECTIONS
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (!pf_ && li==-1 && &layer==&mtp_) chain_qsa_input(p_.rank,m,curpos_,R_,inj_,x_,xh_,st_);
+#endif
     if (pf_ && li==-1 && &layer==&mtp_) {
         prefill_trace::sample_qsa(p_.rank,curpos_,m,x_,xh_,st_);
 #ifdef QFN_PREFILL_QKV

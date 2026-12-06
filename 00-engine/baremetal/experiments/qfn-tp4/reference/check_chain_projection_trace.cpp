@@ -58,6 +58,12 @@ int main(int argc,char** argv) {
     fs::path input(argv[1]),out(argv[2]);
     const std::string mode=argv[3];
     assert(fs::create_directory(out));
+    const bool mixer=mode.starts_with("mixer-");
+    const fs::path mixed=out/"qsa";
+    if (mixer) {
+        assert(fs::create_directory(mixed));
+        setenv("QFN_PREFILL_CHAIN_MIXER",mixed.c_str(),1);
+    } else unsetenv("QFN_PREFILL_CHAIN_MIXER");
     if (mode=="disabled") unsetenv("QFN_PREFILL_CHAIN_PROJECTION");
     else setenv("QFN_PREFILL_CHAIN_PROJECTION",out.c_str(),1);
     for (int rank=0;rank<4;++rank) for (int pos=64;pos<=65;++pos) {
@@ -76,12 +82,29 @@ int main(int argc,char** argv) {
             chain_projection_input(rank,1,mode!="wrong-phase",&token,&pos,table.data(),carry.data(),
                                    en.data(),hn.data(),fe.data(),fh.data(),sum.data(),stream);
         };
+        float inj[4]={.25f,.5f,.75f,1.f};
+        std::vector<uint16_t> x(H),xh(H);
+        for (int i=0;i<H;++i) {
+            const int j=(i&~63)|(i&1)|((i>>2)&14)|((i&6)<<3);
+            const int k=(i+pos)%8;
+            x[i]=0x3f80+16*k;
+            xh[j]=0x2c00+128*k;
+        }
+        auto consume=[&] {
+            chain_qsa_input(rank,1,&pos,sum.data(),inj,x.data(),xh.data(),
+                            mode=="mixer-wrong-stream" ? nullptr : stream);
+        };
+        if (mode=="mixer-early") consume();
         if (mode!="missing") sample();
+        if (mixer && mode!="mixer-early" && mode!="mixer-missing") consume();
+        if (mode=="mixer-duplicate") consume();
         if (mode=="duplicate") sample();
         assert(before==synchronizations);
         finish_chain_row();
         assert(allocations==0 && copies.empty());
-        if (mode=="valid") {
+        if (mixer && mode!="mixer-valid")
+            assert(fs::exists(mixed/(pre+"error")) && !fs::exists(mixed/(pre+"x")));
+        if (mode=="valid" || mixer) {
             for (auto field:{"token","position","embedding","carry","en","hn","fe","fh","combined"})
                 assert(read(input/(pre+field))==read(out/(pre+field)));
         } else if (mode!="disabled") {
