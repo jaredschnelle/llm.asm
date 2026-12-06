@@ -724,6 +724,8 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
+        if depth == 268:
+            return (case,config["ffn_length"],2,50,rank,pos,depth)
         if 262 <= depth <= 267:
             return (case,config["ffn_length"],2,48 if depth<=264 else 49,rank,pos,depth)
         if 259 <= depth <= 261:
