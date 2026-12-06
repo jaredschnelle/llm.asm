@@ -29,15 +29,27 @@ def bf16(raw):
     return (np.frombuffer(raw,"<u2").astype("<u4")<<16).view("<f4")
 
 
+def unpack_w8_tiles(quant, scale, width):
+    """Recover signed coefficients and BF16 block scales from stock W8 tiles."""
+    if width<=0 or width%128:
+        raise ValueError("W8 input width must be a positive multiple of 128")
+    groups=width//128
+    rows=len(quant)//width
+    if rows%16 or len(quant)!=rows*width or len(scale)!=rows*groups*2:
+        raise ValueError("Invalid W8 tile extents")
+    q=np.frombuffer(quant,dtype=np.int8).reshape(rows//16,width//32,8,4,2,2,2,2)
+    q=q.transpose(0,6,2,1,4,5,3,7).reshape(rows,groups,128)
+    scales=bf16(scale).reshape(rows//16,groups,16).transpose(0,2,1).reshape(rows,groups)
+    return q,scales
+
+
 def cpu_w8_block(quant, scale, source, warps):
     """Replay complete 16-row W8 tiles with the chosen number of equal K splits."""
-    groups=H//128
-    rows=len(quant)//H
-    if rows%16 or len(quant)!=rows*H or len(scale)!=rows*groups*2 or warps<1 or groups%warps:
-        raise ValueError("Invalid W8 tiles or warp count")
-    q=np.frombuffer(quant,dtype=np.int8).reshape(rows//16,H//32,8,4,2,2,2,2)
-    q=q.transpose(0,6,2,1,4,5,3,7).reshape(rows,groups,128).astype("<f4")
-    scales=bf16(scale).reshape(rows//16,groups,16).transpose(0,2,1).reshape(rows,groups)
+    q,scales=unpack_w8_tiles(quant,scale,H)
+    groups=q.shape[1]
+    if warps<1 or groups%warps:
+        raise ValueError("Invalid W8 warp count")
+    q=q.astype("<f4")
     x=bf16(source).astype("<f2").astype("<f4").reshape(-1,groups,128)
     dots=np.einsum("egi,tgi->teg",q,x,dtype="<f4",optimize=False)
     step=groups//warps

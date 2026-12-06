@@ -4,7 +4,9 @@
 %if CO_W+PO_WEIGHT > ZH_MAP || CO_Y+10240 > CB_OUT
 %error "Chained attention projection overlaps live data"
 %endif
-co_project:
+; Entry point, token position and optional residual reduction.
+%macro chained_output 2-3
+%1:
     push rbx
     push r15
     xor r15d,r15d
@@ -29,12 +31,12 @@ co_project:
     mov dword [rdi+0x190],2560
     mov dword [rdi+0x194],1
     qs_submit
-    zh_sample CO_Y,10240,116,PW_LENGTH
+    zh_sample CO_Y,10240,116,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CR_VERIFY_RESIDUAL
-    call cr_reduce
+%if %0 == 3
+    call %3
 %else
     mov eax,1
 %endif
@@ -45,6 +47,16 @@ co_project:
     pop r15
     pop rbx
     ret
+%endmacro
+
+%ifdef CR_VERIFY_RESIDUAL
+chained_output co_project,PW_LENGTH,cr_reduce
+%else
+chained_output co_project,PW_LENGTH
+%endif
+%ifdef S2_VERIFY_OUTPUT
+chained_output c2_output,PW_LENGTH+1
+%endif
 
 %ifdef CR_VERIFY_RESIDUAL
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_residual.inc"

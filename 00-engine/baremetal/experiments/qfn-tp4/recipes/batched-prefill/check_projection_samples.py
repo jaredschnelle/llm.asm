@@ -312,6 +312,7 @@ def check(image,capture,nasm):
     compare_cb = "chain_combine_file" in cfg["projection_samples"]
     compare_score = "chain_score_file" in cfg["projection_samples"]
     compare_exchange = cfg["projection_samples"].get("chain_exchange",False)
+    second_output = cfg["projection_samples"].get("second_chain_output",False)
     second_combine = cfg["projection_samples"].get("second_chain_combine",False)
     second_score = cfg["projection_samples"].get("second_chain_score",False)
     second_exchange = cfg["projection_samples"].get("second_chain_exchange",False)
@@ -542,8 +543,9 @@ def check(image,capture,nasm):
                     expected[case,pos,115,rank]=(folder/f"r{rank}-p{pos}-combined").read_bytes()
         if compare_co:
             folder=capture/(name+"-prefill-chain-output")
-            for rank in range(4):
-                expected[case,length,116,rank]=(folder/f"r{rank}-p{length}-output").read_bytes()
+            for pos in range(length,length+1+int(second_output)):
+                for rank in range(4):
+                    expected[case,pos,116,rank]=(folder/f"r{rank}-p{pos}-output").read_bytes()
         if compare_cr:
             folder=capture/(name+"-prefill-chain-residual")
             for rank in range(4):
@@ -666,7 +668,8 @@ def check(image,capture,nasm):
         exchange_traces=check_exchange(image,capture,nasm,second=True)[0] if second_exchange else [[],[]]
         scores=check_score(image,capture,nasm,second=True)[0] if second_score else [[],[]]
         combined=check_cb(image,capture,nasm,second=True)[0] if second_combine else [[],[]]
-        second_trace=[row+mixer+heads+prepared+exchange+score+result
+        output=check_co(image,nasm,second=True)[0] if second_output else []
+        second_trace=[row+mixer+heads+prepared+exchange+score+result+output
                       for row,prepared,exchange,score,result in zip(projection,prepared_traces,exchange_traces,scores,combined)]
     head_trace=[]
     if compare_head:
@@ -1104,13 +1107,20 @@ def check(image,capture,nasm):
                     if row and previous!=expected[key]:
                         protocol(key,replacement=previous)
                         stale_combine_faults+=1
-    output_faults=0
+    output_faults=[0,0]
+    stale_output_faults=0
     if compare_co:
-        for case in range(2):
-            for rank in range(4):
-                for offset in (0,10239):
-                    protocol((case,length,116,rank),fault_byte=offset)
-                    output_faults+=1
+        for row in range(1+int(second_output)):
+            for case in range(2):
+                for rank in range(4):
+                    key=(case,length+row,116,rank)
+                    for offset in (0,10239):
+                        protocol(key,fault_byte=offset)
+                        output_faults[row]+=1
+                    previous=expected[case,length,116,rank]
+                    if row and previous!=expected[key]:
+                        protocol(key,replacement=previous)
+                        stale_output_faults+=1
     residual_faults=0
     if compare_cr:
         for case in range(2):
@@ -1184,7 +1194,8 @@ def check(image,capture,nasm):
                 rejected_chained_exchange_faults=exchange_faults,
                 rejected_second_exchange_faults=second_exchange_faults,rejected_stale_query_rows=stale_query_faults,rejected_chained_score_faults=score_faults,rejected_second_score_faults=second_score_faults,
                 rejected_chained_combine_faults=combine_faults[0],rejected_second_combine_faults=combine_faults[1],
-                rejected_stale_combine_rows=stale_combine_faults,rejected_chained_output_faults=output_faults,rejected_chained_residual_faults=residual_faults,rejected_chained_ffn_faults=ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
+                rejected_stale_combine_rows=stale_combine_faults,rejected_chained_output_faults=output_faults[0],
+                rejected_second_output_faults=output_faults[1],rejected_stale_output_rows=stale_output_faults,rejected_chained_residual_faults=residual_faults,rejected_chained_ffn_faults=ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from prefill_attention_combine import HEADER
-from prefill_ffn_replay import final_references
+from prefill_ffn_replay import chained_rank_references
 
 FIELDS=((115,"combined",3072,2),)
 
@@ -35,15 +35,5 @@ def install(build,capture,stock,length,second=False):
 
 
 def references(config):
-    length=config["ffn_length"]
-    positions=range(length,length+1+int(config.get("second_chain_combine",False)))
-    rows=final_references(config,"chain_combine",FIELDS,"chained attention combine",positions=positions)
-    for case in range(2):
-        for pos in positions:
-            for rank in range(4):
-                item=next(rows,None)
-                if item is None or item[0]!=(case,pos,115,rank,1,3072):
-                    raise ValueError("Missing or out-of-order chained combine result")
-                yield item
-    if next(rows,None) is not None:
-        raise ValueError("Unexpected trailing chained combine result")
+    yield from chained_rank_references(config,"chain_combine",FIELDS,"chained attention combine",
+                                       config.get("second_chain_combine",False))

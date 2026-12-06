@@ -79,7 +79,9 @@ chained_combine cb_combine,PW_LENGTH,co_project
 %else
 chained_combine cb_combine,PW_LENGTH
 %endif
-%ifdef S2_VERIFY_COMBINE
+%ifdef S2_VERIFY_OUTPUT
+chained_combine c2_combine,PW_LENGTH+1,c2_output
+%elifdef S2_VERIFY_COMBINE
 chained_combine c2_combine,PW_LENGTH+1
 %endif
 
