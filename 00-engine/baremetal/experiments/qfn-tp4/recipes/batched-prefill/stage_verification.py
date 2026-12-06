@@ -114,12 +114,14 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=None, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False, next_accept=False, accepted_stream=False, reply_archive=None, reply_timing=None):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=None, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False, next_accept=False, accepted_stream=False, reply_archive=None, reply_timing=None, prefill_repetitions=1):
     # Ordinary logit checks and speculative replies have independent lengths.
     if reply_timing is None:
         reply_timing = reply_archive is not None
     if reply_timing and reply_archive is None:
         raise ValueError("Reply timing requires a full archived reply for both prompts")
+    if prefill_repetitions not in (1,4) or (prefill_repetitions > 1 and not reply_timing):
+        raise ValueError("Four prefill repetitions require full archived reply timing")
     reply_budget = 512 if accepted_stream else outputs
     if reply_archive is not None and (not accepted_stream or length != 1094):
         raise ValueError("Full speculative replies require the matched 1,094-token prompts and stream publication")
@@ -408,6 +410,13 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     mov r8d,%1
 %ifdef S2_PHASE_CLOCK
 %ifidni %1,49
+%ifdef S2_WARM_PREFILL
+    cmp byte [vf_bench_active],0
+    je %%check_depth
+    cmp dword [vf_pass],3
+    jb %%skip
+%%check_depth:
+%endif
     cmp dword [vf_depth],50
     je %%emit
 %endif
@@ -453,6 +462,17 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     start=s.index("%assign bg_chunk 0")
     s=s[:start]+s[s.index("    ; Ampere reserves",start):]
     s=once(s,"    inc r13d\n    cmp r13d,BP_WINDOWS","    cmp byte [bp_short],0\n    je .advance_window\n    call vf_finish\n.advance_window:\n    add r13d,"+str(3 if length==64 else 1)+"\n    cmp r13d,BP_WINDOWS")
+    if prefill_repetitions == 4:
+        s=once(s, "    call vf_finish\n.advance_window:", """%ifdef S2_WARM_PREFILL
+    call vf_next_prefill
+    test eax,eax
+    jz .finish_prompt
+    sub r13d,2                      ; rewind the tail to this prompt's first window
+    jmp .prompt
+.finish_prompt:
+%endif
+    call vf_finish
+.advance_window:""")
     s=once(s,".failed:\n    show32 bp_fail,r13d",".failed:\n    cmp byte [vf_cancel],0\n    je .runtime_failure\n    mov eax,1\n    jmp .done\n.runtime_failure:\n    show32 bp_fail,r13d")
     write(p,once(s,"    say bp_complete","    say vf_complete_label")+'\nvf_complete_label: db "VERIFY COMPLETE",13,10,0\n%include "drivers/nvidia_ga10x/verify_dma.inc"\n')
     shutil.copyfile(HERE/"verify_dma.inc",driver/"verify_dma.inc")
@@ -468,6 +488,13 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     start=s.index("    mov ecx,[bp_prompt_no]\n    lea rdx,[bsa_first_ids]")
     end=s.index("    jmp .complete",start)
     s=s[:start]+(s[s.index("    call bp_check_decode_state",start):end] if outputs>1 else "")+s[end:]
+    if prefill_repetitions == 4 and outputs > 1:
+        s=once(s, "    call bp_check_decode_state", """%ifdef S2_WARM_PREFILL
+    call vf_warmup_only
+    test eax,eax
+    jnz .complete
+%endif
+    call bp_check_decode_state""")
     write(p,s)
     p=file("full_prompt_state")
     s=p.read_text()
@@ -692,6 +719,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                 opts.append("S2_FULL_REPLY")
                 if reply_timing:
                     opts.append("S2_PHASE_CLOCK")
+                    if prefill_repetitions == 4:
+                        opts.append("S2_WARM_PREFILL")
                 shutil.copyfile(HERE/"mtp_prefill_reply_loop.inc",driver/"mtp_prefill_reply_loop.inc")
             shutil.copyfile(HERE.parent/"mtp/accepted_stream_guest.inc",fw/"accepted_stream_guest.inc")
         head=fw/"target_head_guest.inc"
@@ -955,6 +984,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         shutil.copyfile(HERE/"projection_samples.py",reload/"projection_samples.py")
     tokens=(fw/"build/bp_ids.bin").read_bytes()
     archived_replies = {"mtp_reply_timing": True} if reply_timing else {}
+    if prefill_repetitions == 4:
+        archived_replies["mtp_prefill_repetitions"] = prefill_repetitions
     if reply_archive is not None:
         from prefill_target_trunk import archived_reply_ids
         archived_replies["mtp_reply_reference"] = archived_reply_ids(reply_archive, tokens, sample_config)

@@ -1,0 +1,49 @@
+{
+  "physical_timing_trials": 0,
+  "prefill_repetitions_per_prompt": 4,
+  "warm_prefill": "1094 / median(last three pass durations in seconds)",
+  "comparison": "Linux Chevron FLASH_PFREP=4, prefix cache disabled",
+  "no_device_boots": 4,
+  "iso_sha256": "2638312dc01a97b4f23f4b3a5d3bfe9ebe4f660fafbdc5aedfe6c70400c3f56e",
+  "efi_sha256": {
+    "single_pass": "ec011d02aa7289ba861f6d9c2b3d008c9f053c6c74a5e014e227c61035578bbc",
+    "four_pass": "031310fc3436be9442a8a35963f776478ee5878d332dbc00c8d5238686d81643"
+  },
+  "serial_sha256": {
+    "image": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2",
+    "assigned": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+  },
+  "verified_reference_files": 84,
+  "host_verifier_tests": 12,
+  "native_schedule": {
+    "prompt_windows": 24,
+    "prefill_passes": 8,
+    "speculative_replies": 2,
+    "ordinary_continuations": 2,
+    "rejected_injected_failures": 30,
+    "diagnostic_prompt_passes": 1,
+    "physical_execution": false
+  },
+  "simulated_reply_control": {
+    "cases": [
+      {
+        "words": 512,
+        "openings": 174,
+        "four_rank_reads": 696,
+        "excess": 3
+      },
+      {
+        "words": 512,
+        "openings": 154,
+        "four_rank_reads": 616,
+        "excess": 1
+      }
+    ],
+    "serial_clock_exclusion_tested": true,
+    "rejected_partial_openings": 2,
+    "capture_backed_openings_per_case": 2,
+    "later_widths": "stock trace",
+    "later_target_predictions": "constructed for control testing",
+    "physical_execution": false
+  }
+}

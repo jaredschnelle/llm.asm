@@ -67,6 +67,12 @@ s2_bind_window:
     cmp r15d,4
     jb .rank
     mov dword [s2_window_valid],1
+%ifdef S2_WARM_PREFILL
+    call vf_report_prefill
+    call vf_warmup_only
+    test eax,eax
+    jnz .done
+%endif
 %ifdef S2_TARGET_ROWS
     call s2_prepare_target_rows
 %else

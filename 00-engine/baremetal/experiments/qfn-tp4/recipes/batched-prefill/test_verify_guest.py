@@ -137,9 +137,27 @@ class VerificationTest(unittest.TestCase):
             yield record(v.CAL, 3579545, 3579545)
             yield record(v.READY, 0x100000)
             for case, words in enumerate(ids):
+                repeated = cfg.get("mtp_prefill_repetitions") == 4
+                if repeated:
+                    for rep, ticks in enumerate((9000,1050,980,1000)):
+                        yield record(v.PREFILL_REPLAY, case, 0, 512)
+                        yield record(v.PREFILL_REPLAY, case, 512, 512)
+                        tokens = cfg["projection_samples"]["opening_windows"][case][2:].copy()
+                        if case == 0 and rep == 1 and fault == "draft": tokens[2] += 1
+                        if case == 0 and rep == 1 and fault == "seed": tokens[0] += 1
+                        if case == 0 and rep == 2 and fault == "early reply":
+                            yield record(v.REPLY,case,0,words[0])
+                        if not (case == 0 and rep == 1 and fault == "missing rep"):
+                            idx = 1 if case == 0 and rep == 2 and fault == "repeat" else rep
+                            yield record(v.PREFILL_PASS,case,idx,ticks,*tokens)
+                        if rep < 3:
+                            yield record(v.PREFILL_REPLAY,case,1024,70)
                 for i, word in enumerate(words):
                     yield record(v.REPLY, case, i, word)
+                if repeated:
+                    yield record(v.PREFILL_REPLAY,case,1024,70)
                 fields = [case, 1000, 1100, 1500, 33, 174, 3]
+                if case == 0 and fault == "last clock": fields[1] = 999
                 if case == 0:
                     if fault == "clock": fields[2] = fields[1]
                     if fault == "warmup": fields[4] = 36
@@ -167,6 +185,17 @@ class VerificationTest(unittest.TestCase):
             self.assertEqual(result["dma_submissions"],4)
         for fault in ("clock","warmup","count","duration","missing","duplicate"):
             with self.subTest(fault=fault), self.assertRaisesRegex(ValueError,"MTP phase"):
+                run(fault)
+
+        cfg.update(mtp_prefill_repetitions=4,mtp_prefill_inputs=True,mtp_replay_fc=True)
+        cfg["projection_samples"]["opening_windows"] = [[91,92,w[0],14,15,16] for w in ids]
+        for result in run():
+            phase = result["mtp_phase"]
+            self.assertEqual(result["mtp_prepared_rows"], 4*1094)
+            self.assertEqual(phase["prefill_seconds"],[t/3579545 for t in (9000,1050,980,1000)])
+            self.assertEqual(phase["warm_prefill_tps"],1094/(1000/3579545))
+        for fault in ("missing rep","repeat","seed","draft","early reply","last clock"):
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError,"prefill"):
                 run(fault)
 
     def test_mtp_window_coverage(self):

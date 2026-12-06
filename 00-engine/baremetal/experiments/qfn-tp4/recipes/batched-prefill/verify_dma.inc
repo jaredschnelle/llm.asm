@@ -20,6 +20,9 @@ vf_begin:
     ja .bad
     movzx eax,al
 %ifdef S2_PHASE_CLOCK
+%ifdef S2_WARM_PREFILL
+    mov dword [vf_pass],0
+%endif
     mov byte [vf_bench_active],0
     cmp eax,49
     jne .set_depth
@@ -221,4 +224,54 @@ vf_end_ticks: db " end=",0
 vf_skip_words: db " skipped=",0
 vf_step_count: db " openings=",0
 vf_extra_words: db " extra=",0
+%endif
+
+%ifdef S2_WARM_PREFILL
+; The diagnostic path retains its single pass at the selected sample depth.
+vf_warmup_only:
+    xor eax,eax
+    cmp byte [vf_bench_active],0
+    je .done
+    cmp dword [vf_pass],3
+    setb al
+.done:
+    ret
+
+vf_next_prefill:
+    call vf_warmup_only
+    test eax,eax
+    jz .last
+    inc dword [vf_pass]
+    ret
+.last:
+    mov dword [vf_pass],0
+    ret
+
+; Publish the checked seed and three replicated drafts outside the phase clock.
+vf_report_prefill:
+    cmp byte [vf_bench_active],0
+    je .done
+    call vf_clock
+    mov [vf_forward],rax
+    show32 vf_pf_case,[bp_prompt_no]
+    show32 vf_pf_rep,[vf_pass]
+    show64 vf_ticks,[vf_prefill_end]
+    show32 vf_pf_seed,[s2_tokens+8]
+    show32 vf_pf_first,[s2_tokens+12]
+    show32 vf_pf_second,[s2_tokens+16]
+    show32 vf_pf_third,[s2_tokens+20]
+    call nl
+    call edge_tsc
+    mov [vf_started],rax
+.done:
+    ret
+
+align 4,db 0
+vf_pass: dd 0
+vf_pf_case: db "QFN MTP PREFILL prompt=",0
+vf_pf_rep: db " rep=",0
+vf_pf_seed: db " seed=",0
+vf_pf_first: db " first=",0
+vf_pf_second: db " second=",0
+vf_pf_third: db " third=",0
 %endif
