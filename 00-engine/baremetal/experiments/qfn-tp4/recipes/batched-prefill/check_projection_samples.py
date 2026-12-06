@@ -312,6 +312,7 @@ def check(image,capture,nasm):
     compare_cb = "chain_combine_file" in cfg["projection_samples"]
     compare_score = "chain_score_file" in cfg["projection_samples"]
     compare_exchange = cfg["projection_samples"].get("chain_exchange",False)
+    second_prepared = "second_prepared_file" in cfg["projection_samples"]
     compare_cp = "chain_prepared_file" in cfg["projection_samples"]
     compare_heads = "chain_heads_file" in cfg["projection_samples"]
     compare_chain_mixer = "chain_mixer_file" in cfg["projection_samples"]
@@ -499,21 +500,22 @@ def check(image,capture,nasm):
                         expected[case,pos,depth,rank]=(folder/f"r{rank}-p{pos}-{field}").read_bytes()
         if compare_cp:
             folder=capture/(name+"-prefill-chain-prepared")
-            for rank in range(4):
-                pre=f"r{rank}-p{length}-"
-                for depth,field in ((110,"prepared-q"),(111,"prepared-kv")):
-                    expected[case,length,depth,rank]=(folder/(pre+field)).read_bytes()
-                slot,=struct.unpack_from("<i",(folder/(pre+"layout")).read_bytes(),24)
-                before=expected[case,length-1,64,rank]
-                cap=len(before)//1040
-                after=bytearray(before)
-                if slot>=0:
-                    row=(folder/(pre+"cache")).read_bytes()
-                    for width,base in ((512,0),(512,512),(8,1024),(8,1032)):
-                        start=base*cap+slot*width
-                        assert 0<=slot<cap and not any(before[start:start+width])
-                        after[start:start+width]=row[base:base+width]
-                expected[case,length,112,rank]=bytes(after)
+            for pos in range(length,length+1+int(second_prepared)):
+                for rank in range(4):
+                    pre=f"r{rank}-p{pos}-"
+                    for depth,field in ((110,"prepared-q"),(111,"prepared-kv")):
+                        expected[case,pos,depth,rank]=(folder/(pre+field)).read_bytes()
+                    slot,=struct.unpack_from("<i",(folder/(pre+"layout")).read_bytes(),24)
+                    before=expected[case,pos-1,64 if pos==length else 112,rank]
+                    cap=len(before)//1040
+                    after=bytearray(before)
+                    if slot>=0:
+                        row=(folder/(pre+"cache")).read_bytes()
+                        for width,base in ((512,0),(512,512),(8,1024),(8,1032)):
+                            start=base*cap+slot*width
+                            assert 0<=slot<cap and not any(before[start:start+width])
+                            after[start:start+width]=row[base:base+width]
+                    expected[case,pos,112,rank]=bytes(after)
         if compare_exchange:
             query=b"".join(expected[case,length,110,owner] for owner in range(4))
             for rank in range(4):
@@ -648,7 +650,8 @@ def check(image,capture,nasm):
         projection,_=check_chain(image,capture,nasm,second=True)
         mixer,_=check_mixer(image,nasm,second=True)
         heads,_=check_chain_heads(image,nasm,second=True)
-        second_trace=[row+mixer+heads for row in projection]
+        prepared_traces=check_cp(image,capture,nasm,second=True)[0] if second_prepared else [[],[]]
+        second_trace=[row+mixer+heads+prepared for row,prepared in zip(projection,prepared_traces)]
     head_trace=[]
     if compare_head:
         from check_guest_draft_head import check as check_head
@@ -1012,24 +1015,25 @@ def check(image,capture,nasm):
     if compare_cp:
         for case in range(2):
             state=receipt["cases"][f"rank-{case}"]
-            owner=state["prefill_chain_prepared"]["owners"][str(length)]
-            key=(case,length,112,owner["rank"])
-            cap=len(expected[key])//1040
-            for field,width,plane in (("k",512,0),("v",512,512),("ks",8,1024),("vs",8,1032)):
-                offset=plane*cap+owner["slot"]*width
-                protocol(key,fault_byte=offset,diagnostic=f"{field} plane, token {length}, byte 0")
-                cache_faults+=1
-            # Flip an old token and a still-unused row while preserving the new owner's bytes.
-            for token in (0,length+1):
-                for rank,(period,first,width,_) in enumerate(state["layouts"]):
-                    local=token%period-first
-                    if 0<=local<width:
-                        slot=token//period*width+local
-                        label=f"token {token}" if token<length else f"unused slot {slot}"
-                        protocol((case,length,112,rank),fault_byte=slot*512,diagnostic=f"k plane, {label}, byte 0")
-                        cache_faults+=1
-                        break
-        assert cache_faults==12
+            for pos in range(length,length+1+int(second_prepared)):
+                owner=state["prefill_chain_prepared"]["owners"][str(pos)]
+                key=(case,pos,112,owner["rank"])
+                cap=len(expected[key])//1040
+                for field,width,plane in (("k",512,0),("v",512,512),("ks",8,1024),("vs",8,1032)):
+                    offset=plane*cap+owner["slot"]*width
+                    protocol(key,fault_byte=offset,diagnostic=f"{field} plane, token {pos}, byte 0")
+                    cache_faults+=1
+                # Check the prefill prefix, the previous append and the first unused row.
+                for token in ((0,length,pos+1) if pos>length else (0,pos+1)):
+                    for rank,(period,first,width,_) in enumerate(state["layouts"]):
+                        local=token%period-first
+                        if 0<=local<width:
+                            slot=token//period*width+local
+                            label=f"token {token}" if token<=pos else f"unused slot {slot}"
+                            protocol((case,pos,112,rank),fault_byte=slot*512,diagnostic=f"k plane, {label}, byte 0")
+                            cache_faults+=1
+                            break
+        assert cache_faults==12+14*int(second_prepared)
     exchange_faults=0
     if compare_exchange:
         for case in range(2):
@@ -1122,7 +1126,7 @@ def check(image,capture,nasm):
     if second:
         for case in range(2):
             for rank in range(4):
-                for level in range(96,110):
+                for level in range(96,112 if second_prepared else 110):
                     protocol((case,length+1,level,rank),fault_byte=0)
                     second_faults+=1
     depths=sorted({k[2] for k in original})

@@ -64,7 +64,9 @@ chained_heads cq_project,PW_LENGTH,0x435100,cp_prepare
 %else
 chained_heads cq_project,PW_LENGTH,0x435100
 %endif
-%ifdef S2_VERIFY_HEADS
+%ifdef S2_VERIFY_PREPARED
+chained_heads c2_heads,PW_LENGTH+1,0x433200,c2_prepare
+%elifdef S2_VERIFY_HEADS
 chained_heads c2_heads,PW_LENGTH+1,0x433200
 %endif
 

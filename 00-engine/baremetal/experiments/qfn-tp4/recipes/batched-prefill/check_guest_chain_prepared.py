@@ -40,7 +40,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,second=False):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
     length=cfg["length"]
     horizon=length+cfg["outputs"]+4
@@ -63,8 +63,11 @@ def check(image,capture,nasm):
             assert hashlib.sha256(ct.string_at(addr,n)).hexdigest()==pin["sha256"]
             assert struct.unpack_from("<6I",desc)==(256,1,1,10,1,1)
             assert struct.unpack_from("<4Q",desc,0x160)==(qkv,norms,heads,cache)
-            assert struct.unpack_from("<6i",desc,0x180)==(rank,length,*layouts[rank])
-        trace,stats=exercise(image,nasm,f"%define TEST_CASE {case}\n"+WRAPPER,[[(norms,1536,norm)]]*4,1,buffers,launch)
+            assert struct.unpack_from("<6i",desc,0x180)==(rank,length+int(second),*layouts[rank])
+        wrapper=WRAPPER
+        if second:
+            wrapper="%define S2_VERIFY_PREPARED 1\n"+wrapper.replace("jmp cp_prepare","jmp c2_prepare")
+        trace,stats=exercise(image,nasm,f"%define TEST_CASE {case}\n"+wrapper,[[(norms,1536,norm)]]*4,1,buffers,launch,second)
         traces.append(trace);runs.append(stats)
     return traces,runs
 
@@ -72,5 +75,6 @@ def check(image,capture,nasm):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("image","capture","nasm"):p.add_argument(name,type=Path)
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve(),a.second)[1]))

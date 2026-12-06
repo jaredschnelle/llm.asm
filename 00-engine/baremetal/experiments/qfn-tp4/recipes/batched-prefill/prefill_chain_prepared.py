@@ -8,7 +8,8 @@ from prefill_ffn_replay import final_references
 FIELDS=((110,"prepared-q",6144,4),(111,"prepared-kv",4096,4),(112,"cache",1040,1))
 
 
-def install(build,capture,stock,length):
+def install(build,capture,stock,length,second=False):
+    pos=length+int(second)
     from check_prefill_chain_prepared import validate
     from check_prefill_expert_residual import checked_file
     if stock.get("prefill_chain_prepared_errors"):
@@ -19,23 +20,29 @@ def install(build,capture,stock,length):
         state=stock["cases"][name]
         folder=capture/(name+"-prefill-chain-prepared")
         report=validate(folder,capture/(name+"-prefill-chain-heads"),state["prefill_chain_heads"],state["layouts"])
-        if report!=state.get("prefill_chain_prepared") or report["positions"][0]!=length:
+        if report!=state.get("prefill_chain_prepared") or report["positions"][:1+int(second)]!=list(range(length,pos+1)):
             raise ValueError(f"Changed stock chained preparation receipt for {name}")
-        owner=report["owners"][str(length)]["rank"]
+        owner=report["owners"][str(pos)]["rank"]
         for rank in range(4):
             for depth,field,size,_ in FIELDS:
                 row=(bytes(size) if depth==112 and rank!=owner else
-                     checked_file(folder,report,f"r{rank}-p{length}-{field}"))
-                data.extend(HEADER.pack(case,length,depth,rank,1,size)+row)
-    path=build/"cp_samples.ref"
+                     checked_file(folder,report,f"r{rank}-p{pos}-{field}"))
+                data.extend(HEADER.pack(case,pos,depth,rank,1,size)+row)
+    path=build/("c2p_samples.ref" if second else "cp_samples.ref")
     path.write_bytes(data)
     return str(path.resolve()),hashlib.sha256(data).hexdigest()
 
 
-def references(config):
-    length=config["ffn_length"]
-    rows=final_references(config,"chain_prepared",FIELDS,"chained draft preparation",positions=(length,))
-    for cache_header,_,layout,prefix in cache_references(config):
+def references(config,second=False):
+    length=config["ffn_length"]+int(second)
+    key="second_prepared" if second else "chain_prepared"
+    rows=final_references(config,key,FIELDS,"chained draft preparation",positions=(length,))
+    if second:
+        # The first append is already committed, including rows owned by other ranks.
+        prefixes=(item for item in references(config) if item[0][2]==112)
+    else:
+        prefixes=cache_references(config)
+    for cache_header,_,layout,prefix in prefixes:
         case,_,_,rank,_,_=cache_header
         if layout.length!=length:
             raise ValueError("Inconsistent chained cache prefix length")
@@ -53,7 +60,7 @@ def references(config):
                 cache=prefix
             else:
                 if slot!=layout.count(length) or slot>=layout.capacity:
-                    raise ValueError("Chained cache append falls outside the first free slot")
+                    raise ValueError("Chained cache append falls outside the next free slot")
                 cache=bytearray(prefix)
                 base=offset=0
                 for _,width in PLANES:
