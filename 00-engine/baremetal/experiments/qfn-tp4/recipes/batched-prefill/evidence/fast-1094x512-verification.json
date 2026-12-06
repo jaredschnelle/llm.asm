@@ -1,0 +1,84 @@
+{
+  "status": "pass",
+  "length": 1094,
+  "outputs": 512,
+  "atol": 1e-05,
+  "rtol": 1e-05,
+  "boots": [
+    {
+      "boot": 1,
+      "status": "pass",
+      "prompts": [
+        {
+          "case": 0,
+          "dma_s": 0.3232045847295174,
+          "reference_load_s": 13.705194060000036,
+          "host_view_s": 0.012490948999999994,
+          "host_compare_s": 6.1239844500000125,
+          "dma_submissions": 2048,
+          "dma_bytes": 508559360,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 2048,
+          "forward_s": 19349.252421425987
+        },
+        {
+          "case": 1,
+          "dma_s": 0.3231365536648996,
+          "reference_load_s": 13.719693285999982,
+          "host_view_s": 0.011665680999999994,
+          "host_compare_s": 5.723556706999998,
+          "dma_submissions": 2048,
+          "dma_bytes": 508559360,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 2048,
+          "forward_s": 19123.713471961768
+        }
+      ],
+      "shards": 4096,
+      "failures": [],
+      "last_output": {
+        "case": 1,
+        "pos": 1604,
+        "prompt_bit_identical_shards": 2048
+      }
+    },
+    {
+      "boot": 2,
+      "status": "pass",
+      "prompts": [
+        {
+          "case": 0,
+          "dma_s": 0.3213228401981142,
+          "reference_load_s": 1.0612654620000006,
+          "host_view_s": 0.011687158000000012,
+          "host_compare_s": 6.158586064999995,
+          "dma_submissions": 2048,
+          "dma_bytes": 508559360,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 2048,
+          "forward_s": 19161.46932223646
+        },
+        {
+          "case": 1,
+          "dma_s": 0.32125227536021234,
+          "reference_load_s": 1.0200158060000004,
+          "host_view_s": 0.011213184000000027,
+          "host_compare_s": 5.828463415000003,
+          "dma_submissions": 2048,
+          "dma_bytes": 508559360,
+          "max_logit_abs_error": 0,
+          "bit_identical_shards": 2048,
+          "forward_s": 19005.205837946854
+        }
+      ],
+      "shards": 4096,
+      "failures": [],
+      "last_output": {
+        "case": 1,
+        "pos": 1604,
+        "prompt_bit_identical_shards": 2048
+      }
+    }
+  ],
+  "diagnostics": []
+}
