@@ -6,7 +6,9 @@
 %error "Target input rows exceed the retired projection weight buffer"
 %endif
 
-s2_prepare_target_rows:
+; Prepare the four input rows from the six live window IDs.
+%macro target_input_rows 2-3
+%1:
     push rbx
     push r15
     cmp dword [s2_window_valid],1
@@ -50,14 +52,14 @@ s2_prepare_target_rows:
     call pm_upload
     test eax,eax
     jz .failed
-    zh_sample S2_RESIDUAL,4*HC_ROW,136,PW_LENGTH
-    zh_sample S2_PLE,4*5120,137,PW_LENGTH
+    zh_sample S2_RESIDUAL,4*HC_ROW,%2,PW_LENGTH
+    zh_sample S2_PLE,4*5120,%2+1,PW_LENGTH
     inc r15d
     cmp r15d,4
     jb .rank
     mov dword [s2_rows_valid],1
-%ifdef S2_TARGET_DN
-    call s2_target_dn
+%if %0 == 3
+    call %3
 %else
     mov eax,1
 %endif
@@ -69,6 +71,16 @@ s2_prepare_target_rows:
     pop r15
     pop rbx
     ret
+
+%endmacro
+%ifdef S2_TARGET_DN
+target_input_rows s2_prepare_target_rows,136,s2_target_dn
+%else
+target_input_rows s2_prepare_target_rows,136
+%endif
+%ifdef S2_NEXT_WINDOW
+target_input_rows s2_prepare_next_rows,257
+%endif
 
 align 8,db 0
 s2_target_residual: times 4*HC_ROW db 0

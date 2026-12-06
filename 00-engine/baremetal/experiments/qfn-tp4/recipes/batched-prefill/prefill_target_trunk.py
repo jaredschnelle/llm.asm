@@ -1,5 +1,6 @@
 """Bind the first full four-row target result to the matched stock execution."""
 import hashlib
+import struct
 from pathlib import Path
 
 SHARD_ROWS = 62080
@@ -195,3 +196,58 @@ def draft_attention_references(config):
                 coord = (case, config["ffn_length"], tag, rank, 1, size)
                 yield coord, "four-row draft "+name, unit, memoryview(raw)[offset:offset+size]
                 offset += size
+
+
+def next_window_ids(capture,stock,case,length):
+    from verify_mtp_full_scores import source
+
+    folder=capture/f"rank-{case}"
+    hashes=stock["cases"][folder.name]["file_sha256"]
+    windows=[]
+    for rank in range(4):
+        def read(step,field,words):
+            return struct.unpack(f"<{words}i",source(folder,hashes,f"s{step}-r{rank}-{field}",4*words))
+        accepted,=read(0,"accepted",1)
+        if accepted not in range(4):
+            raise ValueError("Invalid accepted token count")
+        width=accepted+1
+        advance=(length+width,width)
+        emitted=read(0,"emitted",width+1)
+        if (read(0,"post-pos",2)!=advance or read(1,"pre-pos",2)!=advance or emitted[0]!=width):
+            raise ValueError("Invalid target window transition")
+        ids=read(0,"post-history",2)+(emitted[-1],)+read(0,"p1-tokens",1)+read(0,"p2-tokens",1)+read(0,"p2-ids",1)
+        if (ids[2:]!=read(0,"post-v",4) or ids!=read(1,"pre-history",2)+read(1,"pre-v",4)
+                or any(not 0<=token<248320 for token in ids)):
+            raise ValueError("Live outputs disagree with the next target opening")
+        windows.append((advance,ids))
+    if any(row!=windows[0] for row in windows):
+        raise ValueError("Ranks disagree on the next target opening")
+    return list(windows[0][1])
+
+
+def install_next_window(build,capture,stock,length,model,gather):
+    from target_input_references import input_rows
+
+    windows=[next_window_ids(capture,stock,case,length) for case in range(2)]
+    data=bytearray()
+    for ids,(residual,ple) in zip(windows,input_rows(windows,model,gather),strict=True):
+        if len(residual)!=163840 or len(ple)!=20480:
+            raise ValueError("Incorrect next target input tensor size")
+        data.extend(struct.pack("<6i",*ids)+residual+ple)
+    path=build/"next_window.ref"
+    path.write_bytes(data)
+    return str(path.resolve()),hashlib.sha256(data).hexdigest()
+
+
+def next_window_references(config):
+    data=Path(config["next_window_file"]).read_bytes()
+    stride=24+163840+20480
+    if len(data)!=2*stride or hashlib.sha256(data).hexdigest()!=config["next_window_sha256"]:
+        raise ValueError("Invalid next target input references")
+    for case in range(2):
+        row=memoryview(data)[case*stride:(case+1)*stride]
+        for rank in range(4):
+            yield (case,config["ffn_length"],256,rank,1,24),"next target window IDs",4,row[:24]
+        for rank in range(4):
+            yield (case,config["ffn_length"],257,rank,1,163840),"next target embedding rows",4,row[24:24+163840]
+            yield (case,config["ffn_length"],258,rank,1,20480),"next target n-gram rows",2,row[24+163840:]

@@ -30,7 +30,11 @@ nx_last_attention:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_NEXT_WINDOW
+    call s2_bind_next_window
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -45,4 +49,8 @@ section .data
 nx_last_active: db 0
 %ifdef MS_CPU_SIMULATION
 section .text
+%endif
+
+%ifdef S2_NEXT_WINDOW
+%include "drivers/nvidia_ga10x/mtp_prefill_next_window.inc"
 %endif
