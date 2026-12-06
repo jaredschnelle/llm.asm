@@ -16,6 +16,11 @@ def check(image, nasm):
     names = """HC_W HC_X QS_NORM QSA_QY QSA_IY QSA_QROWS QSA_IROWS QSA_QBYTES
                QSA_SBYTES QFN_K TR_ATTN_MIX TR_QS_QKV TR_QS_INDEX TR_QS_NORM
                TR_BUFFER_SIZE PW_LENGTH""".split()
+    prepare = "S2_TARGET_SPARSE_PREPARE" in flags
+    if prepare:
+        names.extend("""S2_DN_STATE OD_STLEN PC_WEIGHT CT_LAYER_BYTES CT_TAIL CT_POOL
+                        BQH_CACHE_BASE QS_QB QS_IQ BS_PREP_REGS BS_PREP_SHARED
+                        BS_INDEX_REGS BS_INDEX_SHARED""".split())
     v = image_symbols(image, {name: name for name in names}, flags)
     header = "".join(f"%define {name} {value}\n" for name, value in v.items())
     stub = STUB.replace("call td_run", "call s2_project_target_sparse").replace("hc_decode_window:", "hc_decode_mixer:")
@@ -28,6 +33,9 @@ def check(image, nasm):
 %endmacro""")
     sparse = driver / "ga10x_open_sparse.inc"
     macros = macro(sparse, "qs_upload")+macro(sparse, "qs_submit")+macro(driver / "mtp_prefill_draft_head.inc", "zh_sample")
+    if prepare:
+        header += "%define S2_TARGET_SPARSE_PREPARE 1\n"
+        macros += macro(driver/"ga10x_batch_deltanet.inc","bd_copy")
     data = """
 section .data
 global callback,fm_desc,rank,vf_depth,tr_slab
@@ -58,15 +66,20 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 (0x170,u32),(0x178,u64),(0x180,u32),(0x188,u64),(0x190,u32),(0x194,u32)]
     i_fields = [(0,u32),(4,u32),(8,u32),(12,u32),(16,u32),(0x160,u64),(0x168,u32),
                 (0x170,u64),(0x178,u32),(0x180,u64),(0x188,u32),(0x18c,u32)]
+    launch = [(off,u32) for off in (0,4,8,12,16)]
+    prep,index_row=0x515305,0x515306
+    packets={qkv:q_fields,index:i_fields,
+             prep:launch+[(off,u64) for off in (0x160,0x168,0x170,0x178)]+[(0x180,u32),(0x184,u32)],
+             index_row:launch+[(off,u64) for off in (0x160,0x168,0x170,0x178,0x180)]+[(0x188,u32),(0x18c,u32)]}
     @ct.CFUNCTYPE(u64,u32,u32,u64,u64,u64)
     def callback(tag, rank, a, b, size):
         if tag == 4:
             event = (tag,a,word("fm_desc").value)
         elif tag == 2:
             event = (tag,rank,a,b-slab,size)
-        elif tag in (qkv,index):
-            event = (tag,rank,*packet(a,q_fields if tag==qkv else i_fields))
-        elif tag in (153,154):
+        elif tag in packets:
+            event = (tag,rank,*packet(a,packets[tag]))
+        elif tag==3 or 153<=tag<=157:
             event = (tag,rank,a,b,size)
         else:
             event = (tag,rank)
@@ -86,6 +99,19 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         for tag,buf,size in [(153,"QSA_QY",65536),(154,"QSA_IY",10240)]:
             expected.append((tag,rank,v[buf],v["PW_LENGTH"],size))
             rows.append((v["PW_LENGTH"],tag,rank))
+        if prepare:
+            pos=v["PW_LENGTH"]
+            private=(v["S2_DN_STATE"]+2*0x200000+v["OD_STLEN"]+255)&~255
+            extent=v["CT_POOL"]+129*256
+            assert private+v["CT_LAYER_BYTES"]<=v["S2_DN_STATE"]+v["PC_WEIGHT"]
+            expected.extend([(3,rank,private,v["BQH_CACHE_BASE"],extent),
+                             (prep,rank,26,1152,10,4,256,v["QSA_QY"],v["QS_NORM"],v["QS_QB"],private,rank,pos)])
+            for row in range(4):
+                expected.append((index_row,rank,26,640,1,1,128,v["QSA_IY"]+row*640*4,v["QS_NORM"]+1024,
+                                 v["QS_IQ"]+row*512*4,private+v["CT_TAIL"],private+v["CT_POOL"],rank,pos+row))
+            for tag,addr,size in [(155,v["QS_QB"],4*28*1024),(156,v["QS_IQ"],8192),(157,private,extent)]:
+                expected.append((tag,rank,addr,pos,size))
+                rows.append((pos,tag,rank))
     def run(depth=49):
         check_calls.clear()
         word("vf_depth").value=depth
@@ -95,6 +121,6 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     for fail_at in range(1,len(expected)+1):
         assert run()==0 and check_calls==expected[:fail_at]
     fail_at=0
-    assert run(24)==1 and check_calls==[e for e in expected if e[0] not in (153,154)]
+    assert run(24)==1 and check_calls==[e for e in expected if not 153<=e[0]<=157]
     assert run()==1 and check_calls==expected
     return rows

@@ -19,6 +19,11 @@ s2_project_target_sparse:
 %include "target_sparse_forward.inc"
     zh_sample QSA_QY,4*QSA_QROWS*4,153,PW_LENGTH
     zh_sample QSA_IY,4*QSA_IROWS*4,154,PW_LENGTH
+%ifdef S2_TARGET_SPARSE_PREPARE
+    call s2_prepare_target_sparse
+    test eax,eax
+    jz .failed
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
@@ -33,3 +38,7 @@ s2_project_target_sparse:
     pop r12
     pop rbx
     ret
+
+%ifdef S2_TARGET_SPARSE_PREPARE
+%include "drivers/nvidia_ga10x/mtp_prefill_target_sparse_prepare.inc"
+%endif

@@ -1,0 +1,209 @@
+{
+  "stage": "Layer-three four-row target head preparation and private speculative cache update",
+  "iso_sha256": "20412f46d91bfcb400e3197051c39e5fffbe00aa598ee4dc84792f67780bde8a",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "checks": [
+    {
+      "mode": "64-token fixture",
+      "sample_descriptors": 1432,
+      "rejected_sparse_preparation_faults": 96,
+      "absent_device_boots": 2
+    },
+    {
+      "mode": "1094-token fixture",
+      "sample_descriptors": 2980,
+      "rejected_sparse_preparation_faults": 112,
+      "absent_device_boots": 2
+    },
+    {
+      "mode": "matched Chevron first openings",
+      "sample_descriptors": 3056,
+      "rejected_sparse_preparation_faults": 112,
+      "absent_device_boots": 2
+    }
+  ],
+  "assigned_runner_absent_device_boots": 2,
+  "matched_reference_records": 24,
+  "matched_reference_bytes": 5671424,
+  "controls": {
+    "previous": {
+      "smoke": {
+        "identical_references": 43,
+        "efi_sha256": "c88c87a7c63487e2fa89416904f8e6a4dec682255d0d7d5f834fb6928635df6e"
+      },
+      "full": {
+        "identical_references": 43,
+        "efi_sha256": "daeaf374274d4cc05e7f31610741132c67dd76eca87c31c65a2f4251bff3052d"
+      }
+    },
+    "private_address": "0x204444e000",
+    "private_copy_bytes": 586048,
+    "ignored_unowned_and_unwritten_bytes": 2599104,
+    "checked_first_and_last_bytes": 208,
+    "rejected_invalid_inputs": [
+      "target_sparse_projection_file",
+      "target_history_file",
+      "stage prerequisite (True, False)",
+      "stage prerequisite (None, True)",
+      "digest",
+      "truncated reference",
+      "stock position",
+      "stock layout",
+      "stock p0-kv-out",
+      "stock pool-out",
+      "stock p0-tail-out"
+    ],
+    "reference_sha256": "5ba405ae3f37ec5b5f94dd92c9ea879eab2875e4c66ab903630d203fc501dd07",
+    "max_dma_readback_bytes_per_rank": 708928
+  },
+  "native_dispatch": {
+    "ranks": 4,
+    "prep_launches": 4,
+    "index_launches": 16,
+    "local_cache_copies": 4,
+    "additional_diagnostic_readbacks": 12,
+    "injected_failures": 73,
+    "successful_retry": true
+  },
+  "next_exchange_native_simulation": {
+    "source_sha256": "561b08f38fff1df227a25e6247535abc97ca8a680a41bedb580bf100dee78d6d",
+    "prompts": 2,
+    "rank_buffers_per_prompt": 4,
+    "bytes_compared": 917504,
+    "read_submissions_per_prompt": 4,
+    "write_submissions_per_prompt": 4,
+    "injected_transfer_failures": 16,
+    "poisoned_unowned_queries": true,
+    "successful_retry": true,
+    "scope": "Native x86 guest publish and upload bodies with simulated copy engine. Shared guest RAM transport."
+  },
+  "next_score_input_comparison": {
+    "verified_gather_and_kv_bytes": 5210624,
+    "rank_openings": 8,
+    "finite_head_partials": 576,
+    "empty_head_partials": 192,
+    "geometry": [
+      {
+        "case": 0,
+        "rank": 0,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ]
+      },
+      {
+        "case": 0,
+        "rank": 1,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ]
+      },
+      {
+        "case": 0,
+        "rank": 2,
+        "splits": 8,
+        "causal_keys": [
+          71,
+          72,
+          73,
+          74
+        ]
+      },
+      {
+        "case": 0,
+        "rank": 3,
+        "splits": 8,
+        "causal_keys": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "case": 1,
+        "rank": 0,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ]
+      },
+      {
+        "case": 1,
+        "rank": 1,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ]
+      },
+      {
+        "case": 1,
+        "rank": 2,
+        "splits": 8,
+        "causal_keys": [
+          71,
+          72,
+          73,
+          74
+        ]
+      },
+      {
+        "case": 1,
+        "rank": 3,
+        "splits": 8,
+        "causal_keys": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "max_absolute_logit_maximum_difference": 6.67572021484375e-06,
+    "maximum_relative_softmax_mass_difference": 3.4165889246651204e-06,
+    "scope": "The live-stage reference yields exactly the archived scorer inputs. CPU arithmetic is a numerical cross-check. No physical score dispatch on this candidate yet."
+  },
+  "next_score_workspace": {
+    "bytes": 4062464,
+    "exclusive_end": "0x20413d4c00",
+    "available_end": "0x2043894f00",
+    "half_open_ranges": {
+      "bounds": [
+        "0x2040ff4f00",
+        "0x2040ff5100"
+      ],
+      "warp": [
+        "0x2040ff5100",
+        "0x20412fb100"
+      ],
+      "split": [
+        "0x20412fb100",
+        "0x20413bc900"
+      ],
+      "partials": [
+        "0x20413bc900",
+        "0x20413d4c00"
+      ]
+    },
+    "score_kernel_sha256": {
+      "mtp_dense_warps": "a9795a1aacc5d02081794f1da90da00a6518bb7546ec406acfddb1a6020a169a",
+      "mtp_dense_merge_warps": "36fc37b40c349309fabadd0791f987bd833dbf46fef9db3f073ead844bf976e2",
+      "mtp_dense_merge_splits": "527aea38c288c5f2b8259cd1a2f3c30b5b9c12d85dbfd32c422c2160e5657677"
+    },
+    "scope": "Static four-row allocation check for the next target scoring integration."
+  },
+  "scope": "Software and no-device controls. Numerical parity of this layer-three stage on physical GPUs is pending."
+}
