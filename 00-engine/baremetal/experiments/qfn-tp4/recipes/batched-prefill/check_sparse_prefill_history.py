@@ -40,6 +40,15 @@ def check(image, nasm):
                         ("ga10x_open_sparse.inc", ("qs_upload",))):
         source += "".join(macro(driver / file, name) for name in names)
     source += QMD_CONTROL.replace("0x300/8", "0x500/8")
+    # Exercise the staged caller too. The first sparse block uses an unrolled
+    # transition from layer two, unlike the later sparse blocks.
+    caller = (driver / "ga10x_batch_ple_gpu.inc").read_text()
+    transition = caller.split(".stream_rank:", 1)[1].split(".sparse_input:", 1)[0]
+    before, after = transition.rsplit("    call br_collect\n", 1)
+    assert "call bd_forward" in before
+    start = "    test eax,eax\n    jz .failed\n"
+    assert after.startswith(start) and after.endswith("    xor ebp,ebp\n")
+    select_first_sparse = after[len(start):-len("    xor ebp,ebp\n")]
     source += """
 %macro gpu_addr 2
     lea %1,[%2]
@@ -53,8 +62,21 @@ run:
     mov [bp_position],edx
     mov [bp_short],cl
     mov [cb],r8
+    test esi,esi
+    jns .dispatch
+    mov dword [bl_layer],2
+""" + select_first_sparse + """
+.dispatch:
     call s2_retain_index
     pop rbp
+    ret
+.failed:
+    xor eax,eax
+    pop rbp
+    ret
+tr_load:
+    mov [loaded_layer],edi
+    mov eax,1
     ret
 red_upload:
     mov ecx,1
@@ -78,6 +100,8 @@ code: resq 1
 m2_qmd_buf: resb 0x1600
 bp_position: resd 1
 bp_short: resb 1
+global loaded_layer
+loaded_layer: resd 1
 bl_layer: resd 1
 cb: resq 1
 bp_zeros: resb 16384+129*256
@@ -111,7 +135,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         for rank in range(4):
             assert run(rank,7,0,tail)==[]
             for pos,count in chunks:
-                events=run(rank,3,pos,count)
+                events=run(rank,-1,pos,count)
+                assert ct.c_uint32.in_dll(lib,"loaded_layer").value == 3
+                assert events, "First sparse weight packet loaded but index history producer skipped"
                 writes=events[:-2]
                 assert len(writes)==3+(pos==0) and all(e[0]=="upload" for e in writes)
                 if pos==0:
@@ -142,13 +168,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     else:
                         assert (q(0x270),q(0x278),u(0x280))==(norms+512,ring,count)
                 for i in range(len(events)):
-                    assert len(run(rank,3,pos,count,i))==i+1
+                    assert len(run(rank,-1,pos,count,i))==i+1
                     retries+=1
-                assert run(rank,3,pos,count)==events
+                assert run(rank,-1,pos,count)==events
                 uploads+=len(writes);submits+=2
     return dict(prompt_length=length,kernel_submissions=submits,uploads=uploads,
                 injected_failures=retries,kernel_literals_sha256=hashlib.sha256(literal).hexdigest(),
-                scopes=["native assembled launch ABI","private GPU scratch ranges"],physical_execution=False)
+                scopes=["first sparse caller transition","native assembled launch ABI","private GPU scratch ranges"],physical_execution=False)
 
 
 if __name__=="__main__":

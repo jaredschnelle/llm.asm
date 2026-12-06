@@ -1,0 +1,40 @@
+{
+  "failed_image_sha256": "20412f46d91bfcb400e3197051c39e5fffbe00aa598ee4dc84792f67780bde8a",
+  "corrected_image_sha256": "56c361f56dc01c194785a764a6d080d4469de733f69071ad996e1a8f0fbccf2f",
+  "isolated_executable_change": "ga10x_batch_ple_gpu.inc",
+  "old_efi_reproduced_by_reverting_caller_sha256": "ce22c6e90c6551cba9ad783011d5ff43bba2d30b8d6b5bdd446fb2eab09ffb32",
+  "identical_disk_extents": 107,
+  "disk_descriptor_sha256": "2567fa4c3dad457546b84c63ba60d91488e10cb574f909a73c7e24e4b72c7257",
+  "identical_reference_files": 44,
+  "old_caller_control": "First sparse weight packet loaded but index history producer skipped",
+  "new_caller_control": {
+    "prompt_length": 1094,
+    "kernel_submissions": 24,
+    "uploads": 40,
+    "injected_failures": 64,
+    "kernel_literals_sha256": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+    "scopes": [
+      "first sparse caller transition",
+      "native assembled launch ABI",
+      "private GPU scratch ranges"
+    ],
+    "physical_execution": false
+  },
+  "matched_no_device_serial_sha256": "40afd9e48dc67ebdcea731c7f62c7743e845236275b99c1bda5699f1d7c379fc",
+  "assigned_no_device_serial_sha256": "40afd9e48dc67ebdcea731c7f62c7743e845236275b99c1bda5699f1d7c379fc",
+  "smoke_caller_control": {
+    "prompt_length": 64,
+    "kernel_submissions": 8,
+    "uploads": 16,
+    "injected_failures": 24,
+    "kernel_literals_sha256": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+    "scopes": [
+      "first sparse caller transition",
+      "native assembled launch ABI",
+      "private GPU scratch ranges"
+    ],
+    "physical_execution": false
+  },
+  "smoke_no_device_serial_sha256": "77aca10ab9099eddab79f8f2ff76dfb7f964e2da4b9ff98057eeb7e0ea67669d",
+  "scope": "Assembled caller and launch descriptors plus absent-device boot controls. Hardware comparison of the corrected index history is pending."
+}

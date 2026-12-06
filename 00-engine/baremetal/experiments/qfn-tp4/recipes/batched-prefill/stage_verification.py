@@ -465,6 +465,10 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         from sparse_prefill_history import install_kernels
         install_kernels(target_history, fw/"build")
         opts.append("S2_TARGET_HISTORY")
+        # The unrolled transition enters with bl_layer still set to two.
+        # Select the same layer for both the weight packet and its history.
+        patch(file("batch_ple_gpu"), "    mov edi,3\n    call tr_load",
+              "    mov dword [bl_layer],3\n    mov edi,[bl_layer]\n    call tr_load")
         shutil.copyfile(HERE/"mtp_prefill_sparse_history.inc", driver/"mtp_prefill_sparse_history.inc")
         qheads = file("batch_qheads")
         source = once(qheads.read_text(), "bqh_prepare:\n",
