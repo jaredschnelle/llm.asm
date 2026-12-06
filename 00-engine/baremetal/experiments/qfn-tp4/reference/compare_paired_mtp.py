@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import statistics
 import struct
 
@@ -74,7 +75,8 @@ def read_guest(run, config_hash, order, expected, transport):
             if not math.isclose(metrics["warm_prefill_tps"], phase["warm_prefill_tps"]):
                 raise ValueError("inconsistent guest warm prefill rate")
             rows.append(dict(boot=boot["boot"], prompt=f"rank-{case}", metrics=metrics,
-                             openings=phase["openings"], extra_final_step_tokens=phase["extra_final_step_tokens"]))
+                             openings=phase["openings"], extra_final_step_tokens=phase["extra_final_step_tokens"],
+                             warm_decode_tokens=phase["warm_decode_tokens"]))
     return dict(run=run.name, serial_sha256=sha(run/"boot-1.serial"), report_sha256=sha(path), rows=rows)
 
 
@@ -112,6 +114,19 @@ def include_november(report, linux, config, expected):
             )
 
 
+def linux_step_counts(trial):
+    # Older paired reports kept the stock CLI step count in its original log line.
+    steps = None
+    for line in trial.get("speculation", []):
+        match = re.match(r"^MTP k=3 \(device loop\): (\d+) steps,", line)
+        if match:
+            steps = int(match[1])
+            break
+    return dict(trial=trial["trial"], device_loop_steps=steps,
+                extra_final_step_tokens=trial["extra_final_step_tokens"],
+                warm_decode_tokens=trial["warm_decode_tokens"])
+
+
 def compare(linux_path, config_path, runs, november=False):
     linux = json.loads(linux_path.read_bytes())
     config = json.loads(config_path.read_bytes())
@@ -137,6 +152,14 @@ def compare(linux_path, config_path, runs, november=False):
     report = dict(linux_sha256=sha(linux_path), verification_config_sha256=config_hash,
                 logical_pci_order=linux["logical_pci_order"], uefi_transport=config["mtp_gather_transport"],
                 linux_prefill_transports={name:r["prefill_transport_counts"] for name,r in baseline.items()},
+                linux_step_counts={name: [linux_step_counts(t) for t in linux["trials"]
+                                          if t["prompt"] == name and t["k"] == 3] for name in baseline},
+                decode_timing=dict(
+                    tokens_after_prefill_seed=511,
+                    linux_device_loop_end="The last spec_step has synchronized, including drafts for a following step.",
+                    uefi_end="All four ranks have agreed on the last accepted output. The reply ends before the next draft chain.",
+                    linux_warm_start="The next loop iteration starts after at least 32 output tokens beyond the seed.",
+                    uefi_warm_start="The ranks agree on the first acceptance that reaches at least 32 output tokens beyond the seed."),
                 runs=guests, comparisons=comparisons)
     if november:
         include_november(report, linux, config, expected)

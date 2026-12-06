@@ -1,0 +1,29 @@
+{
+  "linux_results_sha256": "998e7b2151246d42f223a9cad376d78c5b62c30839fb13f7a6900479f1914537",
+  "linux_stock_widths_sha256": "d8ba75cd249019be939b3563cf7972e978a150c8791e88f9478e1a4b723b0f72",
+  "linux_timing_source_sha256": "6718e23c89774ba30c5793c3ad867a45f202c786ad2a6d6b1f5dd433b27018fa",
+  "linux_device_source_sha256": "ce0e2b46aa39bf23865ee84f535c44ec86235069adc17a0ef8a6cb3e0102f83a",
+  "uefi_reply_loop_sha256": "c234d9095011a7cc066244f0d4d7211ab39a7bb2796fe87f15a9554cacd6000a",
+  "uefi_acceptance_sha256": "a8c09e8dabb2108fa074fc253b4fdaee217a36ecf429012579d96f04f461a049",
+  "uefi_timing_sha256": "b2d77c4e67be8af65561bdebb215a3af22b82f39fe51dd509987ff9685197f15",
+  "numerator": "511 requested output tokens after the prefill seed",
+  "linux": "The CLI observes a synchronized complete device step, including its following draft chain.",
+  "uefi": "The guest observes four-rank committed output. The terminal acceptance ends decode before another draft chain.",
+  "cases": {
+    "rank-0": {
+      "linux_trials": 5,
+      "device_loop_steps": 174,
+      "extra_final_step_tokens": 3,
+      "decode_tokens": 511,
+      "warm_decode_tokens": 477
+    },
+    "rank-1": {
+      "linux_trials": 5,
+      "device_loop_steps": 154,
+      "extra_final_step_tokens": 1,
+      "decode_tokens": 511,
+      "warm_decode_tokens": 478
+    }
+  },
+  "physical_uefi_timing_trials": 0
+}
