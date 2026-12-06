@@ -36,6 +36,10 @@
 ; A sixth argument supplies the live token buffer for a post-acceptance draft.
 ; In that mode the third argument is the offset from the current target position.
 %macro chained_projection 4-6
+%assign %%read_position 0
+%ifdef S2_FOLLOWUP_PREPARED
+%assign %%read_position (%0 == 6)
+%endif
 %if %0 == 6
     %define %%token %6
 %else
@@ -53,13 +57,36 @@
     mov edi,r15d
     call red_select
     mov rdi,0x1100000000
+%if %%read_position
+    ; The CPU already needs this token for the embedding lookup. Fetch the
+    ; target position in the same copy for the scalar preparation-kernel ABI.
+    mov rsi,S2_ACCEPT+16
+    mov edx,%%token-(S2_ACCEPT+16)+4
+%else
     mov rsi,%%token
     mov edx,4
+%endif
     call m2_dma_copy
     test eax,eax
     jz .failed
     lfence
+%if %%read_position
+    mov eax,[vf_buffer]
+    mov edi,[vf_buffer+%%token-(S2_ACCEPT+16)]
+    ; The current target window contains four candidate rows. A bad position
+    ; must fail before any following kernel can use it to address the cache.
+    lea edx,[rax-(PW_LENGTH+1)]
+    cmp edx,3
+    ja .failed
+    test r15d,r15d
+    jnz .check_position
+    mov [s2_followup_position],eax
+.check_position:
+    cmp eax,[s2_followup_position]
+    jne .failed
+%else
     mov edi,[vf_buffer]
+%endif
     test r15d,r15d
     jnz .compare_id
     mov r14d,edi

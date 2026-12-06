@@ -1,0 +1,359 @@
+{
+  "scope": "Prepare the first live proposal after acceptance. Host tests execute the staged x86 dispatch code and compare the reference endpoints with Chevron captures. GPU numerical validation is pending.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "4cfdb1115638e59d3a8d79a67586718f73e1120b5d9150e114871ac573802b5e",
+      "iso_sha256": "19e1f23e278012a91bddf4c4f9336f83eeed650a7474033815be2ad3ab20630e",
+      "previous_references": 63,
+      "previous_efi_sha256": "6a982f86c3fe856765e2094fe67a07b4ae9ae4df532b787417cc0376e750c2cf",
+      "reference_records": 24,
+      "reference_payload_bytes": 84000,
+      "cache_writes": [
+        {
+          "case": 0,
+          "rank": 2,
+          "position": 1097
+        },
+        {
+          "case": 1,
+          "rank": 2,
+          "position": 1098
+        }
+      ],
+      "native": {
+        "projection": {
+          "rank_seed_reads": 4,
+          "rank_embeddings": 4,
+          "kernel_dispatches": 20,
+          "samples_per_case": 16,
+          "checked_sequences": 0,
+          "failure_cases": 56,
+          "rank_disagreements": 3,
+          "invalid_id_cases": 1,
+          "physical_execution": false,
+          "seed_read_bytes": 52,
+          "position_disagreements": 3,
+          "invalid_positions": 2
+        },
+        "attention": {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        },
+        "prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "opening_prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 36,
+            "checked_failures": 44,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 36,
+            "checked_failures": 44,
+            "physical_execution": false
+          }
+        ]
+      }
+    },
+    "smoke": {
+      "reference_sha256": "1f74231d1e16fd4968f00fcc05243f0521e0c5ec31fc670d81d8c2f10c77290b",
+      "iso_sha256": "710fa680373a061ee614a32c03bf6591a465aebceda56391528b59803a745078",
+      "previous_references": 63,
+      "previous_efi_sha256": "f1bc9840e391ba60f17c119045928ceb84792646c167503c2b0b292251bbe80e",
+      "reference_records": 24,
+      "reference_payload_bytes": 84000,
+      "cache_writes": [
+        {
+          "case": 0,
+          "rank": 0,
+          "position": 65
+        },
+        {
+          "case": 1,
+          "rank": 0,
+          "position": 65
+        }
+      ],
+      "native": {
+        "projection": {
+          "rank_seed_reads": 4,
+          "rank_embeddings": 4,
+          "kernel_dispatches": 20,
+          "samples_per_case": 16,
+          "checked_sequences": 0,
+          "failure_cases": 56,
+          "rank_disagreements": 3,
+          "invalid_id_cases": 1,
+          "physical_execution": false,
+          "seed_read_bytes": 52,
+          "position_disagreements": 3,
+          "invalid_positions": 2
+        },
+        "attention": {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        },
+        "prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "opening_prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 36,
+            "checked_failures": 44,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 36,
+            "checked_failures": 44,
+            "physical_execution": false
+          }
+        ]
+      }
+    },
+    "full": {
+      "reference_sha256": "9fce9096c684d1a8026888989ec23b2218bcb48a2916626c96793d6a95c9e5e9",
+      "iso_sha256": "54b19f045c3287b528124030f990f7adc006b8e1c54902174c1d049039e8315b",
+      "previous_references": 63,
+      "previous_efi_sha256": "547365773100a11768febac3b84af3779aed31c84ea0a32b9589188d4ec0c38b",
+      "reference_records": 24,
+      "reference_payload_bytes": 84000,
+      "cache_writes": [
+        {
+          "case": 0,
+          "rank": 2,
+          "position": 1095
+        },
+        {
+          "case": 1,
+          "rank": 0,
+          "position": 1095
+        }
+      ],
+      "native": {
+        "projection": {
+          "rank_seed_reads": 4,
+          "rank_embeddings": 4,
+          "kernel_dispatches": 20,
+          "samples_per_case": 16,
+          "checked_sequences": 0,
+          "failure_cases": 56,
+          "rank_disagreements": 3,
+          "invalid_id_cases": 1,
+          "physical_execution": false,
+          "seed_read_bytes": 52,
+          "position_disagreements": 3,
+          "invalid_positions": 2
+        },
+        "attention": {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        },
+        "prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "opening_prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 36,
+            "checked_failures": 44,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 36,
+            "checked_failures": 44,
+            "physical_execution": false
+          }
+        ]
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "710fa680373a061ee614a32c03bf6591a465aebceda56391528b59803a745078",
+      "serial_sha256": "335b920c92ca8797ba3122efedcaa3d4fe0db17e532c413cc84ff8b72e1d47ef"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "54b19f045c3287b528124030f990f7adc006b8e1c54902174c1d049039e8315b",
+      "serial_sha256": "35f965f976520ba21c547bb0d2d5e832435ca653088a8a50648d63c0a2ba0078"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "19e1f23e278012a91bddf4c4f9336f83eeed650a7474033815be2ad3ab20630e",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "19e1f23e278012a91bddf4c4f9336f83eeed650a7474033815be2ad3ab20630e",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    }
+  },
+  "legacy_regressions": {
+    "attention": {
+      "rank_weight_uploads": 12,
+      "kernel_dispatches": 20,
+      "checked_endpoints": 16,
+      "checked_failures": 48,
+      "physical_execution": false
+    },
+    "head": {
+      "rank_disk_bytes": 42663936,
+      "disk_reads": 652,
+      "dispatches": 16,
+      "gathered_pairs": 16,
+      "checked_failures": 56,
+      "physical_execution": false
+    },
+    "first": {
+      "rank_seed_reads": 4,
+      "rank_embeddings": 4,
+      "kernel_dispatches": 16,
+      "samples_per_case": 36,
+      "checked_sequences": 0,
+      "failure_cases": 76,
+      "rank_disagreements": 3,
+      "invalid_id_cases": 1,
+      "physical_execution": false
+    },
+    "second": {
+      "rank_seed_reads": 4,
+      "rank_embeddings": 4,
+      "kernel_dispatches": 16,
+      "samples_per_case": 36,
+      "checked_sequences": 6,
+      "failure_cases": 76,
+      "rank_disagreements": 3,
+      "invalid_id_cases": 1,
+      "physical_execution": false
+    }
+  },
+  "reference_order": {
+    "matched": {
+      "existing_records": 3568,
+      "added_records": 24,
+      "total_records": 3592,
+      "unchanged_existing_bytes": true
+    },
+    "smoke": {
+      "existing_records": 1944,
+      "added_records": 24,
+      "total_records": 1968,
+      "unchanged_existing_bytes": true
+    },
+    "full": {
+      "existing_records": 3492,
+      "added_records": 24,
+      "total_records": 3516,
+      "unchanged_existing_bytes": true
+    }
+  },
+  "reference_controls": {
+    "matched": {
+      "owners": [
+        2,
+        2
+      ],
+      "rejected": {
+        "wrong_owner": "Missing or misordered followup preparation endpoint",
+        "missing_owner": "Missing or misordered followup preparation endpoint",
+        "duplicate_owner": "Missing or misordered followup preparation endpoint",
+        "out_of_order": "Missing or misordered followup preparation endpoint",
+        "incomplete_last": "Invalid staged single-row draft preparation endpoint",
+        "trailing_record": "Trailing followup preparation data",
+        "stale_hash": "Corrupt staged single-row draft preparation references"
+      }
+    },
+    "smoke": {
+      "owners": [
+        0,
+        0
+      ],
+      "rejected": {
+        "wrong_owner": "Missing or misordered followup preparation endpoint",
+        "missing_owner": "Missing or misordered followup preparation endpoint",
+        "duplicate_owner": "Missing or misordered followup preparation endpoint",
+        "out_of_order": "Missing or misordered followup preparation endpoint",
+        "incomplete_last": "Invalid staged single-row draft preparation endpoint",
+        "trailing_record": "Trailing followup preparation data",
+        "stale_hash": "Corrupt staged single-row draft preparation references"
+      }
+    },
+    "full": {
+      "owners": [
+        2,
+        0
+      ],
+      "rejected": {
+        "wrong_owner": "Missing or misordered followup preparation endpoint",
+        "missing_owner": "Missing or misordered followup preparation endpoint",
+        "duplicate_owner": "Missing or misordered followup preparation endpoint",
+        "out_of_order": "Missing or misordered followup preparation endpoint",
+        "incomplete_last": "Invalid staged single-row draft preparation endpoint",
+        "trailing_record": "Trailing followup preparation data",
+        "stale_hash": "Corrupt staged single-row draft preparation references"
+      }
+    }
+  }
+}

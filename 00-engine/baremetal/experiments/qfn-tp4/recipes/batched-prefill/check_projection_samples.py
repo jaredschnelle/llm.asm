@@ -789,6 +789,12 @@ def check(image,capture,nasm):
             for rank in range(4):
                 for tag,name,_,_ in FOLLOWUP_FIELDS:
                     expected[case,length,tag,rank]=(folder/f"s0-r{rank}-p1-{name}").read_bytes()
+    followup_prepared="followup_prepared_file" in cfg["projection_samples"]
+    if followup_prepared:
+        from prefill_accepted_prepared import followup_capture
+        from check_guest_accepted_prepared import check as check_followup_preparation
+        followup_preparation,_=check_followup_preparation(image,nasm,followup=True)
+        expected.update(followup_capture(capture,json.loads((capture/"manifest.json").read_bytes()),length))
     accepted_head="accepted_head_file" in cfg["projection_samples"]
     if accepted_head:
         from check_guest_draft_head import check as check_balanced_head
@@ -1177,6 +1183,8 @@ def check(image,capture,nasm):
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in accepted_head_trace)
             if followup:
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in followup_fc[case]+followup_heads)
+            if followup_prepared:
+                trace.extend((case,pos,tag,rank) for pos,tag,rank in followup_preparation[case])
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -1291,6 +1299,9 @@ def check(image,capture,nasm):
                 return
             if diagnostic is not None:
                 assert diagnostic in str(exc),exc
+            if 222<=depth<=227:
+                assert exc.stage=="followup_prepared" and exc.details["rank"]==rank and guest.sent[-1]==b"!"
+                return
             if 214<=depth<=221:
                 assert exc.stage==("followup_projection" if depth<=217 else "followup_attention")
                 assert exc.details["rank"]==rank and guest.sent[-1]==b"!"
@@ -1505,7 +1516,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152),("target_sparse_projection",153,154),("target_sparse_prepare",155,157),("target_query_exchange",158,158),("target_causal_score",159,159),("target_attention_output",160,161),("target_layer3",162,164),("trunk_history",165,175),("target_trunk_logits",176,176),("target_trunk_ids",177,177),("opening_accept",178,178),("accepted_projection",179,179),("accepted_attention",180,183),("accepted_prepared",184,192),("accepted_exchange",193,193),("accepted_score",194,194),("accepted_output",195,195),("accepted_projection_partial",196,196),("accepted_attention_sum",197,197),("accepted_residual",198,198),("accepted_ffn",199,201),("accepted_router",202,202),("accepted_expert_gate",203,203),("accepted_expert_down",204,204),("accepted_expert_sum",205,205),("accepted_expert_residual",206,206),("accepted_carry",207,207),("accepted_final_mixer",208,209),("accepted_head_local",210,210),("accepted_head_gather",211,211),("accepted_head_ids",212,212),("accepted_proposal",213,213),("followup_projection",214,217),("followup_attention",218,221)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152),("target_sparse_projection",153,154),("target_sparse_prepare",155,157),("target_query_exchange",158,158),("target_causal_score",159,159),("target_attention_output",160,161),("target_layer3",162,164),("trunk_history",165,175),("target_trunk_logits",176,176),("target_trunk_ids",177,177),("opening_accept",178,178),("accepted_projection",179,179),("accepted_attention",180,183),("accepted_prepared",184,192),("accepted_exchange",193,193),("accepted_score",194,194),("accepted_output",195,195),("accepted_projection_partial",196,196),("accepted_attention_sum",197,197),("accepted_residual",198,198),("accepted_ffn",199,201),("accepted_router",202,202),("accepted_expert_gate",203,203),("accepted_expert_down",204,204),("accepted_expert_sum",205,205),("accepted_expert_residual",206,206),("accepted_carry",207,207),("accepted_final_mixer",208,209),("accepted_head_local",210,210),("accepted_head_gather",211,211),("accepted_head_ids",212,212),("accepted_proposal",213,213),("followup_projection",214,217),("followup_attention",218,221),("followup_prepared",222,227)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -1782,6 +1793,14 @@ def check(image,capture,nasm):
                     for offset in (0,size-1):
                         protocol((case,length,tag,rank),fault_byte=offset)
                         followup_faults+=1
+    followup_prepared_faults=0
+    if followup_prepared:
+        for key in original:
+            if 222<=key[2]<=227:
+                for offset in (0,len(expected[key])-1):
+                    protocol(key,fault_byte=offset)
+                    followup_prepared_faults+=1
+        assert followup_prepared_faults==48
     head_row_faults=0
     if accepted_head:
         for case in range(2):
@@ -1999,7 +2018,7 @@ def check(image,capture,nasm):
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
-    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_accepted_prepared_faults=prepared_row_faults,rejected_accepted_exchange_faults=gathered_row_faults,rejected_accepted_score_faults=score_row_faults,rejected_accepted_output_faults=output_row_faults,rejected_accepted_residual_faults=residual_row_faults,rejected_accepted_ffn_faults=ffn_row_faults,rejected_accepted_router_faults=routed_row_faults,rejected_accepted_expert_faults=expert_row_faults,rejected_accepted_expert_residual_faults=expert_residual_faults,rejected_accepted_final_mixer_faults=final_row_faults,rejected_accepted_head_faults=head_row_faults,rejected_followup_faults=followup_faults,rejected_chained_cache_faults=cache_faults,
+    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_accepted_prepared_faults=prepared_row_faults,rejected_accepted_exchange_faults=gathered_row_faults,rejected_accepted_score_faults=score_row_faults,rejected_accepted_output_faults=output_row_faults,rejected_accepted_residual_faults=residual_row_faults,rejected_accepted_ffn_faults=ffn_row_faults,rejected_accepted_router_faults=routed_row_faults,rejected_accepted_expert_faults=expert_row_faults,rejected_accepted_expert_residual_faults=expert_residual_faults,rejected_accepted_final_mixer_faults=final_row_faults,rejected_accepted_head_faults=head_row_faults,rejected_followup_faults=followup_faults,rejected_followup_prepared_faults=followup_prepared_faults,rejected_chained_cache_faults=cache_faults,
                 rejected_chained_exchange_faults=exchange_faults,
                 rejected_second_exchange_faults=second_exchange_faults,rejected_stale_query_rows=stale_query_faults,rejected_chained_score_faults=score_faults,rejected_second_score_faults=second_score_faults,
                 rejected_chained_combine_faults=combine_faults[0],rejected_second_combine_faults=combine_faults[1],

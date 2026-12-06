@@ -10,7 +10,7 @@ from check_guest_draft_head import HOST_CALLS
 from check_guest_target_dn import image_symbols
 
 
-def check(image, nasm):
+def check(image, nasm, *, followup=False):
     build = image / "firmware/build"
     flags = json.loads((build / "s2_target_flags.json").read_bytes())
     names = "ZH_W ZH_MAP AA_QY AA_IY S2_SPARSE_CACHE HT_CACHE AD_NORM AD_HEADS".split()
@@ -39,7 +39,15 @@ vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
     success = 1
-    if "S2_ACCEPTED_EXCHANGE" in flags:
+    if followup:
+        from prefill_chain_projection import followup_references
+        from prefill_cache_reference import CacheLayout, PLANES
+        assert "S2_FOLLOWUP_PREPARED" in flags
+        cfg = json.loads((image/"reload/verification.json").read_bytes())["projection_samples"]
+        positions = {(h[0],h[3]):struct.unpack("<i",raw)[0] for h,_,_,raw in followup_references(cfg) if h[2]==215}
+        wrapper="%define S2_FOLLOWUP_PREPARED 1\n"+wrapper.replace("jmp s2_prepare_accepted_rows","jmp s2_prepare_followup")
+        wrapper=wrapper.replace("bp_prompt_no:","s2_followup_position: dd TEST_POSITION\nbp_prompt_no:")
+    elif "S2_ACCEPTED_EXCHANGE" in flags:
         body = (image/"firmware/drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc").read_text()
         body = body.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_exchange.inc"',
                             "s2_exchange_accepted_queries:\n    mov eax,23\n    ret")
@@ -55,23 +63,41 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     assert len(layouts)==8 and addr["AD_HEADS"] >= addr["AA_IY"] + 10240
     traces, stats = [], []
     for case in range(2):
+        position = positions[case,0] if followup else length
+        if followup:
+            assert all(positions[case,rank]==position for rank in range(4))
         def launch(rank, slot, packet):
             code, n, regs, shared = struct.unpack_from("<QIII",packet,0x30)
             assert slot==0 and (regs,shared)==(pin["registers"],pin["shared_bytes"])
             assert hashlib.sha256(ct.string_at(code,n)).hexdigest()==pin["sha256"]
-            assert struct.unpack_from("<6I",packet)==(256,1,1,10,4,1)
+            assert struct.unpack_from("<6I",packet)==(256,1,1,10,1 if followup else 4,1)
             assert struct.unpack_from("<4Q",packet,0x160)==tuple(addr[k] for k in ("AA_QY","AD_NORM","AD_HEADS","HT_CACHE"))
-            assert struct.unpack_from("<6i",packet,0x180)==(rank,length,*layouts[case*4+rank])
+            assert struct.unpack_from("<6i",packet,0x180)==(rank,position,*layouts[case*4+rank])
         outputs = []
         for rank in range(4):
             fields = {}
+            if followup:
+                fields[222]=(addr["AD_HEADS"]+rank*6144,6144)
+                fields[223]=(addr["AD_HEADS"]+24*1024,4096)
+                layout=CacheLayout(*layouts[case*4+rank],length)
+                slot=layout.slot(position)
+                if slot is not None:
+                    assert 0<=slot<layout.capacity
+                    base=addr["HT_CACHE"]
+                    for i,(_,width) in enumerate(PLANES):
+                        fields[224+i]=(base+slot*width,width)
+                        base+=layout.capacity*width
+                outputs.append(fields)
+                continue
             for row in range(4):
                 start = addr["AD_HEADS"]+row*28*1024
                 fields[184+2*row] = (start+rank*6144,6144)
                 fields[185+2*row] = (start+24*1024,4096)
             fields[192] = (addr["HT_CACHE"],layouts[case*4+rank][-1]*1040)
             outputs.append(fields)
-        trace, counts = exercise(image,nasm,f"%define TEST_CASE {case}\n"+wrapper,uploads,1,outputs,launch,success=success)
+        if followup:
+            assert sum(224 in fields for fields in outputs)==1
+        trace, counts = exercise(image,nasm,f"%define TEST_CASE {case}\n%define TEST_POSITION {position}\n"+wrapper,uploads,1,outputs,launch,success=success)
         traces.append(trace)
         stats.append(counts)
     return traces, stats

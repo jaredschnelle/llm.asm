@@ -118,3 +118,14 @@ align 128,db 0
 zc_setpos: incbin "build/zc_setpos.sass"
 zc_setpos_end:
 %endif
+
+%ifdef S2_FOLLOWUP_PREPARED
+%ifdef MS_CPU_SIMULATION
+section .data
+%endif
+align 4,db 0
+s2_followup_position: dd 0
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%endif

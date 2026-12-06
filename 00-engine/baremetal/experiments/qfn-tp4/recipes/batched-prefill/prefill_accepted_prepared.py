@@ -85,3 +85,91 @@ def gathered_references(config):
         for rank, tails in enumerate(private_kv):
             data = b"".join(q + kv for q, kv in zip(queries, tails))
             yield (case,config["ffn_length"],193,rank,1,len(data)), "four-row gathered draft heads", 4, data
+
+
+FOLLOWUP_PREPARED_FIELDS = ((222, "query", 6144, 4), (223, "KV", 4096, 4)) + tuple(
+    (224+i, field, width, 1) for i, (field, width) in enumerate(PLANES))
+
+
+def followup_capture(capture, stock, length):
+    """Read owner-row bytes from Chevron's interleaved post-call boundary."""
+    import struct
+    from prefill_cache_reference import CacheLayout
+    from verify_mtp_full_scores import source
+
+    for case in range(2):
+        folder = capture / f"rank-{case}"
+        state = stock["cases"][folder.name]
+        owners = []
+        positions = set()
+        for rank, stripe in enumerate(state["layouts"]):
+            layout = CacheLayout(*stripe, length)
+            def read(field, size):
+                return source(folder, state["file_sha256"], f"s0-r{rank}-{field}", size)
+            pos, = struct.unpack("<i", read("p1-pos", 4))
+            accepted, = struct.unpack("<i", read("accepted", 4))
+            if not 0 <= accepted < 4 or pos != length + accepted + 1:
+                raise ValueError("Unexpected live draft preparation position")
+            positions.add(pos)
+            yield (case,length,222,rank), read("p1-prepared-q-0", 6144)
+            yield (case,length,223,rank), read("p1-prepared-kv-0", 4096)
+            slot = layout.slot(pos)
+            if slot is None:
+                continue
+            owners.append(rank)
+            first = layout.count(length-4)
+            high = layout.count(max(length+4, pos+1))
+            raw = read("p1-kv-out", (high-first)*1040)
+            offset = (slot-first)*1040
+            for i, (_, width) in enumerate(PLANES):
+                yield (case,length,224+i,rank), raw[offset:offset+width]
+                offset += width
+        if len(owners) != 1 or len(positions) != 1:
+            raise ValueError("Expected a common position and a single cache owner")
+
+
+def install_followup_prepared(build, capture, stock, length):
+    import numpy as np
+    from prefill_attention_combine import HEADER
+    from verify_mtp_cache import encode_fp8
+
+    data = bytearray()
+    for (case, pos, tag, rank), raw in followup_capture(capture, stock, length):
+        if tag == 223:
+            codes, scales = encode_fp8(np.frombuffer(raw, "<f4").reshape(1,4,256))
+            row = codes.tobytes() + scales.tobytes()
+            offset = 0
+        elif tag >= 224:
+            if raw != row[offset:offset+len(raw)]:
+                raise ValueError("Captured owner cache differs from FP8-encoded prepared KV")
+            offset += len(raw)
+        data.extend(HEADER.pack(case, pos, tag, rank, 1, len(raw)))
+        data.extend(raw)
+    path = build / "nx_prepared.ref"
+    path.write_bytes(data)
+    return str(path.resolve()), hashlib.sha256(data).hexdigest()
+
+
+def followup_prepared_references(config):
+    import struct
+    from prefill_chain_projection import followup_references
+    from prefill_ffn_replay import final_references
+
+    positions = {(h[0],h[3]): struct.unpack("<i", raw)[0]
+                 for h, _, _, raw in followup_references(config) if h[2] == 215}
+    length = config["ffn_length"]
+    records = final_references(config, "followup_prepared", FOLLOWUP_PREPARED_FIELDS,
+                               "single-row draft preparation", positions=(length,))
+    for h, _, layout, _ in cache_references(config):
+        case, _, _, rank, _, _ = h
+        slot = layout.slot(positions[case,rank])
+        if slot is not None and slot >= layout.capacity:
+            raise ValueError("Followup cache slot exceeds the staged GPU allocation")
+        fields = FOLLOWUP_PREPARED_FIELDS if slot is not None else FOLLOWUP_PREPARED_FIELDS[:2]
+        for tag, _, size, _ in fields:
+            item = next(records, None)
+            if item is None or item[0] != (case,length,tag,rank,1,size):
+                raise ValueError("Missing or misordered followup preparation endpoint")
+            yield item
+    if next(records, None) is not None:
+        raise ValueError("Trailing followup preparation data")

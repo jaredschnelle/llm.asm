@@ -74,6 +74,7 @@ qfn_text_embedding:""")
         wrapper="%define S2_VERIFY_DRAFT_HEAD 1\n"+wrapper
     base=BASE
     carry=CARRY
+    read_position = False
     if followup:
         from check_guest_target_dn import image_symbols
         assert not second
@@ -87,6 +88,12 @@ qfn_text_embedding:""")
         wrapper=("%define S2_FOLLOWUP_PROJECTION 1\n"+f'%define AH_NEXT {v["AH_NEXT"]}\n%define S2_ACCEPT {v["S2_ACCEPT"]}\n'+wrapper)
         wrapper=wrapper.replace("pw_config: incbin","s2_next_draft_attention:\n    mov eax,19\n    ret\npw_config: incbin")
         tokens=[int.from_bytes((capture/f"rank-{case}"/"s0-r0-p1-tokens").read_bytes(),"little") for case in range(2)]
+        read_position = "S2_FOLLOWUP_PREPARED" in flags
+        if read_position:
+            positions = [struct.unpack("<I",(capture/f"rank-{case}"/"s0-r0-p1-pos").read_bytes())[0] for case in range(2)]
+            wrapper = "%define S2_FOLLOWUP_PREPARED 1\n%define MS_CPU_SIMULATION 1\n"+wrapper
+            wrapper = wrapper.replace("vf_buffer: resq 1","vf_buffer: resq 8")
+            wrapper = wrapper.replace("s2_next_draft_attention:\n", "global s2_followup_position\ns2_next_draft_attention:\n")
         # Distinct lookup rows expose an incorrect token or source pointer in the upload.
         embeddings=[struct.pack("<I",t)*1280 for t in tokens]
         instantiation=(driver/"mtp_prefill_accepted_head.inc").read_text().split("%ifdef S2_FOLLOWUP_PROJECTION")[-1]
@@ -135,7 +142,7 @@ qfn_text_embedding:""")
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"chain",source,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
-        def run(case,depth=49,fail=None,wrong_rank=None,invalid=False):
+        def run(case,depth=49,fail=None,wrong_rank=None,invalid=False,bad_position=None):
             name=f"rank-{case}"
             if followup:
                 token,emb=tokens[case],embeddings[case]
@@ -158,9 +165,12 @@ qfn_text_embedding:""")
                     assert kind==event
                     if kind==0: assert a==rank
                     elif kind==5:
-                        assert (a,b)==(input_id,4)
+                        assert (a,b)==((input_id-48,52) if read_position else (input_id,4))
                         raw=struct.pack("<I",248320 if invalid else token+(rank==wrong_rank))
-                        ct.memmove(c,raw,4)
+                        if read_position:
+                            value=bad_position[1] if bad_position and rank==bad_position[0] else positions[case]
+                            raw=struct.pack("<I",value)+bytes([0xa5])*44+raw
+                        ct.memmove(c,raw,len(raw))
                     elif kind==6: assert a==(248320 if invalid else token)
                     elif kind==2:
                         target,size=((em,5120),(we,25608),(pos,8),(ew,len(weights)))[slot]
@@ -190,6 +200,12 @@ qfn_text_embedding:""")
                     errors.append((index,kind,repr(error)));return 0
             status=lib.run(call,depth)
             assert not errors,errors
+            if bad_position is not None:
+                limit=expected.index((bad_position[0],5,0))+1
+                assert status==0 and len(seen)==limit
+                return expected,samples
+            if read_position and status:
+                assert ct.c_uint32.in_dll(lib,"s2_followup_position").value==positions[case]
             if wrong_rank is not None:
                 limit=expected.index((wrong_rank,5,0))+1
             elif invalid:
@@ -208,6 +224,10 @@ qfn_text_embedding:""")
                 run(0,fail=i);failure_count+=1
         for rank in (1,2,3):run(1,wrong_rank=rank)
         run(1,invalid=True)
+        if read_position:
+            alternate=length+1 if positions[1]!=length+1 else length+2
+            for rank in (1,2,3):run(1,bad_position=(rank,alternate))
+            for position in (length,length+5):run(1,bad_position=(0,position))
         if second:
             lib.run_sequence.argtypes=[CALL,ct.c_int]
             def sequence(case,fail_round=None):
@@ -246,8 +266,11 @@ qfn_text_embedding:""")
             for case in range(2):
                 for failure in (0,1,None):
                     sequence(case,failure)
-    return traces,dict(rank_seed_reads=4,rank_embeddings=4,kernel_dispatches=20 if followup else 16,samples_per_case=len(traces[0]),
+    stats = dict(rank_seed_reads=4,rank_embeddings=4,kernel_dispatches=20 if followup else 16,samples_per_case=len(traces[0]),
                        checked_sequences=6 if second else 0,failure_cases=failure_count,rank_disagreements=3,invalid_id_cases=1,physical_execution=False)
+    if read_position:
+        stats.update(seed_read_bytes=52,position_disagreements=3,invalid_positions=2)
+    return traces,stats
 
 
 if __name__=="__main__":

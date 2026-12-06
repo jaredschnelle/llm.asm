@@ -6,7 +6,10 @@
 %error "Four-row draft preparation exceeds its scratch allocation"
 %endif
 
-s2_prepare_accepted_rows:
+; Entry, row count, launch identifier and optional next stage. The opening
+; starts at PW_LENGTH. The one-row call uses the replicated live position.
+%macro accepted_prepare 3-4
+%1:
     push rbx
     push rbp
     push r12
@@ -28,19 +31,61 @@ s2_prepare_accepted_rows:
     call pm_upload
     test eax,eax
     jz .failed
-    hc_launch pp_code,pp_code_end,MTP_PREFILL_PREPARE_REGS,MTP_PREFILL_PREPARE_SHARED,10,4,256,0x414401
+    hc_launch pp_code,pp_code_end,MTP_PREFILL_PREPARE_REGS,MTP_PREFILL_PREPARE_SHARED,10,%2,256,%3
     rec_ptr 0x160,AA_QY
     rec_ptr 0x168,AD_NORM
     rec_ptr 0x170,AD_HEADS
     rec_ptr 0x178,HT_CACHE
     mov [rdi+0x180],r15d
+%if %2 == 1
+    mov eax,[s2_followup_position]
+    mov [rdi+0x184],eax
+    xor edx,edx
+    div dword [r14]             ; period number and logical lane
+    sub edx,[r14+4]             ; local lane within this GPU's stripe
+    mov ebp,-1
+    cmp edx,[r14+8]
+    jae %%nonowner
+    imul eax,[r14+8]
+    lea ebp,[rax+rdx]
+    cmp ebp,[r14+12]
+    jae .failed
+%%nonowner:
+%else
     mov dword [rdi+0x184],PW_LENGTH
+%endif
     mov rax,[r14]
     mov [rdi+0x188],rax
     mov rax,[r14+8]
     mov [rdi+0x190],rax
     qs_submit
     ; Each rank owns six of the 24 query heads and produces all four KV heads.
+%if %2 == 1
+    imul eax,r15d,6144
+    mov rsi,AD_HEADS
+    add rsi,rax
+    zh_sample rsi,6144,222,PW_LENGTH
+    zh_sample AD_HEADS+24*1024,4096,223,PW_LENGTH
+    test ebp,ebp
+    js %%skip_owner
+    ; Emit just the updated owner slot from each of the four cache planes.
+    imul eax,ebp,512
+    mov r12,HT_CACHE
+    add r12,rax
+    zh_sample r12,512,224,PW_LENGTH
+    imul eax,[r14+12],512
+    add r12,rax
+    zh_sample r12,512,225,PW_LENGTH
+    imul eax,[r14+12],1024
+    lea eax,[rax+rbp*8]
+    mov r12,HT_CACHE
+    add r12,rax
+    zh_sample r12,8,226,PW_LENGTH
+    mov eax,[r14+12]
+    lea r12,[r12+rax*8]
+    zh_sample r12,8,227,PW_LENGTH
+%%skip_owner:
+%else
 %assign ad_row 0
 %rep 4
     imul eax,r15d,6144
@@ -53,11 +98,12 @@ s2_prepare_accepted_rows:
 %undef ad_row
     imul edx,[r14+12],1040
     zh_sample HT_CACHE,edx,192,PW_LENGTH
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef S2_ACCEPTED_EXCHANGE
-    call s2_exchange_accepted_queries
+%if %0 == 4
+    call %4
 %else
     mov eax,1
 %endif
@@ -73,6 +119,16 @@ s2_prepare_accepted_rows:
     xor eax,eax
     jmp .done
 
+%endmacro
+
+%ifdef S2_FOLLOWUP_PREPARED
+accepted_prepare s2_prepare_followup,1,0x4e4401
+%endif
+%ifdef S2_ACCEPTED_EXCHANGE
+accepted_prepare s2_prepare_accepted_rows,4,0x414401,s2_exchange_accepted_queries
+%else
+accepted_prepare s2_prepare_accepted_rows,4,0x414401
+%endif
 %ifdef S2_ACCEPTED_EXCHANGE
 %include "drivers/nvidia_ga10x/mtp_prefill_accepted_exchange.inc"
 %endif

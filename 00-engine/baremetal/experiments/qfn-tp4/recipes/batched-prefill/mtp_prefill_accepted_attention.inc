@@ -74,7 +74,9 @@
 
 %endmacro
 
-%ifdef S2_FOLLOWUP_PROJECTION
+%ifdef S2_FOLLOWUP_PREPARED
+accepted_attention s2_next_draft_attention,ZC_SUM,1,0x4e4100,218,s2_prepare_followup
+%elifdef S2_FOLLOWUP_PROJECTION
 accepted_attention s2_next_draft_attention,ZC_SUM,1,0x4e4100,218
 %endif
 %ifdef S2_ACCEPTED_PREPARED

@@ -82,6 +82,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     success = 1
     if followup:
         wrapper="%define S2_FOLLOWUP_PROJECTION 1\n"+wrapper.replace("jmp s2_accepted_attention","jmp s2_next_draft_attention")
+        if "S2_FOLLOWUP_PREPARED" in flags:
+            wrapper="%define S2_FOLLOWUP_PREPARED 1\n"+wrapper.replace("pm_weights: incbin", "s2_prepare_followup:\n    mov eax,19\n    ret\npm_weights: incbin")
+            success=19
     elif "S2_ACCEPTED_PREPARED" in flags:
         driver = fw / "drivers/nvidia_ga10x"
         body = (driver / "mtp_prefill_accepted_attention.inc").read_text()
