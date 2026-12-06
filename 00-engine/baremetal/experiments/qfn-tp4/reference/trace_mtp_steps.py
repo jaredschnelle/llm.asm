@@ -617,9 +617,9 @@ def capture(args):
             ck_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_CARRY"]=str(ck_folder)
         if args.prefill_chain_expert_residual:
-            cx_folder=root/(case+"-prefill-chain-expert-residual")
-            cx_folder.mkdir()
-            capture_env["QFN_PREFILL_CHAIN_EXPERT_RESIDUAL"]=str(cx_folder)
+            expert_residual_folder=root/(case+"-prefill-chain-expert-residual")
+            expert_residual_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_EXPERT_RESIDUAL"]=str(expert_residual_folder)
         if args.prefill_chain_experts:
             ce_folder=root/(case+"-prefill-chain-experts")
             ce_folder.mkdir()
@@ -649,9 +649,9 @@ def capture(args):
             score_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_SCORE"]=str(score_folder)
         if args.prefill_chain_receive:
-            cx_folder=root/(case+"-prefill-chain-receive")
-            cx_folder.mkdir()
-            capture_env["QFN_PREFILL_CHAIN_RECEIVE"]=str(cx_folder)
+            query_receive_folder=root/(case+"-prefill-chain-receive")
+            query_receive_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_RECEIVE"]=str(query_receive_folder)
         if args.prefill_chain_prepared:
             cp_folder=root/(case+"-prefill-chain-prepared")
             cp_folder.mkdir()
@@ -823,13 +823,13 @@ def capture(args):
                         if args.prefill_chain_receive and case not in chain_prepared_errors:
                             from check_prefill_chain_receive import validate as verify_receive
                             try:
-                                state["prefill_chain_receive"]=verify_receive(cx_folder,cp_folder,state["prefill_chain_prepared"])
+                                state["prefill_chain_receive"]=verify_receive(query_receive_folder,cp_folder,state["prefill_chain_prepared"])
                             except (ValueError,OSError) as error:
                                 chain_receive_errors[case]=str(error)
                             if args.prefill_chain_score and case not in chain_receive_errors:
                                 from check_prefill_chain_score import validate as verify_score
                                 try:
-                                    state["prefill_chain_score"]=verify_score(score_folder,cx_folder,
+                                    state["prefill_chain_score"]=verify_score(score_folder,query_receive_folder,
                                         state["prefill_chain_receive"],state["layouts"])
                                 except (ValueError,OSError) as error:
                                     chain_score_errors[case]=str(error)
@@ -878,14 +878,14 @@ def capture(args):
                                                         if args.prefill_chain_expert_residual and case not in chain_expert_errors:
                                                             try:
                                                                 state["prefill_chain_expert_residual"]=verify_residual(
-                                                                    cx_folder,ce_folder,cf_folder,state["prefill_chain_experts"],
+                                                                    expert_residual_folder,ce_folder,cf_folder,state["prefill_chain_experts"],
                                                                     state["prefill_chain_ffn"],previous=state["prefill_chain_residual"])
                                                             except (ValueError,OSError) as error:
                                                                 chain_expert_residual_errors[case]=str(error)
                                                             if args.prefill_chain_carry and case not in chain_expert_residual_errors:
                                                                 from check_prefill_chain_carry import validate as verify_carry_row
                                                                 try:
-                                                                    state["prefill_chain_carry"]=verify_carry_row(ck_folder,cx_folder,
+                                                                    state["prefill_chain_carry"]=verify_carry_row(ck_folder,expert_residual_folder,
                                                                         state["prefill_chain_expert_residual"],handoff,state["prefill_handoff"])
                                                                 except (ValueError,OSError) as error:
                                                                     chain_carry_errors[case]=str(error)

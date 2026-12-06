@@ -1,0 +1,75 @@
+{
+  "environment": "stock Linux eager MTP3",
+  "library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "cli_sha256": "7a9d1d0d27819b289ed4c52d93e98db10eb977d40230c1b35faafa678988a028",
+  "trace_sha256": "2cb8432cefeda1521fd590980367278081e075e4738e4abb774d09d8446cbda4",
+  "ranks": [
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+  ],
+  "baseline_sha256": "998e7b2151246d42f223a9cad376d78c5b62c30839fb13f7a6900479f1914537",
+  "launch_sha256": "74009644af7f5f46a8736f34fd6d8ade9d3e88a274ed83fb1caa228203f2fa35",
+  "manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "original_manifest_sha256": "e4030282403bdf0a4dbb694ae04778044128e1421935b51ec025c2935e5ce8d7",
+  "validation": "Replayed the captured expert reduction, carry, final mixer and draft head after correcting the verifier's directory selection.",
+  "cases": {
+    "rank-0": {
+      "generated_tokens": 10,
+      "chained_head": [
+        {
+          "position": 1094,
+          "token": 198,
+          "rank_logits": 16384,
+          "compared_logits": 65536,
+          "max_cpu_logit_error": 1.9073486328125e-06,
+          "input_sha256": "87d2cb2f49cda6920c7d3f862e02f41cc139ccbcac6dd0a70bb3f7cf02bff0e2"
+        },
+        {
+          "position": 1095,
+          "token": 464,
+          "rank_logits": 16384,
+          "compared_logits": 65536,
+          "max_cpu_logit_error": 1.9073486328125e-06,
+          "input_sha256": "ff5ac2a8a62f6c0ecc4c4cb5b7440b2f2d71bdca5fc3222c6b9bd9d30e8f4a4b"
+        }
+      ],
+      "compared_logits": 131072,
+      "verified_next_inputs": 4,
+      "query_generations": [
+        40,
+        41
+      ],
+      "directed_query_rows": 24
+    },
+    "rank-1": {
+      "generated_tokens": 9,
+      "chained_head": [
+        {
+          "position": 1094,
+          "token": 12705,
+          "rank_logits": 16384,
+          "compared_logits": 65536,
+          "max_cpu_logit_error": 1.9073486328125e-06,
+          "input_sha256": "3721561485353e188219bd721ba6e03b3303961820b34103eaab98d53d78f407"
+        },
+        {
+          "position": 1095,
+          "token": 1577,
+          "rank_logits": 16384,
+          "compared_logits": 65536,
+          "max_cpu_logit_error": 1.9073486328125e-06,
+          "input_sha256": "bdabc1a6febc1ee72a107234fe4df113d3f90054e65a0190f45044b25f110d7a"
+        }
+      ],
+      "compared_logits": 131072,
+      "verified_next_inputs": 4,
+      "query_generations": [
+        40,
+        41
+      ],
+      "directed_query_rows": 24
+    }
+  }
+}
