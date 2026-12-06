@@ -1,0 +1,140 @@
+{
+  "fixture64": {
+    "prompt_tokens": 64,
+    "verified_sample_descriptors": 1184,
+    "rejected_second_expert_faults": 32,
+    "rejected_second_expert_residual_faults": 48,
+    "rejected_stale_second_expert_fields": 32,
+    "gpu_absent_boots": 2
+  },
+  "fixture1094": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2732,
+    "rejected_second_expert_faults": 32,
+    "rejected_second_expert_residual_faults": 48,
+    "rejected_stale_second_expert_fields": 32,
+    "gpu_absent_boots": 2
+  },
+  "matched_stock": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2808,
+    "rejected_second_expert_faults": 32,
+    "rejected_second_expert_residual_faults": 48,
+    "rejected_stale_second_expert_fields": 32,
+    "gpu_absent_boots": 2
+  },
+  "assembled_gate_and_down": {
+    "kernel_dispatches": 8,
+    "checked_endpoints": 8,
+    "checked_failures": 20,
+    "physical_execution": false,
+    "output_poison_uploads": 4
+  },
+  "assembled_expert_reduction": {
+    "prompts": 2,
+    "source_reads_per_prompt": 4,
+    "receiver_writes_per_prompt": 16,
+    "reductions_per_prompt": 4,
+    "residual_updates_per_prompt": 4,
+    "checked_failure_exits": 80,
+    "transport": "shared guest RAM",
+    "physical_execution": false
+  },
+  "rejected_omitted_expert_reduction": true,
+  "options_and_reference_validation": {
+    "opt_out": {
+      "smoke": {
+        "unchanged_reference_files": 36,
+        "unchanged_efi_sha256": "edf23b24bcacd748ef6f8761b415eac0c20b62dd195eb53ebaa064e707056698"
+      },
+      "full": {
+        "unchanged_reference_files": 36,
+        "unchanged_efi_sha256": "e108e4c02b70681716803f40b28fc6fdc0a12e9a22054e49b9c2bc25d712636f"
+      }
+    },
+    "rejected_reference_variants": {
+      "chain_experts": [
+        "missing second position",
+        "reordered second-row fields",
+        "missing last field",
+        "duplicate final rank"
+      ],
+      "chain_expert_residual": [
+        "missing second position",
+        "reordered second-row fields",
+        "missing last field",
+        "duplicate final rank"
+      ]
+    },
+    "rejected_missing_prerequisites": 3
+  },
+  "independent_cpu": {
+    "capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "second_position": 1095,
+    "prompt_cases": {
+      "rank-0": {
+        "rank_job_counts": [
+          14,
+          13,
+          16,
+          12
+        ],
+        "gate_elements": 7040,
+        "partial_elements": 10240,
+        "gate_relative_l2_max": 0.0006913084927544921,
+        "partial_relative_l2_max": 0.0008207269476899323,
+        "word_mismatches_per_rank": {
+          "current": {
+            "sum": 0,
+            "after": 0
+          },
+          "stale FFN injection": {
+            "sum": 0,
+            "after": 10240
+          },
+          "stale attention residual": {
+            "sum": 0,
+            "after": 10240
+          },
+          "stale rank-2 partial": {
+            "sum": 2548,
+            "after": 10192
+          }
+        }
+      },
+      "rank-1": {
+        "rank_job_counts": [
+          13,
+          14,
+          15,
+          13
+        ],
+        "gate_elements": 7040,
+        "partial_elements": 10240,
+        "gate_relative_l2_max": 0.0006352192452161292,
+        "partial_relative_l2_max": 0.0008414052174757987,
+        "word_mismatches_per_rank": {
+          "current": {
+            "sum": 0,
+            "after": 0
+          },
+          "stale FFN injection": {
+            "sum": 0,
+            "after": 10236
+          },
+          "stale attention residual": {
+            "sum": 0,
+            "after": 10240
+          },
+          "stale rank-2 partial": {
+            "sum": 2550,
+            "after": 10200
+          }
+        }
+      }
+    },
+    "matched_bytes_across_rank_copies": 409600
+  },
+  "matched_stock_iso_sha256": "5e62ea3281bd82c4e4755799b95ed070fd7105892430cd40d799db42dfae6903",
+  "scope": "Software checks. The gate/up and down replay uses the actual selected W4 groups, FFN activations and job weights, with the existing numerical tolerance. The bitwise reduction replay uses captured rank partials and checks the sum and four updated residual lanes. The guest samples the first gate row and every down, sum and residual value on each rank. Physical second-row expert execution is pending."
+}

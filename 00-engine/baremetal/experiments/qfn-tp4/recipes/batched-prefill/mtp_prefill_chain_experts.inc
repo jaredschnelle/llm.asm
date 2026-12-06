@@ -6,7 +6,9 @@
 %error "Chained expert results exceed the retired head workspace"
 %endif
 
-ce_run:
+; Entry, token position, gate/up tag, down tag and optional residual successor.
+%macro chain_experts_run 4-5
+%1:
     push rbx
     push r15
     xor r15d,r15d
@@ -19,7 +21,7 @@ ce_run:
     call pm_upload
     test eax,eax
     jz .failed
-    hc_launch ce_gu,ce_gu_end,62,3072,16,55,128,0x434501
+    hc_launch ce_gu,ce_gu_end,62,3072,16,55,128,%3
     rec_ptr 0x160,CT_JOBS
     rec_ptr 0x168,CT_NJ
     rec_ptr 0x170,CT_JW
@@ -27,20 +29,20 @@ ce_run:
     rec_ptr 0x180,CE_ACT
     mov dword [rdi+0x188],1
     qs_submit
-    hc_launch ce_down,ce_down_end,69,1024,160,1,32,0x434502
+    hc_launch ce_down,ce_down_end,69,1024,160,1,32,%4
     rec_ptr 0x160,CT_JOBS
     rec_ptr 0x168,CT_NJ
     rec_ptr 0x170,CE_ACT
     rec_ptr 0x178,CE_OUT
     mov dword [rdi+0x180],1
     qs_submit
-    zh_sample CE_ACT,256,123,PW_LENGTH
-    zh_sample CE_OUT,10240,124,PW_LENGTH
+    zh_sample CE_ACT,256,123,%2
+    zh_sample CE_OUT,10240,124,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CX_VERIFY_EXPERT_RESIDUAL
-    call cx_reduce
+%if %0 == 5
+    call %5
 %else
     mov eax,1
 %endif
@@ -51,11 +53,19 @@ ce_run:
     pop r15
     pop rbx
     ret
+%endmacro
 
+%ifdef S2_VERIFY_EXPERTS
+chain_experts_run c2_experts,PW_LENGTH+1,0x434503,0x434504,c2_expert_residual
+%endif
 %ifdef CX_VERIFY_EXPERT_RESIDUAL
+chain_experts_run ce_run,PW_LENGTH,0x434501,0x434502,cx_reduce
 ; The router and its weight staging space are retired after DN32.
 %if CR_SUM+CR_ROW > CE_ACT || CE_OUT+10240 > ZH_MAP
 %error "Chained expert collective overlaps a live producer"
+%endif
+%ifdef S2_VERIFY_EXPERTS
+chain_reduce c2_expert_residual,CE_OUT,CF_INJ,125,0x435803,PW_LENGTH+1
 %endif
 %ifdef CK_VERIFY_CHAIN_CARRY
 chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802,PW_LENGTH,ck_copy
@@ -63,6 +73,8 @@ chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802,PW_LENGTH,ck_copy
 %else
 chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802,PW_LENGTH
 %endif
+%else
+chain_experts_run ce_run,PW_LENGTH,0x434501,0x434502
 %endif
 
 align 128,db 0

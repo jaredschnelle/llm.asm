@@ -66,16 +66,17 @@ def check(image,capture,nasm,expert=False,*,second=False):
     wrapper=WRAPPER
     source_addr,gate_addr,first=PART,INJ,117
     suffix,field="output","output"
-    if second:
-        if expert:
-            raise ValueError("Second-row expert reduction is not staged")
+    if second and not expert:
         wrapper="%define S2_VERIFY_RESIDUAL 1\n"+wrapper.replace("jmp cr_reduce","jmp c2_residual")
     if expert:
         suffix,field="experts","partial"
         first,gate_addr=125,INJ+256
         base=PART+0x100000
         source_addr=((base+41748+255)&~255)+55*32*128*2
-        wrapper=wrapper.replace("jmp cr_reduce","jmp cx_reduce").replace("red_dispatch_at:", """
+        if second:
+            wrapper="%define S2_VERIFY_EXPERTS 1\n"+wrapper
+        entry="c2_expert_residual" if second else "cx_reduce"
+        wrapper=wrapper.replace("jmp cr_reduce","jmp "+entry).replace("red_dispatch_at:", """
 %define CX_VERIFY_EXPERT_RESIDUAL
 %define CT_RESULT (CO_Y+0x100000)
 %define CT_BYTES 41748
@@ -155,8 +156,7 @@ if __name__=="__main__":
     import argparse
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("image",type=Path);p.add_argument("capture",type=Path);p.add_argument("nasm",type=Path)
-    mode=p.add_mutually_exclusive_group()
-    mode.add_argument("--expert",action="store_true")
-    mode.add_argument("--second",action="store_true")
+    p.add_argument("--expert",action="store_true")
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
     print(json.dumps(check(a.image,a.capture,a.nasm,a.expert,second=a.second)[1]))

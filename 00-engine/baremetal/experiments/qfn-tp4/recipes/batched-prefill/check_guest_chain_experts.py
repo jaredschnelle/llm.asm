@@ -35,7 +35,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,nasm):
+def check(image,nasm,*,second=False):
     router=0x2100000000
     xh=0x2200000000
     act=(router+41748+255)&~255
@@ -55,7 +55,20 @@ def check(image,nasm):
         assert struct.unpack_from("<I",desc,width)[0]==1
     poison=hashlib.sha256(struct.pack("<I",0x7fc00004)*2560).hexdigest()
     uploads=[[(out,10240,poison)] for _ in range(4)]
-    samples,report=exercise(image,nasm,WRAPPER,uploads,2,[{123:(act,256),124:(out,10240)}]*4,launch)
+    wrapper=WRAPPER
+    if second:
+        # Return a distinctive value from the simulated reduction to check the handoff.
+        wrapper="%define S2_VERIFY_EXPERTS 1\n"+wrapper.replace("jmp ce_run","""call c2_experts
+    test eax,eax
+    jz .done
+    cmp eax,17
+    mov eax,-1
+    jne .done
+    mov eax,1
+.done:
+    ret""")
+        wrapper=wrapper.replace("section .bss","c2_expert_residual:\n    mov eax,17\n    ret\nsection .bss")
+    samples,report=exercise(image,nasm,wrapper,uploads,2,[{123:(act,256),124:(out,10240)}]*4,launch,second)
     report["output_poison_uploads"]=report.pop("rank_weight_uploads")
     return samples,report
 
@@ -64,5 +77,6 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image",type=Path)
     parser.add_argument("nasm",type=Path)
+    parser.add_argument("--second",action="store_true")
     args=parser.parse_args()
-    print(json.dumps(check(args.image.resolve(),args.nasm.resolve())[1]))
+    print(json.dumps(check(args.image.resolve(),args.nasm.resolve(),second=args.second)[1]))

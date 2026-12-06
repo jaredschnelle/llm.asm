@@ -88,7 +88,9 @@
     ret
 %endmacro
 
-%ifdef S2_VERIFY_ROUTER
+%ifdef S2_VERIFY_EXPERTS
+chain_router_run c2_router,PW_LENGTH+1,0x435402,c2_experts
+%elifdef S2_VERIFY_ROUTER
 chain_router_run c2_router,PW_LENGTH+1,0x435402
 %endif
 %ifdef CE_VERIFY_EXPERTS

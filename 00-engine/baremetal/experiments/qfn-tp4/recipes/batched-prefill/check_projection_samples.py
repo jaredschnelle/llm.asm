@@ -312,6 +312,7 @@ def check(image,capture,nasm):
     compare_cb = "chain_combine_file" in cfg["projection_samples"]
     compare_score = "chain_score_file" in cfg["projection_samples"]
     compare_exchange = cfg["projection_samples"].get("chain_exchange",False)
+    second_experts = cfg["projection_samples"].get("second_chain_experts",False)
     second_router = cfg["projection_samples"].get("second_chain_router",False)
     second_ffn = cfg["projection_samples"].get("second_chain_ffn",False)
     second_residual = cfg["projection_samples"].get("second_chain_residual",False)
@@ -579,14 +580,16 @@ def check(image,capture,nasm):
                     expected[case,pos,122,rank]=bytes(payload)
         if compare_ce:
             folder=capture/(name+"-prefill-chain-experts")
-            for rank in range(4):
-                expected[case,length,123,rank]=(folder/f"r{rank}-p{length}-gate").read_bytes()[:256]
-                expected[case,length,124,rank]=(folder/f"r{rank}-p{length}-partial").read_bytes()
+            for pos in range(length,length+1+int(second_experts)):
+                for rank in range(4):
+                    expected[case,pos,123,rank]=(folder/f"r{rank}-p{pos}-gate").read_bytes()[:256]
+                    expected[case,pos,124,rank]=(folder/f"r{rank}-p{pos}-partial").read_bytes()
         if compare_cx:
             folder=capture/(name+"-prefill-chain-expert-residual")
-            for rank in range(4):
-                for level,field in ((125,"sum"),(126,"after")):
-                    expected[case,length,level,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+            for pos in range(length,length+1+int(second_experts)):
+                for rank in range(4):
+                    for level,field in ((125,"sum"),(126,"after")):
+                        expected[case,pos,level,rank]=(folder/f"r{rank}-p{pos}-{field}").read_bytes()
         if compare_ck:
             folder=capture/(name+"-prefill-chain-expert-residual")
             for rank in range(4):
@@ -678,8 +681,10 @@ def check(image,capture,nasm):
         residual=check_cr(image,capture,nasm,second=True)[0] if second_residual else [[],[]]
         ffn=check_cf(image,nasm,ffn=True,second=True)[0] if second_ffn else []
         router=check_ct(image,nasm,second=True)[0] if second_router else []
-        second_trace=[row+mixer+heads+prepared+exchange+score+result+output+updated+ffn+router
-                      for row,prepared,exchange,score,result,updated in zip(projection,prepared_traces,exchange_traces,scores,combined,residual)]
+        experts=check_ce(image,nasm,second=True)[0] if second_experts else []
+        expert_updates=check_cx(image,capture,nasm,expert=True,second=True)[0] if second_experts else [[],[]]
+        second_trace=[row+mixer+heads+prepared+exchange+score+result+output+updated+ffn+router+experts+final
+                      for row,prepared,exchange,score,result,updated,final in zip(projection,prepared_traces,exchange_traces,scores,combined,residual,expert_updates,strict=True)]
     head_trace=[]
     if compare_head:
         from check_guest_draft_head import check as check_head
@@ -1184,21 +1189,25 @@ def check(image,capture,nasm):
                             swapped[start:mid+width]=swapped[mid:mid+width]+swapped[start:mid]
                         protocol(key,replacement=bytes(swapped))
                         reordered_router_faults+=1
-    expert_faults=0
-    if compare_ce:
+    expert_faults=[0,0]
+    expert_sum_faults=[0,0]
+    stale_expert_fields=0
+    for row in range(1+int(second_experts)):
+        fields=[]
+        if compare_ce:
+            fields.extend(((123,(0,255),expert_faults),(124,(0,10239),expert_faults)))
+        if compare_cx:
+            fields.extend(((125,(0,10239),expert_sum_faults),(126,(0,10240,20480,30720),expert_sum_faults)))
         for case in range(2):
             for rank in range(4):
-                for depth,size in ((123,256),(124,10240)):
-                    for offset in (0,size-1):
-                        protocol((case,length,depth,rank),fault_byte=offset)
-                        expert_faults+=1
-    expert_sum_faults=0
-    if compare_cx:
-        for case in range(2):
-            for rank in range(4):
-                for level,offset in ((125,0),(125,10239),*((126,i*10240) for i in range(4))):
-                    protocol((case,length,level,rank),fault_byte=offset)
-                    expert_sum_faults+=1
+                for level,offsets,faults in fields:
+                    key=(case,length+row,level,rank)
+                    for offset in offsets:
+                        protocol(key,fault_byte=offset)
+                        faults[row]+=1
+                    if row and expected[key]!=expected[case,length,level,rank]:
+                        protocol(key,replacement=expected[case,length,level,rank])
+                        stale_expert_fields+=1
     carry_faults=0
     if compare_ck:
         for case in range(2):
@@ -1240,7 +1249,9 @@ def check(image,capture,nasm):
                 rejected_second_residual_faults=residual_faults[1],rejected_stale_residual_rows=stale_residual_faults,rejected_chained_ffn_faults=ffn_faults[0],
                 rejected_second_ffn_faults=ffn_faults[1],rejected_stale_ffn_rows=stale_ffn_faults,rejected_chained_router_faults=router_faults[0],
                 rejected_second_router_faults=router_faults[1],rejected_stale_router_rows=stale_router_faults,
-                rejected_reordered_second_router_jobs=reordered_router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
+                rejected_reordered_second_router_jobs=reordered_router_faults,rejected_chained_expert_faults=expert_faults[0],rejected_second_expert_faults=expert_faults[1],
+                rejected_chained_expert_residual_faults=expert_sum_faults[0],rejected_second_expert_residual_faults=expert_sum_faults[1],
+                rejected_stale_second_expert_fields=stale_expert_fields,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),

@@ -1,7 +1,7 @@
 """Install the independently replayed chained LL16 sum and residual samples."""
 import hashlib
 from prefill_attention_combine import HEADER
-from prefill_ffn_replay import chained_rank_references, final_references
+from prefill_ffn_replay import chained_rank_references
 
 FIELDS=((117,"sum",10240,4),(118,"after",40960,4))
 
@@ -43,5 +43,5 @@ def references(config):
 
 
 def expert_references(config):
-    yield from final_references(config,"chain_expert_residual",EXPERT_FIELDS,"chained expert reduction",
-                                positions=(config["ffn_length"],))
+    yield from chained_rank_references(config,"chain_expert_residual",EXPERT_FIELDS,"chained expert reduction",
+                                       config.get("second_chain_experts",False))
