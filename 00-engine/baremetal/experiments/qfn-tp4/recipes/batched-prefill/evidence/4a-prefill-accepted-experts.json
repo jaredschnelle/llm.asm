@@ -1,0 +1,292 @@
+{
+  "scope": "Four-row UEFI draft expert weight-loader, launch and output checks in a CPU harness. The copy callback compares the physical disk extent bytes selected for every rank-local GPU destination.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "smoke": {
+      "previous_efi_sha256": "654449537bb1e6d84a543a34a807c6691aa6ea9cf28123684dd53061a2213428",
+      "previous_references": 58,
+      "reference_sha256": "a57f3ef2b5b6bdd3e88860e46a3e07108406c42f1ced05db432a262b81157d97",
+      "iso_sha256": "2e570f72579ea7ee0af10a36cf16dfbca293979052469d39747442c2ad329aa8",
+      "bytes_checked": 335872,
+      "launch": {
+        "kernel_dispatches": 8,
+        "checked_endpoints": 8,
+        "checked_failures": 20,
+        "physical_execution": false,
+        "weight_loader_calls": 4
+      },
+      "weights": {
+        "router_reads": 8,
+        "groups_verified": 221,
+        "upload_bytes": 112020480,
+        "rejected_faults": 118,
+        "physical_execution": false
+      }
+    },
+    "full": {
+      "previous_efi_sha256": "cba4104288ed3e181d88bc99932fadfc03e955aa0e9b8475b628082b85253f3d",
+      "previous_references": 58,
+      "reference_sha256": "acd862e6075e1b856bcfb455aff11177e34caaef2be8c8185982a0d24cc73cfd",
+      "iso_sha256": "cf7d7afbda90b60ac82b63fdb0e0865f00ed182fe6e9e8fcc7f96fdd3ff0b99a",
+      "bytes_checked": 335872,
+      "launch": {
+        "kernel_dispatches": 8,
+        "checked_endpoints": 8,
+        "checked_failures": 20,
+        "physical_execution": false,
+        "weight_loader_calls": 4
+      },
+      "weights": {
+        "router_reads": 8,
+        "groups_verified": 213,
+        "upload_bytes": 107965440,
+        "rejected_faults": 118,
+        "physical_execution": false
+      }
+    },
+    "matched": {
+      "previous_efi_sha256": "ede9dd3cec854687b3725f2738ffe3ff04c2794550849989f88b31fb1ff6ae1f",
+      "previous_references": 58,
+      "reference_sha256": "2c37f29833690220f4feac6a217ed4af1acfbe459580707058a3aae030d2505f",
+      "iso_sha256": "ba4f03c6d7c86845cc800a4e6f8f14393f2af8525bbd34859fc549d6dda18d7d",
+      "bytes_checked": 335872,
+      "launch": {
+        "kernel_dispatches": 8,
+        "checked_endpoints": 8,
+        "checked_failures": 20,
+        "physical_execution": false,
+        "weight_loader_calls": 4
+      },
+      "weights": {
+        "router_reads": 8,
+        "groups_verified": 305,
+        "upload_bytes": 154598400,
+        "rejected_faults": 118,
+        "physical_execution": false
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "2e570f72579ea7ee0af10a36cf16dfbca293979052469d39747442c2ad329aa8",
+      "serial_sha256": "26960a193f4409d25323acfeaf68a8868d323aceb144127bdada8dee2c20b33a"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "cf7d7afbda90b60ac82b63fdb0e0865f00ed182fe6e9e8fcc7f96fdd3ff0b99a",
+      "serial_sha256": "65014aa9e9f0cf29b4fc7d39d6d98b35748e2b8f1669b7d669ee7ecd52bfbb03"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "ba4f03c6d7c86845cc800a4e6f8f14393f2af8525bbd34859fc549d6dda18d7d",
+      "serial_sha256": "e025e1f0d26fc9de71327dd3df0e5a9a5f4a2cd7d263f987622dbbd346d5d394"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "ba4f03c6d7c86845cc800a4e6f8f14393f2af8525bbd34859fc549d6dda18d7d",
+      "serial_sha256": "e025e1f0d26fc9de71327dd3df0e5a9a5f4a2cd7d263f987622dbbd346d5d394"
+    }
+  },
+  "matched_weight_plan": {
+    "selector": "s0/p0",
+    "rank_slots": [
+      {
+        "prompt": 0,
+        "rank": 0,
+        "selected": 39,
+        "upload_bytes": 19768320,
+        "groups_sha256": "f0817cc7766a41a3772ba653afa7f513c0c66e66030e95f158b78b32837d8de1"
+      },
+      {
+        "prompt": 0,
+        "rank": 1,
+        "selected": 43,
+        "upload_bytes": 21795840,
+        "groups_sha256": "858763a6b0d6240adc2d5d119e34c162768793352723b38c22d0ef309a61041d"
+      },
+      {
+        "prompt": 0,
+        "rank": 2,
+        "selected": 47,
+        "upload_bytes": 23823360,
+        "groups_sha256": "335360b0d0fdcf9601dadf1b5b2c918b262761d551ce1593f6f7c3b99295e1de"
+      },
+      {
+        "prompt": 0,
+        "rank": 3,
+        "selected": 46,
+        "upload_bytes": 23316480,
+        "groups_sha256": "879ebcd4d4c6a136269d63a2748a3047e93489cfdee7492c9aa5d3af3f120aa2"
+      },
+      {
+        "prompt": 1,
+        "rank": 0,
+        "selected": 31,
+        "upload_bytes": 15713280,
+        "groups_sha256": "b75b601043f3cc4ba085044f485f56446f8e12f87abe48fbfd35ca19e5a260f4"
+      },
+      {
+        "prompt": 1,
+        "rank": 1,
+        "selected": 35,
+        "upload_bytes": 17740800,
+        "groups_sha256": "ad96e1fa783cea88569244c4e5bfca89d60ddbdaec90d3ffef5f5cea67d110ad"
+      },
+      {
+        "prompt": 1,
+        "rank": 2,
+        "selected": 34,
+        "upload_bytes": 17233920,
+        "groups_sha256": "7b3e0569f1d223ebf36a4fb409673df620f6566964aae3424efa3adb9edba089"
+      },
+      {
+        "prompt": 1,
+        "rank": 3,
+        "selected": 30,
+        "upload_bytes": 15206400,
+        "groups_sha256": "46ad261dd2c67e06e44bbe0632d82c0398225cc681bb283a26ec43db3c8964af"
+      }
+    ],
+    "extent_sha256": "d8d2119f802d6d9816c22c8253c7bc765e48b95c1976aff06c0d29b2d66b9fc8",
+    "upload_bytes": 154598400
+  },
+  "matched_cpu_replay": {
+    "extent_sha256": "d8d2119f802d6d9816c22c8253c7bc765e48b95c1976aff06c0d29b2d66b9fc8",
+    "execution": "CPU replay of matched packed W4 expert groups on the four post-acceptance FFN rows",
+    "cases": {
+      "rank-0": [
+        {
+          "jobs": 39,
+          "zero_weight_job_rows": 104,
+          "gate": {
+            "relative_l2": 0.0006141976045352421,
+            "max_abs": 0.000244140625,
+            "peak": 0.255126953125
+          },
+          "ordered_down": {
+            "relative_l2": 0.0007840509181182598,
+            "max_abs": 0.0017659664154052734,
+            "peak": 1.629549264907837
+          },
+          "gate_exact": 15190,
+          "down_exact": 0
+        },
+        {
+          "jobs": 43,
+          "zero_weight_job_rows": 118,
+          "gate": {
+            "relative_l2": 0.0005261375385304571,
+            "max_abs": 9.1552734375e-05,
+            "peak": 0.32275390625
+          },
+          "ordered_down": {
+            "relative_l2": 0.0007346779698929996,
+            "max_abs": 0.0007253289222717285,
+            "peak": 1.0364948511123657
+          },
+          "gate_exact": 16935,
+          "down_exact": 0
+        },
+        {
+          "jobs": 47,
+          "zero_weight_job_rows": 131,
+          "gate": {
+            "relative_l2": 0.0006915967091189797,
+            "max_abs": 0.0001220703125,
+            "peak": 0.154541015625
+          },
+          "ordered_down": {
+            "relative_l2": 0.0008590404135747129,
+            "max_abs": 0.0009464025497436523,
+            "peak": 1.1842783689498901
+          },
+          "gate_exact": 18663,
+          "down_exact": 0
+        },
+        {
+          "jobs": 46,
+          "zero_weight_job_rows": 127,
+          "gate": {
+            "relative_l2": 0.0005354604741674785,
+            "max_abs": 0.0001220703125,
+            "peak": 0.392822265625
+          },
+          "ordered_down": {
+            "relative_l2": 0.0007498748877504999,
+            "max_abs": 0.0026903152465820312,
+            "peak": 4.730215549468994
+          },
+          "gate_exact": 18180,
+          "down_exact": 1
+        }
+      ],
+      "rank-1": [
+        {
+          "jobs": 31,
+          "zero_weight_job_rows": 69,
+          "gate": {
+            "relative_l2": 0.0004144011407689336,
+            "max_abs": 0.0001220703125,
+            "peak": 0.45751953125
+          },
+          "ordered_down": {
+            "relative_l2": 0.0007088315700346379,
+            "max_abs": 0.0017380118370056152,
+            "peak": 1.3710532188415527
+          },
+          "gate_exact": 10892,
+          "down_exact": 1
+        },
+        {
+          "jobs": 35,
+          "zero_weight_job_rows": 82,
+          "gate": {
+            "relative_l2": 0.0005772174604909422,
+            "max_abs": 0.00018310546875,
+            "peak": 0.240234375
+          },
+          "ordered_down": {
+            "relative_l2": 0.0008075935084442164,
+            "max_abs": 0.00205230712890625,
+            "peak": 2.3487637042999268
+          },
+          "gate_exact": 12498,
+          "down_exact": 0
+        },
+        {
+          "jobs": 34,
+          "zero_weight_job_rows": 81,
+          "gate": {
+            "relative_l2": 0.0005593992263742356,
+            "max_abs": 0.000244140625,
+            "peak": 0.41357421875
+          },
+          "ordered_down": {
+            "relative_l2": 0.0007532957947415326,
+            "max_abs": 0.002535104751586914,
+            "peak": 1.952852487564087
+          },
+          "gate_exact": 12404,
+          "down_exact": 0
+        },
+        {
+          "jobs": 30,
+          "zero_weight_job_rows": 68,
+          "gate": {
+            "relative_l2": 0.0005157143654417674,
+            "max_abs": 0.0001220703125,
+            "peak": 0.275146484375
+          },
+          "ordered_down": {
+            "relative_l2": 0.0007307809115490869,
+            "max_abs": 0.001540064811706543,
+            "peak": 3.3214902877807617
+          },
+          "gate_exact": 10563,
+          "down_exact": 0
+        }
+      ]
+    }
+  }
+}

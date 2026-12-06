@@ -41,3 +41,37 @@ def install(build,capture,stock,length,extent,*,second=False):
 def references(config):
     yield from chained_rank_references(config,"chain_experts",FIELDS,"chained short-row experts",
                                        config.get("second_chain_experts",False))
+
+
+ACCEPTED_FIELDS = ((203, "first four-row gate", 4*256, 2),
+                   (204, "four-row down partial", 4*10240, 4))
+
+
+def install_accepted(build, capture, stock, length):
+    from verify_mtp_full_scores import source
+    import struct
+
+    records = bytearray()
+    for case in range(2):
+        name = f"rank-{case}"
+        hashes = stock["cases"][name]["file_sha256"]
+        for rank in range(4):
+            prefix = f"s0-r{rank}-p0-"
+            def read(field, size):
+                return source(capture/name, hashes, prefix+field, size)
+            count, = struct.unpack("<I", read("job-count", 4))
+            if not 1 <= count <= 82 or struct.unpack("<I", read("pos", 4))[0] != length:
+                raise ValueError("Four-row expert count or position disagrees with the router")
+            first_job = read("expert-act", count*4*256)[:4*256]
+            partial = read("expert-part", 4*10240)
+            for (tag, _, size, _), data in zip(ACCEPTED_FIELDS, (first_job, partial), strict=True):
+                records.extend(HEADER.pack(case, length, tag, rank, 1, size))
+                records.extend(data)
+    path = build/"ad_experts.ref"
+    path.write_bytes(records)
+    return str(path.resolve()), hashlib.sha256(records).hexdigest()
+
+
+def accepted_references(config):
+    yield from chained_rank_references(config, "accepted_experts", ACCEPTED_FIELDS,
+                                       "four-row draft experts", False)

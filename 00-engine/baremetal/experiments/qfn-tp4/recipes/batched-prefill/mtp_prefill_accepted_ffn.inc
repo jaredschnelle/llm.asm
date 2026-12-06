@@ -42,5 +42,11 @@ s2_mix_accepted_ffn:
     jmp .done
 
 %ifdef S2_ACCEPTED_ROUTER
+%ifdef S2_ACCEPTED_EXPERTS
+chain_router_run s2_route_accepted_rows,PW_LENGTH,0x415401,s2_accepted_experts,4,AA_X,202
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_weights.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_experts.inc"
+%else
 chain_router_run s2_route_accepted_rows,PW_LENGTH,0x415401,0,4,AA_X,202
+%endif
 %endif
