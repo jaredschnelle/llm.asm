@@ -11,6 +11,45 @@ from check_guest_target_dn import image_symbols
 from verify_mtp_dense_scores import tile_bounds
 
 
+PINS = json.loads((Path(__file__).resolve().parent.parent/"mtp/full-score-kernels.json").read_bytes())["kernels"]
+KERNELS = ("mtp_dense_warps","mtp_dense_merge_warps","mtp_dense_merge_splits")
+
+
+def check_launch(addr, count, slot, packet, query_address, cache_address, capacity):
+    pin=PINS[KERNELS[slot]]
+    ptr,n,regs,shared=struct.unpack_from("<QIII",packet,0x30)
+    assert (n,regs,shared)==(pin["code_bytes"],pin["registers"],pin["shared_bytes"])
+    assert hashlib.sha256(ct.string_at(ptr,n)).hexdigest()==pin["sha256"]
+    shape=((32,1,1,2,count*4,4),(256,1,1,24,count,4),(256,1,1,24,4,1))[slot]
+    assert struct.unpack_from("<6I",packet)==shape
+    if slot==0:
+        assert struct.unpack_from("<3QI4xQ",packet,0x160)==(query_address,cache_address,addr["MD_WARP"],capacity,addr["MD_BOUNDS"])
+    elif slot==1:
+        dest=addr["S2_SCORE_PART"] if count==1 else addr["S2_SCORE_SPLIT"]
+        assert struct.unpack_from("<2Q",packet,0x160)==(addr["MD_WARP"],dest)
+    else:
+        assert count>1 and struct.unpack_from("<2QI",packet,0x160)==(addr["S2_SCORE_SPLIT"],addr["S2_SCORE_PART"],count)
+
+
+
+def score_storage():
+    wrapper = ""
+    for name, kernel in zip(("md_warp","md_merge_w","md_merge_s"),KERNELS):
+        wrapper+=f'{name}: incbin "build/{kernel}.sass"\n{name}_end:\n'
+    wrapper+="""
+section .bss
+md_splits: resd 1
+md_warp_count: resd 1
+md_slots: resd 1
+descriptor: resb 0x300
+callback: resq 1
+vf_depth: resd 1
+vf_buffer: resq 1
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+    return wrapper
+
+
 def check(image, capture, nasm):
     fw = image / "firmware"
     flags = json.loads((fw/"build/s2_target_flags.json").read_bytes())
@@ -18,8 +57,6 @@ def check(image, capture, nasm):
     persistent="S2_PERSISTENT_TARGET_CACHE" in flags
     if persistent:names.append("S2_CACHE_STRIDE")
     addr = image_symbols(image,{name:name for name in names},flags)
-    pins = json.loads((Path(__file__).resolve().parent.parent/"mtp/full-score-kernels.json").read_bytes())["kernels"]
-    kernels = ("mtp_dense_warps","mtp_dense_merge_warps","mtp_dense_merge_splits")
     partial = 4*24*258*4
     assert addr["MD_WARP"]==addr["MD_BOUNDS"]+512
     assert addr["S2_SCORE_SPLIT"]==addr["MD_WARP"]+32*partial
@@ -42,19 +79,7 @@ run:
         # ones far beyond the first slot. The preparation probe checks its writer.
         wrapper="%define S2_PERSISTENT_TARGET_CACHE 1\n"+wrapper
         wrapper+="\nsection .data\ns2_sparse_address: dq TEST_CACHE\nsection .text\n"
-    for name, kernel in zip(("md_warp","md_merge_w","md_merge_s"),kernels):
-        wrapper+=f'{name}: incbin "build/{kernel}.sass"\n{name}_end:\n'
-    wrapper+="""
-section .bss
-md_splits: resd 1
-md_warp_count: resd 1
-md_slots: resd 1
-descriptor: resb 0x300
-callback: resq 1
-vf_depth: resd 1
-vf_buffer: resq 1
-section .note.GNU-stack noalloc noexec nowrite progbits
-"""
+    wrapper += score_storage()
     pos=json.loads((image/"reload/verification.json").read_bytes())["length"]
     counts=[]
     for rank in range(4):
@@ -68,20 +93,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         uploads.append([(addr["MD_BOUNDS"],512,hashlib.sha256(table).hexdigest())])
 
     def launch(rank, slot, packet):
-        count=counts[rank]
-        pin=pins[kernels[slot]]
-        ptr,n,regs,shared=struct.unpack_from("<QIII",packet,0x30)
-        assert (n,regs,shared)==(pin["code_bytes"],pin["registers"],pin["shared_bytes"])
-        assert hashlib.sha256(ct.string_at(ptr,n)).hexdigest()==pin["sha256"]
-        shape=((32,1,1,2,count*4,4),(256,1,1,24,count,4),(256,1,1,24,4,1))[slot]
-        assert struct.unpack_from("<6I",packet)==shape
-        if slot==0:
-            assert struct.unpack_from("<3QI4xQ",packet,0x160)==(addr["QS_QB"],cache_address,addr["MD_WARP"],516,addr["MD_BOUNDS"])
-        elif slot==1:
-            dest=addr["S2_SCORE_PART"] if count==1 else addr["S2_SCORE_SPLIT"]
-            assert struct.unpack_from("<2Q",packet,0x160)==(addr["MD_WARP"],dest)
-        else:
-            assert count>1 and struct.unpack_from("<2QI",packet,0x160)==(addr["S2_SCORE_SPLIT"],addr["S2_SCORE_PART"],count)
+        check_launch(addr, counts[rank], slot, packet, addr["QS_QB"], cache_address, 516)
 
     slots=12 if persistent else 1
     totals={}

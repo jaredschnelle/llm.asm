@@ -24,9 +24,17 @@ s2_exchange_accepted_queries:
     inc r15d
     cmp r15d,4
     jb .receiver
+%ifdef S2_ACCEPTED_SCORE
+    jmp s2_score_accepted_rows
+%else
     mov eax,1
+%endif
 .done:
     ret
 .failed:
     xor eax,eax
     ret
+
+%ifdef S2_ACCEPTED_SCORE
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_score.inc"
+%endif

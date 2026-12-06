@@ -33,15 +33,23 @@ def install(build, capture, stock, length):
 
 
 def references(config):
-    raw = Path(config["target_score_file"]).read_bytes()
-    if len(raw) != 8 * PARTIAL_BYTES or hashlib.sha256(raw).hexdigest() != config["target_score_sha256"]:
-        raise ValueError("Invalid target causal score reference")
+    yield from _score_references(config, "target_score", 159, "target causal score partials")
+
+
+def draft_score_references(config):
+    yield from _score_references(config, "accepted_score", 194, "four-row draft causal score partials")
+
+
+def _score_references(config, key, depth, label):
+    raw = Path(config[key+"_file"]).read_bytes()
+    if len(raw) != 8 * PARTIAL_BYTES or hashlib.sha256(raw).hexdigest() != config[key+"_sha256"]:
+        raise ValueError(f"Invalid {label} reference")
     view = memoryview(raw)
     for case in range(2):
         for rank in range(4):
             start = (case * 4 + rank) * PARTIAL_BYTES
-            descriptor = (case, config["ffn_length"], 159, rank, 1, PARTIAL_BYTES)
-            yield descriptor, "target causal score partials", 4, view[start:start+PARTIAL_BYTES]
+            descriptor = (case, config["ffn_length"], depth, rank, 1, PARTIAL_BYTES)
+            yield descriptor, label, 4, view[start:start+PARTIAL_BYTES]
 
 
 OUTPUT_FIELDS = ((160, "attention-output", 4*1536*2, 2), (161, "output-partial", 4*2560*4, 4))
@@ -77,3 +85,26 @@ def output_references(config):
                 descriptor = (case, config["ffn_length"], tag, rank, 1, size)
                 yield descriptor, "target "+field, word, view[offset:offset+size]
                 offset += size
+
+
+def install_draft_score(build, capture, stock, length):
+    from verify_mtp_full_scores import source
+
+    splits = []
+    records = bytearray()
+    for case in ("rank-0", "rank-1"):
+        hashes = stock["cases"][case]["file_sha256"]
+        for rank in range(4):
+            prefix = f"s0-r{rank}-p0-"
+            position, = struct.unpack("<i", source(capture/case, hashes, prefix+"pos", 4))
+            first, last, count, *flags = struct.unpack("<7i", source(capture/case, hashes, prefix+"score-layout", 28))
+            if position != length or (first, last) != (rank*6, (rank+1)*6):
+                raise ValueError(f"Wrong draft score position or rank in {case}, rank {rank}")
+            if not 1 <= count <= 8 or flags != [0, 0, 1, 0]:
+                raise ValueError(f"Unsupported draft score kernel configuration in {case}, rank {rank}")
+            splits.append(count)
+            records.extend(source(capture/case, hashes, prefix+"softmax-part", PARTIAL_BYTES))
+    (build/"ad_score_splits.bin").write_bytes(struct.pack("<8I", *splits))
+    path = build/"ad_score.ref"
+    path.write_bytes(records)
+    return str(path.resolve()), hashlib.sha256(records).hexdigest()
