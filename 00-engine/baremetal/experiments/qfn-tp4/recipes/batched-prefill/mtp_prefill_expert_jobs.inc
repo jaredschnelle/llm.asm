@@ -135,7 +135,11 @@ fj_window:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef ER_VERIFY_RESIDUAL
+    call er_window
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -163,4 +167,7 @@ fj_maps: incbin "build/fj_maps.bin"
 %endif
 %ifdef FD_REPLAY_DOWN
 %include "drivers/nvidia_ga10x/mtp_prefill_expert_down.inc"
+%endif
+%ifdef ER_VERIFY_RESIDUAL
+%include "drivers/nvidia_ga10x/mtp_prefill_expert_reduce.inc"
 %endif

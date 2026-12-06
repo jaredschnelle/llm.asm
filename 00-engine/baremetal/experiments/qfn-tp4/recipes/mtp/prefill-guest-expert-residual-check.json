@@ -1,0 +1,41 @@
+{
+  "execution": "assembled x86 dispatch and verification controls with synthetic stock receipts",
+  "physical_parity": false,
+  "transport": "local CE copy, peer ranks via coherent guest RAM",
+  "cases": {
+    "smoke": {
+      "efi_sha256": "8e3864e2f63e0767b48a3d23a866a9d039ac8a28c8ec9aa08fa08e6a7dce3e8d",
+      "disabled_matches_down_sha256": "ca63db9cd0422efd905e56de1f911962669064c7cc442a31d2680f869ab60b6f",
+      "identical_builds": 2,
+      "absent_GPU_boots": 2,
+      "dispatch": {
+        "execution": "assembled guest control on CPU",
+        "windows": 2,
+        "owner_rows": 512,
+        "dma_copies": 56,
+        "reduction_dispatches": 8,
+        "checked_failures": 8
+      },
+      "protocol_endpoints": 576,
+      "protocol_faults": 124,
+      "expert_residual_endpoints": 16
+    },
+    "full": {
+      "efi_sha256": "5cfe5e2807dd0ddcaecbbf70b4e428fee6485297ac4a2f00812198eb01f66995",
+      "disabled_matches_down_sha256": "c236b5bdfe3ce0c9b06a37fed8a40ee670cb6c024737ebf6d64bd961e305144c",
+      "identical_builds": 2,
+      "absent_GPU_boots": 2,
+      "dispatch": {
+        "execution": "assembled guest control on CPU",
+        "windows": 2,
+        "owner_rows": 2608,
+        "dma_copies": 112,
+        "reduction_dispatches": 16,
+        "checked_failures": 8
+      },
+      "protocol_endpoints": 2124,
+      "protocol_faults": 125,
+      "expert_residual_endpoints": 32
+    }
+  }
+}

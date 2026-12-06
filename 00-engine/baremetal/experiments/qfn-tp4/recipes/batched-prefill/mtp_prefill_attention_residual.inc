@@ -4,25 +4,9 @@
 %error "Draft reduction overlaps a live projection or residual buffer"
 %endif
 
-pr_window:
-    push rbp
-    push rbx
-    push r12
-    push r13
-    push r14
-    push r15
-    lea rbp,[pr_plan]
-.span:
-    lea rax,[pr_plan_end]
-    cmp rbp,rax
-    jae .success
-    mov eax,[bp_prompt_no]
-    cmp eax,[rbp]
-    jne .next
-    mov eax,[bp_position]
-    cmp eax,[rbp+4]
-    jne .next
-    imul r14d,[rbp+16],PC_WIDTH*4
+; owner, source row, count, partial base, residual base, injection base
+%macro reduce_span 6
+    imul r14d,%3,PC_WIDTH*4
     xor r15d,r15d
 .source:
     imul eax,r15d,BD_LEN_PART
@@ -30,17 +14,17 @@ pr_window:
     add r13,rax
     mov edi,r15d
     call red_select
-    imul eax,[rbp+12],PC_WIDTH*4
-    mov rsi,PO_OUTPUT
+    imul eax,%2,PC_WIDTH*4
+    mov rsi,%4
     add rsi,rax
-    cmp r15d,[rbp+8]
+    cmp r15d,%1
     je .local
     mov rdi,0x1100000000
     mov edx,r14d
     call m2_dma_copy
     test eax,eax
     jz .failed
-    mov edi,[rbp+8]
+    mov edi,%1
     call red_select
     mov rsi,0x1100000000
 .local:
@@ -60,7 +44,7 @@ pr_window:
     call pm_upload
     test eax,eax
     jz .failed
-    mov edi,[rbp+16]
+    mov edi,%3
     mov rsi,BR_WORK
     mov edx,BD_LEN_PART
     mov rcx,BR_SUM
@@ -69,19 +53,40 @@ pr_window:
     jz .failed
 
     hc_launch exit_write,exit_write_end,22,0,1,1,512,0x505201
-    mov eax,[rbp+16]
+    mov eax,%3
     mov [rbx+12*4],eax
     mov [rdi+0x0c],eax
-    imul eax,[rbp+12],PC_WIDTH*16
-    mov rcx,PC_COMBINED
+    imul eax,%2,PC_WIDTH*16
+    mov rcx,%5
     add rax,rcx
     mov [rdi+0x160],rax
-    imul eax,[rbp+12],16
-    mov rcx,BP_INJ
+    imul eax,%2,16
+    mov rcx,%6
     add rax,rcx
     mov [rdi+0x168],rax
     rec_ptr 0x170,BR_SUM
     qs_submit
+%endmacro
+
+pr_window:
+    push rbp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    lea rbp,[pr_plan]
+.span:
+    lea rax,[pr_plan_end]
+    cmp rbp,rax
+    jae .success
+    mov eax,[bp_prompt_no]
+    cmp eax,[rbp]
+    jne .next
+    mov eax,[bp_position]
+    cmp eax,[rbp+4]
+    jne .next
+    reduce_span [rbp+8],[rbp+12],[rbp+16],PO_OUTPUT,PC_COMBINED,BP_INJ
 .next:
     add rbp,20
     jmp .span

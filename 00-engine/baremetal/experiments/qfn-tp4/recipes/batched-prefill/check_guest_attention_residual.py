@@ -75,28 +75,43 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image, capture, nasm):
+def check(image, capture, nasm, expert=False):
     fw = image/"firmware"
     cases = json.loads((capture/"manifest.json").read_bytes())["cases"]
     constants = dict(BP_ROWS=512,PC_WIDTH=2560,BD_LEN_PART=STRIDE,PC_DMA_BYTES=256*ROW,
                      BR_WORK=WORK,PC_COMBINED=PC,BP_INJ=GATE,BR_SUM=SUM,PO_OUTPUT=OUT)
+    wrapper = WRAPPER
+    residual, injection, partial = PC, GATE, OUT
+    if expert:
+        residual,injection,partial = (i<<32 for i in (50,51,52))
+        constants.update(PF_R=residual,PF_INJ=injection,FD_PART=partial)
+        # Endpoint emission has its own assembled readback and protocol check.
+        wrapper=wrapper.replace("jmp pr_window","jmp er_window").replace("exit_write: incbin", """
+%macro final_reads 2
+%1:
+    mov eax,1
+    ret
+%endmacro
+%include "drivers/nvidia_ga10x/mtp_prefill_expert_reduce.inc"
+exit_write: incbin""")
     src = "".join(f"%define {k} {v}\n" for k,v in constants.items())
     dn = fw/"drivers/nvidia_ga10x/ga10x_dn_rec.inc"
-    src += macro(dn,"rec_ptr")+macro(dn,"rec_launch_shape")+WRAPPER
+    src += macro(dn,"rec_ptr")+macro(dn,"rec_launch_shape")+wrapper
     counts = Counter()
     with TemporaryDirectory() as tmp:
         lib = assemble(fw,Path(tmp)/"guest",src,nasm)
         lib.run.argtypes = [ct.c_uint32,ct.c_uint32,CB]
         for case in range(2):
-            receipt=cases[f"rank-{case}"]["prefill_attention_residual"]
-            for window in range(0,receipt["prompt_length"],512):
+            receipt=cases[f"rank-{case}"]["prefill_expert_residual" if expert else "prefill_attention_residual"]
+            width=receipt["prompt_length"] if expert else 512
+            for window in range(0,receipt["prompt_length"],width):
                 # Destination rows from the stock collective, independent of pr_plan.bin.
                 expected=set()
                 for unit in receipt["units"]:
                     n=unit["rows"];pos=unit["position"]
                     for rank in range(4):
                         low,high=(n*rank//4,n*(rank+1)//4) if unit["own_rows"] else (0,n)
-                        expected.update((rank,t-window) for t in range(max(window,pos+low),min(window+512,pos+high)))
+                        expected.update((rank,t-window) for t in range(max(window,pos+low),min(window+width,pos+high)))
                 def replay(fault=None):
                     slots,updated,errors,events={},{},[],[]
                     active=-1; staged=None; result=None
@@ -112,8 +127,8 @@ def check(image, capture, nasm):
                             elif kind==1:
                                 assert 0<c<=256*ROW and c%ROW==0
                                 if a==RAM:
-                                    assert OUT<=b<OUT+STRIDE and (b-OUT)%ROW==0
-                                    staged=(active,(b-OUT)//ROW,c)
+                                    assert partial<=b<partial+width*ROW and (b-partial)%ROW==0
+                                    staged=(active,(b-partial)//ROW,c)
                                 else:
                                     assert WORK<=a<SUM and (a-WORK)%STRIDE==0
                                     source=(a-WORK)//STRIDE
@@ -122,8 +137,8 @@ def check(image, capture, nasm):
                                         slots[active,source]=staged
                                         staged=None
                                     else:
-                                        assert b>=OUT and (b-OUT)%ROW==0 and source==active
-                                        slots[active,source]=(source,(b-OUT)//ROW,c)
+                                        assert b>=partial and (b-partial)%ROW==0 and source==active
+                                        slots[active,source]=(source,(b-partial)//ROW,c)
                             elif kind==2:
                                 assert a==SUM and b==ct.c_uint64.in_dll(lib,"zero").value
                                 result=("zero",active,c)
@@ -138,7 +153,7 @@ def check(image, capture, nasm):
                                 rank,off,n=result
                                 assert rank==active and struct.unpack_from("<6I",data)==(512,1,1,n,1,1)
                                 assert struct.unpack_from("<IIQ",data,0x30)==(22,0,ct.c_uint64.in_dll(lib,"kernel").value)
-                                assert struct.unpack_from("<3Q",data,0x160)==(PC+off*ROW*4,GATE+off*16,SUM)
+                                assert struct.unpack_from("<3Q",data,0x160)==(residual+off*ROW*4,injection+off*16,SUM)
                                 for token in range(off,off+n):
                                     assert (rank,token) not in updated
                                     updated[rank,token]=True
@@ -163,5 +178,6 @@ def check(image, capture, nasm):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ("image","capture","nasm"):p.add_argument(arg,type=Path)
+    p.add_argument("--expert",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve()),indent=2))
+    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve(),a.expert),indent=2))
