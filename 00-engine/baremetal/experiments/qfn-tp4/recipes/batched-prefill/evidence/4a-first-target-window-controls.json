@@ -1,0 +1,71 @@
+{
+  "fixture64": {
+    "prompt_tokens": 64,
+    "verified_sample_descriptors": 1256,
+    "rejected_target_window_faults": 48,
+    "gpu_absent_boots": 2
+  },
+  "fixture1094": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2804,
+    "rejected_target_window_faults": 48,
+    "gpu_absent_boots": 2
+  },
+  "matched_stock": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2880,
+    "rejected_target_window_faults": 48,
+    "gpu_absent_boots": 2
+  },
+  "assembled_window": {
+    "rank_snapshots": 4,
+    "window_bytes": 24,
+    "request_cases": 2,
+    "rejected_dma_or_sample_failures": 12,
+    "rejected_rank_field_corruptions": 24,
+    "rejected_invalid_tokens": 8,
+    "rejected_invalid_request": true,
+    "healthy_retry": true,
+    "physical_execution": false
+  },
+  "source_and_regression_checks": {
+    "smoke": {
+      "unchanged_refs": 36,
+      "unchanged_efi": "c602d70ecb52d83ca30c4ccd10c8f5079cb2cbc7efedcf7648abfb7a58f1e232"
+    },
+    "full": {
+      "unchanged_refs": 36,
+      "unchanged_efi": "5d5b55d8dac39c5146242d69a7992a9b26e09c9684021a72de4ebdc7baec9245"
+    },
+    "rejected_invalid_window_manifests": 5,
+    "rejected_missing_prerequisites": 2,
+    "rejected_dispatch_mutations": [
+      "missing_snapshot",
+      "wrong_prompt_history",
+      "partial_consensus",
+      "invalid_prior_window_reused"
+    ],
+    "matched_stock_windows_history_then_inputs": [
+      [
+        248069,
+        271,
+        71093,
+        12305,
+        198,
+        464
+      ],
+      [
+        248069,
+        271,
+        2,
+        417,
+        12705,
+        1577
+      ]
+    ],
+    "stock_capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "rejected_changed_stock_history_or_window": 2
+  },
+  "matched_iso_sha256": "726f21d9cd69c3d857764d9c736bcb8d02ef5aeac6aa0e2bc81eb3009f71bff6",
+  "scope": "Opening token assembly and rank agreement. Both physical Chevron opening vectors and history were captured on all four ranks. Guest DMA and tensor checks are software controls. Execution of the four target rows, acceptance, and UEFI throughput are pending."
+}

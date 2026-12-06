@@ -150,6 +150,11 @@ def check(image,nasm,chained=False,*,second=False):
         wrapper=wrapper.replace("jmp ch_run","jmp c2_draft_head")
     source+=f"%define PW_LENGTH {length}\n"+wrapper
     guest=(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc").read_text()
+    with_window=second and "opening_windows" in config["projection_samples"]
+    if with_window:
+        source="%define S2_TARGET_WINDOW 1\n"+source
+        guest=guest.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_window.inc"',
+                            's2_bind_window:\n    mov eax,17\n    ret')
     source+=guest.replace("zh_pairs: times 4 dq 0","section .bss\nzh_pairs: resq 4\nsection .text")+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n"
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"head",source,nasm)
@@ -201,7 +206,8 @@ def check(image,nasm,chained=False,*,second=False):
                     errors.append((index,kind,repr(error)));return 0
             outcome=lib.run(call,depth)
             assert not errors,errors
-            assert outcome==int(failure is None) and len(calls)==(len(plan) if failure is None else failure+1)
+            expected_return=(17 if with_window else 1) if failure is None else 0
+            assert outcome==expected_return and len(calls)==(len(plan) if failure is None else failure+1)
             return plan,samples
         plan,samples=run()
         assert not run(depth=24)[1]

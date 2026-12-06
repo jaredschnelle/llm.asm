@@ -138,3 +138,36 @@ def chained_references(config):
                         yield row
     if next(rows,None) is not None:
         raise ValueError("Unexpected trailing chained draft head result")
+
+def target_windows(capture,stock,logits,prompt_bytes,length):
+    windows=[]
+    for case,entry in enumerate(logits["prompts"]):
+        name=f"rank-{case}"
+        handoff=stock["cases"][name]["prefill_handoff"]
+        tail=struct.unpack_from("<2i",prompt_bytes,(case*1536+length-2)*4)
+        words=[*tail,entry["tokens"][0],*handoff["proposals"]]
+        if len(words)!=6 or not all(0<=v<248320 for v in words):
+            raise ValueError("Invalid target window tokens")
+        # The physical Chevron trace contains the independent pre-accept state.
+        if "first_prediction" in handoff:
+            if words[2]!=handoff["first_prediction"]:
+                raise ValueError(f"Target prediction changed for {name}")
+            for rank in range(4):
+                folder=capture/name
+                observed=(folder/f"s0-r{rank}-pre-history").read_bytes()+(folder/f"s0-r{rank}-pre-v").read_bytes()
+                if observed!=struct.pack("<6i",*words):
+                    raise ValueError(f"Stock opening window mismatch for {name}, rank {rank}")
+        windows.append(words)
+    return windows
+
+
+def window_references(config):
+    windows=config["opening_windows"]
+    if len(windows)!=2:
+        raise ValueError("Missing target window")
+    for case,words in enumerate(windows):
+        if len(words)!=6 or not all(type(v) is int and 0<=v<248320 for v in words):
+            raise ValueError("Invalid target window references")
+        data=struct.pack("<6i",*words)
+        for rank in range(4):
+            yield (case,config["ffn_length"],135,rank,1,len(data)),"target window IDs",4,data

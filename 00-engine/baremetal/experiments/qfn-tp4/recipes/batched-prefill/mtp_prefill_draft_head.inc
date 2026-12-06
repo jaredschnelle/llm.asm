@@ -159,7 +159,10 @@ balanced_head zh_run,92,PW_LENGTH-1,0x5a4800
 %ifdef CH_VERIFY_CHAIN_DRAFT_HEAD
 balanced_head ch_run,130,PW_LENGTH,0x434800
 %endif
-%ifdef S2_VERIFY_DRAFT_HEAD
+%ifdef S2_TARGET_WINDOW
+balanced_head c2_draft_head,130,PW_LENGTH+1,0x434810,s2_bind_window
+%include "drivers/nvidia_ga10x/mtp_prefill_target_window.inc"
+%elifdef S2_VERIFY_DRAFT_HEAD
 balanced_head c2_draft_head,130,PW_LENGTH+1,0x434810
 %endif
 align 8,db 0
