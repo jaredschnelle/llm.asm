@@ -7,7 +7,7 @@ SHARD_ROWS = 62080
 LOGIT_BYTES = 4 * SHARD_ROWS * 4
 
 
-def install(build, capture, stock):
+def install(build, capture, stock, *, second=False):
     import numpy as np
     from verify_mtp_full_scores import source
     from verify_mtp_head import global_ids
@@ -15,6 +15,10 @@ def install(build, capture, stock):
     maps = np.fromfile(build / "head_maps.bin", "<i4").reshape(4, SHARD_ROWS)
     if not np.array_equal(np.sort(maps, axis=None), np.arange(4 * SHARD_ROWS)):
         raise ValueError("Invalid target vocabulary map")
+    if second:
+        policies=list(struct.iter_unpack("<4I",(build/"s2_next_score_policy.bin").read_bytes()))
+        if len(policies)!=4:
+            raise ValueError("Second target opening needs four sparse score policies")
     records = bytearray()
     for case in ("rank-0", "rank-1"):
         folder = capture / case
@@ -22,9 +26,25 @@ def install(build, capture, stock):
         pairs = []
         targets = []
         for rank in range(4):
-            prefix = f"s0-r{rank}-"
+            prefix = f"s{int(second)}-r{rank}-"
+            if second:
+                first = f"s0-r{rank}-"
+                initial, = struct.unpack("<i",source(folder,hashes,first+"qsa3-position",4))
+                accepted, = struct.unpack("<i",source(folder,hashes,first+"accepted",4))
+                position = struct.unpack("<ii",source(folder,hashes,prefix+"pre-pos",8))
+                if not 0 <= accepted < 4 or position != (initial+accepted+1,accepted+1):
+                    raise ValueError("Second target logits start at the wrong accepted position")
+                if rank and position!=first_position:
+                    raise ValueError("Second target ranks disagree on the accepted position")
+                first_position=position
             # All later sparse layers must accept the rank's layer-three policy.
             policy = source(folder, hashes, prefix + "qsa3-p0-score-layout", 28)
+            if second:
+                split,stripe,offset,width=policies[rank]
+                layout=struct.unpack("<7i",policy)
+                if ((stripe,offset,width)!=(2048,rank*512,512) or not 1<=split<=8 or
+                        layout!=(rank*6,rank*6+6,split,0,0,1,0)):
+                    raise ValueError("Second target score policy differs from the guest image")
             for layer in range(7, 48, 4):
                 if source(folder, hashes, prefix + f"qsa{layer}-score-layout", 28) != policy:
                     raise ValueError(f"Target score policy differs on layer {layer}, rank {rank}")
@@ -45,21 +65,24 @@ def install(build, capture, stock):
             raise ValueError("Target token IDs differ from the four captured logit shards")
         for candidate in targets:
             records.extend(candidate)
-    path = build / "s2_target_trunk.ref"
+    path = build / ("s2_next_trunk.ref" if second else "s2_target_trunk.ref")
     path.write_bytes(records)
     return str(path.resolve()), hashlib.sha256(records).hexdigest()
 
 
-def references(config):
-    raw = Path(config["target_trunk_file"]).read_bytes()
-    if len(raw) != 8 * (LOGIT_BYTES + 16) or hashlib.sha256(raw).hexdigest() != config["target_trunk_sha256"]:
+def references(config, *, second=False):
+    key = "next_trunk" if second else "target_trunk"
+    raw = Path(config[key+"_file"]).read_bytes()
+    if len(raw) != 8 * (LOGIT_BYTES + 16) or hashlib.sha256(raw).hexdigest() != config[key+"_sha256"]:
         raise ValueError("Invalid four-row target trunk references")
     view = memoryview(raw)
     offset = 0
     for case in range(2):
         for depth, label, size in ((176, "vocabulary logits", LOGIT_BYTES), (177, "token IDs", 16)):
+            if second:
+                depth += 105
             for rank in range(4):
-                yield (case, config["ffn_length"], depth, rank, 1, size), "target trunk " + label, 4, view[offset:offset+size]
+                yield (case, config["ffn_length"], depth, rank, 1, size), ("second target trunk " if second else "target trunk ") + label, 4, view[offset:offset+size]
                 offset += size
 
 

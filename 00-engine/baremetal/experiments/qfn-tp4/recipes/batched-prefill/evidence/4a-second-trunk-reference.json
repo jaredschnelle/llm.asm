@@ -1,0 +1,97 @@
+{
+  "matched_capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "packed_logits_and_ids_sha256": "e7dccdc66d4017ba3e8f568148c20ec929445c70aded858b892f0bd93b5d1317",
+  "prior_reference_sha256": "6838c6226ce97566fee60e2aabe4190cefad5697892f8a76603a089c57aa9814",
+  "second_opening_cases": [
+    {
+      "case": 0,
+      "position": 1097,
+      "window": [
+        12237,
+        198,
+        33,
+        12705
+      ],
+      "target_ids": [
+        198,
+        33,
+        12705,
+        1577
+      ],
+      "accepted": 3,
+      "emitted": [
+        198,
+        33,
+        12705,
+        1577
+      ],
+      "next_position": 1101
+    },
+    {
+      "case": 1,
+      "position": 1098,
+      "window": [
+        26930,
+        12654,
+        11669,
+        18182
+      ],
+      "target_ids": [
+        11669,
+        11669,
+        18182,
+        271
+      ],
+      "accepted": 0,
+      "emitted": [
+        11669
+      ],
+      "next_position": 1099
+    }
+  ],
+  "rank_layer_policies_checked": 96,
+  "finite_fp32_logits": 1986560,
+  "rejected": [
+    [
+      "rank-0",
+      "s1-r0-pre-pos",
+      "Second target logits start at the wrong accepted position"
+    ],
+    [
+      "rank-0",
+      "s1-r1-qsa47-score-layout",
+      "Target score policy differs on layer 47, rank 1"
+    ],
+    [
+      "rank-0",
+      "s1-r3-p0-tokens",
+      "Target token IDs differ from the four captured logit shards"
+    ],
+    [
+      "rank-0",
+      "s1-r2-target-logits",
+      "Nonfinite target trunk logits"
+    ],
+    [
+      "rank-1",
+      "s1-r0-pre-pos",
+      "Second target logits start at the wrong accepted position"
+    ],
+    [
+      "rank-1",
+      "s1-r1-qsa47-score-layout",
+      "Target score policy differs on layer 47, rank 1"
+    ],
+    [
+      "rank-1",
+      "s1-r3-p0-tokens",
+      "Target token IDs differ from the four captured logit shards"
+    ],
+    [
+      "rank-1",
+      "s1-r2-target-logits",
+      "Nonfinite target trunk logits"
+    ]
+  ],
+  "physical_guest_execution": false
+}
