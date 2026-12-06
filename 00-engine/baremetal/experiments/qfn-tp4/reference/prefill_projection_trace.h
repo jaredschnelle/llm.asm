@@ -27,7 +27,7 @@ bool begin_chain_residual_read(int rank,int rows,bool inject,bool pending,const 
 void end_chain_residual_read(bool pending,const float* residual);
 void chained_ffn_row(bool consumer,int rank,int rows,const void* res,const void* inj,const void* x,const void* xh,
                      const void* q,const void* scales,const void* norm,cudaStream_t stream);
-bool begin_chain_router(const ChainRouterArgs& buffers,const int* pos,int rank,int rows,int capacity,cudaStream_t stream);
+bool begin_chain_router(const ChainRouterArgs& buffers,const void* xh,const void* act,const void* part,const int* pos,int rank,int rows,int capacity,cudaStream_t stream);
 void end_chain_router(cudaStream_t stream);
 void end_chain_receive();
 #endif

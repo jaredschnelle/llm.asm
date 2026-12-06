@@ -18,6 +18,11 @@ int cudaMemcpy(void* dst,const void* src,size_t n,int mode) {
     std::memcpy(dst,src,n);
     return 0;
 }
+int cudaMemcpy2D(void* dst,size_t to,const void* src,size_t from,size_t width,size_t height,int kind) {
+    for(size_t i=0;i<height;++i)
+        cudaMemcpy(static_cast<char*>(dst)+i*to,static_cast<const char*>(src)+i*from,width,kind);
+    return 0;
+}
 #define CUDA_CHECK(expr) assert((expr)==0)
 namespace flash { struct Plan { int ngpu,rank,q0,q1; int period=4,own0=0,own=1; }; constexpr int PFM=512; }
 struct QueryExchangeArgs { float* recv[4]; unsigned* flags[4]; unsigned *seq,*done,*scnt; };

@@ -362,7 +362,7 @@ void Worker::moe(Layer& layer,int m) {
         const auto cold=ctab(layer);
         const prefill_trace::ChainRouterArgs buffers{layer.router8.q,layer.router8.s,x_,rfpart_,rfcnt_,rlog_,gsel_,gw_,gsh_,
             layer.stats,layer.gmap,layer.groups,cold.ptr,cold.touch,layer.ndev,jobs_,jw_,njobs_,coldcnt_};
-        chain_router=prefill_trace::begin_chain_router(buffers,curpos_,p_.rank,m,maxjob_,st_);
+        chain_router=prefill_trace::begin_chain_router(buffers,xh_,acth_,part_,curpos_,p_.rank,m,maxjob_,st_);
     }
 #endif
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL

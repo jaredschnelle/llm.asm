@@ -337,6 +337,8 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
         r.router.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
         r.router.position=position;
     }
+    if (const char* out=std::getenv("QFN_PREFILL_CHAIN_EXPERTS"))
+        r.experts.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
@@ -369,14 +371,19 @@ void chained_ffn_row(bool consumer,int rank,int m,const void* res,const void* in
                   r.rank==rank && m==1 && r.stream==stream && r.ffn.q==q && r.ffn.scale==scales && r.ffn.norm==norm,
                   res,inj,x,xh,stream);
 }
-bool begin_chain_router(const ChainRouterArgs& buffers,const int* pos,int rank,int m,int capacity,cudaStream_t stream) {
+bool begin_chain_router(const ChainRouterArgs& buffers,const void* xh,const void* act,const void* part,const int* pos,int rank,int m,int capacity,cudaStream_t stream) {
     auto& r=chained_receiver;
     if (r.router.prefix.empty()) return false;
     r.router.begin(buffers,pos,rank,capacity,r.valid && r.ffn.valid && r.ffn.done && r.ffn.bf16==buffers.input &&
                    r.rank==rank && m==1 && r.stream==stream,stream);
+    r.experts.begin(xh,act,part,r.router.valid && r.ffn.fp16==xh);
     return true;
 }
-void end_chain_router(cudaStream_t stream) { chained_receiver.router.end(stream); }
+void end_chain_router(cudaStream_t stream) {
+    auto& r=chained_receiver;
+    r.router.end(stream);
+    r.experts.end(r.router,stream);
+}
 void end_chain_receive() { chained_receiver.finish(); }
 #endif
 void begin(int pos, int rows, int rank) {
