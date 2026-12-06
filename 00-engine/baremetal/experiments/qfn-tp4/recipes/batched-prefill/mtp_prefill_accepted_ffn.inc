@@ -65,6 +65,12 @@ accepted_ffn_mixer nx_mix_ffn,ZC_SUM,1,0x4e4600,234
 chain_router_run s2_route_accepted_rows,PW_LENGTH,0x415401,s2_accepted_experts,4,AA_X,202
 %include "drivers/nvidia_ga10x/mtp_prefill_accepted_weights.inc"
 %include "drivers/nvidia_ga10x/mtp_prefill_accepted_experts.inc"
+%ifdef S2_FOLLOWUP_EXPERT_RESIDUAL
+%if CR_BANK < AD_OUT+CR_ROW && CR_BANK+5*CR_ROW > AD_OUT
+%error "Following expert reduction overlaps a live source partial"
+%endif
+chain_reduce nx_reduce_experts,AD_OUT,AA_INJ,240,0x4e5801,PW_LENGTH,0,1,ZC_SUM
+%endif
 %ifdef S2_ACCEPTED_EXPERT_RESIDUAL
 ; All four DN32 partials must remain live until the last rank has published.
 %if CR_BANK < AD_OUT+4*CR_ROW && CR_BANK+20*CR_ROW > AD_OUT

@@ -115,7 +115,11 @@ ACCEPTED_EXPERT_FIELDS = ((205, "ordered expert sum", 4*10240, 4),
                           (206, "post-expert residual", 4*40960, 4))
 
 
-def install_accepted_experts(build, capture, stock, length):
+FOLLOWUP_EXPERT_FIELDS = ((240, "following ordered expert sum", 10240, 4),
+                          (241, "following post-expert residual", 40960, 4))
+
+
+def install_accepted_experts(build, capture, stock, length, *, followup=False):
     import struct
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -123,6 +127,8 @@ def install_accepted_experts(build, capture, stock, length):
     from verify_mtp_full_scores import source
     from verify_mtp_residual import reduce_rows
 
+    rows = 1 if followup else 4
+    fields = FOLLOWUP_EXPERT_FIELDS if followup else ACCEPTED_EXPERT_FIELDS
     records = bytearray()
     with TemporaryDirectory() as temp:
         scratch = Path(temp)
@@ -131,26 +137,32 @@ def install_accepted_experts(build, capture, stock, length):
             folder = capture/f"rank-{case}"
             hashes = stock["cases"][folder.name]["file_sha256"]
             def checked_path(rank, field, size):
-                name = f"s0-r{rank}-p0-{field}"
+                name = f"s0-r{rank}-p{int(followup)}-{field}"
                 source(folder, hashes, name, size)
                 return folder/name
 
-            partials = [checked_path(rank, "expert-part", 4*10240) for rank in range(4)]
+            partials = [checked_path(rank, "expert-part", rows*10240) for rank in range(4)]
             for rank in range(4):
+                expected_position = length
+                if followup:
+                    accepted, = struct.unpack("<i", source(folder,hashes,f"s0-r{rank}-accepted",4))
+                    if not 0 <= accepted < 4:
+                        raise ValueError("Invalid opening acceptance for the following expert residual")
+                    expected_position += accepted + 1
                 position = checked_path(rank, "pos", 4).read_bytes()
-                if position != struct.pack("<i", length):
-                    raise ValueError("Four-row expert partials belong to a different token position")
+                if position != struct.pack("<i", expected_position):
+                    raise ValueError("Draft expert partials belong to a different token position")
                 output = scratch/f"{case}-{rank}"
-                reduce_rows(reducer, 4, checked_path(rank, "ffn-residual", 4*40960),
-                            checked_path(rank, "ffn-inject", 4*16), partials, output)
-                final = checked_path(rank, "final", 4*40960).read_bytes()
+                reduce_rows(reducer, rows, checked_path(rank, "ffn-residual", rows*40960),
+                            checked_path(rank, "ffn-inject", rows*16), partials, output)
+                final = checked_path(rank, "final", rows*40960).read_bytes()
                 if (output/"residual.f32").read_bytes() != final:
                     raise ValueError(f"Post-expert residual differs for prompt {case}, rank {rank}")
                 values = ((output/"sum.f32").read_bytes(), final)
-                for (depth, _, size, _), raw in zip(ACCEPTED_EXPERT_FIELDS, values, strict=True):
+                for (depth, _, size, _), raw in zip(fields, values, strict=True):
                     records.extend(HEADER.pack(case, length, depth, rank, 1, size))
                     records.extend(raw)
-    path = build/"ad_expert_residual.ref"
+    path = build/("nx_expert_residual.ref" if followup else "ad_expert_residual.ref")
     path.write_bytes(records)
     return str(path.resolve()), hashlib.sha256(records).hexdigest()
 
@@ -158,3 +170,8 @@ def install_accepted_experts(build, capture, stock, length):
 def accepted_expert_references(config):
     yield from chained_rank_references(config, "accepted_expert_residual", ACCEPTED_EXPERT_FIELDS,
                                        "four-row draft expert residual", False)
+
+
+def followup_expert_references(config):
+    yield from chained_rank_references(config, "followup_expert_residual", FOLLOWUP_EXPERT_FIELDS,
+                                       "following draft expert residual", False)

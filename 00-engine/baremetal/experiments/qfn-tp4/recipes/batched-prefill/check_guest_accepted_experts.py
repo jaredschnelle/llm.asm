@@ -78,6 +78,10 @@ ce_down_end:
         success = 19
     if followup:
         success = 1
+        if "S2_FOLLOWUP_EXPERT_RESIDUAL" in flags:
+            wrapper = "%define S2_FOLLOWUP_EXPERT_RESIDUAL 1\n"+wrapper.replace(
+                "section .bss", "nx_reduce_experts:\n    mov eax,23\n    ret\nsection .bss")
+            success = 23
     digest = hashlib.sha256(b"\x01").hexdigest()
     uploads = [[(r,1,digest)] for r in range(4)]
     if followup:

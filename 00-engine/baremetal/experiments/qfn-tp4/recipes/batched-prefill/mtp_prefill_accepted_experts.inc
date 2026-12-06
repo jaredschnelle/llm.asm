@@ -59,6 +59,8 @@
 %else
     mov eax,1
 %endif
+%elifdef S2_FOLLOWUP_EXPERT_RESIDUAL
+    call nx_reduce_experts
 %else
     mov eax,1
 %endif

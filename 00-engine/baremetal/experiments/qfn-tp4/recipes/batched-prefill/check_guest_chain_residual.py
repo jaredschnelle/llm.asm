@@ -57,7 +57,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 
 
 def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup=False):
-    if followup and (accepted or second or expert):
+    if followup and (accepted or second):
         raise ValueError("Select one residual stage")
     recipe=Path(__file__).resolve().parents[1]/"mtp"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -80,7 +80,7 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup
         residual_symbol="ZC_SUM" if followup else "AP_SUM"
         names=[source_symbol,residual_symbol,*"AA_INJ CR_BANK CO_Y ZH_MAP HT_CACHE".split()]
         if followup:
-            assert "S2_FOLLOWUP_FFN" in flags
+            assert ("S2_FOLLOWUP_EXPERT_RESIDUAL" if expert else "S2_FOLLOWUP_FFN") in flags
         addr=image_symbols(image,{name:name for name in names},flags)
         bank,source_addr=addr["CR_BANK"],addr[source_symbol]
         gate_addr,residual=addr["AA_INJ"],addr[residual_symbol]
@@ -90,7 +90,10 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup
         for i,(a,n) in enumerate(spans):
             assert all(a+n<=b or b+m<=a for b,m in spans[i+1:])
         assert sum_addr+size<=addr["ZH_MAP"]
-        entry_name = "nx_reduce_output" if followup else "s2_reduce_accepted_experts" if expert else "s2_reduce_accepted_output"
+        if followup:
+            entry_name = "nx_reduce_experts" if expert else "nx_reduce_output"
+        else:
+            entry_name = "s2_reduce_accepted_experts" if expert else "s2_reduce_accepted_output"
         include = "mtp_prefill_accepted_ffn.inc" if expert else "mtp_prefill_accepted_output.inc"
         entry,=[line for line in (driver/include).read_text().splitlines() if line.startswith(f"chain_reduce {entry_name},")]
         defs=f"%define {source_symbol} {source_addr}\n%define AA_INJ {gate_addr}\n%define AP_SUM {residual}\n"
@@ -102,12 +105,12 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup
         if followup:
             wrapper=wrapper.replace(f"%define ZC_SUM {RES}",f"%define ZC_SUM {residual}")
             wrapper=wrapper.replace("red_dispatch_at:", "nx_mix_ffn:\n    mov eax,17\n    ret\nred_dispatch_at:")
-        first=232 if followup else 205 if expert else 197
+        first=(240 if expert else 232) if followup else (205 if expert else 197)
     suffix,field="output","output"
     with_carry=False
     if second and not expert:
         wrapper="%define S2_VERIFY_RESIDUAL 1\n"+wrapper.replace("jmp cr_reduce","jmp c2_residual")
-    if expert and not accepted:
+    if expert and not (accepted or followup):
         suffix,field="experts","partial"
         first,gate_addr=125,INJ+256
         base=PART+0x100000
@@ -188,7 +191,7 @@ red_dispatch_at:""")
                         return int(fail!=calls-1)
                     except Exception as e:
                         errors.append(repr(e));return 0
-                expected_return=(17 if with_carry or followup else 1) if fail is None else 0
+                expected_return=(17 if with_carry or (followup and not expert) else 1) if fail is None else 0
                 assert lib.run(cb,depth)==expected_return and not errors,errors
                 assert calls==(len(operations) if fail is None else fail+1)
                 return trace
