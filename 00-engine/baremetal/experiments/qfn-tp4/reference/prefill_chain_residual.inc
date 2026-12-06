@@ -1,4 +1,4 @@
-// hc_write launches the collective. The following FFN hc_read consumes y_.
+// hc_write launches the collective. hc_read or an explicit flush consumes y_.
 struct ChainResidual {
     std::string prefix,consumer_kernels;
     const float *partial=nullptr,*sum=nullptr,*residual=nullptr,*injection=nullptr;
@@ -6,6 +6,7 @@ struct ChainResidual {
     cudaStream_t stream=nullptr;
     int owner=-1,index=-1;
     unsigned mode=0;
+    bool explicit_flush=false;
     bool peer_flag=false,writing=false,waiting=false,reading=false,done=false,valid=true;
 
     template<size_t N>
@@ -24,6 +25,11 @@ struct ChainResidual {
     }
     void launch(const char* name,std::array<unsigned,7> grid,void** args,cudaStream_t st) {
         if (!name) return;
+        if (reading && explicit_flush &&
+            (st!=stream || std::strcmp(name,"_ZN5flash10k_hc_writeEPfPKfS0_") ||
+             grid!=std::array<unsigned,7>{1,1,1,512,1,1,0})) {
+            valid=false;return;
+        }
         if (reading && st==stream) {
             consumer_kernels+=name; consumer_kernels+='\n';
             const bool flush=!std::strcmp(name,"_ZN5flash10k_hc_writeEPfPKfS0_");
@@ -87,7 +93,7 @@ struct ChainResidual {
     }
     void finish() {
         if (!prefix.empty() && (!done || !valid)) {
-            const char error[]="Missing or inconsistent chained attention reduction";
+            const char error[]="Missing or inconsistent chained reduction";
             write_file(prefix+"error",error,sizeof(error)-1);
         }
     }

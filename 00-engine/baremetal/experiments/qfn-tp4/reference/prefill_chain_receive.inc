@@ -11,7 +11,7 @@ struct ChainReceive {
     ChainRouter router;
     ChainExperts experts;
     ChainFFN ffn;
-    ChainResidual reduction;
+    ChainResidual reduction,expert_sum;
     ChainOutput projection;
     ChainCombine combine;
     ChainScore score;
@@ -28,6 +28,7 @@ struct ChainReceive {
         experts.launch(name,grid,args,valid && st==stream,router);
         if (reduction.reading) ffn.launch(name,grid,args,valid && st==stream);
         reduction.launch(name,grid,args,st);
+        expert_sum.launch(name,grid,args,st);
         projection.launch(name,grid,args,st);
         if (prefix.empty() || !name) return;
         if (!std::strcmp(name,"_ZN5flash12k_attn_mergeENS_7AttnDstEi")) {
@@ -104,6 +105,7 @@ struct ChainReceive {
         ffn.finish();
         router.finish();
         experts.finish();
+        expert_sum.finish();
         *this=ChainReceive{};
     }
 };

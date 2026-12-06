@@ -172,15 +172,25 @@ void Worker::ple(Layer& layer, int pos, int m, const bf16* rows) {
     stock(this,layer,pos,m,rows);
 }
 
+#endif
+#if defined(QFN_TARGET_LAYER0) || (defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV))
 void Worker::flush_y(int m) {
     using Fn=void(*)(Worker*,int);
     static auto stock=original<Fn>("_ZN5flash6Worker7flush_yEi");
+#if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
+    const bool expert=!pf_ && prefill_trace::begin_expert_flush(p_.rank,m,ypend_,y_,R_,inj_,st_);
+#endif
     stock(this,m);
+#if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
+    if (expert) prefill_trace::end_expert_flush(ypend_,R_);
+#endif
+#ifdef QFN_TARGET_LAYER0
     if (observing_ple_flush) {
         if (!active || ypend_ || m!=4) std::abort();
         save("layer0-exit",R_,size_t(m)*RW*sizeof(float),st_);
         observing_ple_flush=false;
     }
+#endif
 }
 #endif
 

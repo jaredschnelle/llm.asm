@@ -33,10 +33,12 @@ static float projected(int pos,int rank,int col) {
     return float(pos+col%147+1)*std::array<float,4>{.07f,-.011f,.43f,-.31f}[rank];
 }
 int main(int argc,char** argv) {
-    assert(argc==3);
+    assert(argc==3 || argc==4);
+    const bool expert=argc==4 && std::string(argv[3])=="expert";
     std::string dir=argv[1],fault=argv[2];
     for (int pos:{64,65}) for (int rank=0;rank<4;rank++) {
         ChainResidual r;
+        r.explicit_flush=expert;
         r.prefix=dir+"/r"+std::to_string(rank)+"-p"+std::to_string(pos)+"-";
         std::array<float,2560> part{},y{};
         std::array<float,4> inj{.1f,-.7f,1.4f,.005f};
@@ -74,9 +76,12 @@ int main(int argc,char** argv) {
         r.begin_read(true,fault=="other-sum"?part.data():y.data(),before.data(),inj.data());
         const float *res=before.data(),*gate=inj.data(),*sum=y.data();
         if (fault=="wrong-gate") gate=res;
-        if (pos==64) {
+        if ((pos==64 || expert) && fault!="mixed-consumer") {
             void* consume[]={&res,&gate,&sum};
-            r.launch("_ZN5flash10k_hc_writeEPfPKfS0_",grid,consume,&epoch);
+            std::array<unsigned,7> flush_grid{1,1,1,512,1,1,0};
+            if (fault=="flush-grid") flush_grid[3]=256;
+            r.launch("_ZN5flash10k_hc_writeEPfPKfS0_",flush_grid,consume,fault=="flush-stream"?nullptr:&epoch);
+            if (fault=="flush-duplicate") r.launch("_ZN5flash10k_hc_writeEPfPKfS0_",flush_grid,consume,&epoch);
         } else {
             void* consume[]={&nil,&res,&nil,&nil,&gate,&sum,&gate,&steer};
             r.launch("k_hcd_s",grid,consume,&epoch);

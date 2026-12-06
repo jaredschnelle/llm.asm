@@ -10,12 +10,18 @@ from verify_mtp_full_residual import compile_reducer
 from verify_mtp_residual import reduce_rows
 
 
-def validate(folder, output_folder, mixer_folder, output, mixer, reducer=None):
+def validate(folder, output_folder, mixer_folder, output, mixer, reducer=None, *, previous=None):
     positions=mixer["positions"]
     if len(positions)!=2 or positions[1]!=positions[0]+1 or [
         (r["position"],r["rank"]) for r in output["rows"]
     ]!=[(p,r) for p in positions for r in range(4)]:
         raise ValueError("Incomplete chained reduction producers")
+    producer_field="partial" if previous is not None else "output"
+    prior={}
+    if previous is not None:
+        prior={(r["position"],r["rank"]):r["index"] for r in previous["rows"]}
+        if len(previous["rows"])!=8 or set(prior)!={(p,r) for p in positions for r in range(4)}:
+            raise ValueError("Incomplete preceding attention reduction")
     hashes,rows={},[]
     with TemporaryDirectory() as tmp:
         scratch=Path(tmp)
@@ -38,6 +44,8 @@ def validate(folder, output_folder, mixer_folder, output, mixer, reducer=None):
                 if owner!=rank or idx>=1023 or mode not in (1,2) or peer not in (0,1) or (mode==2 and not peer):
                     raise ValueError(f"Invalid LL16 collective at {prefix}")
                 launches=read("consumer").decode("ascii").splitlines()
+                if previous is not None and (idx!=prior[pos,rank]+1 or launches!=["_ZN5flash10k_hc_writeEPfPKfS0_"]):
+                    raise ValueError(f"Missing consecutive expert reduction and explicit flush at {prefix}")
                 if any("k_hc_write" in k for k in launches):
                     consumer="flush_y"
                 elif any("k_hcd_s" in k or "k_hcd_x" in k for k in launches) and any(
@@ -49,8 +57,8 @@ def validate(folder, output_folder, mixer_folder, output, mixer, reducer=None):
                     raise ValueError(f"Unknown chained residual consumer at {prefix}: {launches}")
                 if read("initial",10240)!=bytes(10240) or read("cleared",10240)!=bytes(10240):
                     raise ValueError(f"Residual accumulator was not clear at {prefix}")
-                if read("partial",10240)!=checked_file(output_folder,output,prefix+"output"):
-                    raise ValueError(f"Wrong projected partial at {prefix}")
+                if read("partial",10240)!=checked_file(output_folder,output,prefix+producer_field):
+                    raise ValueError(f"Wrong producer partial at {prefix}")
                 partials.append(folder/(prefix+"partial"))
                 for name,source,size in (("before","residual",40960),("injection","injection",16)):
                     raw=read(name,size)

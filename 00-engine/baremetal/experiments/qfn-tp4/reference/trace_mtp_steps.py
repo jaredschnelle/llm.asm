@@ -434,6 +434,10 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
             if "<"+callee+"@plt>" not in body:
                 raise ValueError("Missing stock prefill router call in "+caller)
     if prefill_expert_partials:
+        mtp_core="_ZN5flash6Worker8mtp_coreEibPKiPiS2_"
+        body=subprocess.check_output(["objdump","-d","--disassemble="+mtp_core,library],text=True)
+        if "<"+flush+"@plt>" not in body or body.count("<_ZN5flash6Worker8hc_writeEi@plt>")<2:
+            raise ValueError("Missing explicit flush or chained collectives in stock mtp_core")
         for caller in ("_ZN5flash6Worker14trunk_batch_spEij","_ZN5flash6Worker11trunk_batchEij"):
             body=subprocess.check_output(["objdump","-d","--disassemble="+caller,library],text=True)
             if any("<"+name+"@plt>" not in body for name in (HOOKS[2],"_ZN5flash6Worker4headEiPib")):
@@ -503,6 +507,7 @@ def capture(args):
     chain_prepared_errors = {}
     chain_receive_errors = {}
     chain_score_errors = {}
+    chain_expert_residual_errors = {}
     chain_expert_errors = {}
     chain_router_errors = {}
     chain_ffn_errors = {}
@@ -596,6 +601,10 @@ def capture(args):
             heads_folder=root/(case+"-prefill-chain-heads")
             heads_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_HEADS"]=str(heads_folder)
+        if args.prefill_chain_expert_residual:
+            cx_folder=root/(case+"-prefill-chain-expert-residual")
+            cx_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_EXPERT_RESIDUAL"]=str(cx_folder)
         if args.prefill_chain_experts:
             ce_folder=root/(case+"-prefill-chain-experts")
             ce_folder.mkdir()
@@ -851,12 +860,21 @@ def capture(args):
                                                                 args.prefill_chain_experts)
                                                         except (ValueError,OSError) as error:
                                                             chain_expert_errors[case]=str(error)
+                                                        if args.prefill_chain_expert_residual and case not in chain_expert_errors:
+                                                            try:
+                                                                state["prefill_chain_expert_residual"]=verify_residual(
+                                                                    cx_folder,ce_folder,cf_folder,state["prefill_chain_experts"],
+                                                                    state["prefill_chain_ffn"],previous=state["prefill_chain_residual"])
+                                                            except (ValueError,OSError) as error:
+                                                                chain_expert_residual_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_expert_residual_errors:
+        report["prefill_chain_expert_residual_errors"]=chain_expert_residual_errors
     if chain_expert_errors:
         report["prefill_chain_expert_errors"]=chain_expert_errors
     if chain_router_errors:
@@ -946,6 +964,8 @@ def capture(args):
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if chain_projection_errors:
         raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
+    if chain_expert_residual_errors:
+        raise ValueError(f"Stock chained expert reduction failed: {chain_expert_residual_errors}")
     if chain_expert_errors:
         raise ValueError(f"Stock chained draft experts failed: {chain_expert_errors}")
     if chain_router_errors:
@@ -983,6 +1003,8 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-expert-residual",action="store_true",
+                         help="verify the next LL16 collective and explicit draft expert residual update")
         sub.add_argument("--prefill-chain-experts",type=lambda path:Path(path).resolve(),metavar="MTP_EXPERT_EXTENT",
                          help="capture the short-row gate/up and DN32 outputs and replay the selected W4 groups")
         sub.add_argument("--prefill-chain-router",type=lambda path:Path(path).resolve(),metavar="MTP_ROUTER_WEIGHTS",help="verify the fused one-row router, top ten experts and local job list")
@@ -1023,6 +1045,8 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    if a.prefill_chain_expert_residual and not a.prefill_chain_experts:
+        p.error("--prefill-chain-expert-residual requires --prefill-chain-experts with its matched expert extent")
     if a.prefill_chain_experts and not a.prefill_chain_router:
         p.error("--prefill-chain-experts requires --prefill-chain-router with its matched router weights")
     a.prefill_chain_ffn |= a.prefill_chain_router is not None

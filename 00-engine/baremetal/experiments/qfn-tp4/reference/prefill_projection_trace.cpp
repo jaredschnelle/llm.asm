@@ -339,6 +339,10 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
     }
     if (const char* out=std::getenv("QFN_PREFILL_CHAIN_EXPERTS"))
         r.experts.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+    if (const char* out=std::getenv("QFN_PREFILL_CHAIN_EXPERT_RESIDUAL")) {
+        r.expert_sum.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+        r.expert_sum.explicit_flush=true;
+    }
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
@@ -363,6 +367,18 @@ bool begin_chain_residual_read(int rank,int m,bool inject,bool pending,const flo
 }
 void end_chain_residual_read(bool pending,const float* residual) {
     chained_receiver.reduction.end_read(!pending,residual);
+}
+bool begin_expert_flush(int rank,int m,bool pending,const float* y,const float* residual,
+                        const float* gate,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    if (!r.expert_sum.waiting) return false;
+    r.expert_sum.begin_read(r.valid && rank==r.rank && m==1 && pending && r.stream==stream &&
+                            r.ffn.gate==gate && r.ffn.residual==residual && r.reduction.updated==residual,
+                            y,residual,gate);
+    return true;
+}
+void end_expert_flush(bool pending,const float* residual) {
+    chained_receiver.expert_sum.end_read(!pending,residual);
 }
 void chained_ffn_row(bool consumer,int rank,int m,const void* res,const void* inj,const void* x,const void* xh,
                      const void* q,const void* scales,const void* norm,cudaStream_t stream) {
@@ -918,8 +934,14 @@ void Worker::hc_write(int m) {
         r.reduction.begin_write(r.valid && r.combine.finished && r.combine.valid && r.projection.valid &&
                                 r.projection.output==part_ && p_.rank==r.rank && m==1 && !ypend_ && st_==r.stream,
                                 p_.rank,ll_idx_,part_,y_,st_);
+    const bool expert=!pf_ && !r.expert_sum.prefix.empty() && r.experts.done && !r.expert_sum.done;
+    if (expert)
+        r.expert_sum.begin_write(r.valid && r.experts.valid && r.experts.partial==part_ && r.reduction.valid &&
+                                r.reduction.done && ll_idx_==r.reduction.index+1 && p_.rank==r.rank &&
+                                m==1 && !ypend_ && st_==r.stream,p_.rank,ll_idx_,part_,y_,st_);
     run(this,m);
     if (selected) r.reduction.end_write(ypend_);
+    if (expert) r.expert_sum.end_write(ypend_);
 }
 #endif
 
