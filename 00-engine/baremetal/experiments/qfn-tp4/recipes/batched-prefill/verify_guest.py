@@ -183,6 +183,12 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     if watch_reply:
         from prefill_target_trunk import accepted_reply_prefixes
         expected_reply=accepted_reply_prefixes(config["projection_samples"])
+        if "mtp_reply_reference" in config:
+            streams = config["mtp_reply_reference"]
+            if (len(streams) != 2 or any(len(ids) != 512 or ids[:len(prefix)] != prefix
+                                          for ids, prefix in zip(streams, expected_reply))):
+                raise ValueError("Archived reply disagrees with the two captured openings")
+            expected_reply = streams
         reply=[[],[]]
         accepted_cases=set()
         reply_marker=len(markers)

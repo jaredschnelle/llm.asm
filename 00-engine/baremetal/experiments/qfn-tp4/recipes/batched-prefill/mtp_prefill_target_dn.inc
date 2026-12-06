@@ -151,6 +151,11 @@ s2_target_dn:
     test eax,eax
     jz .failed
     call s2_run_target_trunk
+%ifdef S2_FULL_REPLY
+    test eax,eax
+    jz .failed
+    call s2_finish_reply
+%endif
 %endif
 %else
     mov eax,1
@@ -174,6 +179,9 @@ s2_target_dn:
 
 %ifdef S2_NEXT_DN
 %include "drivers/nvidia_ga10x/mtp_prefill_next_dn.inc"
+%ifdef S2_FULL_REPLY
+%include "drivers/nvidia_ga10x/mtp_prefill_reply_loop.inc"
+%endif
 %endif
 %include "target_dn_forward.inc"
 align 8,db 0

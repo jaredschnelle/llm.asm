@@ -98,6 +98,8 @@ def check(image, nasm, stock_source):
     assert "S2_ACCEPT_STREAM" in flags
     rows = image_symbols(image, {"HD_ROWS": "HD_ROWS"}, flags)["HD_ROWS"]
     prefix += f"%define HD_ROWS {rows}\n%define S2_ACCEPT_STREAM 1\n"
+    if "S2_FULL_REPLY" in flags:
+        prefix += "%define S2_FULL_REPLY 1\n"
     asm = ASM.replace('%include "drivers/', STUB + '\n%include "drivers/')
     cfg = json.loads((image / "reload/verification.json").read_bytes())["projection_samples"]
     length, base = layout["PW_LENGTH"], layout["S2_ACCEPT"]

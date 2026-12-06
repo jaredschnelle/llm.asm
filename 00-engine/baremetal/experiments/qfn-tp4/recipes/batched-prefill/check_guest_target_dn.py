@@ -61,7 +61,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     names=set(re.findall(r"\b(?:OD|REC|HC|OUT|DN|QFN|TR|ZC|BD|S2|PC|PW)_[A-Z0-9_]+\b",code+forward+descriptors+table+data))
     names.update(("PW_LENGTH","REC_LOG","REC_PAD"))
     persistent = "S2_NEXT_WINDOW" in flags
-    names.difference_update(("S2_NEXT_WINDOW","S2_NEXT_DN","S2_ACCEPT_STREAM"))
+    names.difference_update(("S2_NEXT_WINDOW","S2_NEXT_DN","S2_ACCEPT_STREAM","S2_FULL_REPLY"))
     if persistent:
         code = "%define S2_NEXT_WINDOW 1\n" + code
     with_experts="S2_TARGET_LAYER0" in flags

@@ -1493,6 +1493,9 @@ def check(image,capture,nasm):
             for tag in (178,283):
                 row=struct.unpack("<12i",expected[case,length,tag,0])
                 words.extend(row[7:7+row[6]])
+        if "mtp_reply_reference" in cfg:
+            assert all(full[:len(prefix)] == prefix for full, prefix in zip(cfg["mtp_reply_reference"], committed))
+            committed = cfg["mtp_reply_reference"]
     zeros=bytes(v.SHARD*4)
     class Logits:
         def read(self,*args): return zeros

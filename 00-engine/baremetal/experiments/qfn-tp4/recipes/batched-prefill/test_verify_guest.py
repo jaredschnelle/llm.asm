@@ -93,6 +93,7 @@ class VerificationTest(unittest.TestCase):
                 if case == 0:
                     if fault == "wrong ID": replies[0] = record(v.REPLY, 0, 0, 18)
                     if fault == "wrong prompt": replies[0] = record(v.REPLY, 1, 0, 17)
+                    if fault == "wrong last": replies[-1] = record(v.REPLY, 0, len(words)-1, words[-1]+1)
                     if fault == "missing": replies.pop()
                     if fault == "duplicate": replies.insert(1, replies[0])
                     if fault == "reversed": replies[:2] = reversed(replies[:2])
@@ -108,14 +109,25 @@ class VerificationTest(unittest.TestCase):
         ram, refs = Mock(), Mock()
         ram.tensor.side_effect = lambda gpa, size: bytes(size)
         refs.read.return_value = bytes(v.SHARD*4)
+        prefixes = expected
         def run(fault=None):
             with patch("projection_samples.references", return_value=iter(samples)), patch(
-                    "prefill_target_trunk.accepted_reply_prefixes", return_value=expected):
+                    "prefill_target_trunk.accepted_reply_prefixes", return_value=prefixes):
                 return v.run_boot(Transcript(transcript(fault)), ram, config, refs, 49, [])
         self.assertEqual([case["mtp_reply_ids"] for case in run()], expected)
         for fault in ("wrong ID", "wrong prompt", "missing", "duplicate", "reversed", "early"):
             with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, "committed reply"):
                 run(fault)
+
+        expected = [prefix + list(range(512-len(prefix))) for prefix in prefixes]
+        config["mtp_reply_reference"] = expected
+        self.assertEqual([case["mtp_reply_ids"] for case in run()], expected)
+        with self.assertRaisesRegex(ValueError, "committed reply"):
+            run("wrong last")
+        for invalid in (expected[:1], [expected[0][:-1], expected[1]], [expected[1], expected[0]]):
+            config["mtp_reply_reference"] = invalid
+            with self.assertRaisesRegex(ValueError, "Archived reply"):
+                run()
 
     def test_mtp_window_coverage(self):
         base=list(smoke_lines())

@@ -14,6 +14,12 @@ from trace_full_prompt_decode import checked_prompt, idle, sha, stock_environmen
 def opening_schedule(log, reference, first_widths):
     if "XRANK MISMATCH" in log:
         raise ValueError("Chevron ranks disagreed on an emission")
+    # In earlier captures a whole stderr cache report could land between two
+    # buffered stdout writes to the same file, even in the middle of one word.
+    cache_report = (r"\[kvstream\] rank [0-3]: block cache \d+ x \d+ rows per layer "
+                    r"\(usable \d+\), hits \d+, misses \d+ \([\d.]+ MB from host\), "
+                    r"host fallbacks \d+; host rows [\d.]+ GB\r?\n")
+    log = re.sub(cache_report, "", log)
     generated = re.findall(r"^generated: ([0-9 ]+)$", log, re.M)
     summary = re.findall(r"^MTP k=3 \(device loop\): (\d+) steps,", log, re.M)
     seeds = re.findall(r"^prompt 1094 tokens in [0-9.]+ s; next (\d+)$", log, re.M)
@@ -85,11 +91,13 @@ def capture(args):
     result = dict(library_sha256=sha(lib), cli_sha256=sha(cli), rank_uuids=cards, cases={})
     for name, prompt, reference, widths in cases:
         path = args.output/(name+".log")
-        with path.open("x") as log:
+        errors = args.output/(name+".stderr")
+        with path.open("x") as log, errors.open("x") as diagnostics:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144","--ids","@"+str(prompt),
-                            "--k","3","--gen","512"],env=env,cwd=args.output,stdout=log,stderr=subprocess.STDOUT,check=True)
-        result["cases"][name] = opening_schedule(path.read_text(),reference,widths)
+                            "--k","3","--gen","512"],env=env,cwd=args.output,stdout=log,stderr=diagnostics,check=True)
+        result["cases"][name] = opening_schedule(path.read_text()+"\n"+errors.read_text(),reference,widths)
         result["cases"][name]["log_sha256"] = sha(path)
+        result["cases"][name]["stderr_sha256"] = sha(errors)
     data = json.dumps(result,indent=2)+"\n"
     temporary = args.output/"manifest.tmp"
     temporary.write_text(data)

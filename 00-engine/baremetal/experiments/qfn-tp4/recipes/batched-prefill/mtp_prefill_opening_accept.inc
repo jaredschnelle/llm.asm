@@ -31,6 +31,9 @@ s2_accept_opening:
     mov esi,PW_LENGTH
     mov edx,AS_CAPACITY
     call as_reset
+%ifdef S2_FULL_REPLY
+    mov dword [s2_published],0
+%endif
     test eax,eax
     jz .failed
 .collect:
@@ -86,7 +89,11 @@ s2_accept_opening:
 %ifdef S2_ACCEPT_STREAM
     cmp dword [s2_dn_step],2
     jne .accepted
+%ifdef S2_FULL_REPLY
+    mov r15d,[s2_published]
+%else
     xor r15d,r15d
+%endif
 .publish:
     show32 s2_reply_prompt,[bp_prompt_no]
     show32 s2_reply_index,r15d
@@ -98,6 +105,9 @@ s2_accept_opening:
     inc r15d
     cmp r15d,[as_length]
     jb .publish
+%ifdef S2_FULL_REPLY
+    mov [s2_published],r15d
+%endif
 .accepted:
 %endif
     mov eax,1
@@ -121,6 +131,9 @@ s2_reply_index: db " index=",0
 s2_reply_id: db " token=",0
 align 4,db 0
 s2_reply_word: dd 0
+%ifdef S2_FULL_REPLY
+s2_published: dd 0
+%endif
 %ifdef MS_CPU_SIMULATION
 section .text
 %endif

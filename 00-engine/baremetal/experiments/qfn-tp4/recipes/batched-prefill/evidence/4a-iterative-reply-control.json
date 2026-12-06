@@ -1,0 +1,57 @@
+{
+  "image": {
+    "iso_sha256": "9ba5abf34236ac0cd8d0490f70dc65a8888a8b75b94b3eccbbd8ea6a7891e5c6",
+    "stream_disabled_efi_sha256": "bf922bb5f0467ec1b2c77f209638903c1d091d722091ef159d4c6c86c87bf9da",
+    "enabled_efi_sha256": "88b60b42b33a332a156a0be82fca3a4e975306e3738110296e171e3427e424f6",
+    "unchanged_reference_files": 84,
+    "absent_device_serial_sha256": {
+      "image": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2",
+      "assigned": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+    },
+    "absent_device_boots": 4
+  },
+  "stock_width_control": {
+    "cases": [
+      {
+        "words": 512,
+        "openings": 174,
+        "four_rank_reads": 696,
+        "excess": 3
+      },
+      {
+        "words": 512,
+        "openings": 154,
+        "four_rank_reads": 616,
+        "excess": 1
+      }
+    ],
+    "rejected_partial_openings": 2,
+    "capture_backed_openings_per_case": 2,
+    "later_widths": "stock trace",
+    "later_target_predictions": "constructed for control testing",
+    "physical_execution": false
+  },
+  "synthetic_control": {
+    "cases": [
+      {
+        "words": 512,
+        "openings": 204,
+        "four_rank_reads": 816,
+        "excess": 3
+      },
+      {
+        "words": 512,
+        "openings": 204,
+        "four_rank_reads": 816,
+        "excess": 1
+      }
+    ],
+    "rejected_partial_openings": 2,
+    "capture_backed_openings_per_case": 2,
+    "later_widths": "synthetic",
+    "later_target_predictions": "constructed for control testing",
+    "physical_execution": false
+  },
+  "verifier_tests": 11,
+  "scope": "The host ran the assembled continuation and publisher using archived emissions and constructed target predictions after two captured openings. Physical 512-token speculative parity and timing are pending."
+}

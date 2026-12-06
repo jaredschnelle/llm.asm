@@ -308,3 +308,27 @@ def next_window_references(config):
         for rank in range(4):
             yield (case,config["ffn_length"],257,rank,1,163840),"next target embedding rows",4,row[24:24+163840]
             yield (case,config["ffn_length"],258,rank,1,20480),"next target n-gram rows",2,row[24+163840:]
+
+
+def archived_reply_ids(archive, staged_prompt_words, config):
+    """Authenticate the two complete host-only streams against the matched inputs."""
+    import json
+
+    evidence = Path(__file__).with_name("evidence")/"4a-second-accept-stream-prefix.json"
+    pins = json.loads(evidence.read_bytes())["cases"]
+    prefixes = accepted_reply_prefixes(config)
+    replies = []
+    for case, prefix in enumerate(prefixes):
+        name = f"rank-{case}"
+        prompt = [int(x) for x in (archive/(name+".ids")).read_text().strip().split(",")]
+        start = case*1536*4
+        if len(prompt) != 1094 or struct.pack("<1094i", *prompt) != staged_prompt_words[start:start+1094*4]:
+            raise ValueError(f"Archived input differs from staged prompt {case}")
+        raw = (archive/(name+"-output.i32")).read_bytes()
+        if pins[case]["case"] != case or hashlib.sha256(raw).hexdigest() != pins[case]["archive_sha256"]:
+            raise ValueError(f"Changed archived reply for prompt {case}")
+        ids = list(struct.unpack("<512i",raw))
+        if ids[:len(prefix)] != prefix:
+            raise ValueError(f"Archived reply disagrees with captured openings for prompt {case}")
+        replies.append(ids)
+    return replies
