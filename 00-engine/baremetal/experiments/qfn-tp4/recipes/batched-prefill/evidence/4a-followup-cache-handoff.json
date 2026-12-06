@@ -1,0 +1,166 @@
+{
+  "scope": "CPU cache replay against Chevron after the first accepted opening",
+  "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "physical_execution": false,
+  "owned_writes": [
+    {
+      "case": 0,
+      "proposal": 1,
+      "rank": 2,
+      "position": 1097,
+      "operation": "replace"
+    },
+    {
+      "case": 0,
+      "proposal": 2,
+      "rank": 2,
+      "position": 1098,
+      "operation": "append"
+    },
+    {
+      "case": 1,
+      "proposal": 1,
+      "rank": 2,
+      "position": 1098,
+      "operation": "append"
+    },
+    {
+      "case": 1,
+      "proposal": 2,
+      "rank": 2,
+      "position": 1099,
+      "operation": "append"
+    }
+  ],
+  "verified_bytes": 4580160,
+  "cases": [
+    {
+      "case": 0,
+      "proposal": 1,
+      "rank": 0,
+      "position": 1097,
+      "checked_bytes": 532480,
+      "sha256": "7c4dd083d4b3b6d8481fbe266debec1a4f9cac81dde17293d403c3b6991603d8"
+    },
+    {
+      "case": 0,
+      "proposal": 2,
+      "rank": 0,
+      "position": 1098,
+      "checked_bytes": 532480,
+      "sha256": "7c4dd083d4b3b6d8481fbe266debec1a4f9cac81dde17293d403c3b6991603d8"
+    },
+    {
+      "case": 0,
+      "proposal": 1,
+      "rank": 1,
+      "position": 1097,
+      "checked_bytes": 532480,
+      "sha256": "de00382ef3d9f366e2819d341f5fc2a1865f79adae3203c1f2f9a73dd4ef04e8"
+    },
+    {
+      "case": 0,
+      "proposal": 2,
+      "rank": 1,
+      "position": 1098,
+      "checked_bytes": 532480,
+      "sha256": "de00382ef3d9f366e2819d341f5fc2a1865f79adae3203c1f2f9a73dd4ef04e8"
+    },
+    {
+      "case": 0,
+      "proposal": 1,
+      "rank": 2,
+      "position": 1097,
+      "checked_bytes": 79040,
+      "sha256": "71dea90d43e45474a1518af66f78d086f97ad3097878436cef46afe5e7d5cda8"
+    },
+    {
+      "case": 0,
+      "proposal": 2,
+      "rank": 2,
+      "position": 1098,
+      "checked_bytes": 79040,
+      "sha256": "1e7c312ed7235741b56e9bc928fd8a2c772eef26c47155cd5a61aff9587698fc"
+    },
+    {
+      "case": 0,
+      "proposal": 1,
+      "rank": 3,
+      "position": 1097,
+      "checked_bytes": 1040,
+      "sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79"
+    },
+    {
+      "case": 0,
+      "proposal": 2,
+      "rank": 3,
+      "position": 1098,
+      "checked_bytes": 1040,
+      "sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79"
+    },
+    {
+      "case": 1,
+      "proposal": 1,
+      "rank": 0,
+      "position": 1098,
+      "checked_bytes": 532480,
+      "sha256": "f80b487783aaa356a1d167a580f05ff33cc2b4464a0e62d4612ca620cf82a46e"
+    },
+    {
+      "case": 1,
+      "proposal": 2,
+      "rank": 0,
+      "position": 1099,
+      "checked_bytes": 532480,
+      "sha256": "f80b487783aaa356a1d167a580f05ff33cc2b4464a0e62d4612ca620cf82a46e"
+    },
+    {
+      "case": 1,
+      "proposal": 1,
+      "rank": 1,
+      "position": 1098,
+      "checked_bytes": 532480,
+      "sha256": "6a88ea2e7df3212ebc32afdfe232cbc052d2d4d8216bdc272401ca971e341864"
+    },
+    {
+      "case": 1,
+      "proposal": 2,
+      "rank": 1,
+      "position": 1099,
+      "checked_bytes": 532480,
+      "sha256": "6a88ea2e7df3212ebc32afdfe232cbc052d2d4d8216bdc272401ca971e341864"
+    },
+    {
+      "case": 1,
+      "proposal": 1,
+      "rank": 2,
+      "position": 1098,
+      "checked_bytes": 79040,
+      "sha256": "5a773e527d6c1cf8ca39dc00b7b18790f28807e29555e44e97cb1433c23fe54c"
+    },
+    {
+      "case": 1,
+      "proposal": 2,
+      "rank": 2,
+      "position": 1099,
+      "checked_bytes": 79040,
+      "sha256": "dd9a08729842a35c8afad56eab143b8679c281c40b05db98938d4777e97a3643"
+    },
+    {
+      "case": 1,
+      "proposal": 1,
+      "rank": 3,
+      "position": 1098,
+      "checked_bytes": 1040,
+      "sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79"
+    },
+    {
+      "case": 1,
+      "proposal": 2,
+      "rank": 3,
+      "position": 1099,
+      "checked_bytes": 1040,
+      "sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79"
+    }
+  ]
+}
