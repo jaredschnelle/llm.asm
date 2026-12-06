@@ -47,13 +47,13 @@ void final_mixer_input(const void* residual,const void* carry,const void* x,int 
         t.error="unexpected single-row final mixer inputs"; return;
     }
     t.stream=stream; t.x=x; t.phase=HeadTrace::mixing;
-    head_copy(t.host->residual,residual,sizeof(t.host->residual));
-    head_copy(t.host->carry,carry,sizeof(t.host->carry));
+    head_copy(t,t.host->residual,residual,sizeof(t.host->residual));
+    head_copy(t,t.host->carry,carry,sizeof(t.host->carry));
 }
 void final_mixer_output() {
     auto& t=final_head;
     if (t.phase!=HeadTrace::mixing || !t.error.empty()) return;
-    head_copy(t.host->mixed,t.x,sizeof(t.host->mixed));
+    head_copy(t,t.host->mixed,t.x,sizeof(t.host->mixed));
     t.phase=HeadTrace::mixed;
 }
 void Worker::head(int rows,int* dst,bool draft) {
@@ -63,24 +63,24 @@ void Worker::head(int rows,int* dst,bool draft) {
     if (!pf_ && draft && dlm_.q && dmap_ && dlm_.n==16384 && dlm_.k==H)
         prefill_trace::consume_chain_final_mixer(p_.rank,rows,x_,dst,st_);
 #endif
-    auto& t=final_head;
-    const bool watch=pf_ && draft && !t.prefix.empty() && t.error.empty();
+    auto& t=pf_?final_head:chained_head;
+    const bool watch=draft && !t.prefix.empty() && t.error.empty();
     if (watch) {
         if (t.phase!=HeadTrace::mixed || rows!=1 || t.stream!=st_ || t.x!=x_ || dst!=motok_ ||
             !dlm_.q || !dmap_ || dlm_.n!=16384 || dlm_.k!=H || !logits_ || !pairs_ || !pairs_all_)
             t.error="final head does not consume the balanced single-row mixer output";
         else {
-            head_copy(t.host->head_input,x_,sizeof(t.host->head_input));
-            head_copy(t.host->map,dmap_,sizeof(t.host->map));
+            head_copy(t,t.host->head_input,x_,sizeof(t.host->head_input));
+            head_copy(t,t.host->map,dmap_,sizeof(t.host->map));
             t.phase=HeadTrace::head;
         }
     }
     run(this,rows,dst,draft);
     if (watch && t.phase==HeadTrace::head && t.error.empty()) {
-        head_copy(t.host->logits,logits_,sizeof(t.host->logits));
-        head_copy(t.host->pair,pairs_,sizeof(t.host->pair));
-        head_copy(t.host->gathered,pairs_all_,sizeof(t.host->gathered));
-        head_copy(&t.host->id,dst,sizeof(int));
+        head_copy(t,t.host->logits,logits_,sizeof(t.host->logits));
+        head_copy(t,t.host->pair,pairs_,sizeof(t.host->pair));
+        head_copy(t,t.host->gathered,pairs_all_,sizeof(t.host->gathered));
+        head_copy(t,&t.host->id,dst,sizeof(int));
         t.phase=HeadTrace::finished;
     }
 }
@@ -102,7 +102,7 @@ void Worker::prefill_batch(const int* tokens, int pos, int n, const bf16* ple, i
         if (*draft==-2 && final_head.phase==HeadTrace::waiting && !final_head.prefix.empty()) {
             if (final_head.host) CUDA_CHECK(cudaFreeHost(final_head.host));
             final_head=HeadTrace{};
-        } else finish_final_head();
+        } else finish_head(final_head,true);
     }
 #endif
 #ifdef QFN_PREFILL_PROJECTIONS
@@ -132,7 +132,7 @@ void Worker::prefill_batch_mtp(const int* shifted, int pos, int n, int* draft) {
 #endif
     run(this, shifted, pos, n, draft);
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
-    if (pos+n==prompt_length) finish_final_head();
+    if (pos+n==prompt_length) finish_head(final_head,true);
 #endif
 #ifdef QFN_PREFILL_PROJECTIONS
     prefill_trace::end();
@@ -156,6 +156,7 @@ void Worker::forward_mtp(const int* tokens, int pos, int m, bool chain, int* out
         CUDA_CHECK(cudaSetDevice(dev_));
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
         start_chain_row(p_.rank,pos,source,st_);
+        start_chained_head(p_.rank,pos,x_,st_);
 #ifdef QFN_PREFILL_QKV
         prefill_trace::begin_chain_receive(p_.rank,pos,qbuf_,xqseq_,xseq_,motok_,st_);
 #endif
@@ -168,6 +169,7 @@ void Worker::forward_mtp(const int* tokens, int pos, int m, bool chain, int* out
 #ifdef QFN_PREFILL_QKV
         prefill_trace::end_chain_receive();
 #endif
+        finish_head(chained_head,false);
         finish_chain_row();
 #endif
         int ids[] = {source, out[0]};
