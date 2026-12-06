@@ -1,0 +1,116 @@
+{
+  "fixture64": {
+    "prompt_tokens": 64,
+    "verified_sample_descriptors": 1208,
+    "rejected_second_carry_faults": 40,
+    "rejected_second_final_mixer_faults": 32,
+    "rejected_stale_second_final_fields": 24,
+    "gpu_absent_boots": 2
+  },
+  "fixture1094": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2756,
+    "rejected_second_carry_faults": 40,
+    "rejected_second_final_mixer_faults": 32,
+    "rejected_stale_second_final_fields": 24,
+    "gpu_absent_boots": 2
+  },
+  "matched_stock": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2832,
+    "rejected_second_carry_faults": 40,
+    "rejected_second_final_mixer_faults": 32,
+    "rejected_stale_second_final_fields": 24,
+    "gpu_absent_boots": 2
+  },
+  "assembled_carry": {
+    "local_copies": 4,
+    "checked_bytes": 163840,
+    "sample_readbacks": 4,
+    "checked_failure_exits": 8,
+    "physical_execution": false
+  },
+  "assembled_final_mixer": {
+    "rank_weight_uploads": 4,
+    "kernel_dispatches": 12,
+    "checked_endpoints": 8,
+    "checked_failures": 24,
+    "physical_execution": false
+  },
+  "dispatch_mutations": {
+    "rejected_omitted_carry": true,
+    "rejected_omitted_final_mixer": true
+  },
+  "reference_and_option_checks": {
+    "smoke": {
+      "unchanged_refs": 36,
+      "unchanged_efi": "e504dc226ef58ce37f8d4e31ef00c4f708bcdfd8a38c6fb77d34493ec87e722d"
+    },
+    "full": {
+      "unchanged_refs": 36,
+      "unchanged_efi": "31b4c85b62c5fd5edf24f02dfb603f14b9eeb5f5138ec4e6c0277f5c50818f00"
+    },
+    "chain_carry": {
+      "rejected": [
+        "missing_second_position",
+        "missing_rank",
+        "duplicate_rank",
+        "swapped_fields"
+      ]
+    },
+    "chain_final_mixer": {
+      "rejected": [
+        "missing_second_position",
+        "missing_rank",
+        "duplicate_rank",
+        "swapped_fields"
+      ]
+    },
+    "rejected_missing_prerequisites": 2
+  },
+  "independent_cpu": {
+    "capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "replay_command": "replay_prefill_chain_ffn.py CAPTURE zm_weights.bin --final",
+    "four_rank_carry_bytes_at_second_position": 327680,
+    "results": [
+      {
+        "prompt": "rank-0",
+        "position": 1094,
+        "bf16_values": 2560,
+        "bf16_exact": 2560,
+        "fp16_values": 2560,
+        "fp16_exact": 2560,
+        "fp16_max_ulp": 0
+      },
+      {
+        "prompt": "rank-0",
+        "position": 1095,
+        "bf16_values": 2560,
+        "bf16_exact": 2560,
+        "fp16_values": 2560,
+        "fp16_exact": 2560,
+        "fp16_max_ulp": 0
+      },
+      {
+        "prompt": "rank-1",
+        "position": 1094,
+        "bf16_values": 2560,
+        "bf16_exact": 2560,
+        "fp16_values": 2560,
+        "fp16_exact": 2559,
+        "fp16_max_ulp": 1
+      },
+      {
+        "prompt": "rank-1",
+        "position": 1095,
+        "bf16_values": 2560,
+        "bf16_exact": 2560,
+        "fp16_values": 2560,
+        "fp16_exact": 2560,
+        "fp16_max_ulp": 0
+      }
+    ]
+  },
+  "matched_stock_iso_sha256": "ff81d9bff2beea4033b20439b184b1dc4706093c4210be2bd6e2bd50e57db768",
+  "scope": "Software checks of the second chained carry and final mixer. The native four-GPU score image stops before these stages. Proposal selection and end-to-end throughput require additional physical validation."
+}

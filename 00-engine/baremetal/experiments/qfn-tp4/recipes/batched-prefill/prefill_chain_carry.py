@@ -2,12 +2,12 @@
 import hashlib
 
 from prefill_attention_combine import HEADER
-from prefill_ffn_replay import final_references
+from prefill_ffn_replay import chained_rank_references
 
 FIELDS=((127,"carry",40960,4),)
 
 
-def install(build,capture,stock,length):
+def install(build,capture,stock,length,*,second=False):
     from check_prefill_chain_carry import validate
     from check_prefill_expert_residual import checked_file
     if stock.get("prefill_chain_carry_errors"):
@@ -20,12 +20,13 @@ def install(build,capture,stock,length):
                         capture/(name+"-prefill"),state["prefill_handoff"])
         if report!=state.get("prefill_chain_carry") or report["positions"][0]!=length:
             raise ValueError("Changed chained carry receipt")
-        for rank in range(4):
-            raw=checked_file(folder,report,f"r{rank}-p{length}-carry")
-            refs.extend(HEADER.pack(case,length,127,rank,1,len(raw))+raw)
+        for pos in range(length,length+1+int(second)):
+            for rank in range(4):
+                raw=checked_file(folder,report,f"r{rank}-p{pos}-carry")
+                refs.extend(HEADER.pack(case,pos,127,rank,1,len(raw))+raw)
     path=build/"ck_samples.ref";path.write_bytes(refs)
     return str(path.resolve()),hashlib.sha256(refs).hexdigest()
 
 
 def references(config):
-    yield from final_references(config,"chain_carry",FIELDS,"chained draft carry",positions=(config["ffn_length"],))
+    yield from chained_rank_references(config,"chain_carry",FIELDS,"chained draft carry",config.get("second_chain_final_mixer",False))

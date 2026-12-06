@@ -64,7 +64,9 @@ chain_experts_run ce_run,PW_LENGTH,0x434501,0x434502,cx_reduce
 %if CR_SUM+CR_ROW > CE_ACT || CE_OUT+10240 > ZH_MAP
 %error "Chained expert collective overlaps a live producer"
 %endif
-%ifdef S2_VERIFY_EXPERTS
+%ifdef S2_VERIFY_FINAL_MIXER
+chain_reduce c2_expert_residual,CE_OUT,CF_INJ,125,0x435803,PW_LENGTH+1,c2_carry
+%elifdef S2_VERIFY_EXPERTS
 chain_reduce c2_expert_residual,CE_OUT,CF_INJ,125,0x435803,PW_LENGTH+1
 %endif
 %ifdef CK_VERIFY_CHAIN_CARRY

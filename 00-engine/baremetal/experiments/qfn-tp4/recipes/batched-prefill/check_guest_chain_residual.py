@@ -58,7 +58,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 
 def check(image,capture,nasm,expert=False,*,second=False):
     recipe=Path(__file__).resolve().parents[1]/"mtp"
-    length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    config=json.loads((image/"reload/verification.json").read_bytes())
+    length=config["length"]
     pos=length+int(second)
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
@@ -66,6 +67,7 @@ def check(image,capture,nasm,expert=False,*,second=False):
     wrapper=WRAPPER
     source_addr,gate_addr,first=PART,INJ,117
     suffix,field="output","output"
+    with_carry=False
     if second and not expert:
         wrapper="%define S2_VERIFY_RESIDUAL 1\n"+wrapper.replace("jmp cr_reduce","jmp c2_residual")
     if expert:
@@ -75,6 +77,9 @@ def check(image,capture,nasm,expert=False,*,second=False):
         source_addr=((base+41748+255)&~255)+55*32*128*2
         if second:
             wrapper="%define S2_VERIFY_EXPERTS 1\n"+wrapper
+            with_carry=config["projection_samples"].get("second_chain_final_mixer",False)
+            if with_carry:
+                wrapper="%define S2_VERIFY_FINAL_MIXER 1\n"+wrapper.replace("section .bss","c2_carry:\n    mov eax,17\n    ret\nsection .bss")
         entry="c2_expert_residual" if second else "cx_reduce"
         wrapper=wrapper.replace("jmp cr_reduce","jmp "+entry).replace("red_dispatch_at:", """
 %define CX_VERIFY_EXPERT_RESIDUAL
@@ -141,7 +146,8 @@ red_dispatch_at:""")
                         return int(fail!=calls-1)
                     except Exception as e:
                         errors.append(repr(e));return 0
-                assert lib.run(cb,depth)==int(fail is None) and not errors,errors
+                expected_return=(17 if with_carry else 1) if fail is None else 0
+                assert lib.run(cb,depth)==expected_return and not errors,errors
                 assert calls==(len(operations) if fail is None else fail+1)
                 return trace
             traces.append(run())

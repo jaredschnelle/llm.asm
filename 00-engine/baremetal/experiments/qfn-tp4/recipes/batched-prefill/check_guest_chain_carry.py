@@ -30,9 +30,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,nasm):
+def check(image,nasm,second=False):
     fw=image/"firmware";length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     source=macro(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+WRAPPER
+    position=length+int(second)
+    if second:
+        # Only stub the downstream mixer. Its independent ABI test executes its real dispatch.
+        source="%define S2_VERIFY_FINAL_MIXER 1\n%macro chain_mixer_run 8\n%1:\n    mov eax,17\n    ret\n%endmacro\n"+source.replace("jmp ck_copy","jmp c2_carry")
     original=[bytes(((i+rank*47)%251 for i in range(SIZE))) for rank in range(4)]
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"carry",source,nasm);lib.run.argtypes=[CALL,ct.c_int]
@@ -50,13 +54,13 @@ def check(image,nasm):
                         assert (a,b,c)==(DEST,SOURCE,SIZE) and selected not in copies
                         copies[selected]=original[selected]
                     else:
-                        assert event==4 and (a,b,c)==(DEST,SIZE,(selected<<32)|(127<<24)|(length<<8)|1)
+                        assert event==4 and (a,b,c)==(DEST,SIZE,(selected<<32)|(127<<24)|(position<<8)|1)
                         assert copies[selected]==original[selected]
-                        samples.append((length,127,selected))
+                        samples.append((position,127,selected))
                     return 1
                 except Exception as e:errors.append(repr(e));return 0
             ok=lib.run(cb,depth)
-            assert not errors and ok==int(fail is None),errors
+            assert not errors and ok==((17 if second else 1) if fail is None else 0),errors
             if fail is None:
                 assert calls==([5,4] if depth==49 else [5])*4 and len(copies)==4
             else:assert len(calls)==fail+1
@@ -69,4 +73,5 @@ def check(image,nasm):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
-    a=p.parse_args();print(json.dumps(check(a.image,a.nasm)[1]))
+    p.add_argument("--second",action="store_true")
+    a=p.parse_args();print(json.dumps(check(a.image,a.nasm,a.second)[1]))

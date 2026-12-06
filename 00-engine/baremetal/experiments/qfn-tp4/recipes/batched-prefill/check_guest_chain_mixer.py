@@ -136,7 +136,7 @@ pm_weights: incbin""")
     return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,launch,second)
 
 
-def check_final(image,nasm):
+def check_final(image,nasm,second=False):
     fw=image/"firmware"
     programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
     weight,residual,part=0x2100000000,0x2200000000,0x2300000000
@@ -152,10 +152,12 @@ def check_final(image,nasm):
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_carry.inc"
 zm_weights: incbin "build/zm_weights.bin"
 pm_weights: incbin""")
+    if second:
+        wrapper="%define S2_VERIFY_FINAL_MIXER 1\n"+wrapper.replace("jmp cz_run","jmp c2_final_mixer")
     pin="6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
     def launch(rank,slot,desc):
         check_launch(desc,slot,programs,weight,residual,part,hh,inv,0,x,xh)
-    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{128:(x,5120),129:(xh,5120)}]*4,launch)
+    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{128:(x,5120),129:(xh,5120)}]*4,launch,second)
 
 
 if __name__=="__main__":
@@ -165,5 +167,4 @@ if __name__=="__main__":
     p.add_argument("--final",action="store_true")
     p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    if a.final and a.second:p.error("--final selects the first-row final mixer")
-    print(json.dumps((check_final(a.image,a.nasm) if a.final else check(a.image,a.nasm,a.ffn,a.second))[1]))
+    print(json.dumps((check_final(a.image,a.nasm,a.second) if a.final else check(a.image,a.nasm,a.ffn,a.second))[1]))
