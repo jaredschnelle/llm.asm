@@ -27,12 +27,58 @@ void save_carry(const std::string& path, const float* source, cudaStream_t strea
     CUDA_CHECK(cudaStreamSynchronize(stream));
     save(path, row.data(), RW * sizeof(float));
 }
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+#include "prefill_draft_head_trace.inc"
+#endif
 template<class Fn> Fn stock(const char* name) {
     auto fn = reinterpret_cast<Fn>(dlsym(RTLD_NEXT, name));
     if (!fn) std::abort();
     return fn;
 }
 }
+
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+void final_mixer_input(const void* residual,const void* carry,const void* x,int rows,bool inject,cudaStream_t stream) {
+    auto& t=final_head;
+    if (t.prefix.empty() || !t.error.empty()) return;
+    if (t.phase!=HeadTrace::waiting || !residual || !carry || residual==carry || !x || rows!=1 || inject || !stream) {
+        t.error="unexpected single-row final mixer inputs"; return;
+    }
+    t.stream=stream; t.x=x; t.phase=HeadTrace::mixing;
+    head_copy(t.host->residual,residual,sizeof(t.host->residual));
+    head_copy(t.host->carry,carry,sizeof(t.host->carry));
+}
+void final_mixer_output() {
+    auto& t=final_head;
+    if (t.phase!=HeadTrace::mixing || !t.error.empty()) return;
+    head_copy(t.host->mixed,t.x,sizeof(t.host->mixed));
+    t.phase=HeadTrace::mixed;
+}
+void Worker::head(int rows,int* dst,bool draft) {
+    using Fn=void(*)(Worker*,int,int*,bool);
+    static auto run=stock<Fn>("_ZN5flash6Worker4headEiPib");
+    auto& t=final_head;
+    const bool watch=pf_ && draft && !t.prefix.empty() && t.error.empty();
+    if (watch) {
+        if (t.phase!=HeadTrace::mixed || rows!=1 || t.stream!=st_ || t.x!=x_ || dst!=motok_ ||
+            !dlm_.q || !dmap_ || dlm_.n!=16384 || dlm_.k!=H || !logits_ || !pairs_ || !pairs_all_)
+            t.error="final head does not consume the balanced single-row mixer output";
+        else {
+            head_copy(t.host->head_input,x_,sizeof(t.host->head_input));
+            head_copy(t.host->map,dmap_,sizeof(t.host->map));
+            t.phase=HeadTrace::head;
+        }
+    }
+    run(this,rows,dst,draft);
+    if (watch && t.phase==HeadTrace::head && t.error.empty()) {
+        head_copy(t.host->logits,logits_,sizeof(t.host->logits));
+        head_copy(t.host->pair,pairs_,sizeof(t.host->pair));
+        head_copy(t.host->gathered,pairs_all_,sizeof(t.host->gathered));
+        head_copy(&t.host->id,dst,sizeof(int));
+        t.phase=HeadTrace::finished;
+    }
+}
+#endif
 
 void Worker::prefill_batch(const int* tokens, int pos, int n, const bf16* ple, int* out,
                            const int* shifted, bool last, int* draft) {
@@ -41,7 +87,18 @@ void Worker::prefill_batch(const int* tokens, int pos, int n, const bf16* ple, i
 #ifdef QFN_PREFILL_PROJECTIONS
     if (shifted && draft) prefill_trace::begin(pos,n,p_.rank);
 #endif
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (last && shifted && draft) start_final_head(p_.rank);
+#endif
     run(this, tokens, pos, n, ple, out, shifted, last, draft);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (last && shifted && draft) {
+        if (*draft==-2 && final_head.phase==HeadTrace::waiting && !final_head.prefix.empty()) {
+            if (final_head.host) CUDA_CHECK(cudaFreeHost(final_head.host));
+            final_head=HeadTrace{};
+        } else finish_final_head();
+    }
+#endif
 #ifdef QFN_PREFILL_PROJECTIONS
     prefill_trace::end();
 #endif
@@ -64,7 +121,13 @@ void Worker::prefill_batch_mtp(const int* shifted, int pos, int n, int* draft) {
 #ifdef QFN_PREFILL_PROJECTIONS
     prefill_trace::begin(pos,n,p_.rank);
 #endif
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (pos+n==prompt_length) start_final_head(p_.rank);
+#endif
     run(this, shifted, pos, n, draft);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (pos+n==prompt_length) finish_final_head();
+#endif
 #ifdef QFN_PREFILL_PROJECTIONS
     prefill_trace::end();
 #endif

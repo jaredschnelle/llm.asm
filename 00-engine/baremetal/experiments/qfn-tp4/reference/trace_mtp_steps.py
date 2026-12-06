@@ -433,7 +433,12 @@ def build(runtime, output, target_dn=False, target_layer0=False,target_ple=False
             body=subprocess.check_output(["objdump","-d","--disassemble="+caller,library],text=True)
             if "<"+callee+"@plt>" not in body:
                 raise ValueError("Missing stock prefill router call in "+caller)
-    for symbol in HOOKS + ((collective,) if prefill_attention_residual else ()) + ((rows8,) if prefill_qkv else ()) + ((back,) if prefill_attention_output else ()) + ((hc_rows,) if prefill_projections else ()) + ((gdn,) if target_dn else ()) + ((ple,flush) if target_layer0 else ()):
+    if prefill_expert_partials:
+        for caller in ("_ZN5flash6Worker14trunk_batch_spEij","_ZN5flash6Worker11trunk_batchEij"):
+            body=subprocess.check_output(["objdump","-d","--disassemble="+caller,library],text=True)
+            if any("<"+name+"@plt>" not in body for name in (HOOKS[2],"_ZN5flash6Worker4headEiPib")):
+                raise ValueError("Missing stock prefill final mixer or head call in "+caller)
+    for symbol in HOOKS + (("_ZN5flash6Worker4headEiPib",) if prefill_expert_partials else ()) + ((collective,) if prefill_attention_residual else ()) + ((rows8,) if prefill_qkv else ()) + ((back,) if prefill_attention_output else ()) + ((hc_rows,) if prefill_projections else ()) + ((gdn,) if target_dn else ()) + ((ple,flush) if target_layer0 else ()):
         if not re.search(r" T "+re.escape(symbol)+r"$",symbols,re.M) or not re.search(
                 r"JUMP_SLOT\s+"+re.escape(symbol)+r"(?:@|$)",slots,re.M):
             raise ValueError("Missing stock trace entry point "+symbol)
@@ -491,6 +496,7 @@ def capture(args):
     expert_errors = {}
     expert_residual_errors = {}
     carry_errors = {}
+    final_head_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -562,6 +568,10 @@ def capture(args):
                                                                 expert_residual=root/(case+"-prefill-expert-residual")
                                                                 expert_residual.mkdir()
                                                                 capture_env["QFN_PREFILL_EXPERT_RESIDUAL"]=str(expert_residual)
+                                                                if args.prefill_final_head:
+                                                                    final_head=root/(case+"-prefill-final-head")
+                                                                    final_head.mkdir()
+                                                                    capture_env["QFN_PREFILL_FINAL_HEAD"]=str(final_head)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -691,12 +701,22 @@ def capture(args):
                                                                             handoff,state["prefill_handoff"],PROMPT)
                                                                     except (OSError,ValueError) as error:
                                                                         carry_errors[case]=str(error)
+                                                                    if args.prefill_final_head and case not in carry_errors:
+                                                                        from check_prefill_final_head import validate as verify_head
+                                                                        try:
+                                                                            state["prefill_final_head"]=verify_head(
+                                                                                final_head,state["prefill_draft_carry"],
+                                                                                state["prefill_handoff"],args.prefill_final_head)
+                                                                        except (OSError,ValueError) as error:
+                                                                            final_head_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if final_head_errors:
+        report["prefill_final_head_errors"]=final_head_errors
     if carry_errors:
         report["prefill_draft_carry_errors"]=carry_errors
     if expert_residual_errors:
@@ -758,6 +778,8 @@ def capture(args):
         raise ValueError(f"Draft expert input or partial capture failed: {expert_errors}")
     if expert_residual_errors:
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
+    if final_head_errors:
+        raise ValueError(f"Final draft head capture failed: {final_head_errors}")
     if carry_errors:
         raise ValueError(f"Draft prefill carry check failed: {carry_errors}")
     if job_errors:
@@ -771,6 +793,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-final-head",type=lambda s:Path(s).resolve(),metavar="DRAFT_MEDIA",help="verify the final prefill mixer input and the balanced draft head score shards")
         sub.add_argument("--prefill-expert-residual",action="store_true",help="observe and replay the fused collective after draft expert down")
         sub.add_argument("--prefill-expert-partials",action="store_true",help="capture packed expert inputs, in-place quantization and rank-local down outputs")
         sub.add_argument("--prefill-jobs",action="store_true",help="verify the draft expert jobs against every routed row and weight")
@@ -797,6 +820,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_expert_residual |= bool(a.prefill_final_head)
     a.prefill_expert_partials |= a.prefill_expert_residual
     a.prefill_jobs |= a.prefill_expert_partials
     a.prefill_router |= a.prefill_jobs

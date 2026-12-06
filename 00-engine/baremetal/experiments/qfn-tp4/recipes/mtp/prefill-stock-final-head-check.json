@@ -1,0 +1,26 @@
+{
+  "source": "archived trunk rows and independently recorded trunk GPU logits sliced by draft vocabulary",
+  "compared_logits": 262144,
+  "rows": [
+    [
+      846,
+      1.9073486328125e-06
+    ],
+    [
+      198,
+      3.814697265625e-06
+    ],
+    [
+      2523,
+      2.86102294921875e-06
+    ],
+    [
+      248046,
+      2.86102294921875e-06
+    ]
+  ],
+  "corruption_controls": 7,
+  "observer_build_sha256": "fa5ba0499d83726ad8ff47357d4f63a64dd20882b552626a07026a8e3fb2874d",
+  "identical_builds": 3,
+  "physical_final_prefill_prediction_verified": false
+}

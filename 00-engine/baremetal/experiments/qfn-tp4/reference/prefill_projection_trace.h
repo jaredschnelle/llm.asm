@@ -1,5 +1,11 @@
 #pragma once
 #include <cuda_runtime.h>
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+namespace flash {
+void final_mixer_input(const void* residual,const void* carry,const void* x,int rows,bool inject,cudaStream_t stream);
+void final_mixer_output();
+}
+#endif
 namespace prefill_trace {
 void begin(int pos, int rows, int rank);
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
