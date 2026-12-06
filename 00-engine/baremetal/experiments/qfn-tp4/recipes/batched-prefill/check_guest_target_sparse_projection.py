@@ -9,13 +9,16 @@ from check_prefill_gather import assemble
 from check_projection_replay import macro
 
 
-def check(image, nasm):
+def check(image, nasm, *, next_width=0):
     fw = image / "firmware"
     driver = fw / "drivers/nvidia_ga10x"
     flags = json.loads((fw / "build/s2_target_flags.json").read_bytes())
     names = """HC_W HC_X QS_NORM QSA_QY QSA_IY QSA_QROWS QSA_IROWS QSA_QBYTES
                QSA_SBYTES QFN_K TR_ATTN_MIX TR_QS_QKV TR_QS_INDEX TR_QS_NORM
                TR_BUFFER_SIZE PW_LENGTH""".split()
+    second = bool(next_width)
+    if second:
+        assert next_width in range(1,5) and "S2_NEXT_SPARSE" in flags
     prepare = "S2_TARGET_SPARSE_PREPARE" in flags
     if prepare:
         names.extend("""S2_DN_STATE OD_STLEN PC_WEIGHT CT_LAYER_BYTES CT_TAIL CT_POOL
@@ -27,6 +30,8 @@ def check(image, nasm):
     v = image_symbols(image, {name: name for name in names}, flags)
     header = "".join(f"%define {name} {value}\n" for name, value in v.items())
     stub = STUB.replace("call td_run", "call s2_project_target_sparse").replace("hc_decode_window:", "hc_decode_mixer:")
+    if "S2_NEXT_SPARSE" in flags:
+        header+="%define S2_NEXT_SPARSE 1\n"
     trunk="S2_TARGET_TRUNK" in flags
     if persistent:header+="%define S2_PERSISTENT_TARGET_CACHE 1\n"
     if trunk:
@@ -65,6 +70,7 @@ qs_mixer equ tr_slab+TR_ATTN_MIX
 qs_norms equ tr_slab+TR_QS_NORM
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
+    data+=f"\nsection .data\ns2_dn_step: dd {2 if second else 1}, {next_width}\ns2_next_position: dd {v['PW_LENGTH']+next_width}\n"
     routine = (driver / "mtp_prefill_target_sparse.inc").read_text()
     scoring = "S2_TARGET_CAUSAL_SCORE" in flags
     if scoring:
@@ -112,7 +118,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             event=(tag,rank,a)
         elif tag==6:
             event = (tag,rank,a,ct.string_at(b,size),size)
-        elif tag==3 or 153<=tag<=158:
+        elif tag==3 or 153<=tag<=158 or 269<=tag<=273:
             if exchange and tag==3 and a==0x1100000000 and size==4*28672:
                 ct.memmove(staging, heads[rank], size)
             event = (tag,rank,a,b,size)
@@ -132,10 +138,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                          (index,rank,44,4096,40,1,256,w,k,x,k,v["QSA_IY"],640,4),
                          (2,rank,v["QS_NORM"],v["TR_QS_NORM"],1536)])
         for tag,buf,size in [(153,"QSA_QY",65536),(154,"QSA_IY",10240)]:
+            if second:tag+=116
             expected.append((tag,rank,v[buf],v["PW_LENGTH"],size))
             rows.append((v["PW_LENGTH"],tag,rank))
         if prepare:
-            pos=v["PW_LENGTH"]
+            pos=v["PW_LENGTH"]+next_width
             private=(v["S2_DN_STATE"]+2*0x200000+v["OD_STLEN"]+255)&~255
             extent=v["CT_POOL"]+129*256
             if persistent:
@@ -144,15 +151,17 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 assert private>=v["ZC_SUM"]+4*v["HC_ROW"] and 12*stride<=8*1024*1024
             else:
                 assert private+v["CT_LAYER_BYTES"]<=v["S2_DN_STATE"]+v["PC_WEIGHT"]
-            expected.extend([(3,rank,private,v["BQH_CACHE_BASE"],extent),
-                             (prep,rank,26,1152,10,4,256,v["QSA_QY"],v["QS_NORM"],v["QS_QB"],private,rank,pos)])
+            if not second:
+                expected.append((3,rank,private,v["BQH_CACHE_BASE"],extent))
+            expected.append((prep,rank,26,1152,10,4,256,v["QSA_QY"],v["QS_NORM"],v["QS_QB"],private,rank,pos))
             for row in range(4):
                 expected.append((index_row,rank,26,640,1,1,128,v["QSA_IY"]+row*640*4,v["QS_NORM"]+1024,
                                  v["QS_IQ"]+row*512*4,private+v["CT_TAIL"],private+v["CT_POOL"],rank,pos+row))
             for tag,addr,size in [(155,v["QS_QB"],4*28*1024),(156,v["QS_IQ"],8192),(157,private,extent)]:
-                expected.append((tag,rank,addr,pos,size))
-                rows.append((pos,tag,rank))
-    if exchange:
+                if second:tag+=116
+                expected.append((tag,rank,addr,v["PW_LENGTH"],size))
+                rows.append((v["PW_LENGTH"],tag,rank))
+    if exchange and not second:
         size=4*28672
         for rank in range(4):
             expected.append((3,rank,0x1100000000,v["QS_QB"],size))
@@ -167,7 +176,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             expected.append((6,rank,v["QS_QB"],gathered,size))
             expected.append((158,rank,v["QS_QB"],v["PW_LENGTH"],size))
             rows.append((v["PW_LENGTH"],158,rank))
-    if scoring:
+    if scoring and not second:
         expected.append((7,3,private) if persistent else (7,3))
     def run(depth=49,layer=0):
         check_calls.clear()
@@ -178,10 +187,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     for fail_at in range(1,len(expected)+1):
         assert run()==0 and check_calls==expected[:fail_at]
     fail_at=0
-    assert run(24)==1 and check_calls==[e for e in expected if not 153<=e[0]<=158]
+    assert run(24)==1 and check_calls==[e for e in expected if not (153<=e[0]<=158 or 269<=e[0]<=273)]
     assert run()==1 and check_calls==expected
     if trunk:
-        no_samples=[e for e in expected if not 153<=e[0]<=158]
+        no_samples=[e for e in expected if not (153<=e[0]<=158 or 269<=e[0]<=273)]
         for layer in range(7,48,4):
             later=list(no_samples)
             later[0]=(4,layer,layer)

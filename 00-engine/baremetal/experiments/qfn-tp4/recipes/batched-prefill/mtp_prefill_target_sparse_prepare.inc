@@ -24,6 +24,16 @@
 %error "Unexpected sparse cache plane geometry"
 %endif
 
+%ifdef S2_NEXT_SPARSE
+; Both preparation kernels consume absolute token positions.
+%macro s2_sparse_pos 0
+    mov eax,PW_LENGTH
+    cmp dword [s2_dn_step],2
+    jne %%ready
+    mov eax,[s2_next_position]
+%%ready:
+%endmacro
+%endif
 s2_prepare_target_sparse:
 %ifdef S2_TARGET_TRUNK
     mov eax,[fm_desc]
@@ -33,6 +43,10 @@ s2_prepare_target_sparse:
     mov rcx,S2_SPARSE_CACHE
     add rdi,rcx
     mov [s2_sparse_address],rdi
+%ifdef S2_NEXT_SPARSE
+    cmp dword [s2_dn_step],2
+    je .private_ready
+%endif
 %endif
     shl eax,20
     mov rsi,BQH_CACHE_BASE
@@ -45,13 +59,19 @@ s2_prepare_target_sparse:
 %else
     bd_copy S2_SPARSE_CACHE,BQH_CACHE_BASE,S2_SPARSE_BYTES
 %endif
+.private_ready:
     hc_launch bs_prep,bs_prep_end,BS_PREP_REGS,BS_PREP_SHARED,10,4,256,0x515305
     rec_ptr 0x160,QSA_QY
     rec_ptr 0x168,QS_NORM
     rec_ptr 0x170,QS_QB
     s2_cache_field 0x178,0
     mov [rdi+0x180],r15d
+%ifdef S2_NEXT_SPARSE
+    s2_sparse_pos
+    mov [rdi+0x184],eax
+%else
     mov dword [rdi+0x184],PW_LENGTH
+%endif
     qs_submit
 
     xor r14d,r14d
@@ -69,7 +89,12 @@ s2_prepare_target_sparse:
     s2_cache_field 0x178,CT_TAIL
     s2_cache_field 0x180,CT_POOL
     mov [rdi+0x188],r15d
+%ifdef S2_NEXT_SPARSE
+    s2_sparse_pos
+    add eax,r14d
+%else
     lea eax,[r14+PW_LENGTH]
+%endif
     mov [rdi+0x18c],eax
     qs_submit
     inc r14d
@@ -78,6 +103,15 @@ s2_prepare_target_sparse:
 %ifdef S2_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .skip_layer_three_samples
+%endif
+%ifdef S2_NEXT_SPARSE
+    cmp dword [s2_dn_step],2
+    jne .opening_prepared
+    zh_sample QS_QB,4*28*1024,271,PW_LENGTH
+    zh_sample QS_IQ,4*512*4,272,PW_LENGTH
+    zh_sample [s2_sparse_address],S2_SPARSE_BYTES,273,PW_LENGTH
+    jmp .skip_layer_three_samples
+.opening_prepared:
 %endif
     zh_sample QS_QB,4*28*1024,155,PW_LENGTH
     zh_sample QS_IQ,4*512*4,156,PW_LENGTH

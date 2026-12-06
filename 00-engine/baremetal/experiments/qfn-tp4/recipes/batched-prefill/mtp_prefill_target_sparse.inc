@@ -29,6 +29,14 @@ s2_project_trunk_sparse:
     cmp dword [fm_desc],3
     jne .skip_layer_three_samples
 %endif
+%ifdef S2_NEXT_SPARSE
+    cmp dword [s2_dn_step],2
+    jne .opening_projections
+    zh_sample QSA_QY,4*QSA_QROWS*4,269,PW_LENGTH
+    zh_sample QSA_IY,4*QSA_IROWS*4,270,PW_LENGTH
+    jmp .skip_layer_three_samples
+.opening_projections:
+%endif
     zh_sample QSA_QY,4*QSA_QROWS*4,153,PW_LENGTH
     zh_sample QSA_IY,4*QSA_IROWS*4,154,PW_LENGTH
 %ifdef S2_TARGET_TRUNK
@@ -43,6 +51,13 @@ s2_project_trunk_sparse:
     cmp r15d,4
     jb .rank
 %ifdef S2_TARGET_SPARSE_EXCHANGE
+%ifdef S2_NEXT_SPARSE
+    cmp dword [s2_dn_step],2
+    jne .exchange
+    mov eax,1
+    jmp .done
+.exchange:
+%endif
     call s2_exchange_target_queries
 %else
     mov eax,1

@@ -102,6 +102,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             code="%define S2_NEXT_PLE 1\n"+code+"\nsection .text\ns2_apply_next_ple:\n    mov r9d,12\n    jmp event\nsection .data\n"
         if "S2_NEXT_PREFIX" in flags:
             code="%define S2_NEXT_PREFIX 1\n"+code
+        if "S2_NEXT_SPARSE" in flags:
+            code="%define S2_NEXT_SPARSE 1\n"+code
         entry = "s2_next_dn"
     stub=STUB.replace("call td_run","call "+entry)+SAMPLE_STUB
     macros=""
@@ -289,6 +291,9 @@ def check_next_opening(lib, layout, length, flags):
                 assert a==ct.addressof(word("fm_desc")) and rank==3
             elif tag==12:
                 assert "S2_NEXT_PLE" in flags and events[-2]==(9,3)
+            elif tag==11:
+                assert "S2_NEXT_SPARSE" in flags and layer==2 and rank==3
+                assert trace[-4:]==[(length,268,r) for r in range(4)]
             elif tag==268:
                 assert layer==2 and (a,b,size)==(layout["HC_R"],length,163840)
                 trace.append((length,tag,rank))
@@ -333,6 +338,7 @@ def check_next_opening(lib, layout, length, flags):
             assert [x for x in calls if 0x444e11<=x<=0x444e15] == list(range(0x444e11,0x444e16))*len(layers)
         opening=[(0,t) for opt,t in (("S2_NEXT_LAYER0",9),("S2_NEXT_PLE",12)) if opt in flags]
         assert phases==[(0,4)]+opening+[(i,t) for i in layers if i for t in (4,9)]
+        assert events.count((11,3))==int("S2_NEXT_SPARSE" in flags)
         count = len(events)
         assert lib.run()==0 and len(events)==count
     for stop in range(1,count+1):

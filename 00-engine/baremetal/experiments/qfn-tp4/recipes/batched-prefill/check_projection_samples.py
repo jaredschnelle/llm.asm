@@ -863,6 +863,31 @@ def check(image,capture,nasm):
                                  (212,(folder/f"s0-r{rank}-p0-ids").read_bytes()),
                                  (213,(folder/f"s0-r{rank}-p1-tokens").read_bytes())):
                     expected[case,length,tag,rank]=data
+    next_sparse="next_sparse_file" in cfg["projection_samples"]
+    if next_sparse:
+        from prefill_target_sparse_prepare import pack_rank,head_spans,cache_spans
+        next_sparse_trace={}
+        for case in range(2):
+            folder=capture/f"rank-{case}"
+            width=1+int.from_bytes((folder/"s0-r0-accepted").read_bytes(),"little")
+            next_sparse_trace[case]=check_sparse_projection(image,nasm,next_width=width)
+            for rank in range(4):
+                def get(step,field,size):
+                    buf=(folder/f"s{step}-r{rank}-qsa3-{field}").read_bytes()
+                    assert len(buf)==size
+                    return buf
+                opening=lambda field,size:get(0,field,size)
+                second=lambda field,size:get(1,field,size)
+                _,_,cache=pack_rank(opening,rank,length)
+                fields=(second("p0-qkv-projection",65536),second("p0-index-projection",10240),
+                        *pack_rank(second,rank,length,previous=cache,width=width))
+                for tag,b in enumerate(fields,269):
+                    if tag in (271,273):
+                        spans=head_spans(rank) if tag==271 else cache_spans(rank,length+width+4)
+                        actual=bytearray(b"\xa5"*len(b))
+                        for _,off,n in spans:actual[off:off+n]=b[off:off+n]
+                        b=actual
+                    expected[case,length,tag,rank]=b
     next_layers=[]
     for key,stage in (("next_layer0_file","next_layer0"),("next_ple_file","next_ple1")):
         if key not in cfg["projection_samples"]:
@@ -1358,6 +1383,8 @@ def check(image,capture,nasm):
             if next_dn:
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in next_dn_trace)
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in next_layers+next_prefix_trace)
+            if next_sparse:
+                trace.extend((case,pos,tag,rank) for pos,tag,rank in next_sparse_trace[case])
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -2036,6 +2063,19 @@ def check(image,capture,nasm):
                 protocol(key,fault_byte=offset)
                 next_layer_faults+=1
     assert next_layer_faults==6*len(next_layers)
+    next_sparse_faults=0
+    if next_sparse:
+        for case in range(2):
+            width=1+int.from_bytes((capture/f"rank-{case}"/"s0-r0-accepted").read_bytes(),"little")
+            for rank in range(4):
+                for tag in range(269,274):
+                    key=(case,length,tag,rank)
+                    spans=(head_spans(rank) if tag==271 else cache_spans(rank,length+width+4) if tag==273 else
+                           [("full tensor",0,len(expected[key]))])
+                    for _,off,size in spans:
+                        for index in (off,off+size-1):
+                            protocol(key,fault_byte=index)
+                            next_sparse_faults+=1
     next_prefix_faults=0
     for key in original:
         if key[2]==268:
@@ -2369,7 +2409,7 @@ def check(image,capture,nasm):
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
-    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_accepted_prepared_faults=prepared_row_faults,rejected_accepted_exchange_faults=gathered_row_faults,rejected_accepted_score_faults=score_row_faults,rejected_accepted_output_faults=output_row_faults,rejected_accepted_residual_faults=residual_row_faults,rejected_accepted_ffn_faults=ffn_row_faults,rejected_accepted_router_faults=routed_row_faults,rejected_accepted_expert_faults=expert_row_faults,rejected_accepted_expert_residual_faults=expert_residual_faults,rejected_accepted_final_mixer_faults=final_row_faults,rejected_accepted_head_faults=head_row_faults,rejected_followup_faults=followup_faults,rejected_followup_prepared_faults=followup_prepared_faults,rejected_followup_exchange_faults=exchange_followup_faults,rejected_followup_score_faults=score_followup_faults,rejected_followup_output_faults=output_followup_faults,rejected_followup_ffn_faults=ffn_followup_faults,rejected_followup_router_faults=router_followup_faults,rejected_followup_expert_faults=expert_followup_faults,rejected_followup_expert_residual_faults=expert_residual_followup_faults,rejected_followup_final_faults=final_followup_faults,rejected_followup_head_faults=followup_head_faults,rejected_last_proposal_faults=last_proposal_faults,rejected_next_window_faults=next_window_faults,rejected_next_dn_faults=next_dn_faults,rejected_next_layer_faults=next_layer_faults,rejected_next_prefix_faults=next_prefix_faults,rejected_chained_cache_faults=cache_faults,
+    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_accepted_prepared_faults=prepared_row_faults,rejected_accepted_exchange_faults=gathered_row_faults,rejected_accepted_score_faults=score_row_faults,rejected_accepted_output_faults=output_row_faults,rejected_accepted_residual_faults=residual_row_faults,rejected_accepted_ffn_faults=ffn_row_faults,rejected_accepted_router_faults=routed_row_faults,rejected_accepted_expert_faults=expert_row_faults,rejected_accepted_expert_residual_faults=expert_residual_faults,rejected_accepted_final_mixer_faults=final_row_faults,rejected_accepted_head_faults=head_row_faults,rejected_followup_faults=followup_faults,rejected_followup_prepared_faults=followup_prepared_faults,rejected_followup_exchange_faults=exchange_followup_faults,rejected_followup_score_faults=score_followup_faults,rejected_followup_output_faults=output_followup_faults,rejected_followup_ffn_faults=ffn_followup_faults,rejected_followup_router_faults=router_followup_faults,rejected_followup_expert_faults=expert_followup_faults,rejected_followup_expert_residual_faults=expert_residual_followup_faults,rejected_followup_final_faults=final_followup_faults,rejected_followup_head_faults=followup_head_faults,rejected_last_proposal_faults=last_proposal_faults,rejected_next_window_faults=next_window_faults,rejected_next_dn_faults=next_dn_faults,rejected_next_layer_faults=next_layer_faults,rejected_next_prefix_faults=next_prefix_faults,rejected_next_sparse_faults=next_sparse_faults,rejected_chained_cache_faults=cache_faults,
                 rejected_chained_exchange_faults=exchange_faults,
                 rejected_second_exchange_faults=second_exchange_faults,rejected_stale_query_rows=stale_query_faults,rejected_chained_score_faults=score_faults,rejected_second_score_faults=second_score_faults,
                 rejected_chained_combine_faults=combine_faults[0],rejected_second_combine_faults=combine_faults[1],

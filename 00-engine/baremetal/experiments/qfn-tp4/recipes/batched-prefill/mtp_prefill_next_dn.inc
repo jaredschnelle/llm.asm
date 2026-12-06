@@ -55,7 +55,11 @@ s2_next_dn:
     inc r15d
     cmp r15d,4
     jb .prefix_exit
+%ifdef S2_NEXT_SPARSE
+    call s2_project_target_sparse
+%else
     mov eax,1
+%endif
 %endif
 %endif
 %else
