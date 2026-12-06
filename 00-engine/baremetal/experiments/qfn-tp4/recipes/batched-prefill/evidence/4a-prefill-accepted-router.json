@@ -210,5 +210,46 @@
       "checked_failures": 24,
       "physical_execution": false
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1792,
+      "verified_sample_bytes": 66182416,
+      "rejected_accepted_router_faults": 240,
+      "rejected_accepted_ffn_faults": 192,
+      "rejected_accepted_residual_faults": 128,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3340,
+      "verified_sample_bytes": 86553424,
+      "rejected_accepted_router_faults": 240,
+      "rejected_accepted_ffn_faults": 192,
+      "rejected_accepted_residual_faults": 128,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3416,
+      "verified_sample_bytes": 84824464,
+      "rejected_accepted_router_faults": 240,
+      "rejected_accepted_ffn_faults": 192,
+      "rejected_accepted_residual_faults": 128,
+      "rejected_accepted_output_faults": 128,
+      "rejected_accepted_score_faults": 96,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    }
   }
 }
