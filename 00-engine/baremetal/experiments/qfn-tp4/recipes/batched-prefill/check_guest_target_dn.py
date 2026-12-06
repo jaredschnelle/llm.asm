@@ -42,6 +42,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
     names=set(re.findall(r"\b(?:OD|REC|HC|OUT|DN|QFN|TR|ZC|BD|S2|PC|PW)_[A-Z0-9_]+\b",code+forward+descriptors+table+data))
     names.update(("PW_LENGTH","REC_LOG","REC_PAD"))
+    with_experts="S2_TARGET_LAYER0" in flags
+    names.discard("S2_TARGET_LAYER0")
+    if with_experts:
+        code="%define S2_TARGET_LAYER0 1\n"+code.replace('%include "target_layer0_guest.inc"',
+            'section .text\ntm_layer:\n    mov r9d,9\n    jmp event\nsection .data')
     v=image_symbols(image,{n:n for n in sorted(names)},flags)
     prefix="".join(f"%define {n} {value}\n" for n,value in v.items() if n!="S2_DN_STATE")
     stub=STUB.replace("call td_run","call s2_target_dn")+"""
@@ -83,6 +88,8 @@ vf_emit:
                 if len(events)-1==failure:return 0
                 if tag==4:
                     assert a==0 and word("fm_desc").value==0
+                elif tag==9:
+                    assert with_experts and a==ct.addressof(word("fm_desc")) and word("fm_desc").value==0
                 elif tag==3:
                     if a in (hist,state,v["HC_R"]):
                         moves.append((rank,a,b,n))
@@ -128,10 +135,11 @@ vf_emit:
         run()
         expected=[(length,field,rank) for rank in range(4) for field in range(138,143)]
         assert trace==expected
+        if with_experts:assert events[-1]==(9,3) and events.count((9,3))==1
         assert moves==[(r,*copy) for r in range(4) for copy in copies]
         assert zeros==[(r,addr,n) for r in range(4) for addr,n in ((conv,40960),(rp,v["REC_PENDING_BYTES"]))]
         for rank in range(4):
-            tags=[t for t,r in events if r==rank and t!=4]
+            tags=[t for t,r in events if r==rank and t not in (4,9)]
             expected_tags=[3,3,2,2,3,138,139,2,2,2,5,2,2,0x444e11,3,3,3,3,0x444e12,0x444e13,0x444e14,2,2,0x444e15,140,141,142]
             assert tags==expected_tags,(rank,tags)
             descriptor=ct.addressof(ct.c_uint8.in_dll(lib,"od_desc"))+rank*v["OD_DESC_BYTES"]

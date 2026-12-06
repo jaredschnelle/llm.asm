@@ -12,16 +12,22 @@ from tempfile import TemporaryDirectory
 from check_target_layout import ROOT, image_symbols
 
 
-def compile_probe(guest, root):
+def compile_probe(guest, root, live=False):
     fw = guest/"firmware"
     layer = (fw/"target_layer0_guest.inc").read_text()
     forward = (fw/"target_layer0_forward.inc").read_text()
-    previous = (fw/"target_dn_guest.inc").read_text()
-    compare = previous[previous.index("td_compare:"):previous.index("td_rank:")]
+    compare=""
+    if not live:
+        previous = (fw/"target_dn_guest.inc").read_text()
+        compare = previous[previous.index("td_compare:"):previous.index("td_rank:")]
     body = layer.replace('%include "target_layer0_forward.inc"', forward)
     body = body.replace("align 8,db 0", "section .data\nalign 8,db 0")
     tokens = sorted(set(re.findall(r"\b(?:RT|BJ|VB|HC|FFN|XP|OD|FM|SUM)_[A-Z0-9_]+\b",body)))
-    values = image_symbols(guest, {k:k for k in tokens})
+    flags=None
+    if live:
+        tokens.append("PW_LENGTH")
+        flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
+    values = image_symbols(guest, {k:k for k in tokens},flags)
     header = "".join(f"%define {k} {v}\n" for k,v in values.items())
     if (fw/"target_prefix_guest.inc").is_file():header+="%define MD_TARGET_PREFIX 1\n"
     if (fw/"build/t3_refs.bin").is_file():header+="%define MD_TARGET_LAYER3 1\nglobal t3_reference\n"
@@ -108,6 +114,26 @@ qmd: resb 1024
 rec_zeros: resb 205*32*4
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
+    if live:
+        source=(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc").read_text()
+        sample=source[source.index("%macro zh_sample "):]
+        header+="%define S2_TARGET_LAYER0 1\n"+sample[:sample.index("%endmacro")+9]+"\n"
+        wrapper+="""
+vf_emit:
+    cmp ecx,[rank]
+    jne .bad
+    cmp r10d,1
+    jne .bad
+    mov rdi,rsi
+    mov esi,r9d
+    mov r9d,r8d
+    jmp event
+.bad:
+    xor eax,eax
+    ret
+"""
+        data=data.replace(",tm_reference,fm_desc",",vf_depth,fm_desc").replace("td_seed_buffer: resb 205*32","")
+        data=data.replace("rank: dd 0","vf_depth: dd 49\nrank: dd 0")
     asm,obj,lib = (root/n for n in ("probe.asm","probe.o","probe.so"))
     asm.write_text(header+wrapper+compare+body+data)
     env = dict(os.environ,LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
@@ -116,9 +142,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     return ct.CDLL(str(lib)),values
 
 
-def check(guest):
+def check(guest,live=False):
     with TemporaryDirectory() as tmp:
-        lib,v = compile_probe(guest,Path(tmp))
+        lib,v = compile_probe(guest,Path(tmp),live)
     def addr(name):return ct.addressof(ct.c_ubyte.in_dll(lib,name))
     def word(name):return ct.c_int.in_dll(lib,name)
     u32 = ct.c_uint32.from_address
@@ -128,7 +154,8 @@ def check(guest):
     tables = {0:"tm_reference"}
     if (guest/"firmware/build/t3_refs.bin").is_file():
         tables[3]="t3_reference"
-    for layer,table in tables.items():
+    reference_tables = {} if live else tables
+    for layer,table in reference_tables.items():
         delta=30*layer
         for opening in range(4):
             base = addr(table)+opening*stride
@@ -161,6 +188,9 @@ def check(guest):
                 ptrs=("RT_JOBS","RT_NJ","RT_JW","HC_XH","XP_ACT") if tag==gu else ("RT_JOBS","RT_NJ","XP_ACT","XP_Y")
                 assert struct.unpack("<"+"Q"*len(ptrs),ct.string_at(a+0x160,8*len(ptrs)))==tuple(v[k] for k in ptrs)
                 assert u32(a+0x160+8*len(ptrs)).value==4
+            elif tag in (143,144,145):
+                assert live and b==v["PW_LENGTH"]
+                assert (a,n)=={143:(v["HC_R"],residual),144:(v["RT_IDS"],route),145:(v["XP_Y"],partial)}[tag]
             elif tag==6:assert (b,n)==(v["RT_NJ"],4)
             elif tag==5:
                 assert a==0x1100000000
@@ -204,8 +234,19 @@ def check(guest):
             for rank,count in enumerate((0,1,2,205)):
                 rank_events=[(t,b) for t,r,b,n in events if r==rank]
                 assert [t for t,b in rank_events if t in (router,gu,down)]==[router,gu,down]
-                assert [b for t,b in rank_events if t==5]==([v["RT_JOBS"]] if count else [])+[v["HC_R"]]
+                assert [b for t,b in rank_events if t==5]==([v["RT_JOBS"]] if count else [])+([] if live else [v["HC_R"]])
                 assert sum(t==7 for t,b in rank_events)==count
+            if live:
+                trace=[(b,t,r) for t,r,b,n in events if t in (143,144,145)]
+                assert trace==[(v["PW_LENGTH"],t,r) for r in range(4) for t in (143,144,145)]
+                for r in range(4):
+                    tags=[t for t,rank,_,_ in events if rank==r]
+                    assert tags.index(4)<tags.index(143)
+    if live:
+        word("vf_depth").value=24
+        assert run(0)==1 and not any(tag in (143,144,145) for tag,_,_,_ in events)
+        assert sum(tag==down for tag,_,_,_ in events)==4
+        word("vf_depth").value=49
     if (guest/"firmware/target_prefix_guest.inc").is_file():
         for layer in (1,2):
             word("fm_desc").value=layer
@@ -213,9 +254,10 @@ def check(guest):
             assert [b for t,r,b,n in events if t==5]==[v["RT_JOBS"]]*3
             assert sum(t==7 for t,r,b,n in events)==208
         word("fm_desc").value=0
+    sample_faults = (143,144,145) if live else ("residual",)
     for layer in tables:
         word("fm_desc").value=layer
-        for fault in ("count","outside","unaligned","disk","residual",1,2,3,4,5,6,router,gu,down):
+        for fault in ("count","outside","unaligned","disk",*sample_faults,1,2,3,4,5,6,router,gu,down):
             assert run(0)==0,fault
             if fault=="residual":
                 assert [b for t,r,b,n in events if r==2 and t==5][-3:]==[v["HC_R"],v["RT_IDS"],v["XP_Y"]]
@@ -223,6 +265,9 @@ def check(guest):
     bad=addr("maps")+v["FM_MAP_BYTES"]+4+205*4
     u32(bad).value=1
     assert run(0)==0
+    u32(bad).value=0
+    assert run(0)==1
+    if live:return trace
     return dict(execution="native assembled x86 with instrumented GPU and disk",openings=4,rank_calls=16*len(tables),
                 layers=list(tables),router_and_expert_launches=48*len(tables),job_counts=[0,1,2,205],negative_cases=14*len(tables)+1)
 

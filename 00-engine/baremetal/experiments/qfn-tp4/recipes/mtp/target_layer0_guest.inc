@@ -102,7 +102,20 @@ tm_experts:
 ; r12d = rank. The common residual is compared first. Diagnostic tensors
 ; stay resident unless the final residual check on this rank fails.
 tm_verify:
-%ifdef MD_STREAM_TARGET_SPARSE
+%ifdef S2_TARGET_LAYER0
+    push r15
+    mov r15d,r12d
+    zh_sample HC_R,4*HC_ROW,143,PW_LENGTH
+    zh_sample RT_IDS,4*10*4,144,PW_LENGTH
+    zh_sample XP_Y,SUM_STRIDE,145,PW_LENGTH
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    ret
+%elifdef MD_STREAM_TARGET_SPARSE
     mov eax,1
     ret
 %else
@@ -169,6 +182,10 @@ tm_verify:
 
 %endif
 %include "target_layer0_forward.inc"
+%ifdef S2_TARGET_LAYER0
+align 8,db 0
+td_seed_buffer: times 205*32 db 0
+%else
 %ifdef MD_TARGET_LAYER3
 tm_exit_fail: db "QFN TARGET EXPERT residual check failed",13,10,0
 tm_route_fail: db "QFN TARGET EXPERT router ID check failed",13,10,0
@@ -185,4 +202,5 @@ times -(($-tm_reference)!=4*TM_STRIDE) db 0
 %ifdef MD_TARGET_LAYER3
 t3_reference: incbin "build/t3_refs.bin"
 times -(($-t3_reference)!=4*TM_STRIDE) db 0
+%endif
 %endif

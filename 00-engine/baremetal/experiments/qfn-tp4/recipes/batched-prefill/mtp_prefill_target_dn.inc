@@ -52,7 +52,12 @@ s2_target_dn:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_TARGET_LAYER0
+    lea rdi,[fm_desc]
+    call tm_layer
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -66,3 +71,6 @@ s2_target_dn:
 align 8,db 0
 s2_dn_step: dd 1,0
 s2_dn_descriptor: times OD_DESC_BYTES db 0
+%ifdef S2_TARGET_LAYER0
+%include "target_layer0_guest.inc"
+%endif

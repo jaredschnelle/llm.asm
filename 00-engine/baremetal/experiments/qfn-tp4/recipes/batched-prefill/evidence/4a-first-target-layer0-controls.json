@@ -1,0 +1,144 @@
+{
+  "stage": "First four-row target layer zero after the three live draft proposals",
+  "stock_capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "iso_sha256": "12bb163f6356d638ca91df72d8910e90ea4202d4d5f0ff50a000fdb0c9aeec0d",
+  "packed_layer0_reference_sha256": "d2f4b9d8160ed5539e4104c8ce33a6763287044bc4e17867141fba361eceff92",
+  "checks": [
+    {
+      "input": "smoke_fixture",
+      "prompt_tokens": 64,
+      "protocol_descriptors": 1336,
+      "rejected_layer0_field_row_mutations": 96,
+      "absent_device_boots": 2
+    },
+    {
+      "input": "full_fixture",
+      "prompt_tokens": 1094,
+      "protocol_descriptors": 2884,
+      "rejected_layer0_field_row_mutations": 96,
+      "absent_device_boots": 2
+    },
+    {
+      "input": "matched_stock",
+      "prompt_tokens": 1094,
+      "protocol_descriptors": 2960,
+      "rejected_layer0_field_row_mutations": 96,
+      "absent_device_boots": 2
+    }
+  ],
+  "software_controls": {
+    "disabled": {
+      "smoke": {
+        "matching_references": 38,
+        "efi_sha256": "b5dc11b0be7f6bd9df84352bae9312022043acd87a10560f05ba716bc9bf21f7"
+      },
+      "full": {
+        "matching_references": 38,
+        "efi_sha256": "7b44098fa1cced9b5321de26c0392e554e90507c716616a71c513917e113a1f0"
+      }
+    },
+    "legacy_control": {
+      "execution": "native assembled x86 with instrumented GPU and disk",
+      "openings": 4,
+      "rank_calls": 16,
+      "layers": [
+        0
+      ],
+      "router_and_expert_launches": 48,
+      "job_counts": [
+        0,
+        1,
+        2,
+        205
+      ],
+      "negative_cases": 15
+    },
+    "legacy_forward_bit_identical": true,
+    "corrupt_capture_rejected": true,
+    "replica_mismatch_rejected": true,
+    "truncation_and_reference_digest_rejected": true,
+    "prerequisites_rejected": true,
+    "live_samples": [
+      [
+        1094,
+        143,
+        0
+      ],
+      [
+        1094,
+        144,
+        0
+      ],
+      [
+        1094,
+        145,
+        0
+      ],
+      [
+        1094,
+        143,
+        1
+      ],
+      [
+        1094,
+        144,
+        1
+      ],
+      [
+        1094,
+        145,
+        1
+      ],
+      [
+        1094,
+        143,
+        2
+      ],
+      [
+        1094,
+        144,
+        2
+      ],
+      [
+        1094,
+        145,
+        2
+      ],
+      [
+        1094,
+        143,
+        3
+      ],
+      [
+        1094,
+        144,
+        3
+      ],
+      [
+        1094,
+        145,
+        3
+      ]
+    ]
+  },
+  "exit_reconstruction": [
+    {
+      "case": 0,
+      "values": 40960,
+      "bit_equal": 6865,
+      "max_abs": 1.1920928955078125e-07,
+      "rms": 4.215928375726547e-09,
+      "reference_peak": 0.3778943717479706
+    },
+    {
+      "case": 1,
+      "values": 40960,
+      "bit_equal": 5238,
+      "max_abs": 2.3543834686279297e-06,
+      "rms": 8.141027670552926e-08,
+      "reference_peak": 0.30209898948669434
+    }
+  ],
+  "reconstruction_method": "Checkpoint embeddings, packed attention and FFN injection gates evaluated in FP64, stock rank-local GPU partials, and the LL16 host reducer in rank order. This compares the two residual updates on the CPU.",
+  "physical_validation": "Pending. Matched stock data and native x86 dispatch checks do not execute the GPU kernels."
+}

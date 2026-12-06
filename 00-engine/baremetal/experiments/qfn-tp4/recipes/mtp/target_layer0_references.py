@@ -14,7 +14,7 @@ PINS = {
 }
 
 
-def install(fw, trace, cases):
+def forward(fw):
     build = fw/"build"
     for name, digest in PINS.items():
         if hashlib.sha256((build/name).read_bytes()).hexdigest() != digest:
@@ -43,6 +43,11 @@ def install(fw, trace, cases):
     launch = launch.replace("rec_ptr 0x1c0,RT_GROUPS","rec_ptr 0x1c0,BJ_GROUPS")
     program = program.replace("call rt_dispatch","call tm_router")
     (fw/"target_layer0_forward.inc").write_text("tm_layer:\n"+program+"tm_router:\n"+launch)
+
+
+def install(fw, trace, cases):
+    forward(fw)
+    build = fw/"build"
     refs = pack_references(trace,cases,0)
     (build/"tm_refs.bin").write_bytes(refs)
     return dict(reference="matched stock MTP3" if trace else "absent-device control",
