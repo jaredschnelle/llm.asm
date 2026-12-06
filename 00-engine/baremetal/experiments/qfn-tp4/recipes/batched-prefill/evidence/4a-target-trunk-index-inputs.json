@@ -1,0 +1,735 @@
+{
+  "scope": "Captured Chevron inputs and assembled guest slot bounds. Physical parity for these eleven later sparse index layers is pending.",
+  "source_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "ordering": "case, then physical rank, then ascending sparse layer",
+  "layers": [
+    7,
+    11,
+    15,
+    19,
+    23,
+    27,
+    31,
+    35,
+    39,
+    43,
+    47
+  ],
+  "records": 88,
+  "packed_bytes": 4347904,
+  "packed_sha256": "a29ece2b95bfbce232ad7077ab3e4d915d76e89349eacf15ee6bab05750c572c",
+  "ring_bytes": 16384,
+  "pool_capacity": 33024,
+  "owned_group_bytes_by_rank": [
+    32768,
+    32768,
+    4352,
+    0
+  ],
+  "per_record": [
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 7,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 660090944,
+      "sha256": "cf255906ecd0c381c928d7b50cb219d96228a294e3da97fa3c970f9dec3b7832"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 11,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 661139520,
+      "sha256": "f5c0a5ee28b506d54802ace5b95f5733fd94d5e398e42f5b76e8410420025afc"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 15,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 662188096,
+      "sha256": "f44024c7897bd08ef2046f483360fd001f43637eb59654949d7c3dbb57a3ca8e"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 19,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 663236672,
+      "sha256": "b7ebf0f3dfbe55ef7088091b936e093ab364c99888a49fd42d18161cf28d7713"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 23,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 664285248,
+      "sha256": "4fcd90e133268f585876db80c7f7d54d079de46cbf570802ec82e2e35d08ea4a"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 27,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 665333824,
+      "sha256": "d13abb3a53c5d31981a9e7261a9cf66520ab88d3325e97f2dbcd027989159483"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 31,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 666382400,
+      "sha256": "8470dabc248483970333f480106b1e6361d061d6fe610dc41390addb008ac817"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 35,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 667430976,
+      "sha256": "f45c6cb565a4355a04b00ca68a8bd28b922fb1f948471539a61397c2a6c98efc"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 39,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 668479552,
+      "sha256": "9654f020efe02c62db8b21576cc82aab50413757fff134cf6ef0f428504b17a7"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 43,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 669528128,
+      "sha256": "ed4b9c3dc13f4a4ce0634fb2096aec413c58c3a08cb0b0612c1d4efc6b8298a4"
+    },
+    {
+      "case": "rank-0",
+      "rank": 0,
+      "layer": 47,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 670576704,
+      "sha256": "a82fc037d22491895975e3749ed9d76313b06afa3d75cd364e4befa29bf2fdf1"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 7,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 660090944,
+      "sha256": "396943e6fdaa04f512ce20b2ba410b0b4ad8e75b8c2c9d36d8a0dfb8c7d0f939"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 11,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 661139520,
+      "sha256": "7c46f75d6a8988c8fab50c171f9a798b24602f00d1cae2fa19327ccf2884a9c9"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 15,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 662188096,
+      "sha256": "ddf75af8a0acd6e40b31a93dc824f7d15c76b8c71d69efdf9ff2758c2cc9be84"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 19,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 663236672,
+      "sha256": "e2f0d46214ed333283491b44b2b249b00d7bb01d6ab6dcede87a133a7f87f2c0"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 23,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 664285248,
+      "sha256": "9d68420ef1a480697445c82677280cf35094e43d43729cc213c2b8cc18d18de4"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 27,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 665333824,
+      "sha256": "1c4cd50221da37adc9dd326b77465ebf050be421e63f3c5029f3c0bc41ee734d"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 31,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 666382400,
+      "sha256": "54bd846a23e2bd72f18789fe9ab5dc092ed187d9f041aa6fe22bd7de57870b9d"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 35,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 667430976,
+      "sha256": "13015882a4fe1419723bd0f0af66eae668c27a6ea0138d038d576d8129d8f565"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 39,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 668479552,
+      "sha256": "4e082ebd637162603bb08287048d293f0464f725df50d0092047ea826ca198ae"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 43,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 669528128,
+      "sha256": "2ba55a9fc63cde62249c673de299ba21a102903cde24e9709ee36d83c317f015"
+    },
+    {
+      "case": "rank-0",
+      "rank": 1,
+      "layer": 47,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 670576704,
+      "sha256": "57b954e358ea8a2186c382e9823c0d885b08e8fe47325fb6bd5f6b81d579b23e"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 7,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 660090944,
+      "sha256": "7ea2dde450383c3d7e4f3dc7d9567b442f6f0396a867d646033809cb4ec0f7f7"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 11,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 661139520,
+      "sha256": "a6f9f13098735944b8ef22eacfc1239f04f94f1394c51e69ded8f3c8f65f45cd"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 15,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 662188096,
+      "sha256": "95bc41465cef1a3391736372f6a1bbee9c8b3833f0a5451d601069af58f6b383"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 19,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 663236672,
+      "sha256": "e68ecca3a24674e63252427272a23a1cba664ddc70c4f298cc598ccb7eae40d8"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 23,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 664285248,
+      "sha256": "b1f239a10d6381e3a7c1d75ca5b74656ab02aaeb9b393a525646cfe83f59c9dd"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 27,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 665333824,
+      "sha256": "7a5a512c916b7ac7a2005761bed714a749082c729cacefdd675675d296365bfb"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 31,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 666382400,
+      "sha256": "7c67685b382b629254ae656a90290e5843f780647e18691ec6296805ad90fb57"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 35,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 667430976,
+      "sha256": "eaeb92305d23cf521846f072466e97d7605496220498b064658f3e639b7f4d3e"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 39,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 668479552,
+      "sha256": "e4e39ec1d765c6170aa76f2eedb83eab4d981cd4683e7768215c14a5531e4a31"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 43,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 669528128,
+      "sha256": "80e6c3c5444bea90d4ad65b761d69677f08286d99737583decdc1f305568badb"
+    },
+    {
+      "case": "rank-0",
+      "rank": 2,
+      "layer": 47,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 670576704,
+      "sha256": "5a050e47623337009bb3e0d7cc8763e6ec8041a89ae2678f8e53de54505a4e0b"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 7,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 660090944,
+      "sha256": "17702dad1eab5de2892718cde3c4714fd207b49444c188bfc8f9c16f9a2ddbc8"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 11,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 661139520,
+      "sha256": "d736ed03f8c9799a794757e5f4ed6ec5766d1892e6af92786d1821404aae6016"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 15,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 662188096,
+      "sha256": "21867424f6cb3cd33362e493621d8b12bc27d975ad65977ad5b5c5c98f745595"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 19,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 663236672,
+      "sha256": "29f7d074a655b12d748443c0d9ad618b67f15cd48a488988d34ee5097c56b9e3"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 23,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 664285248,
+      "sha256": "f862ce3baaca11a87d70df2c2531cdfc04ec6bdc833941f0459dec1504b57b44"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 27,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 665333824,
+      "sha256": "8d7ff5bc1acc2aa3e218ba1761edd70e3e8095b2d4844f40e7370684755e5621"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 31,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 666382400,
+      "sha256": "d12268bece6d5b7ef626dd3152e20806ae57c822facaee530d139a2573f58476"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 35,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 667430976,
+      "sha256": "3d691fbd129b3180e40dc28c293f80aab407027fb7e11229442dce0fd1ba16bb"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 39,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 668479552,
+      "sha256": "2fa9e1315c07af0895d9f1e9b2ce11f3c20455173ba020fad455133690faa4a1"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 43,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 669528128,
+      "sha256": "7f855c65c7264aee4345c5284d927905ce97b7d254bccae5bc2ea16252bf255a"
+    },
+    {
+      "case": "rank-0",
+      "rank": 3,
+      "layer": 47,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 670576704,
+      "sha256": "088d6e54f4d7aecbb95e696cae8ea2d421503dc13c701199a652f380bcd8d287"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 7,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 660090944,
+      "sha256": "35991cf279877e5a34fa7be07dd84c59010c6832a58586be020eaf35d0cbea4e"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 11,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 661139520,
+      "sha256": "a305f0d353a4a63c943a077d42205740dbacba8d14b6f16134a3b2179776fc84"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 15,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 662188096,
+      "sha256": "f299e1aed0d53d4531917251fc875a4a9f937606b04fb16f849834ee7c75e1c4"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 19,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 663236672,
+      "sha256": "20a15d4fb5aaea942c98d2136c5ccf929435a552d23e7654e58eff6a7655c50d"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 23,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 664285248,
+      "sha256": "e8f058a49d2a5737d400ce930d96da712fd2feae12e18f195df71a7045adf71a"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 27,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 665333824,
+      "sha256": "d582413223738e24f06f0170919535bc1f90093c3b1928fc5e9571630a27c6ef"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 31,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 666382400,
+      "sha256": "8cf660f2779e725ef1c5463b6398bbd303d450067a1038a6fc1f456508d449c9"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 35,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 667430976,
+      "sha256": "3f3448e07246dcc42813ccc1faca1f4d0b2c4b984b8083665f7df00b7a73c4be"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 39,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 668479552,
+      "sha256": "a3af7eef4e610b79cdc34bc59ac5ef85dfdc841fb1fab67978d56a52c2285de8"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 43,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 669528128,
+      "sha256": "cde8a6da41c6d216cd6643651f002b43aa8d3b7bafb3826506c455a9b24df345"
+    },
+    {
+      "case": "rank-1",
+      "rank": 0,
+      "layer": 47,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 670576704,
+      "sha256": "44a8131e4afdb853dfdbc0405a8fdf64617139fbfa9718fe504818d4fdd9200b"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 7,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 660090944,
+      "sha256": "279f8c4ea6a2232751822688889cbeca00e6c662c6505a0d69fdc56dfc5fb9b3"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 11,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 661139520,
+      "sha256": "7909beb251629293daa42d1150855dd102311f7cb43f7bf56d0ce8d9aa1d7bc4"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 15,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 662188096,
+      "sha256": "2104115fd139d0ca44291129223b829139c5ddde4ca0ed936bc8545f848aef08"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 19,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 663236672,
+      "sha256": "107b2fe8711af2e1af9a2ca7e7445ec2198b7bf1f17b983196cf5f093d744d5b"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 23,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 664285248,
+      "sha256": "a05d95004f0a3be1622e534a4637b9c84b24fc766fa6d88acce00c36f9c96d14"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 27,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 665333824,
+      "sha256": "0a744a10c888531ae1813f219ca623582ad4f98ba1a4080081b7fd8ad08a30e4"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 31,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 666382400,
+      "sha256": "8d09d62552b09ae4a00cbcae3ed560dee4566ce75052d8b34bda9a8b4bb43401"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 35,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 667430976,
+      "sha256": "14e94f64660c417ae8a4f23066b03b4866a9b361711419d9092d5b4f10144ec2"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 39,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 668479552,
+      "sha256": "cb82cb06efe147b5ef84b8c5ac747c5951f196147047ef0b1c19a579d9686fd7"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 43,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 669528128,
+      "sha256": "52ef9b28c5709b317a94c7ecc95ea8abc8578cb6ee48b59a87e4f706651f005d"
+    },
+    {
+      "case": "rank-1",
+      "rank": 1,
+      "layer": 47,
+      "retained_group_bytes": 32768,
+      "arena_relative_offset": 670576704,
+      "sha256": "4ad96ee930eed48b28a52093010182b817b9eedffd090c9af67e738aceeaa632"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 7,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 660090944,
+      "sha256": "b53b0d997f296479cb96e6829b1eba00b4799c23b088ef411cc8a16d772f45b7"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 11,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 661139520,
+      "sha256": "e8e93d532ee5c2798679e03513a5ec5c11074f0a4214f7a7359bd62de63ce594"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 15,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 662188096,
+      "sha256": "aceefcc6b04619a5e36172267a14896e356d41f533ad4b71c433e965f572f640"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 19,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 663236672,
+      "sha256": "ecb6ea3eccacee358e0aefa0951b561e9121b15f7f8c08d9c594f928e79b5c06"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 23,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 664285248,
+      "sha256": "927ea73abde15319d4e73876a8431cb2c262df702a71bb3ab594573236a01e7d"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 27,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 665333824,
+      "sha256": "4ba43fd63660605d8e2512c96eae8649a4a27e746f17cfa79c9103dfeaaa94cd"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 31,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 666382400,
+      "sha256": "9c1298f120e4c4348f2ea92dfda91e098833f97bccd31823c97ae571ef438126"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 35,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 667430976,
+      "sha256": "0b00df479a231dd81b41af51aa0e74e08eae84d1543404fc8a4a85bd13b6dac3"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 39,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 668479552,
+      "sha256": "e43dc417b195a817c30645c12225c66a534f261377b3c0f22aed2443a7a25b38"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 43,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 669528128,
+      "sha256": "55d82e711d399770b86d4c34a18722ca87e224d60cbeac88738a28f66e93c16d"
+    },
+    {
+      "case": "rank-1",
+      "rank": 2,
+      "layer": 47,
+      "retained_group_bytes": 4352,
+      "arena_relative_offset": 670576704,
+      "sha256": "0877d78fd2b9914d42231858c68c4a7abe6df50dae27a0db9b3778751bdfc76f"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 7,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 660090944,
+      "sha256": "abe1d5c4b6138681487c87069a957f60c2a4614cbe699286fc95f622bd20e644"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 11,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 661139520,
+      "sha256": "5a53a676185663d3ccc40c00f14e6c6a174ac7966a1d52bcc1914e599716bdeb"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 15,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 662188096,
+      "sha256": "7feef092a8ebd7a7f1a099e3d043fad2b630464a90ed4fc9063e16b1c46951f2"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 19,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 663236672,
+      "sha256": "c29bce6b78f6d3dffc256fa085b850d2821431a9a7f9741321ee956be6a047e6"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 23,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 664285248,
+      "sha256": "cfa8c29cdd9344659f4e7b587fb4cad1dbf9cfb665eb948157763d30f20681b7"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 27,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 665333824,
+      "sha256": "d8f7fbc78e5a00ed3fda3d0aa5ff8ddd1e914f37e5e820005862133157b940ba"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 31,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 666382400,
+      "sha256": "7daf3ff856f340e66157cc1b1bb0992d80428eafbb3655475acc6ade3e2c354c"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 35,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 667430976,
+      "sha256": "2ba3279d2ac18e302be3f2129397405a31e4af9f52e80143a7fa5d2b76247d5d"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 39,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 668479552,
+      "sha256": "f604742ad97d071027333f8b9c9cc56cd0b3a90d7de58d1040a85bb0abcd148f"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 43,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 669528128,
+      "sha256": "65e7edc724aed2ea088c0d013d2d053a155f863b8186cbd04cc45efedfcf6c38"
+    },
+    {
+      "case": "rank-1",
+      "rank": 3,
+      "layer": 47,
+      "retained_group_bytes": 0,
+      "arena_relative_offset": 670576704,
+      "sha256": "95611f411cba8253b5b4ba40b6ce3523298003163661813c5d0ab7d8ee98c03b"
+    }
+  ]
+}
