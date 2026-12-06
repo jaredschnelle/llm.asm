@@ -8,42 +8,56 @@
 %error "Four-row expert scratch overlaps a live FFN input or residual"
 %endif
 
-s2_accepted_experts:
+; Entry, loader, rows, gate grid height, launch tag base and first sample tag.
+%macro accepted_expert_dispatch 6
+%1:
     push rbx
     push r15
     xor r15d,r15d
 .rank:
     mov edi,r15d
     call red_select
-    call s2_load_accepted_weights
+    call %2
     test eax,eax
     jz .failed
-    hc_launch ce_gu,ce_gu_end,62,3072,16,205,128,0x414701
+%if %3 == 1
+    mov rdi,AD_OUT
+    lea rsi,[ce_poison]
+    mov edx,10240
+    call pm_upload
+    test eax,eax
+    jz .failed
+%endif
+    hc_launch ce_gu,ce_gu_end,62,3072,16,%4,128,%5+1
     rec_ptr 0x160,CT_JOBS
     rec_ptr 0x168,CT_NJ
     rec_ptr 0x170,CT_JW
     rec_ptr 0x178,AA_XH
     rec_ptr 0x180,AD_ACT
-    mov dword [rdi+0x188],4
+    mov dword [rdi+0x188],%3
     qs_submit
-    hc_launch ce_down,ce_down_end,69,1024,160,1,32,0x414702
+    hc_launch ce_down,ce_down_end,69,1024,160,1,32,%5+2
     rec_ptr 0x160,CT_JOBS
     rec_ptr 0x168,CT_NJ
     rec_ptr 0x170,AD_ACT
     rec_ptr 0x178,AD_OUT
-    mov dword [rdi+0x180],4
+    mov dword [rdi+0x180],%3
     qs_submit
-    zh_sample AD_ACT,4*256,203,PW_LENGTH
-    zh_sample AD_OUT,4*10240,204,PW_LENGTH
+    zh_sample AD_ACT,%3*256,%6,PW_LENGTH
+    zh_sample AD_OUT,%3*10240,%6+1,PW_LENGTH
     inc r15d
     cmp r15d,4
     jb .rank
+%if %3 == 4
 %ifdef S2_ACCEPTED_EXPERT_RESIDUAL
     call s2_reduce_accepted_experts
 %ifdef S2_ACCEPTED_FINAL_MIXER
     test eax,eax
     jz .done
     call s2_final_accepted_rows
+%endif
+%else
+    mov eax,1
 %endif
 %else
     mov eax,1
@@ -55,3 +69,12 @@ s2_accepted_experts:
     pop r15
     pop rbx
     ret
+%endmacro
+
+accepted_expert_dispatch s2_accepted_experts,s2_load_accepted_weights,4,205,0x414700,203
+%ifdef S2_FOLLOWUP_EXPERTS
+%if AD_ACT < ZC_SUM+HC_ROW && AD_OUT+10240 > ZC_SUM
+%error "Following expert scratch overlaps the live one-row residual"
+%endif
+accepted_expert_dispatch nx_experts,nx_load_expert_weights,1,55,0x4e4700,238
+%endif

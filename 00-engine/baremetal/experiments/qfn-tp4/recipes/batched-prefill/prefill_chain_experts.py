@@ -47,27 +47,39 @@ ACCEPTED_FIELDS = ((203, "first four-row gate", 4*256, 2),
                    (204, "four-row down partial", 4*10240, 4))
 
 
-def install_accepted(build, capture, stock, length):
+FOLLOWUP_FIELDS = ((238, "following first gate row", 256, 2),
+                   (239, "following down partial", 10240, 4))
+
+
+def install_accepted(build, capture, stock, length, *, followup=False):
     from verify_mtp_full_scores import source
     import struct
 
+    rows = 1 if followup else 4
+    fields = FOLLOWUP_FIELDS if followup else ACCEPTED_FIELDS
     records = bytearray()
     for case in range(2):
         name = f"rank-{case}"
         hashes = stock["cases"][name]["file_sha256"]
         for rank in range(4):
-            prefix = f"s0-r{rank}-p0-"
+            position = length
+            if followup:
+                accepted, = struct.unpack("<i", source(capture/name, hashes, f"s0-r{rank}-accepted", 4))
+                if not 0 <= accepted < 4:
+                    raise ValueError("Invalid opening acceptance for following experts")
+                position += accepted + 1
+            prefix = f"s0-r{rank}-p{int(followup)}-"
             def read(field, size):
                 return source(capture/name, hashes, prefix+field, size)
             count, = struct.unpack("<I", read("job-count", 4))
-            if not 1 <= count <= 82 or struct.unpack("<I", read("pos", 4))[0] != length:
-                raise ValueError("Four-row expert count or position disagrees with the router")
-            first_job = read("expert-act", count*4*256)[:4*256]
-            partial = read("expert-part", 4*10240)
-            for (tag, _, size, _), data in zip(ACCEPTED_FIELDS, (first_job, partial), strict=True):
+            if not 1 <= count <= 2*(10*rows+1) or struct.unpack("<I", read("pos", 4))[0] != position:
+                raise ValueError("Draft expert count or position disagrees with the router")
+            first_job = read("expert-act", count*rows*256)[:rows*256]
+            partial = read("expert-part", rows*10240)
+            for (tag, _, size, _), data in zip(fields, (first_job, partial), strict=True):
                 records.extend(HEADER.pack(case, length, tag, rank, 1, size))
                 records.extend(data)
-    path = build/"ad_experts.ref"
+    path = build/("nx_experts.ref" if followup else "ad_experts.ref")
     path.write_bytes(records)
     return str(path.resolve()), hashlib.sha256(records).hexdigest()
 
@@ -75,3 +87,8 @@ def install_accepted(build, capture, stock, length):
 def accepted_references(config):
     yield from chained_rank_references(config, "accepted_experts", ACCEPTED_FIELDS,
                                        "four-row draft experts", False)
+
+
+def followup_references(config):
+    yield from chained_rank_references(config, "followup_experts", FOLLOWUP_FIELDS,
+                                       "following draft experts", False)

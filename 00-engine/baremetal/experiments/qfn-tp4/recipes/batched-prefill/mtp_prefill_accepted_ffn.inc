@@ -51,7 +51,11 @@ accepted_ffn_mixer s2_mix_accepted_ffn,AP_SUM,4,0x414600,199
 %endif
 %ifdef S2_FOLLOWUP_ROUTER
 accepted_ffn_mixer nx_mix_ffn,ZC_SUM,1,0x4e4600,234,nx_route
+%ifdef S2_FOLLOWUP_EXPERTS
+chain_router_run nx_route,PW_LENGTH,0x4e5401,nx_experts,1,AA_X,237
+%else
 chain_router_run nx_route,PW_LENGTH,0x4e5401,0,1,AA_X,237
+%endif
 %elifdef S2_FOLLOWUP_FFN
 accepted_ffn_mixer nx_mix_ffn,ZC_SUM,1,0x4e4600,234
 %endif

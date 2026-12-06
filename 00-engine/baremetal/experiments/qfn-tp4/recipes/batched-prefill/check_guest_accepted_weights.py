@@ -1,19 +1,25 @@
 """Execute the assembled accepted-group loader against the staged draft media."""
+import argparse
 import ctypes as ct
 import json
 import mmap
 import struct
-import sys
 import tempfile
 from pathlib import Path
 
 from check_guest_expert_weights import COPY, READ, DMA_BUFFER, GROUP_BASE, WRAPPER, STORAGE
 from check_prefill_gather import assemble
-from prefill_chain_router import accepted_references
+from prefill_chain_router import accepted_references, followup_references
 from prefill_expert_weights import FIRST, GROUPS, GROUP_BYTES, check_disk
 from router_references import router_layout
 
-image, nasm = (Path(arg).resolve() for arg in sys.argv[1:])
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("image",type=Path)
+parser.add_argument("nasm",type=Path)
+parser.add_argument("--followup",action="store_true")
+args=parser.parse_args()
+image,nasm=args.image.resolve(),args.nasm.resolve()
+limit=22 if args.followup else 82
 fw=image/'firmware'
 cfg=json.loads((image/'reload/verification.json').read_bytes())['projection_samples']
 assert check_disk(image/'media/deltanet.vmdk')==cfg['expert_weights']
@@ -23,6 +29,8 @@ section=fw/'drivers/nvidia_ga10x/mtp_prefill_accepted_weights.inc'
 wrapper=WRAPPER.replace('call fw_load_groups','call s2_load_accepted_weights')
 wrapper=wrapper.replace('%include "drivers/nvidia_ga10x/mtp_prefill_expert_weights.inc"',
     f'%define CT_RESULT {router_base}\n%include "build/ct_layout.inc"\n%include "{section}"')
+if args.followup:
+    wrapper="%define S2_FOLLOWUP_EXPERTS 1\n"+wrapper.replace('call s2_load_accepted_weights','call nx_load_expert_weights')
 disk=(fw/'qfn_virtio_experts.inc').read_text()
 group='vb_group:\n'+disk.split('vb_group:\n',1)[1].split('vb_init:\n',1)[0]
 mixer=(fw/'drivers/nvidia_ga10x/mtp_prefill_mixer.inc').read_text()
@@ -41,7 +49,7 @@ def exercise(lib, media, rank, raw, fault):
     def pointers(job,address):
         struct.pack_into('<4Q',data,offset+32*job,*(address+n for n in (0,327680,337920,501760)))
     if fault in ('count-zero','count-over'):
-        struct.pack_into('<I',data,offsets['nj'],0 if fault=='count-zero' else 83)
+        struct.pack_into('<I',data,offsets['nj'],0 if fault=='count-zero' else limit+1)
     if fault=='duplicate': pointers(1,dest[0])
     if fault=='descending': pointers(0,dest[1]+GROUP_BYTES)
     if fault=='below': pointers(0,GROUP_BASE-8)
@@ -101,7 +109,7 @@ with tempfile.TemporaryDirectory() as tmp, (image/'media/mtp.bin').open('rb') as
     completed=failures=0
     with mmap.mmap(source.fileno(),0,access=mmap.ACCESS_COPY) as extent:
         media=ct.addressof(ct.c_byte.from_buffer(extent))
-        for (_,_,_,rank,_,_),_,_,raw in accepted_references(cfg):
+        for (_,_,_,rank,_,_),_,_,raw in (followup_references(cfg) if args.followup else accepted_references(cfg)):
             completed+=exercise(lib,media,rank,raw,'')
             faults=['count-zero','count-over','duplicate','descending','below','misaligned','past-slots',
                     'subfield-1','subfield-2','subfield-3','router-dma','stale','disk','upload']

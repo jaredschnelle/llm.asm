@@ -68,10 +68,12 @@ def check(image,nasm,*,second=False,accepted=False,followup=False):
         assert all(end<=addresses[name] or addresses[name]+size<=weights for name,size in live)
         entry_name="nx_route" if followup else "s2_route_accepted_rows"
         successor = "s2_accepted_experts" if accepted and "S2_ACCEPTED_EXPERTS" in flags else "0"
+        if followup and "S2_FOLLOWUP_EXPERTS" in flags:
+            successor = "nx_experts"
         entry, = [line for line in (fw/"drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc").read_text().splitlines()
                   if line.startswith(f"chain_router_run {entry_name},") and line.split(",")[3]==successor]
         if successor != "0":
-            wrapper = wrapper.replace("fr_weights: incbin", "s2_accepted_experts:\n    mov eax,17\n    ret\nfr_weights: incbin")
+            wrapper = wrapper.replace("fr_weights: incbin", f"{successor}:\n    mov eax,17\n    ret\nfr_weights: incbin")
         wrapper=f"%define AA_X {row}\n"+wrapper.replace("jmp ct_route","jmp "+entry_name)
         wrapper=wrapper.replace("ZH_W 0x2100000000",f"ZH_W {weights}")
         wrapper=wrapper.replace("fr_weights: incbin",entry+"\nfr_weights: incbin")
@@ -111,7 +113,7 @@ def check(image,nasm,*,second=False,accepted=False,followup=False):
         assert struct.unpack_from("<I",desc,0x1d8)[0]==641+(rank==0)
     if second:
         wrapper="%define S2_VERIFY_ROUTER 1\n"+wrapper.replace("jmp ct_route","jmp c2_router")
-    success = 17 if accepted and successor != "0" else 1
+    success = 17 if (accepted or followup) and successor != "0" else 1
     return exercise(image,nasm,wrapper,uploads,1,[{tag:(result,41748)}]*4,launch,second,success=success)
 
 if __name__=="__main__":

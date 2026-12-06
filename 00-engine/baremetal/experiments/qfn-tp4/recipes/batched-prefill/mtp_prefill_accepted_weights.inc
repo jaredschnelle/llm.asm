@@ -5,7 +5,8 @@
 %error "Four-row draft jobs exceed the checked router layout or DMA buffer"
 %endif
 
-s2_load_accepted_weights:
+%macro load_draft_weights 2
+%1:
     push rbx
     push rbp
     push r12
@@ -26,7 +27,7 @@ s2_load_accepted_weights:
     mov r12d,[vf_buffer+CT_NJ-CT_RESULT]
     test r12d,r12d
     jz .failed
-    cmp r12d,AD_JOB_LIMIT
+    cmp r12d,%2
     ja .failed
     lea rsi,[vf_buffer+CT_JOBS-CT_RESULT]
     xor ebx,ebx
@@ -97,3 +98,9 @@ s2_load_accepted_weights:
     pop rbp
     pop rbx
     ret
+%endmacro
+
+load_draft_weights s2_load_accepted_weights,AD_JOB_LIMIT
+%ifdef S2_FOLLOWUP_EXPERTS
+load_draft_weights nx_load_expert_weights,22
+%endif
