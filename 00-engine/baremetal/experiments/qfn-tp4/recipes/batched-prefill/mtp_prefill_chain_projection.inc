@@ -106,7 +106,11 @@ zc_project:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CM_VERIFY_MIXER
+    call cm_run
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -121,3 +125,7 @@ zc_project:
 
 align 8, db 0
 zc_position: dd PW_LENGTH,0
+
+%ifdef CM_VERIFY_MIXER
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_mixer.inc"
+%endif

@@ -1,0 +1,114 @@
+"""Exercise the assembled chained attention mixer without claiming GPU execution."""
+import argparse
+import ctypes as ct
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check_guest_draft_head import CALL, HOST_CALLS
+from check_guest_final_mixer import check_launch
+from check_prefill_gather import assemble
+from check_projection_replay import macro
+
+WEIGHTS_SHA = "b477b9e60203f6b395978e5773dfcb64c62a171ecac05ab33c344965ed683d9d"
+WRAPPER = """
+default rel
+section .text
+%define ZC_EW 0x2100000000
+%define ZC_EN (ZC_EW+2*6656000)
+%define ZC_SUM 0x2200000000
+%define MA_PART 0x2300000000
+%define MA_HH (MA_PART+4*10*336*4)
+%define MA_RINV ((MA_HH+320*2+255)&~255)
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp cm_run
+""" + HOST_CALLS + """
+%include "build/zm_dispatch.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_mixer.inc"
+pm_weights: incbin "build/pm_weights.bin"
+hc_down: incbin "build/hc_down.sass"
+hc_down_end:
+hc_mid: incbin "build/hc_mid.sass"
+hc_mid_end:
+hc_up: incbin "build/hc_up.sass"
+hc_up_end:
+section .bss
+descriptor: resb 0x300
+callback: resq 1
+vf_depth: resd 1
+vf_buffer: resq 1
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+
+
+def check(image,nasm):
+    fw=image/"firmware"
+    driver=fw/"drivers/nvidia_ga10x"
+    length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
+    source+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+WRAPPER
+    programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
+    weight,residual,part=0x2100000000,0x2200000000,0x2300000000
+    hh=part+4*10*336*4
+    inv=(hh+640+255)&~255
+    injection=weight+6894080
+    x=injection+256
+    xh=x+5120
+    buffers={105:(injection,16),106:(x,5120),107:(xh,5120)}
+    with TemporaryDirectory() as tmp:
+        lib=assemble(fw,Path(tmp)/"mixer",source,nasm)
+        lib.run.argtypes=[CALL,ct.c_int]
+
+        def run(depth,fail=None):
+            plan=[]
+            for rank in range(4):
+                plan.extend([(0,rank,0),(2,rank,0)])
+                plan.extend((3,rank,slot) for slot in range(3))
+                if depth==49:
+                    plan.extend((4,rank,field) for field in buffers)
+            calls=[];samples=[];errors=[]
+            @CALL
+            def call(event,a,b,c):
+                index=len(calls)
+                try:
+                    kind,rank,field=plan[index]
+                    calls.append(event)
+                    assert kind==event
+                    if kind==0:
+                        assert a==rank
+                    elif kind==2:
+                        assert (a,c)==(weight,6894080)
+                        if fail is None:
+                            assert hashlib.sha256(ct.string_at(b,c)).hexdigest()==WEIGHTS_SHA
+                    elif kind==3:
+                        check_launch(ct.string_at(a,0x200),field,programs,weight,residual,part,hh,inv,injection,x,xh)
+                    elif kind==4:
+                        assert (a,b)==buffers[field] and c==(rank<<32|field<<24|length<<8|1)
+                        samples.append((length,field,rank))
+                    return int(index!=fail)
+                except Exception as error:
+                    errors.append((index,event,repr(error)))
+                    return 0
+            outcome=lib.run(call,depth)
+            assert not errors,errors
+            assert outcome==int(fail is None) and len(calls)==(len(plan) if fail is None else fail+1)
+            return samples,calls
+
+        samples,events=run(49)
+        assert not run(24)[0]
+        failures=[i for i,kind in enumerate(events) if kind]
+        for i in failures:
+            run(49,i)
+    return samples,dict(rank_weight_uploads=4,kernel_dispatches=12,checked_endpoints=len(samples),
+                        checked_failures=len(failures),physical_execution=False)
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
+    a=p.parse_args()
+    print(json.dumps(check(a.image.resolve(),a.nasm.resolve())[1]))

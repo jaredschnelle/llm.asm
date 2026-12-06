@@ -298,6 +298,7 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_chain_mixer = "chain_mixer_file" in cfg["projection_samples"]
     compare_chain = "chain_projection_file" in cfg["projection_samples"]
     compare_head = "draft_head_file" in cfg["projection_samples"]
     compare_final = "final_mixer_file" in cfg["projection_samples"]
@@ -467,6 +468,15 @@ def check(image,capture,nasm):
             for rank in range(4):
                 for depth,field in enumerate(fields,96):
                     expected[case,length,depth,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+        if compare_chain_mixer:
+            folder=capture/(name+"-prefill-chain-mixer")
+            for rank in range(4):
+                for depth,field in enumerate(("injection","x","xh"),105):
+                    expected[case,length,depth,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+    mixer_trace=[]
+    if compare_chain_mixer:
+        from check_guest_chain_mixer import check as check_mixer
+        mixer_trace,_=check_mixer(image,nasm)
     chain_trace=[[],[]]
     if compare_chain:
         from check_guest_chain_projection import check as check_chain
@@ -572,6 +582,7 @@ def check(image,capture,nasm):
                 assert run(case,pos,min(512,length-pos),20,49,emit)==1 and not errors,errors
             trace.extend((case,token,depth,rank) for token,depth,rank in head_trace)
             trace.extend((case,token,depth,rank) for token,depth,rank in chain_trace[case])
+            trace.extend((case,token,depth,rank) for token,depth,rank in mixer_trace)
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -678,6 +689,9 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if 105<=depth<=107:
+                assert exc.stage=="chain_mixer" and "chained attention mixer" in str(exc) and guest.sent[-1]==b"!"
+                return
             if 96<=depth<=104:
                 assert exc.stage=="chain_projection" and "chained draft projection" in str(exc) and guest.sent[-1]==b"!"
                 return
@@ -737,7 +751,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -758,7 +772,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final),(92,compare_head),(93,compare_head),(94,compare_head),(95,compare_head),*((d,compare_chain) for d in range(96,105))):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final),(92,compare_head),(93,compare_head),(94,compare_head),(95,compare_head),*((d,compare_chain) for d in range(96,105)),*((d,compare_chain_mixer) for d in range(105,108))):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)

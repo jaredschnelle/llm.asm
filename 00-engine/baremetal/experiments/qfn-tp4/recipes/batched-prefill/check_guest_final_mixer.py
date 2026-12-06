@@ -76,6 +76,23 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
+def check_launch(d,slot,inputs,w,residual,part,hh,inv,injection,x,xh):
+    shapes=[(128,1,1,21,10,1),(512,1,1,1,1,1),(256,1,1,80,1,1)]
+    metas=[(44,1024),(40,1024),(62,5376)]
+    # Parameter offsets come from the matched stock kernel ABI. The attention mixer enables injection.
+    # Both uses leave pending updates and steering disabled.
+    ptrs=[{0x160:w+20480,0x168:w+3461120,0x170:residual,0x178:part,0x188:0,0x190:0},
+          {0x160:part,0x168:residual,0x170:hh,0x178:inv,0x180:injection,0x188:0,0x190:0},
+          {0x160:w+3514880,0x168:w+6791680,0x170:0,0x178:0,0x180:residual,0x188:w,0x190:0,
+           0x198:x,0x1a0:xh,0x1b0:0,0x1b8:hh,0x1c0:inv}]
+    code,n,regs,shared=struct.unpack_from("<QIII",d,0x30)
+    assert (regs,shared)==metas[slot] and n==len(inputs[slot]) and ct.string_at(code,n)==inputs[slot]
+    assert struct.unpack_from("<6I",d)==shapes[slot]
+    assert all(struct.unpack_from("<Q",d,k)[0]==v for k,v in ptrs[slot].items())
+    field=(0x180,0x1c0,0x1a8)[slot]
+    assert struct.unpack_from("<i",d,field)[0]==(1,-1,1)[slot]
+
+
 def check(image,nasm):
     fw=image/"firmware"
     build=fw/"build"
@@ -87,14 +104,6 @@ def check(image,nasm):
     hh=part+4*10*336*4
     inv=(hh+320*2+255)&~255
     x=inv+256
-    shapes=[(128,1,1,21,10,1),(512,1,1,1,1,1),(256,1,1,80,1,1)]
-    metas=[(44,1024),(40,1024),(62,5376)]
-    # Parameter offsets come from the matched stock kernel ABI. Optional
-    # pending updates, injection and steering must stay disabled.
-    ptrs=[{0x160:w+20480,0x168:w+3461120,0x170:LAST,0x178:part,0x188:0,0x190:0},
-          {0x160:part,0x168:LAST,0x170:hh,0x178:inv,0x180:0,0x188:0,0x190:0},
-          {0x160:w+3514880,0x168:w+6791680,0x170:0,0x178:0,0x180:LAST,0x188:w,0x190:0,
-           0x198:x,0x1a0:x+5120,0x1b0:0,0x1b8:hh,0x1c0:inv}]
     expected=[(rank,kind) for rank in range(4) for kind in (0,1,2,2,2)]+[(3,3)]
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"guest",source,nasm)
@@ -113,13 +122,7 @@ def check(image,nasm):
                         if fail is None:
                             assert hashlib.sha256(ct.string_at(b,c)).hexdigest()=="6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
                     elif kind==2:
-                        slot=i%5-2;d=ct.string_at(a,0x200)
-                        code,n,regs,shared=struct.unpack_from("<QIII",d,0x30)
-                        assert (regs,shared)==metas[slot] and n==len(inputs[slot]) and ct.string_at(code,n)==inputs[slot]
-                        assert struct.unpack_from("<6I",d)==shapes[slot]
-                        assert all(struct.unpack_from("<Q",d,k)[0]==v for k,v in ptrs[slot].items())
-                        field=(0x180,0x1c0,0x1a8)[slot]
-                        assert struct.unpack_from("<i",d,field)[0]==(1,-1,1)[slot]
+                        check_launch(ct.string_at(a,0x200),i%5-2,inputs,w,LAST,part,hh,inv,0,x,x+5120)
                     return int(i!=fail)
                 except Exception as error:
                     errors.append(repr(error));return 0
