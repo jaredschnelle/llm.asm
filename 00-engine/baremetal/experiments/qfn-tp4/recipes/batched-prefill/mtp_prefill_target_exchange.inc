@@ -23,7 +23,11 @@ s2_exchange_target_queries:
     inc r15d
     cmp r15d,4
     jb .receiver
+%ifdef S2_TARGET_CAUSAL_SCORE
+    jmp s2_score_target_rows
+%else
     mov eax,1
+%endif
 .done:
     ret
 .failed:

@@ -110,7 +110,6 @@ def install(fw,seed_path,trace,cases):
 
 
 def score_record(trace, case, meta, step, rank):
-    from verify_mtp_scores import PART
 
     prefix = f"s{step}-r{rank}-qsa3-"
     def read(field, size):
@@ -119,12 +118,19 @@ def score_record(trace, case, meta, step, rank):
     position, = struct.unpack("<i", read("position", 4))
     if position != meta["steps"][step]["position"] or not PROMPT <= position <= LIMIT-4:
         raise ValueError("Target score position differs from the accepted stream")
+    splits, partial = read_target_scores(rank, read)
+    return position, splits, partial
+
+
+def read_target_scores(rank, read):
+    from verify_mtp_scores import PART
+
     if struct.unpack("<4i", read("layout", 16))[:3] != (2048, rank*512, 512):
         raise ValueError("Unexpected target score stripe")
     lo, hi, splits, *flags = struct.unpack("<7i", read("p0-score-layout", 28))
     if (lo, hi) != (rank*6, rank*6+6) or flags != [0, 0, 1, 0] or not 1 <= splits <= 8:
         raise ValueError("Unexpected target score layout")
-    return position, splits, read("p0-softmax-part", 4*PART)
+    return splits, read("p0-softmax-part", 4*PART)
 
 
 def install_scores(build, trace, cases):

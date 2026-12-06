@@ -58,6 +58,11 @@ qs_norms equ tr_slab+TR_QS_NORM
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
     routine = (driver / "mtp_prefill_target_sparse.inc").read_text()
+    scoring = "S2_TARGET_CAUSAL_SCORE" in flags
+    if scoring:
+        header += "%define S2_TARGET_CAUSAL_SCORE 1\n"
+        routine = routine.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"',
+                                  's2_score_target_rows:\n    mov r9d,7\n    jmp event')
     with TemporaryDirectory() as tmp:
         lib = assemble(fw, Path(tmp)/"sparse", header+stub+SAMPLE_STUB+macros+routine+data, nasm)
     word = lambda name: ct.c_uint32.in_dll(lib, name)
@@ -146,6 +151,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             expected.append((6,rank,v["QS_QB"],gathered,size))
             expected.append((158,rank,v["QS_QB"],v["PW_LENGTH"],size))
             rows.append((v["PW_LENGTH"],158,rank))
+    if scoring:
+        expected.append((7,3))
     def run(depth=49):
         check_calls.clear()
         word("vf_depth").value=depth

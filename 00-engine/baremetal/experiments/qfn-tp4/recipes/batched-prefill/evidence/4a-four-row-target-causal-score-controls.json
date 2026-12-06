@@ -1,0 +1,122 @@
+{
+  "stage": "Four-row layer-three target causal-score dispatch after the shared-RAM query gather",
+  "checks": [
+    {
+      "case": "64-token fixture",
+      "descriptors": 1448,
+      "injected_score_mismatches": 96,
+      "absent_device_boots": 2,
+      "serial_sha256": "6d4eb06227c4df7e6b983103e816e58ae49f62fc74622136aea2d9479ff22ee3"
+    },
+    {
+      "case": "1094-token fixture",
+      "descriptors": 2996,
+      "injected_score_mismatches": 96,
+      "absent_device_boots": 2,
+      "serial_sha256": "079ced20609a425fb374399f6e6147b4be2ebeaff56d9e0fb9d0aa482023fb9a"
+    },
+    {
+      "case": "matched Chevron openings",
+      "descriptors": 3072,
+      "injected_score_mismatches": 96,
+      "absent_device_boots": 2,
+      "serial_sha256": "45f0c5fe51d8cb6388aa7d392f8161510c2825c62ccbe35fd9d45fc1e2fbfcbc"
+    }
+  ],
+  "assigned_launcher_control": {
+    "absent_device_boots": 2,
+    "serial_sha256": "45f0c5fe51d8cb6388aa7d392f8161510c2825c62ccbe35fd9d45fc1e2fbfcbc"
+  },
+  "matched_iso_sha256": "8f3512e57101138c48d31f293dc52f46e479256ab2c42af5eba626c755b79a69",
+  "packed_reference": {
+    "policy_sha256": "73d4e3b09639da6a6f5394b8f76224e0420bd58e281a8fbcd28de278bc27b053",
+    "checked_reference_sha256": "448d682d53b6bd830dc85fa13b21340c4179c3b1a7d967e1f65f020884a9504e",
+    "exact_reference_bytes": 792576,
+    "unchanged_predecessor_sample_streams": [
+      "64-token",
+      "1094-token"
+    ],
+    "policy_embedded": true,
+    "nonempty_partial_reference_sentinels_absent_from_efi": true,
+    "invalid_cases": [
+      "wrong opening",
+      "wrong KV owner",
+      "score layout word 0 set to 0",
+      "score layout word 1 set to 18",
+      "score layout word 2 set to 0",
+      "score layout word 2 set to 9",
+      "score layout word 5 set to 0",
+      "policy varies by prompt",
+      "truncated partials",
+      "incorrect SHA",
+      "exchange prerequisite missing",
+      "exchange disabled in build"
+    ]
+  },
+  "previous_feature_opt_out": {
+    "smoke": {
+      "efi_sha256": "01824c41e2dff592f91b278929bca2cdbb465234ee27935ef617352bd465bbb7",
+      "identical_reference_files": 44
+    },
+    "full": {
+      "efi_sha256": "726bff611dc689a179389dc855461ae3bec689e74c88aefba4261e33b9d7ddd5",
+      "identical_reference_files": 44
+    }
+  },
+  "native_smoke_dispatch": {
+    "rows": [
+      [
+        64,
+        159,
+        0
+      ],
+      [
+        64,
+        159,
+        1
+      ],
+      [
+        64,
+        159,
+        2
+      ],
+      [
+        64,
+        159,
+        3
+      ]
+    ],
+    "stats": {
+      "rank_weight_uploads": 4,
+      "kernel_dispatches": 11,
+      "checked_endpoints": 4,
+      "checked_failures": 19,
+      "physical_execution": false
+    },
+    "predecessor": [
+      [
+        64,
+        158,
+        0
+      ],
+      [
+        64,
+        158,
+        1
+      ],
+      [
+        64,
+        158,
+        2
+      ],
+      [
+        64,
+        158,
+        3
+      ]
+    ]
+  },
+  "transport": "shared guest RAM",
+  "physical_score_execution": false,
+  "scope": "Software and absent-device checks. The preceding physical image stopped at the layer-three history comparison before scoring."
+}

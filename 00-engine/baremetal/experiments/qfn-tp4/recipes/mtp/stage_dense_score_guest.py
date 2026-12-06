@@ -303,6 +303,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         # Historical guest descriptor checks read the self-contained staged assembly.
         source=(HERE/"dense_score_guest.inc").read_text().replace('%include "dense_score_dispatch.inc"\n',
                                                                  (HERE/"dense_score_dispatch.inc").read_text())
+        source=source.replace('%include "dense_tile_bounds.inc"\n',(HERE/"dense_tile_bounds.inc").read_text())
         (fw/"dense_score_guest.inc").write_text(source)
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
