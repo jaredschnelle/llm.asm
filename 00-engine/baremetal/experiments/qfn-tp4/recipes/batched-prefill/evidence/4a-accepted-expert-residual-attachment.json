@@ -1,0 +1,17 @@
+{
+  "run": "pair-vfio-udXMC6",
+  "invocation": "6af351221f324f929389f471a6ea583e",
+  "scope": "Post-expert residual warm assignment. Firmware stopped at the GPU identity check before any numerical comparison.",
+  "iso_sha256": "d85250e286ced5177d661786371e8a394b7ca7c060800bbb870141a436f9b363",
+  "guest_slot": 7,
+  "host_bdf": "0000:83:00.0",
+  "gpu_uuid_suffix": "c77d",
+  "rank": 2,
+  "identity_check_reason": 4,
+  "completed_cases": 0,
+  "verified_logit_shards": 0,
+  "host_boot_id": "d210e8b5-aa16-420e-9636-a699c0ba86fe",
+  "serial_sha256": "234787a1f53c50447a79877889c40949de0f0b1a2a66df31bf615655837a02d9",
+  "verification_sha256": "d1078cacd16044f4868846eed86d757d04bab07a6475a59df728a9b63f03e4a7",
+  "host_restoration": "Driver reported four GPU UUIDs. c77d missing. Remaining four at 225 W with persistence enabled. GDM active on 6369."
+}
