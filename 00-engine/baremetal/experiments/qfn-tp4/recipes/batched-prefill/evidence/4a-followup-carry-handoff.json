@@ -1,0 +1,98 @@
+{
+  "scope": "Stock reference handoff for two matched prompts and two openings. The following input and token are checked where the same opening contains another single-row draft call.",
+  "physical_uefi_execution": false,
+  "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "head_replay_sha256": "b6eaee4072421c1db5b58a596a309e89a0102439babeb5da37f1cdaf770ec82e",
+  "rank_carries_checked": 32,
+  "rank_to_next_input_and_id_checks": 16,
+  "cases": [
+    {
+      "case": "rank-0",
+      "step": 0,
+      "proposal": 1,
+      "position": 1097,
+      "selected_id": 33,
+      "residual_and_carry_sha256": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+      "head_bf16_sha256": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+      "head_fp16_sha256": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+      "next_single_row_input_checked": true
+    },
+    {
+      "case": "rank-0",
+      "step": 0,
+      "proposal": 2,
+      "position": 1098,
+      "selected_id": 12705,
+      "residual_and_carry_sha256": "f30ac42fcf975e5d012758d6122a8a8003defc555cfa84ad65a8cc2ba4d9ec1f",
+      "head_bf16_sha256": "32eaf15f2b9d63bbfc2a99df0632d843d1edcea3627b92c596dd62a5468bccb7",
+      "head_fp16_sha256": "d03e4109918344506950a04318e4181c903b46258398ccef0021ef97f130cee5",
+      "next_single_row_input_checked": false
+    },
+    {
+      "case": "rank-0",
+      "step": 1,
+      "proposal": 1,
+      "position": 1101,
+      "selected_id": 12654,
+      "residual_and_carry_sha256": "e95400bd390f3a4939e472fe4eb41b03cb918e88d1be16fc82c0368571a36bac",
+      "head_bf16_sha256": "2ad2c6658ec0043ceba30395d5792d0ceb4f2b2b5251bba808d3b9aa3b3a442e",
+      "head_fp16_sha256": "48aca7dd2712dc4d8136a5b8383db55627f782c9818957f32c187c14a3b8b851",
+      "next_single_row_input_checked": true
+    },
+    {
+      "case": "rank-0",
+      "step": 1,
+      "proposal": 2,
+      "position": 1102,
+      "selected_id": 11669,
+      "residual_and_carry_sha256": "a56604aa47f49a9356cef8eaffc2659908de97f402a19681239184b9dce4f047",
+      "head_bf16_sha256": "1db3ee06fe12451be5812364f7c20ad8f360d3da963ac2c1b3878cf563aafdcd",
+      "head_fp16_sha256": "2368bff808de9e520b5c6f616b5aa77d99e00c96e151e7b8e372f7504461f272",
+      "next_single_row_input_checked": false
+    },
+    {
+      "case": "rank-1",
+      "step": 0,
+      "proposal": 1,
+      "position": 1098,
+      "selected_id": 11669,
+      "residual_and_carry_sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+      "head_bf16_sha256": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+      "head_fp16_sha256": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+      "next_single_row_input_checked": true
+    },
+    {
+      "case": "rank-1",
+      "step": 0,
+      "proposal": 2,
+      "position": 1099,
+      "selected_id": 18182,
+      "residual_and_carry_sha256": "7e69fddf42a11241e09dcb8700d194211bfbc409cf2f6a3044e104db93b399c3",
+      "head_bf16_sha256": "39f104ef31554c83a8257cbb416aec700ef485568ae2d44277d269bd0713b357",
+      "head_fp16_sha256": "92f2a95ee05c9e2392fd4761e2de981c89c4d20ee1ec81e6eba8e35caffe78c5",
+      "next_single_row_input_checked": false
+    },
+    {
+      "case": "rank-1",
+      "step": 1,
+      "proposal": 1,
+      "position": 1099,
+      "selected_id": 271,
+      "residual_and_carry_sha256": "f250fc58c4dbc0c148fd4c29f6fad62a47a2fb07bbf3c48b835581ad8a98e519",
+      "head_bf16_sha256": "83f9112cc9ff7221f0b4ac33ce4ed385d32d8f33ad5aedbb14763e19b3a580b8",
+      "head_fp16_sha256": "84586904480a0940d431fc3bb3ccde90b9295f6899f9689f441031de2e1257e2",
+      "next_single_row_input_checked": true
+    },
+    {
+      "case": "rank-1",
+      "step": 1,
+      "proposal": 2,
+      "position": 1100,
+      "selected_id": 550,
+      "residual_and_carry_sha256": "e54276f380f34a102ef0a5868807046b6876e6c71e2ddf1a2f072a49f62559d9",
+      "head_bf16_sha256": "a0122b81d999bb989f9c23c522a60373ba97d05bb51bf0788cf6b4f5362b7498",
+      "head_fp16_sha256": "402266538d6757e689755f18a41f29a6d9f27fe2b0d30d9a1d95d68cd989b4ac",
+      "next_single_row_input_checked": false
+    }
+  ]
+}
