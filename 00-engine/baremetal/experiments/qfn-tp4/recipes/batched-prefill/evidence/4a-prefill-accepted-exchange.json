@@ -138,5 +138,31 @@
       "iso_sha256": "e76ca6f1a0d369f546103bd5427b9c9991f3f43a0a86ca6e28585cc3ad25652d",
       "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099"
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1720,
+      "verified_sample_bytes": 62663280,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3268,
+      "verified_sample_bytes": 83034288,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3344,
+      "verified_sample_bytes": 81305328,
+      "rejected_accepted_exchange_faults": 64,
+      "rejected_accepted_prepared_faults": 72,
+      "rejected_accepted_attention_faults": 128
+    }
   }
 }
