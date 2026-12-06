@@ -83,6 +83,9 @@ s2_target_dn:
 %ifdef S2_NEXT_DN
     mov dword [s2_next_dn_armed],0
 %endif
+%ifdef S2_ACCEPT_STREAM
+    mov qword [s2_device_controls],1   ; first opening, zero committed rows
+%endif
     cmp dword [s2_rows_valid],1
     jne .failed
     mov dword [fm_desc],0
@@ -174,7 +177,12 @@ s2_target_dn:
 %endif
 %include "target_dn_forward.inc"
 align 8,db 0
-s2_dn_step: dd 1,0
+s2_dn_step: dd 1,0              ; first/continuation branch and accepted width
+%ifdef S2_ACCEPT_STREAM
+s2_device_controls: dd 1,0      ; actual opening number and width consumed by the GPU
+%else
+s2_device_controls equ s2_dn_step
+%endif
 s2_dn_descriptor: times OD_DESC_BYTES db 0
 %ifdef S2_TARGET_LAYER0
 %include "target_layer0_guest.inc"

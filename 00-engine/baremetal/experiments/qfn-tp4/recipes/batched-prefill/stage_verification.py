@@ -530,7 +530,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         shutil.copyfile(HERE/"mtp_prefill_target_window.inc",driver/"mtp_prefill_target_window.inc")
     if target_dn:
         from target_dn_references import forward
-        forward(fw,controls="s2_dn_step")
+        forward(fw,controls="s2_device_controls")
         opts.append("S2_TARGET_DN")
         shutil.copyfile(HERE/"mtp_prefill_target_dn.inc",driver/"mtp_prefill_target_dn.inc")
     if target_layer0:

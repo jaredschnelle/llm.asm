@@ -61,7 +61,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     names=set(re.findall(r"\b(?:OD|REC|HC|OUT|DN|QFN|TR|ZC|BD|S2|PC|PW)_[A-Z0-9_]+\b",code+forward+descriptors+table+data))
     names.update(("PW_LENGTH","REC_LOG","REC_PAD"))
     persistent = "S2_NEXT_WINDOW" in flags
-    names.difference_update(("S2_NEXT_WINDOW","S2_NEXT_DN"))
+    names.difference_update(("S2_NEXT_WINDOW","S2_NEXT_DN","S2_ACCEPT_STREAM"))
     if persistent:
         code = "%define S2_NEXT_WINDOW 1\n" + code
     with_experts="S2_TARGET_LAYER0" in flags
@@ -99,7 +99,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         if rolling:
             assert "S2_ACCEPT_STREAM" in flags
             code="%define S2_ACCEPT_STREAM 1\n"+code
-            data+="\nsection .data\nglobal as_committed\nas_committed: times 12 dd 0\n"
+            data+="\nsection .data\nglobal as_committed,as_steps,s2_device_controls\nAS_CAPACITY equ 512\nas_steps: dd 0\nas_committed: times 12 dd 0\n"
         if "S2_NEXT_LAYER0" in flags:
             code="%define S2_NEXT_LAYER0 1\n"+code
         if "S2_NEXT_PLE" in flags:
@@ -256,6 +256,12 @@ def check_next_opening(lib, layout, length, flags, rolling):
         return ct.c_uint32.in_dll(lib, name)
 
     controls = (ct.c_uint32 * 2).in_dll(lib, "s2_dn_step")
+    opening = 2
+    device = (ct.c_uint32 * 2).in_dll(lib,"s2_device_controls") if rolling else controls
+    bank_sequence = []
+    uploads = []
+    check_continuity = False
+    last_write = {}
     private = layout["S2_DN_STATE"]
     fields = {
         259: (layout["OD_PART"], 40960),
@@ -277,13 +283,16 @@ def check_next_opening(lib, layout, length, flags, rolling):
         try:
             layer=word("fm_desc").value
             assert (layer in layers or (tag==13 and layer==3)) and list(controls)==[2,width]
+            assert list(device)==[opening,width]
             slot=private+layer*0x200000
             if tag in (4,9,12):
                 phases.append((layer,tag))
             if tag == 4:
                 assert a == layer
             elif tag == 2 and a == layout["OD_STEP"]:
-                assert size == 8 and struct.unpack("<2I",ct.string_at(b,8)) == (2,width)
+                control = struct.unpack("<2I",ct.string_at(b,8))
+                assert size == 8 and control == (opening,width)
+                uploads.append((rank,layer,*control))
             elif tag == 2:
                 assert all(a!=private+i*0x200000+layout[field] for i in layers for field in ("OD_PEND","OD_RP","OD_HIST","OD_S"))
             elif tag == 3:
@@ -308,7 +317,11 @@ def check_next_opening(lib, layout, length, flags, rolling):
                 assert layer==2 and (a,b,size)==(layout["HC_R"],length,163840)
                 trace.append((length,tag,rank))
             elif tag in fields:
-                assert layer==0 and (a,size) == fields[tag] and b == length
+                address, nbytes = fields[tag]
+                if tag==261:
+                    address += (opening & 1)*(layout["REC_PENDING_BYTES"]//2)
+                    bank_sequence.append((rank,opening & 1))
+                assert layer==0 and (a,size)==(address,nbytes) and b==length
                 trace.append((length,tag,rank))
             elif tag in (0x444e12,0x444e13):
                 def ptr(off):
@@ -316,6 +329,10 @@ def check_next_opening(lib, layout, length, flags, rolling):
                 if tag == 0x444e12:
                     assert [ptr(o) for o in (0x178,0x180,0x188)] == [slot+layout["OD_HIST"],slot+layout["OD_PEND"],layout["OD_ACCEPT"]]
                 else:
+                    if check_continuity:
+                        prior_bank = (opening - 1) & 1
+                        assert last_write.get((rank, layer, prior_bank), 1) == opening - 1
+                        last_write[rank, layer, opening & 1] = opening
                     assert [ptr(o) for o in (0x198,0x1a0,0x1a8,0x1b0)] == [slot+layout["OD_S"],slot+layout["OD_RP"],layout["OD_ACCEPT"],layout["OD_STEP"]]
             else:
                 assert tag in (5,0x444e11,0x444e14,0x444e15)
@@ -325,19 +342,26 @@ def check_next_opening(lib, layout, length, flags, rolling):
         return 1
 
     ct.c_void_p.in_dll(lib,"callback").value = ct.cast(callback,ct.c_void_p).value
-    def run(armed=1,ready=1):
+    def run(armed=1,ready=1,prior=None,corrupt=None):
         events.clear()
         trace.clear()
         errors.clear()
         phases.clear()
+        bank_sequence.clear()
+        uploads.clear()
         word("s2_next_dn_armed").value = armed
         word("s2_rows_valid").value = ready
+        start = length if not rolling else length+opening-2
+        word("s2_next_position").value = start+width
         if rolling:
-            (ct.c_uint32*12).in_dll(lib,"as_committed")[2]=length+237
-        word("s2_next_position").value = length+(237 if rolling else 0)+width
+            word("as_steps").value = opening-1 if prior is None else prior
+            words=(ct.c_uint32*12).in_dll(lib,"as_committed")
+            words[0],words[1],words[2]=start+width,width,start
+            if corrupt is not None: words[corrupt]^=1
         result = lib.run()
         assert not errors, errors
         assert list(controls)==[1,0] and word("fm_desc").value==919 and word("s2_next_dn_armed").value==0
+        assert list(device)==[1,0]
         return result
 
     expected = [(length,tag,rank) for rank in range(4) for tag in fields]
@@ -348,8 +372,8 @@ def check_next_opening(lib, layout, length, flags, rolling):
         for rank in range(4):
             calls = [tag for tag,r in events if r==rank]
             assert [x for x in calls if 0x444e11<=x<=0x444e15] == list(range(0x444e11,0x444e16))*len(layers)
-        opening=[(0,t) for opt,t in (("S2_NEXT_LAYER0",9),("S2_NEXT_PLE",12)) if opt in flags]
-        assert phases==[(0,4)]+opening+[(i,t) for i in layers if i for t in (4,9)]
+        opening_phases=[(0,t) for opt,t in (("S2_NEXT_LAYER0",9),("S2_NEXT_PLE",12)) if opt in flags]
+        assert phases==[(0,4)]+opening_phases+[(i,t) for i in layers if i for t in (4,9)]
         assert events.count((11,3))==int("S2_NEXT_SPARSE" in flags)
         assert events.count((13,3))==int("S2_NEXT_TRUNK" in flags)
         count = len(events)
@@ -357,9 +381,22 @@ def check_next_opening(lib, layout, length, flags, rolling):
     for stop in range(1,count+1):
         assert run()==0 and len(events)==stop
     stop = None
+    if rolling:
+        width=1
+        check_continuity = True
+        for opening in range(2,512):
+            assert run()==1 and trace==expected
+            assert bank_sequence==[(r,opening&1) for r in range(4)]
+            assert uploads==[(r,layer,opening,1) for layer in layers for r in range(4)]
+        check_continuity = False
+        for prior in (0,511,0xffffffff):
+            assert run(prior=prior)==0 and not events
+        opening=2
+        for field in (0,1,2):
+            assert run(corrupt=field)==0 and not events
     for width in (0,5,-1):
         assert run()==0 and not events
     width = 1
     assert run(ready=0)==0 and not events
     assert run(armed=0)==0 and not events
-    return expected, dict(accepted_widths=[1,2,3,4],injected_dispatch_failures=count,rank_forwards=4*len(layers),kernel_launches=20*len(layers),physical_execution=False)
+    return expected, dict(checked_opening_range=[2,511] if rolling else [2,2],accepted_widths=[1,2,3,4],injected_dispatch_failures=count,rank_forwards=4*len(layers),kernel_launches=20*len(layers),physical_execution=False)

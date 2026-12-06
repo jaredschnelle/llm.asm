@@ -11,6 +11,8 @@ s2_next_dn:
     jne .failed
     mov ecx,[s2_next_position]
 %ifdef S2_ACCEPT_STREAM
+    cmp ecx,[as_committed]
+    jne .failed
     sub ecx,[as_committed+8]      ; accepted width of the preceding target window
 %else
     sub ecx,PW_LENGTH
@@ -18,6 +20,18 @@ s2_next_dn:
     lea eax,[rcx-1]
     cmp eax,3
     ja .failed
+%ifdef S2_ACCEPT_STREAM
+    cmp ecx,[as_committed+4]
+    jne .failed
+    mov eax,[as_steps]
+    test eax,eax
+    jz .failed
+    cmp eax,AS_CAPACITY-2       ; the seed and prior emissions leave work to do
+    ja .failed
+    inc eax
+    mov [s2_device_controls],eax
+    mov [s2_device_controls+4],ecx
+%endif
     mov dword [s2_dn_step],2
     mov [s2_dn_step+4],ecx
     mov dword [fm_desc],0
@@ -34,8 +48,17 @@ s2_next_dn:
     s2_forward_dn_slot 0
     zh_sample OD_PART,4*OUT_N*4,259,PW_LENGTH
     zh_sample S2_DN_STATE+OD_PEND,4*DN_ROW,260,PW_LENGTH
-    ; The second target call writes the even bank after consuming the odd one.
+%ifdef S2_ACCEPT_STREAM
+    ; The recurrence writes bank (opening & 1) and consumes the opposite bank.
+    mov esi,[s2_device_controls]
+    and esi,1
+    imul esi,REC_PENDING_BYTES/2
+    mov rax,S2_DN_STATE+OD_RP
+    add rsi,rax
+    zh_sample rsi,4*12*258*4,261,PW_LENGTH
+%else
     zh_sample S2_DN_STATE+OD_RP,4*12*258*4,261,PW_LENGTH
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
@@ -78,6 +101,9 @@ s2_next_dn:
 .failed:
     xor eax,eax
 .done:
+%ifdef S2_ACCEPT_STREAM
+    mov qword [s2_device_controls],1
+%endif
     mov dword [s2_dn_step],1
     mov dword [s2_dn_step+4],0
     pop rcx
