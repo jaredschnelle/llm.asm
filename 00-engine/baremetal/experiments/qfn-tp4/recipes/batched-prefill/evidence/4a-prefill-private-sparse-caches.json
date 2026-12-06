@@ -76,5 +76,34 @@
       "serial_sha256": "9d8b2f28529e550e70d954c009bb41457e169935187429956701edcca367be18",
       "iso_sha256": "ee7ab511d9b7cb3ee1a2110f74f0959f70a43141ed6901e9c7202d7648ff9a3d"
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1600,
+      "verified_sample_bytes": 59190176,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128,
+      "rejected_trunk_index_faults": 352,
+      "rejected_layer3_expert_faults": 192
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3148,
+      "verified_sample_bytes": 77418784,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128,
+      "rejected_trunk_index_faults": 352,
+      "rejected_layer3_expert_faults": 192
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3224,
+      "verified_sample_bytes": 75688784,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128,
+      "rejected_trunk_index_faults": 352,
+      "rejected_layer3_expert_faults": 192
+    }
   }
 }
