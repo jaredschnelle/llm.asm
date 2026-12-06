@@ -1,0 +1,23 @@
+{
+  "backend": "host memory with deferred stream copies",
+  "matched_fields": 72,
+  "rank_rows": 8,
+  "disabled_observations": 0,
+  "rejected_phases": 3,
+  "physical_post_prefill_projection": false,
+  "observer_builds": 2,
+  "observer_sha256": "75f1bb3271e36317a04ee1196548f82fc34485af6b22b8e57b66aa2631adf215",
+  "observed_calls": "Two one-row forward_mtp calls following prefill",
+  "fields": [
+    "token",
+    "position",
+    "embedding",
+    "carry",
+    "en",
+    "hn",
+    "fe",
+    "fh",
+    "combined"
+  ],
+  "controls": "Mock stream copies at two vocabulary chunk boundaries, per-rank and common corruption, changed source receipt"
+}

@@ -38,6 +38,8 @@ template<class Fn> Fn stock(const char* name) {
 }
 
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
+#include "prefill_chain_projection.inc"
+
 void final_mixer_input(const void* residual,const void* carry,const void* x,int rows,bool inject,cudaStream_t stream) {
     auto& t=final_head;
     if (t.prefix.empty() || !t.error.empty()) return;
@@ -145,13 +147,20 @@ void Worker::forward_mtp(const int* tokens, int pos, int m, bool chain, int* out
     static auto run = stock<Fn>("_ZN5flash6Worker11forward_mtpEPKiiibPi");
     bool observe = std::getenv("QFN_PREFILL_HANDOFF") && chain && m == 1 &&
                    (pos == prompt_length || pos == prompt_length + 1);
+    const int source=observe ? tokens[0] : 0;
     if (observe) {
         CUDA_CHECK(cudaSetDevice(dev_));
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        start_chain_row(p_.rank,pos,source,st_);
+#endif
         save_carry(filename(p_.rank,pos,"chain-input"), Rmin_, st_);
     }
     run(this, tokens, pos, m, chain, out);
     if (observe) {
-        int ids[] = {tokens[0], out[0]};
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+        finish_chain_row();
+#endif
+        int ids[] = {source, out[0]};
         save(filename(p_.rank,pos,"chain-ids"), ids, sizeof(ids));
         save_carry(filename(p_.rank,pos,"chain-output"), Rmin_, st_);
     }

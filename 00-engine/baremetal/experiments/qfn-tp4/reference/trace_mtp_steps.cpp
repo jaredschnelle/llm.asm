@@ -413,6 +413,8 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
     const bool ffn_call=&weights==&mtp_.hcm && prefill_trace::begin_ffn(p_.rank,R_,inject?inj_:nullptr,x_,xh_,m,st_,false);
 #endif
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (&weights==&mtp_.hca)
+        chain_projection_input(p_.rank,m,inject,toks_,mposd_,embed_,Rmin_,mtp_en_,mtp_hn_,mtp_fe_,mtp_fh_,R_,st_);
     if (pf_ && &weights==&mtp_mixer_) final_mixer_input(R_,Rmin_,x_,m,inject,st_);
 #endif
     stock(this,weights,m,inject);

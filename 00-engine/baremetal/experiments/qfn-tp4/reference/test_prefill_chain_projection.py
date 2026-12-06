@@ -1,0 +1,81 @@
+"""Check chained handoff identity, rank agreement and FP32 additions without a GPU."""
+import hashlib
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+import unittest
+
+import numpy as np
+
+from check_prefill_chain_projection import validate
+
+
+class ChainTests(unittest.TestCase):
+    def setUp(self):
+        tmp=TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.capture=self.root/"capture"
+        self.handoff=self.root/"handoff"
+        self.capture.mkdir()
+        self.handoff.mkdir()
+        self.proposals=[1023,1024,11]
+        self.receipt=dict(chained_positions=[64,65],proposals=self.proposals,file_sha256={})
+        key="model.language_model.embed_tokens.weight"
+        table_size=248320*5120
+        header=json.dumps({key:dict(dtype="BF16",shape=[248320,2560],data_offsets=[0,table_size])}).encode()
+        with (self.root/"base.safetensors").open("wb") as f:
+            f.write(struct.pack("<Q",len(header))+header)
+            base=f.tell()
+            f.truncate(base+table_size)
+            for i,pos in enumerate((64,65)):
+                token=self.proposals[i]
+                emb=struct.pack("<2560H",*([0x3f80+i]*2560))
+                f.seek(base+token*5120);f.write(emb)
+                carry=np.full(10240,i+0.25,dtype="<f4").tobytes()
+                fe=np.arange(2560,dtype="<f4")
+                fh=np.arange(10240,dtype="<f4").reshape(4,-1)*2
+                for r in range(4):
+                    pre=f"r{r}-p{pos}-"
+                    for field,data in (("chain-ids",struct.pack("<2i",*self.proposals[i:i+2])),("chain-input",carry)):
+                        (self.handoff/(pre+field)).write_bytes(data)
+                        self.receipt["file_sha256"][pre+field]=hashlib.sha256(data).hexdigest()
+                    fields=dict(token=struct.pack("<i",token),position=struct.pack("<i",pos),embedding=emb,
+                                carry=carry,en=emb,hn=emb*4,fe=fe.tobytes(),fh=fh.tobytes(),
+                                combined=(fe+fh).tobytes())
+                    for name,value in fields.items():
+                        (self.capture/(pre+name)).write_bytes(value)
+
+    def check(self):
+        return validate(self.capture,self.handoff,self.receipt,dict(token=self.proposals[0]),self.root)
+
+    def test_both_chains(self):
+        result=self.check()
+        self.assertEqual(result["tokens"],[1023,1024])
+        self.assertEqual(len(result["file_sha256"]),72)
+
+    def test_rejections(self):
+        for pos in (64,65):
+            for name in ("token","position","embedding","carry","en","hn","fe","fh","combined"):
+                with self.subTest(pos=pos,name=name):
+                    path=self.capture/f"r0-p{pos}-{name}"
+                    before=path.read_bytes()
+                    path.write_bytes(bytes([before[0]^0x40])+before[1:])
+                    with self.assertRaises(ValueError):self.check()
+                    path.write_bytes(before)
+        path=self.handoff/"r3-p65-chain-ids"
+        path.write_bytes(struct.pack("<2i",1023,11))
+        with self.assertRaisesRegex(ValueError,"Changed producer"):self.check()
+
+    def test_common_corruption(self):
+        for name in ("embedding","combined","en","hn"):
+            paths=[self.capture/f"r{r}-p64-{name}" for r in range(4)]
+            before=paths[0].read_bytes()
+            for p in paths:p.write_bytes(b"\xff\xff"+before[2:])
+            with self.assertRaises(ValueError):self.check()
+            for p in paths:p.write_bytes(before)
+
+
+if __name__=="__main__":
+    unittest.main()

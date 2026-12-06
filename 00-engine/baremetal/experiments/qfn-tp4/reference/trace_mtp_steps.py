@@ -497,6 +497,7 @@ def capture(args):
     expert_residual_errors = {}
     carry_errors = {}
     final_head_errors = {}
+    chain_projection_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -572,6 +573,10 @@ def capture(args):
                                                                     final_head=root/(case+"-prefill-final-head")
                                                                     final_head.mkdir()
                                                                     capture_env["QFN_PREFILL_FINAL_HEAD"]=str(final_head)
+        if args.prefill_chain_projection:
+            chain_folder=root/(case+"-prefill-chain-projection")
+            chain_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_PROJECTION"]=str(chain_folder)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -709,12 +714,22 @@ def capture(args):
                                                                                 state["prefill_handoff"],args.prefill_final_head)
                                                                         except (OSError,ValueError) as error:
                                                                             final_head_errors[case]=str(error)
+        if args.prefill_chain_projection and "prefill_final_head" in cases[case]:
+            from check_prefill_chain_projection import validate as verify_chain
+            state=cases[case]
+            try:
+                state["prefill_chain_projection"]=verify_chain(chain_folder,handoff,state["prefill_handoff"],
+                                                               state["prefill_final_head"],args.model)
+            except (ValueError,OSError) as error:
+                chain_projection_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_projection_errors:
+        report["prefill_chain_projection_errors"]=chain_projection_errors
     if final_head_errors:
         report["prefill_final_head_errors"]=final_head_errors
     if carry_errors:
@@ -778,6 +793,8 @@ def capture(args):
         raise ValueError(f"Draft expert input or partial capture failed: {expert_errors}")
     if expert_residual_errors:
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
+    if chain_projection_errors:
+        raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
     if final_head_errors:
         raise ValueError(f"Final draft head capture failed: {final_head_errors}")
     if carry_errors:
@@ -793,6 +810,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-projection",action="store_true",help="capture both post-prefill draft projection rows at the attention mixer")
         sub.add_argument("--prefill-final-head",type=lambda s:Path(s).resolve(),metavar="DRAFT_MEDIA",help="verify the final prefill mixer input and the balanced draft head score shards")
         sub.add_argument("--prefill-expert-residual",action="store_true",help="observe and replay the fused collective after draft expert down")
         sub.add_argument("--prefill-expert-partials",action="store_true",help="capture packed expert inputs, in-place quantization and rank-local down outputs")
@@ -820,6 +838,8 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    if a.prefill_chain_projection and not a.prefill_final_head:
+        p.error("--prefill-chain-projection requires --prefill-final-head")
     a.prefill_expert_residual |= bool(a.prefill_final_head)
     a.prefill_expert_partials |= a.prefill_expert_residual
     a.prefill_jobs |= a.prefill_expert_partials
