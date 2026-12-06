@@ -142,7 +142,15 @@ def check(image, nasm):
     sizes = [(fw/"build"/file).stat().st_size for _,_,_,file in kernels]
     # mp_merge rewrites the grid-x field at +0x0c to four after hc_launch.
     with TemporaryDirectory() as temp:
-        lib = assemble(fw, Path(temp)/"accepted_projection", prefix+WRAPPER, nasm)
+        successor = "S2_ACCEPTED_ATTENTION" in flags
+        wrapper = WRAPPER
+        if successor:
+            body = (driver/"mtp_prefill_accepted_projection.inc").read_text().replace(
+                '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_attention.inc"',
+                's2_accepted_attention:\n    mov ecx,5\n    jmp event')
+            wrapper = "%define S2_ACCEPTED_ATTENTION 1\n"+wrapper.replace(
+                '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_projection.inc"',body)
+        lib = assemble(fw, Path(temp)/"accepted_projection", prefix+wrapper, nasm)
         callback = ct.CFUNCTYPE(ct.c_int, ct.c_uint64, ct.c_uint64, ct.c_uint32, ct.c_int, ct.c_int)
         lib.run.argtypes = [callback,ct.c_int]
         def address(name):
@@ -182,6 +190,8 @@ def check(image, nasm):
                             shape,fmt,args,_ = kernels[index]
                             assert struct.unpack_from("<7I",packet)==(*shape,0x415001+index,sizes[index])
                             assert struct.unpack_from(fmt,packet,0x160)==args
+                        elif op==5:
+                            assert successor and rank==3
                         else:
                             assert (op,dst,src,n)==(4,pos,a["SUM"],4*40960)
                     except Exception as exc:
@@ -192,6 +202,8 @@ def check(image, nasm):
                 if errors:
                     raise errors[0]
                 sequence = [(rank,op) for rank in range(4) for op in [1,2,2,2,3,3,3,3,3]+([4] if depth==49 else [])]
+                if successor:
+                    sequence.append((3,5))
                 if corrupt_rank is not None:
                     stop = sequence.index((corrupt_rank,1))+1
                 assert success==int(stop==0) and events==sequence[:stop or None]

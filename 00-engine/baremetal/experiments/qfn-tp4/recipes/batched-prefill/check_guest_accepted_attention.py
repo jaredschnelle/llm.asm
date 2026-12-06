@@ -1,0 +1,77 @@
+"""Run the assembled four-row attention mixer and projection descriptors for each rank."""
+import ctypes as ct
+import json
+from pathlib import Path
+import struct
+
+from check_guest_chain_mixer import exercise, WEIGHTS_SHA
+from check_guest_draft_head import HOST_CALLS
+from check_guest_final_mixer import check_launch
+from check_guest_target_dn import image_symbols
+
+
+def check(image, nasm):
+    fw = image / "firmware"
+    build = fw / "build"
+    flags = json.loads((build / "s2_target_flags.json").read_bytes())
+    names = ("MA_QW MA_IW ZH_MAP PI_BYTES PV_WEIGHT AP_SUM AP_PACK HC_ROW S2_SPARSE_CACHE "
+             "AA_PART AA_HH AA_RINV AA_INJ AA_X AA_XH AA_QY AA_IY AA_MIX").split()
+    v = image_symbols(image, {name:name for name in names}, flags)
+    constants = "".join(f"%define {name} {v[name]}\n" for name in names if not name.startswith("AA_"))
+    wrapper = "default rel\n"+constants+"""
+section .text
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp s2_accepted_attention
+""" + HOST_CALLS + """
+%include "build/zm_dispatch.inc"
+%include "build/cq_dispatch.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_attention.inc"
+pm_weights: incbin "build/pm_weights.bin"
+pv_weights: incbin "build/pv_weights.bin"
+pi_weights: incbin "build/pi_weight.bin"
+"""
+    programs = ["hc_down","hc_mid","hc_up","zh_gemv","gate"]
+    binaries = [(build/(name+".sass")).read_bytes() for name in programs]
+    for name in programs:
+        label = "gate_sass" if name=="gate" else name
+        wrapper += f'{label}: incbin "build/{name}.sass"\n{label}_end:\n'
+    wrapper += """
+section .bss
+descriptor: resb 0x300
+callback: resq 1
+vf_depth: resd 1
+vf_buffer: resq 1
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+    weights = json.loads((Path(__file__).resolve().parent.parent / "mtp/attention-weights.json").read_bytes())
+    uploads = [[(v["AA_MIX"],6894080,WEIGHTS_SHA),
+                (v["MA_QW"],10649600,weights[f"MTP-r{rank}-qkv.bin"]["sha256"]),
+                (v["MA_IW"],3276800,weights["MTP-index.bin"]["sha256"])] for rank in range(4)]
+    outputs = {180:(v["AA_INJ"],64),181:(v["AA_X"],20480),
+               182:(v["AA_QY"],65536),183:(v["AA_IY"],10240)}
+    assert v["MA_QW"]+10649600<=v["MA_IW"] and v["MA_IW"]+3276800<=v["AA_MIX"]
+    assert v["AA_MIX"]+6894080<=v["ZH_MAP"]
+    assert v["AA_PART"]>=v["AP_SUM"]+4*40960 and v["AA_HH"]>=v["AA_PART"]+4*4*10*336*4
+    assert v["AA_RINV"]>=v["AA_HH"]+4*640 and v["AA_IY"]+10240<=v["S2_SPARSE_CACHE"]
+
+    def check_kernel(rank,slot,packet):
+        if slot<3:
+            check_launch(packet,slot,binaries,v["AA_MIX"],v["AP_SUM"],v["AA_PART"],v["AA_HH"],v["AA_RINV"],
+                         v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=4)
+            return
+        code, size, regs, shared = struct.unpack_from("<QIII",packet,0x30)
+        assert ct.string_at(code,size)==binaries[slot]
+        shape = struct.unpack_from("<6I",packet)
+        if slot==3:
+            assert (regs,shared,shape)==(40,4096,(160,1,1,256,1,1))
+            assert struct.unpack_from("<QQI4xQI4xQII",packet,0x160)==(
+                v["MA_QW"],v["MA_QW"]+4096*2560,2560,v["AA_X"],2560,v["AA_QY"],4096,4)
+        else:
+            assert (regs,shared,shape)==(44,4096,(256,1,1,40,1,1))
+            assert struct.unpack_from("<QI4xQI4xQII",packet,0x160)==(
+                v["MA_IW"],2560,v["AA_X"],2560,v["AA_IY"],640,4)
+
+    return exercise(image,nasm,wrapper,uploads,5,[outputs]*4,check_kernel)

@@ -115,7 +115,11 @@ s2_project_accepted_rows:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_ATTENTION
+    call s2_accepted_attention
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop r14
@@ -142,4 +146,8 @@ ap_tokens: times 4 dd 0
 ap_embeddings: times 4*5120 db 0
 %ifdef MS_CPU_SIMULATION
 section .text
+%endif
+
+%ifdef S2_ACCEPTED_ATTENTION
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_attention.inc"
 %endif

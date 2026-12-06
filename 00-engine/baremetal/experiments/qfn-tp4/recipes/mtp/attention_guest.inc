@@ -17,12 +17,12 @@
 %endif
 
 ; Optional arguments select the input rows, injection output, and head-input buffers.
-%macro ma_mixer 2-7 MP_COMBINED,[mp_rows],MA_INJ,MA_X,MA_XH
+%macro ma_mixer 2-10 MP_COMBINED,[mp_rows],MA_INJ,MA_X,MA_XH,MA_PART,MA_HH,MA_RINV
     hc_launch hc_down,hc_down_end,44,1024,21,10,128,%2+1
     rec_ptr 0x160,%1+20480
     rec_ptr 0x168,%1+3461120
     rec_ptr 0x170,%3
-    rec_ptr 0x178,MA_PART
+    rec_ptr 0x178,%8
     mov eax,%4
     mov [rdi+0x180],eax
     qs_submit
@@ -30,10 +30,10 @@
     mov eax,%4
     mov [rbx+12*4],eax
     mov [rdi+0x0c],eax
-    rec_ptr 0x160,MA_PART
+    rec_ptr 0x160,%8
     rec_ptr 0x168,%3
-    rec_ptr 0x170,MA_HH
-    rec_ptr 0x178,MA_RINV
+    rec_ptr 0x170,%9
+    rec_ptr 0x178,%10
     rec_ptr 0x180,%5
     mov dword [rdi+0x1c0],-1
     qs_submit
@@ -46,8 +46,8 @@
     rec_ptr 0x1a0,%7
     mov eax,%4
     mov [rdi+0x1a8],eax
-    rec_ptr 0x1b8,MA_HH
-    rec_ptr 0x1c0,MA_RINV
+    rec_ptr 0x1b8,%9
+    rec_ptr 0x1c0,%10
     qs_submit
 %endmacro
 

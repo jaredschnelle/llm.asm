@@ -1,0 +1,299 @@
+{
+  "scope": "Four-row attention mixer and QKV/index projections consume the live draft FC output. Native checks inspect five SM86 kernel launches, twelve weight uploads and sixteen sampled outputs across the four ranks. Captured Chevron bytes are references. The full physical comparison is pending.",
+  "binding": {
+    "smoke": {
+      "previous_references": 51,
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "earlier_efi_sha256": "631e36fd8852a516e0ceacc3d21ca9b88c4146bb7511375f2a9a987347fde27f",
+      "iso_sha256": "1586ea4c50c40b7e542ee277bf1a2ac06f505aaf984dc8e864ef4ff0a811a3c4",
+      "reserved_mib_per_rank": 1072
+    },
+    "full": {
+      "previous_references": 51,
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "earlier_efi_sha256": "88a5bae9b65b52c0f8d5a889428190b6fae16a05071dd17136363141a132d14d",
+      "iso_sha256": "e9f1d6782492c819671cc17388913128f486e275350cb2f021e3550db0ebeeca",
+      "reserved_mib_per_rank": 1136
+    },
+    "matched": {
+      "previous_references": 51,
+      "projection_sha256": "97e9031989900979cb8a1c9caf80227f3fee23ee72e8d6b2eba7a55cd220654b",
+      "attention_sha256": "7128ce2709e2917a60cd09744dc21ef8ad86c04e28f4c0af27b3bfb56f0c9e24",
+      "earlier_efi_sha256": "ab377be4344e3a7b3f4bad068f1c2ecd7584f014ece0b966369f7054cd661c5e",
+      "iso_sha256": "1c7bcaef039b9e69d8bb572cc8a7792988e7882e51dd2beeaa45c7003e5dee8b",
+      "reserved_mib_per_rank": 1136
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4",
+      "iso_sha256": "1586ea4c50c40b7e542ee277bf1a2ac06f505aaf984dc8e864ef4ff0a811a3c4"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "67ea97000e16a6e14833eaaaeb78021952c4cc2132fd2eb6889d6d95ffd66659",
+      "iso_sha256": "e9f1d6782492c819671cc17388913128f486e275350cb2f021e3550db0ebeeca"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099",
+      "iso_sha256": "1c7bcaef039b9e69d8bb572cc8a7792988e7882e51dd2beeaa45c7003e5dee8b"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099",
+      "iso_sha256": "1c7bcaef039b9e69d8bb572cc8a7792988e7882e51dd2beeaa45c7003e5dee8b"
+    }
+  },
+  "native": {
+    "smoke": {
+      "attention": [
+        [
+          [
+            64,
+            180,
+            0
+          ],
+          [
+            64,
+            181,
+            0
+          ],
+          [
+            64,
+            182,
+            0
+          ],
+          [
+            64,
+            183,
+            0
+          ],
+          [
+            64,
+            180,
+            1
+          ],
+          [
+            64,
+            181,
+            1
+          ],
+          [
+            64,
+            182,
+            1
+          ],
+          [
+            64,
+            183,
+            1
+          ],
+          [
+            64,
+            180,
+            2
+          ],
+          [
+            64,
+            181,
+            2
+          ],
+          [
+            64,
+            182,
+            2
+          ],
+          [
+            64,
+            183,
+            2
+          ],
+          [
+            64,
+            180,
+            3
+          ],
+          [
+            64,
+            181,
+            3
+          ],
+          [
+            64,
+            182,
+            3
+          ],
+          [
+            64,
+            183,
+            3
+          ]
+        ],
+        {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        }
+      ],
+      "projection": {
+        "prompt_tokens": 64,
+        "ranks": 4,
+        "rows": 4,
+        "kernel_dispatches_per_case": 20,
+        "diagnostic_bytes_per_rank": 163840,
+        "rejected_failures": 164,
+        "samples": [
+          [
+            64,
+            179,
+            0
+          ],
+          [
+            64,
+            179,
+            1
+          ],
+          [
+            64,
+            179,
+            2
+          ],
+          [
+            64,
+            179,
+            3
+          ]
+        ]
+      }
+    },
+    "matched": {
+      "attention": [
+        [
+          [
+            1094,
+            180,
+            0
+          ],
+          [
+            1094,
+            181,
+            0
+          ],
+          [
+            1094,
+            182,
+            0
+          ],
+          [
+            1094,
+            183,
+            0
+          ],
+          [
+            1094,
+            180,
+            1
+          ],
+          [
+            1094,
+            181,
+            1
+          ],
+          [
+            1094,
+            182,
+            1
+          ],
+          [
+            1094,
+            183,
+            1
+          ],
+          [
+            1094,
+            180,
+            2
+          ],
+          [
+            1094,
+            181,
+            2
+          ],
+          [
+            1094,
+            182,
+            2
+          ],
+          [
+            1094,
+            183,
+            2
+          ],
+          [
+            1094,
+            180,
+            3
+          ],
+          [
+            1094,
+            181,
+            3
+          ],
+          [
+            1094,
+            182,
+            3
+          ],
+          [
+            1094,
+            183,
+            3
+          ]
+        ],
+        {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        }
+      ],
+      "projection": {
+        "prompt_tokens": 1094,
+        "ranks": 4,
+        "rows": 4,
+        "kernel_dispatches_per_case": 20,
+        "diagnostic_bytes_per_rank": 163840,
+        "rejected_failures": 164,
+        "samples": [
+          [
+            1094,
+            179,
+            0
+          ],
+          [
+            1094,
+            179,
+            1
+          ],
+          [
+            1094,
+            179,
+            2
+          ],
+          [
+            1094,
+            179,
+            3
+          ]
+        ]
+      }
+    }
+  }
+}

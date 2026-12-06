@@ -141,3 +141,39 @@ def draft_projection_references(config):
             start = (case * 4 + rank) * size
             coord = (case, config["ffn_length"], 179, rank, 1, size)
             yield coord, "accepted draft projection", 4, memoryview(raw)[start:start+size]
+
+
+ATTENTION_FIELDS = (
+    (180, "attention-inject", 4 * 16, 4),
+    (181, "attention-input", 4 * 5120, 2),
+    (182, "qkv-projection", 4 * 16384, 4),
+    (183, "index-projection", 4 * 2560, 4),
+)
+
+
+def install_draft_attention(build, capture, stock):
+    from verify_mtp_full_scores import source
+
+    outputs = bytearray()
+    for case in ("rank-0", "rank-1"):
+        hashes = stock["cases"][case]["file_sha256"]
+        for rank in range(4):
+            for _, name, size, _ in ATTENTION_FIELDS:
+                outputs.extend(source(capture / case, hashes, f"s0-r{rank}-p0-{name}", size))
+    path = build / "ap_attention.ref"
+    path.write_bytes(outputs)
+    return str(path.resolve()), hashlib.sha256(outputs).hexdigest()
+
+
+def draft_attention_references(config):
+    raw = Path(config["accepted_attention_file"]).read_bytes()
+    total = 8 * sum(size for _, _, size, _ in ATTENTION_FIELDS)
+    if len(raw) != total or hashlib.sha256(raw).hexdigest() != config["accepted_attention_sha256"]:
+        raise ValueError("Invalid four-row draft attention references")
+    offset = 0
+    for case in range(2):
+        for rank in range(4):
+            for tag, name, size, unit in ATTENTION_FIELDS:
+                coord = (case, config["ffn_length"], tag, rank, 1, size)
+                yield coord, "four-row draft "+name, unit, memoryview(raw)[offset:offset+size]
+                offset += size

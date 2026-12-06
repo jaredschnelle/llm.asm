@@ -76,8 +76,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check_launch(d,slot,inputs,w,residual,part,hh,inv,injection,x,xh):
-    shapes=[(128,1,1,21,10,1),(512,1,1,1,1,1),(256,1,1,80,1,1)]
+def check_launch(d,slot,inputs,w,residual,part,hh,inv,injection,x,xh,rows=1):
+    shapes=[(128,1,1,21,10,1),(512,1,1,rows,1,1),(256,1,1,80,1,1)]
     metas=[(44,1024),(40,1024),(62,5376)]
     # Parameter offsets come from the matched stock kernel ABI. The attention mixer enables injection.
     # Both uses leave pending updates and steering disabled.
@@ -90,7 +90,7 @@ def check_launch(d,slot,inputs,w,residual,part,hh,inv,injection,x,xh):
     assert struct.unpack_from("<6I",d)==shapes[slot]
     assert all(struct.unpack_from("<Q",d,k)[0]==v for k,v in ptrs[slot].items())
     field=(0x180,0x1c0,0x1a8)[slot]
-    assert struct.unpack_from("<i",d,field)[0]==(1,-1,1)[slot]
+    assert struct.unpack_from("<i",d,field)[0]==(rows,-1,rows)[slot]
 
 
 def check(image,nasm):
