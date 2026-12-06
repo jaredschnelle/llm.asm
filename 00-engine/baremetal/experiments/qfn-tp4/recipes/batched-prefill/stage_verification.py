@@ -774,18 +774,18 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-chain-exchange",action="store_true",help="replicate the first chained FP32 query row across all four ranks and compare each receiver")
     p.add_argument("--mtp-prefill-chain-score",type=Path,metavar="KERNEL_DIR",help="verify the first chained dense attention score on all ranks")
     p.add_argument("--mtp-prefill-target-layer0", action="store_true", help="complete layer zero on the live four-row target window")
-    parser.add_argument("--mtp-prefill-target-ple", action="store_true", help="apply layer-one n-gram injection to the four live target rows")
-    parser.add_argument("--mtp-prefill-target-causal-score", action="store_true",
+    p.add_argument("--mtp-prefill-target-ple", action="store_true", help="apply layer-one n-gram injection to the four live target rows")
+    p.add_argument("--mtp-prefill-target-causal-score", action="store_true",
                         help="score the four gathered target rows against each rank's private KV cache")
-    parser.add_argument("--mtp-prefill-target-sparse-exchange", action="store_true",
+    p.add_argument("--mtp-prefill-target-sparse-exchange", action="store_true",
                         help="gather all 24 query heads for each live target row on every rank")
-    parser.add_argument("--mtp-prefill-target-sparse-prepare", action="store_true",
+    p.add_argument("--mtp-prefill-target-sparse-prepare", action="store_true",
                         help="prepare the four live target rows and update a private copy of the layer-three cache")
-    parser.add_argument("--mtp-prefill-target-sparse-projection", action="store_true",
+    p.add_argument("--mtp-prefill-target-sparse-projection", action="store_true",
                         help="run the layer-three mixer, QKV and index projections on all four live target rows")
-    parser.add_argument("--mtp-prefill-target-index-history",type=Path,metavar="FLASH_CUBIN",
+    p.add_argument("--mtp-prefill-target-index-history",type=Path,metavar="FLASH_CUBIN",
                         help="retain the layer-three prefill ring and pooled keys for the target opening")
-    parser.add_argument("--mtp-prefill-target-prefix", action="store_true", help="run target DeltaNet and experts through layer two on all four live rows")
+    p.add_argument("--mtp-prefill-target-prefix", action="store_true", help="run target DeltaNet and experts through layer two on all four live rows")
     p.add_argument("--mtp-prefill-target-deltanet", action="store_true", help="run the first four-row target DeltaNet from the live prefill state")
     p.add_argument("--mtp-prefill-target-rows", type=Path, metavar="GATHER", help="assemble four live target embedding and n-gram rows and compare against the stock gather")
     p.add_argument("--mtp-prefill-target-window", action="store_true", help="assemble the first four target tokens from the live prediction and three draft proposals")
