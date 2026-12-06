@@ -1,0 +1,179 @@
+{
+  "scope": "CPU replay of balanced W8 head projection using the two-prompt, two-opening stock Linux capture. The stock trace records each rank's winning score and ID, each merged ID and the selected proposal.",
+  "logits_recomputed": 1572864,
+  "local_winners_compared": 96,
+  "merged_ids_compared": 24,
+  "selected_proposals_compared": 12,
+  "largest_winner_abs_error": 1.9073486328125e-06,
+  "physical_uefi_execution": false,
+  "cases": {
+    "rank-0-step0-p0": {
+      "rows": 4,
+      "logits_recomputed": 262144,
+      "local_winners": 16,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.05729198455810547,
+      "merged_ids": [
+        198,
+        12237,
+        198,
+        198
+      ],
+      "selected_row": 2,
+      "selected_token": 198,
+      "input_sha256": "5f23a8f207d40e0f0527e9b296b2cefc8d457089b31bbed9cda5892ade9dcc41"
+    },
+    "rank-0-step0-p1": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.8546791076660156,
+      "merged_ids": [
+        33
+      ],
+      "selected_row": 0,
+      "selected_token": 33,
+      "input_sha256": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733"
+    },
+    "rank-0-step0-p2": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.8367481231689453,
+      "merged_ids": [
+        12705
+      ],
+      "selected_row": 0,
+      "selected_token": 12705,
+      "input_sha256": "32eaf15f2b9d63bbfc2a99df0632d843d1edcea3627b92c596dd62a5468bccb7"
+    },
+    "rank-0-step1-p0": {
+      "rows": 4,
+      "logits_recomputed": 262144,
+      "local_winners": 16,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.1504535675048828,
+      "merged_ids": [
+        33,
+        12705,
+        1577,
+        26930
+      ],
+      "selected_row": 3,
+      "selected_token": 26930,
+      "input_sha256": "70706ab9dd7cc53a9cf5d46c37fca9943bf9fa7fd921dc14f45b77ecb97a560c"
+    },
+    "rank-0-step1-p1": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 0.0,
+      "smallest_local_margin": 0.3783740997314453,
+      "merged_ids": [
+        12654
+      ],
+      "selected_row": 0,
+      "selected_token": 12654,
+      "input_sha256": "2ad2c6658ec0043ceba30395d5792d0ceb4f2b2b5251bba808d3b9aa3b3a442e"
+    },
+    "rank-0-step1-p2": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.05240440368652344,
+      "merged_ids": [
+        11669
+      ],
+      "selected_row": 0,
+      "selected_token": 11669,
+      "input_sha256": "1db3ee06fe12451be5812364f7c20ad8f360d3da963ac2c1b3878cf563aafdcd"
+    },
+    "rank-1-step0-p0": {
+      "rows": 4,
+      "logits_recomputed": 262144,
+      "local_winners": 16,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.11932945251464844,
+      "merged_ids": [
+        12705,
+        1577,
+        26930,
+        12654
+      ],
+      "selected_row": 3,
+      "selected_token": 12654,
+      "input_sha256": "60e2fdfd790939b8f506841ab9c40628e6cb3d2247fca6ea12b8b7c062f04280"
+    },
+    "rank-1-step0-p1": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.6000080108642578,
+      "merged_ids": [
+        11669
+      ],
+      "selected_row": 0,
+      "selected_token": 11669,
+      "input_sha256": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e"
+    },
+    "rank-1-step0-p2": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.12992477416992188,
+      "merged_ids": [
+        18182
+      ],
+      "selected_row": 0,
+      "selected_token": 18182,
+      "input_sha256": "39f104ef31554c83a8257cbb416aec700ef485568ae2d44277d269bd0713b357"
+    },
+    "rank-1-step1-p0": {
+      "rows": 4,
+      "logits_recomputed": 262144,
+      "local_winners": 16,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.01627063751220703,
+      "merged_ids": [
+        18182,
+        18182,
+        271,
+        550
+      ],
+      "selected_row": 0,
+      "selected_token": 18182,
+      "input_sha256": "0f682580f5cf2df0a5e7ac5453c0b1f37b866404e2ead596be60bc99743cd855"
+    },
+    "rank-1-step1-p1": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 0.0,
+      "smallest_local_margin": 0.1631031036376953,
+      "merged_ids": [
+        271
+      ],
+      "selected_row": 0,
+      "selected_token": 271,
+      "input_sha256": "83f9112cc9ff7221f0b4ac33ce4ed385d32d8f33ad5aedbb14763e19b3a580b8"
+    },
+    "rank-1-step1-p2": {
+      "rows": 1,
+      "logits_recomputed": 65536,
+      "local_winners": 4,
+      "local_winner_max_abs_error": 1.9073486328125e-06,
+      "smallest_local_margin": 0.3448448181152344,
+      "merged_ids": [
+        550
+      ],
+      "selected_row": 0,
+      "selected_token": 550,
+      "input_sha256": "a0122b81d999bb989f9c23c522a60373ba97d05bb51bf0788cf6b4f5362b7498"
+    }
+  }
+}
