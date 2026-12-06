@@ -57,6 +57,11 @@ s2_next_dn:
     jb .prefix_exit
 %ifdef S2_NEXT_SPARSE
     call s2_project_target_sparse
+%ifdef S2_NEXT_TRUNK
+    test eax,eax
+    jz .failed
+    call s2_run_target_trunk
+%endif
 %else
     mov eax,1
 %endif

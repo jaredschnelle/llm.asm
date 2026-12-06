@@ -103,8 +103,10 @@ s2_target_attention_output:
 %ifdef S2_NEXT_OUTPUT
     cmp dword [s2_dn_step],2
     jne .opening_layer
+%ifndef S2_NEXT_TRUNK
     cmp dword [rdi],3
     jne .failed
+%endif
 %ifndef S2_NEXT_LAYER3
     mov eax,1
     jmp .done

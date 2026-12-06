@@ -55,10 +55,18 @@ s2_run_target_trunk:
     lea rdi,[s2_dn_descriptor]
     mov ecx,OD_DESC_BYTES/8
     rep movsq
+%ifdef S2_NEXT_TRUNK
+    ; The second opening advances the private history with its accepted width.
+    cmp dword [s2_dn_step],2
+    je .private_ready
+%endif
     mov rdi,[s2_dn_descriptor+24]
     call s2_seed_trunk_dn
     test eax,eax
     jz .failed
+%ifdef S2_NEXT_TRUNK
+.private_ready:
+%endif
     add qword [s2_dn_descriptor+24],s2_dn_shadow_offset
     lea rsi,[s2_dn_descriptor]
     mov edi,r15d
@@ -81,6 +89,11 @@ s2_run_target_trunk:
     cmp dword [fm_desc],48
     jb .layer
     call th_head
+%ifdef S2_NEXT_TRUNK
+    ; The nested opening returns its own head status to the outer dispatch.
+    cmp dword [s2_dn_step],2
+    je .done
+%endif
 %ifdef S2_TARGET_ACCEPT
     test eax,eax
     jz .failed

@@ -1,0 +1,962 @@
+{
+  "scope": "Second target opening through the layer-47 exit, vocabulary shards and global top-1. Host tests execute staged x86 with instrumented GPU calls.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "previous_fields": 2392,
+      "new_fields": [
+        [
+          0,
+          64,
+          281,
+          0,
+          993280,
+          "8d6aad12ee91c9c766ee87418ccc8d151d667c6ea907eb615d5fe883874b08a2"
+        ],
+        [
+          0,
+          64,
+          281,
+          1,
+          993280,
+          "756e104687c9f540955f25e3fd474ff965d577317eda9f96956a21dd26e34c3a"
+        ],
+        [
+          0,
+          64,
+          281,
+          2,
+          993280,
+          "b0f28a90c77edb2f162d57bbfd2ed4f15e981595ed749a2af3758c950a1326d5"
+        ],
+        [
+          0,
+          64,
+          281,
+          3,
+          993280,
+          "d3c5906b09e6c8f557229ea8e4f17bb0756672e766defcb4c768f09612366453"
+        ],
+        [
+          0,
+          64,
+          282,
+          0,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          0,
+          64,
+          282,
+          1,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          0,
+          64,
+          282,
+          2,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          0,
+          64,
+          282,
+          3,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          1,
+          64,
+          281,
+          0,
+          993280,
+          "173d5d03efeb44bc58988092e78b9a9ec540acc99404e0ff6b3e5b0e1334f5ac"
+        ],
+        [
+          1,
+          64,
+          281,
+          1,
+          993280,
+          "756e104687c9f540955f25e3fd474ff965d577317eda9f96956a21dd26e34c3a"
+        ],
+        [
+          1,
+          64,
+          281,
+          2,
+          993280,
+          "b0f28a90c77edb2f162d57bbfd2ed4f15e981595ed749a2af3758c950a1326d5"
+        ],
+        [
+          1,
+          64,
+          281,
+          3,
+          993280,
+          "d3c5906b09e6c8f557229ea8e4f17bb0756672e766defcb4c768f09612366453"
+        ],
+        [
+          1,
+          64,
+          282,
+          0,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ],
+        [
+          1,
+          64,
+          282,
+          1,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ],
+        [
+          1,
+          64,
+          282,
+          2,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ],
+        [
+          1,
+          64,
+          282,
+          3,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ]
+      ],
+      "walks": {
+        "first": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 528,
+            "injected_failures": 740
+          },
+          "head": {
+            "checked_operations_per_opening": 512,
+            "failed_operations_rejected": 512,
+            "samples": [
+              [
+                64,
+                176,
+                0
+              ],
+              [
+                64,
+                176,
+                1
+              ],
+              [
+                64,
+                176,
+                2
+              ],
+              [
+                64,
+                176,
+                3
+              ],
+              [
+                64,
+                177,
+                0
+              ],
+              [
+                64,
+                177,
+                1
+              ],
+              [
+                64,
+                177,
+                2
+              ],
+              [
+                64,
+                177,
+                3
+              ]
+            ]
+          }
+        },
+        "second": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 0,
+            "injected_failures": 210
+          },
+          "head": {
+            "checked_operations_per_opening": 512,
+            "failed_operations_rejected": 512,
+            "samples": [
+              [
+                64,
+                281,
+                0
+              ],
+              [
+                64,
+                281,
+                1
+              ],
+              [
+                64,
+                281,
+                2
+              ],
+              [
+                64,
+                281,
+                3
+              ],
+              [
+                64,
+                282,
+                0
+              ],
+              [
+                64,
+                282,
+                1
+              ],
+              [
+                64,
+                282,
+                2
+              ],
+              [
+                64,
+                282,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "second_entry": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 233,
+        "rank_forwards": 12,
+        "kernel_launches": 60,
+        "physical_execution": false
+      },
+      "reference_sha256": "207445cef4f70b56b61bd4c8a06a07c0e865ccdfba464706b652bcab82148901",
+      "previous_efi_sha256": "9f65361afc53b89e1a16faba6c923e5f2881337b3a607ce5af8816d815a2e5c2",
+      "unchanged_reference_files": 82,
+      "iso_sha256": "06a68c86280b5be670bd47700efa27ba09dea1292d057bc71ab78067f60a9c9d",
+      "physical_execution": false
+    },
+    "full": {
+      "previous_fields": 3940,
+      "new_fields": [
+        [
+          0,
+          1094,
+          281,
+          0,
+          993280,
+          "8d6aad12ee91c9c766ee87418ccc8d151d667c6ea907eb615d5fe883874b08a2"
+        ],
+        [
+          0,
+          1094,
+          281,
+          1,
+          993280,
+          "756e104687c9f540955f25e3fd474ff965d577317eda9f96956a21dd26e34c3a"
+        ],
+        [
+          0,
+          1094,
+          281,
+          2,
+          993280,
+          "b0f28a90c77edb2f162d57bbfd2ed4f15e981595ed749a2af3758c950a1326d5"
+        ],
+        [
+          0,
+          1094,
+          281,
+          3,
+          993280,
+          "d3c5906b09e6c8f557229ea8e4f17bb0756672e766defcb4c768f09612366453"
+        ],
+        [
+          0,
+          1094,
+          282,
+          0,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          0,
+          1094,
+          282,
+          1,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          0,
+          1094,
+          282,
+          2,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          0,
+          1094,
+          282,
+          3,
+          16,
+          "cefd543c0c0fd8fdc603c69429931183168929aeaf6063e87a70c307fdf7f97b"
+        ],
+        [
+          1,
+          1094,
+          281,
+          0,
+          993280,
+          "173d5d03efeb44bc58988092e78b9a9ec540acc99404e0ff6b3e5b0e1334f5ac"
+        ],
+        [
+          1,
+          1094,
+          281,
+          1,
+          993280,
+          "756e104687c9f540955f25e3fd474ff965d577317eda9f96956a21dd26e34c3a"
+        ],
+        [
+          1,
+          1094,
+          281,
+          2,
+          993280,
+          "b0f28a90c77edb2f162d57bbfd2ed4f15e981595ed749a2af3758c950a1326d5"
+        ],
+        [
+          1,
+          1094,
+          281,
+          3,
+          993280,
+          "d3c5906b09e6c8f557229ea8e4f17bb0756672e766defcb4c768f09612366453"
+        ],
+        [
+          1,
+          1094,
+          282,
+          0,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ],
+        [
+          1,
+          1094,
+          282,
+          1,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ],
+        [
+          1,
+          1094,
+          282,
+          2,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ],
+        [
+          1,
+          1094,
+          282,
+          3,
+          16,
+          "64ceada5c3610eb8b68bbf08bad61bade36f34fb74a075f0ca43d344e15cde88"
+        ]
+      ],
+      "walks": {
+        "first": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 528,
+            "injected_failures": 740
+          },
+          "head": {
+            "checked_operations_per_opening": 512,
+            "failed_operations_rejected": 512,
+            "samples": [
+              [
+                1094,
+                176,
+                0
+              ],
+              [
+                1094,
+                176,
+                1
+              ],
+              [
+                1094,
+                176,
+                2
+              ],
+              [
+                1094,
+                176,
+                3
+              ],
+              [
+                1094,
+                177,
+                0
+              ],
+              [
+                1094,
+                177,
+                1
+              ],
+              [
+                1094,
+                177,
+                2
+              ],
+              [
+                1094,
+                177,
+                3
+              ]
+            ]
+          }
+        },
+        "second": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 0,
+            "injected_failures": 210
+          },
+          "head": {
+            "checked_operations_per_opening": 512,
+            "failed_operations_rejected": 512,
+            "samples": [
+              [
+                1094,
+                281,
+                0
+              ],
+              [
+                1094,
+                281,
+                1
+              ],
+              [
+                1094,
+                281,
+                2
+              ],
+              [
+                1094,
+                281,
+                3
+              ],
+              [
+                1094,
+                282,
+                0
+              ],
+              [
+                1094,
+                282,
+                1
+              ],
+              [
+                1094,
+                282,
+                2
+              ],
+              [
+                1094,
+                282,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "second_entry": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 233,
+        "rank_forwards": 12,
+        "kernel_launches": 60,
+        "physical_execution": false
+      },
+      "reference_sha256": "207445cef4f70b56b61bd4c8a06a07c0e865ccdfba464706b652bcab82148901",
+      "previous_efi_sha256": "037742090845065ee054a5da26f47098996f2ce4ae53c0565ed83d666168b57b",
+      "unchanged_reference_files": 82,
+      "iso_sha256": "1626c70900b8824b19deaeeaffc678a31561b585d144f8d6a3093b3291e83191",
+      "physical_execution": false
+    },
+    "matched": {
+      "previous_fields": 4016,
+      "new_fields": [
+        [
+          0,
+          1094,
+          281,
+          0,
+          993280,
+          "082cb87b7a0db601df8c5de5a1e259e09aa295eea0080fa070e32f8061e2dde3"
+        ],
+        [
+          0,
+          1094,
+          281,
+          1,
+          993280,
+          "04b08248f86a31ec2f23d496035e636c0c2a7ca89ffc191e19e51980cfdf7527"
+        ],
+        [
+          0,
+          1094,
+          281,
+          2,
+          993280,
+          "37f1686dc60cddba1767e17313b69744d0e2cd02dbcf22db4456998a34642ee2"
+        ],
+        [
+          0,
+          1094,
+          281,
+          3,
+          993280,
+          "b49ea90e21cd4a426eeb448f5684cf10a4367e4882b550ea3c8c18b08f9979f6"
+        ],
+        [
+          0,
+          1094,
+          282,
+          0,
+          16,
+          "7f5465c96acf359162e0220b6c68118ad78076d664ff743d79b3092754cb6066"
+        ],
+        [
+          0,
+          1094,
+          282,
+          1,
+          16,
+          "7f5465c96acf359162e0220b6c68118ad78076d664ff743d79b3092754cb6066"
+        ],
+        [
+          0,
+          1094,
+          282,
+          2,
+          16,
+          "7f5465c96acf359162e0220b6c68118ad78076d664ff743d79b3092754cb6066"
+        ],
+        [
+          0,
+          1094,
+          282,
+          3,
+          16,
+          "7f5465c96acf359162e0220b6c68118ad78076d664ff743d79b3092754cb6066"
+        ],
+        [
+          1,
+          1094,
+          281,
+          0,
+          993280,
+          "829571238b2a06a00b40d21c7873a539d2ab4221c666a1d0c8e2730263d8bf81"
+        ],
+        [
+          1,
+          1094,
+          281,
+          1,
+          993280,
+          "c9d34ac66ed38b968063bd7351ecae9906d84c1c7194edc670f32a84e52965b7"
+        ],
+        [
+          1,
+          1094,
+          281,
+          2,
+          993280,
+          "a472e1c0ad80bfb5663c675a24d70907b929a2519269ffab97fd7e67cea199d5"
+        ],
+        [
+          1,
+          1094,
+          281,
+          3,
+          993280,
+          "c76483376c4c80712f53becaa015ca53055437e0829d8e0a05fc3e41c8974075"
+        ],
+        [
+          1,
+          1094,
+          282,
+          0,
+          16,
+          "eb58a487a25e37823f2c437cc10517179a39c92ca1f9a9be7e2d7280ed1960f3"
+        ],
+        [
+          1,
+          1094,
+          282,
+          1,
+          16,
+          "eb58a487a25e37823f2c437cc10517179a39c92ca1f9a9be7e2d7280ed1960f3"
+        ],
+        [
+          1,
+          1094,
+          282,
+          2,
+          16,
+          "eb58a487a25e37823f2c437cc10517179a39c92ca1f9a9be7e2d7280ed1960f3"
+        ],
+        [
+          1,
+          1094,
+          282,
+          3,
+          16,
+          "eb58a487a25e37823f2c437cc10517179a39c92ca1f9a9be7e2d7280ed1960f3"
+        ]
+      ],
+      "walks": {
+        "first": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 528,
+            "injected_failures": 740
+          },
+          "head": {
+            "checked_operations_per_opening": 512,
+            "failed_operations_rejected": 512,
+            "samples": [
+              [
+                1094,
+                176,
+                0
+              ],
+              [
+                1094,
+                176,
+                1
+              ],
+              [
+                1094,
+                176,
+                2
+              ],
+              [
+                1094,
+                176,
+                3
+              ],
+              [
+                1094,
+                177,
+                0
+              ],
+              [
+                1094,
+                177,
+                1
+              ],
+              [
+                1094,
+                177,
+                2
+              ],
+              [
+                1094,
+                177,
+                3
+              ]
+            ]
+          }
+        },
+        "second": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 0,
+            "injected_failures": 210
+          },
+          "head": {
+            "checked_operations_per_opening": 512,
+            "failed_operations_rejected": 512,
+            "samples": [
+              [
+                1094,
+                281,
+                0
+              ],
+              [
+                1094,
+                281,
+                1
+              ],
+              [
+                1094,
+                281,
+                2
+              ],
+              [
+                1094,
+                281,
+                3
+              ],
+              [
+                1094,
+                282,
+                0
+              ],
+              [
+                1094,
+                282,
+                1
+              ],
+              [
+                1094,
+                282,
+                2
+              ],
+              [
+                1094,
+                282,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "second_entry": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 233,
+        "rank_forwards": 12,
+        "kernel_launches": 60,
+        "physical_execution": false
+      },
+      "reference_sha256": "e7dccdc66d4017ba3e8f568148c20ec929445c70aded858b892f0bd93b5d1317",
+      "previous_efi_sha256": "ca94f04ceef3a4ba10a43a4d6d81086161a174e8e916725c24f35780ce526e6c",
+      "unchanged_reference_files": 82,
+      "iso_sha256": "3d845f04310b54245c07678c3d1bac5b0462e808f32f60d6d971adcbfd5712f5",
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4dd30df51a81c8130d6043ad84b526cb1ef8787a3151c8358c9ce632393c613d",
+      "iso_sha256": "06a68c86280b5be670bd47700efa27ba09dea1292d057bc71ab78067f60a9c9d"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "e57ad7c2258a3f45ae5c7e843c095f0f2e589cb6ba0389ecedddabee5326369e",
+      "iso_sha256": "1626c70900b8824b19deaeeaffc678a31561b585d144f8d6a3093b3291e83191"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "3d845f04310b54245c07678c3d1bac5b0462e808f32f60d6d971adcbfd5712f5"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "3d845f04310b54245c07678c3d1bac5b0462e808f32f60d6d971adcbfd5712f5"
+    }
+  },
+  "reference_validation": {
+    "matched_capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "packed_logits_and_ids_sha256": "e7dccdc66d4017ba3e8f568148c20ec929445c70aded858b892f0bd93b5d1317",
+    "prior_reference_sha256": "6838c6226ce97566fee60e2aabe4190cefad5697892f8a76603a089c57aa9814",
+    "second_opening_cases": [
+      {
+        "case": 0,
+        "position": 1097,
+        "window": [
+          12237,
+          198,
+          33,
+          12705
+        ],
+        "target_ids": [
+          198,
+          33,
+          12705,
+          1577
+        ],
+        "accepted": 3,
+        "emitted": [
+          198,
+          33,
+          12705,
+          1577
+        ],
+        "next_position": 1101
+      },
+      {
+        "case": 1,
+        "position": 1098,
+        "window": [
+          26930,
+          12654,
+          11669,
+          18182
+        ],
+        "target_ids": [
+          11669,
+          11669,
+          18182,
+          271
+        ],
+        "accepted": 0,
+        "emitted": [
+          11669
+        ],
+        "next_position": 1099
+      }
+    ],
+    "rank_layer_policies_checked": 96,
+    "finite_fp32_logits": 1986560,
+    "rejected": [
+      [
+        "rank-0",
+        "s1-r0-pre-pos",
+        "Second target logits start at the wrong accepted position"
+      ],
+      [
+        "rank-0",
+        "s1-r1-qsa47-score-layout",
+        "Target score policy differs on layer 47, rank 1"
+      ],
+      [
+        "rank-0",
+        "s1-r3-p0-tokens",
+        "Target token IDs differ from the four captured logit shards"
+      ],
+      [
+        "rank-0",
+        "s1-r2-target-logits",
+        "Nonfinite target trunk logits"
+      ],
+      [
+        "rank-1",
+        "s1-r0-pre-pos",
+        "Second target logits start at the wrong accepted position"
+      ],
+      [
+        "rank-1",
+        "s1-r1-qsa47-score-layout",
+        "Target score policy differs on layer 47, rank 1"
+      ],
+      [
+        "rank-1",
+        "s1-r3-p0-tokens",
+        "Target token IDs differ from the four captured logit shards"
+      ],
+      [
+        "rank-1",
+        "s1-r2-target-logits",
+        "Nonfinite target trunk logits"
+      ]
+    ],
+    "physical_guest_execution": false
+  },
+  "matched_trunk_widths": {
+    "deltanet_layers": 33,
+    "rank_forwards": 132,
+    "sparse_layers": 11,
+    "expert_calls_outside_sparse": 33,
+    "head_calls": 1,
+    "dma_calls": 0,
+    "accepted_widths": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "injected_failures": 210
+  }
+}

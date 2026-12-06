@@ -119,7 +119,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(guest, nasm, *, prefill=False):
+def check(guest, nasm, *, prefill=False, second=False):
+    if second and not prefill:
+        raise ValueError("The second target opening requires the prefill image")
+    logits_tag,ids_tag=(281,282) if second else (176,177)
     fw = guest / "firmware"
     if prefill:
         from check_target_layout import image_symbols
@@ -153,6 +156,11 @@ def check(guest, nasm, *, prefill=False):
     xor eax,eax
     ret
 mb_refs_at:""")
+        if second:
+            assert "S2_NEXT_TRUNK" in flags
+        if "S2_NEXT_TRUNK" in flags:
+            header+="%define S2_NEXT_TRUNK 1\n"
+            asm+=f"\nsection .data\ns2_dn_step: dd {2 if second else 1}\n"
         asm=asm.replace("events: resd 1","global vf_depth\nvf_depth: resd 1\nevents: resd 1")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
@@ -197,7 +205,7 @@ mb_refs_at:""")
                 src, output, width = take(0x484401, rank)
                 assert (src, output, width & 0xffffffff) == (weights, logits + tile * 1552 * 4, 2560)
             if prefill:
-                assert take(176,rank)==(logits,values["length"],62080*16)
+                assert take(logits_tag,rank)==(logits,values["length"],62080*16)
             dst, src, n = take(2, rank)
             if rank == 0:
                 maps = src
@@ -210,7 +218,7 @@ mb_refs_at:""")
             start, _, dst = take(0x484403, rank)
             assert (start, dst) == (pairs, pairs + 128)
             if prefill:
-                assert take(177,rank)==(pairs+128,values["length"],16)
+                assert take(ids_tag,rank)==(pairs+128,values["length"],16)
             else:
                 assert take(5, rank) == (0x1100000000, pairs + 128, 16)
         assert at == len(ops)
@@ -220,9 +228,9 @@ mb_refs_at:""")
             ct.c_uint32.in_dll(dll,"vf_depth").value=24
             assert dll.run(-1,-1)==1 and count.value==at-8
             timing_ops=[(row[0]&0xffffffff,row[0]>>32,*row[1:]) for row in trace[:count.value]]
-            assert timing_ops==[op for op in ops if op[0] not in (176,177)]
+            assert timing_ops==[op for op in ops if op[0] not in (logits_tag,ids_tag)]
             return dict(checked_operations_per_opening=at,failed_operations_rejected=at,
-                        samples=[(values["length"],op[0],op[1]) for op in ops if op[0] in (176,177)])
+                        samples=[(values["length"],op[0],op[1]) for op in ops if op[0] in (logits_tag,ids_tag)])
         for rank in range(4):
             assert dll.run(-1, rank) == 0 and count.value == at - (3 - rank) * 2
     return dict(execution="native staged x86 with instrumented device operations",

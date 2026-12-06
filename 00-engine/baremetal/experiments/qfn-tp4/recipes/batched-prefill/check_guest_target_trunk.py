@@ -53,7 +53,7 @@ event:
 """
 
 
-def check(image,nasm):
+def check(image,nasm,*,second=False):
     fw=image/"firmware"
     dr=fw/"drivers/nvidia_ga10x"
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
@@ -67,6 +67,10 @@ def check(image,nasm):
     source="default rel\n"+"".join(f"%define {n} {k}\n" for n,k in v.items())
     source+=macro(dr/"ga10x_batch_deltanet.inc","bd_copy")+macro(dr/"ga10x_open_sparse.inc","qs_upload")
     code=(dr/"mtp_prefill_target_trunk.inc").read_text()
+    if second:
+        assert "S2_NEXT_TRUNK" in flags
+    if "S2_NEXT_TRUNK" in flags:
+        source+="%define S2_NEXT_TRUNK 1\n"
     with_accept="S2_TARGET_ACCEPT" in flags
     if with_accept:
         source+="%define S2_TARGET_ACCEPT 1\n"
@@ -78,6 +82,7 @@ def check(image,nasm):
         code=code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_projection.inc"',
                           's2_project_accepted_rows:\n    mov ecx,9\n    jmp event')
     source+=WRAPPER+descriptors+code
+    source+=f"\nsection .data\nglobal s2_dn_step\ns2_dn_step: dd {2 if second else 1},0\n"
     source+="\nsection .data\nglobal od_desc\n"+table+"""
 section .bss
 global fm_desc,rec_zeros,s2_dn_descriptor,tr_slab
@@ -115,16 +120,20 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             private=committed+offset
             expected.append((1,layer,previous_rank,layer))
             for rank in range(4):
-                expected.extend([(2,layer,rank,private+v["OD_HIST"],committed,hist),
-                                 (2,layer,rank,private+v["OD_S"],committed+hist,state),
-                                 (3,layer,rank,private+v["OD_PEND"],zero,4*v["DN_ROW"]),
-                                 (3,layer,rank,private+v["OD_RP"],zero,v["REC_PENDING_BYTES"]),
-                                 (4,layer,rank,rank,address("s2_dn_descriptor"),private)])
+                if not second:
+                    expected.extend([
+                        (2,layer,rank,private+v["OD_HIST"],committed,hist),
+                        (2,layer,rank,private+v["OD_S"],committed+hist,state),
+                        (3,layer,rank,private+v["OD_PEND"],zero,4*v["DN_ROW"]),
+                        (3,layer,rank,private+v["OD_RP"],zero,v["REC_PENDING_BYTES"]),
+                    ])
+                expected.append((4,layer,rank,rank,address("s2_dn_descriptor"),private))
             previous_rank=3
             expected.append((5,layer,3,address("fm_desc")))
         expected.append((7,48,3))
-        if with_accept:expected.append((8,48,3))
-        if with_projection:expected.append((9,48,3))
+        if with_accept and not second:expected.append((8,48,3))
+        if with_projection and not second:expected.append((9,48,3))
+        controls=(ct.c_uint32*2).in_dll(lib,"s2_dn_step")
         seen=[]
         @op
         def record(a,b,size,tag,rank,layer):
@@ -143,8 +152,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 assert int.from_bytes(original[24:32],"little")+offset==state_ptr
                 item+=(a,b,state_ptr)
             seen.append(item)
-            return 1
-        assert lib.run(3,record)==1 and seen==expected
+            return int(list(controls)==[2 if second else 1,width])
+        widths=range(1,5) if second else (0,)
+        for width in widths:
+            controls[1]=width
+            seen.clear()
+            assert lib.run(3,record)==1 and seen==expected
+            assert list(controls)==[2 if second else 1,width]
         assert ct.c_uint32.in_dll(lib,"fm_desc").value==3
         for initial in (0,2,4,47):
             seen.clear()
@@ -164,4 +178,5 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             assert ct.c_uint32.in_dll(lib,"fm_desc").value==3
     return dict(deltanet_layers=33,rank_forwards=132,sparse_layers=11,
                 expert_calls_outside_sparse=33,head_calls=1,
-                dma_calls=528,injected_failures=len(expected))
+                dma_calls=sum(ev[0] in (2,3) for ev in expected),accepted_widths=list(widths),
+                injected_failures=len(expected))

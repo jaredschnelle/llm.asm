@@ -100,6 +100,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             code="%define S2_NEXT_LAYER0 1\n"+code
         if "S2_NEXT_PLE" in flags:
             code="%define S2_NEXT_PLE 1\n"+code+"\nsection .text\ns2_apply_next_ple:\n    mov r9d,12\n    jmp event\nsection .data\n"
+        if "S2_NEXT_TRUNK" in flags:
+            code="%define S2_NEXT_TRUNK 1\n"+code+"\nsection .text\ns2_run_target_trunk:\n    mov r9d,13\n    jmp event\nsection .data\n"
         if "S2_NEXT_PREFIX" in flags:
             code="%define S2_NEXT_PREFIX 1\n"+code
         if "S2_NEXT_SPARSE" in flags:
@@ -270,7 +272,7 @@ def check_next_opening(lib, layout, length, flags):
             return 0
         try:
             layer=word("fm_desc").value
-            assert layer in layers and list(controls) == [2,width]
+            assert (layer in layers or (tag==13 and layer==3)) and list(controls)==[2,width]
             slot=private+layer*0x200000
             if tag in (4,9,12):
                 phases.append((layer,tag))
@@ -294,6 +296,10 @@ def check_next_opening(lib, layout, length, flags):
             elif tag==11:
                 assert "S2_NEXT_SPARSE" in flags and layer==2 and rank==3
                 assert trace[-4:]==[(length,268,r) for r in range(4)]
+                if "S2_NEXT_TRUNK" in flags:
+                    word("fm_desc").value=3  # The sparse dispatch installs the layer-three packet.
+            elif tag==13:
+                assert events[-2:]==[(11,3),(13,3)] and layer==3
             elif tag==268:
                 assert layer==2 and (a,b,size)==(layout["HC_R"],length,163840)
                 trace.append((length,tag,rank))
@@ -339,6 +345,7 @@ def check_next_opening(lib, layout, length, flags):
         opening=[(0,t) for opt,t in (("S2_NEXT_LAYER0",9),("S2_NEXT_PLE",12)) if opt in flags]
         assert phases==[(0,4)]+opening+[(i,t) for i in layers if i for t in (4,9)]
         assert events.count((11,3))==int("S2_NEXT_SPARSE" in flags)
+        assert events.count((13,3))==int("S2_NEXT_TRUNK" in flags)
         count = len(events)
         assert lib.run()==0 and len(events)==count
     for stop in range(1,count+1):
