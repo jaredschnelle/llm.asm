@@ -13,3 +13,7 @@ chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119,PW_LENGTH,ct_ro
 %else
 chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119,PW_LENGTH
 %endif
+
+%ifdef S2_VERIFY_FFN
+chain_mixer_run c2_ffn,pf_weights,0x434700,CF_INJ,CF_X,CF_XH,119,PW_LENGTH+1
+%endif

@@ -90,7 +90,9 @@ chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201,PW_LENGTH,cf_run
 %else
 chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201,PW_LENGTH
 %endif
-%ifdef S2_VERIFY_RESIDUAL
+%ifdef S2_VERIFY_FFN
+chain_reduce c2_residual,CO_Y,CM_INJ,117,0x435202,PW_LENGTH+1,c2_ffn
+%elifdef S2_VERIFY_RESIDUAL
 chain_reduce c2_residual,CO_Y,CM_INJ,117,0x435202,PW_LENGTH+1
 %endif
 

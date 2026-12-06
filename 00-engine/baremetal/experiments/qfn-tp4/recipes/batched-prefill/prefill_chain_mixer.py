@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from prefill_attention_combine import HEADER
-from prefill_ffn_replay import final_references
+from prefill_ffn_replay import chained_rank_references, final_references
 from prefill_chain_projection import head_positions
 
 FIELDS = ((105,"injection",16,4),(106,"x",5120,2),(107,"xh",5120,2))
@@ -67,14 +67,15 @@ def references(config):
 FFN_FIELDS=((119,"injection",16,4),(120,"x",5120,2),(121,"xh",5120,2))
 
 
-def install_ffn(build,capture,stock,length):
+def install_ffn(build,capture,stock,length,*,second=False):
     from check_prefill_chain_ffn import validate
     from prefill_ffn_replay import WEIGHT_HASH
     if hashlib.sha256((build/"pf_weights.bin").read_bytes()).hexdigest()!=WEIGHT_HASH:
         raise ValueError("Changed chained FFN mixer weights")
     return pack_rows(build/"cf_samples.ref",capture,stock,length,"prefill_chain_ffn",
-                     "prefill_chain_residual",FFN_FIELDS,validate)
+                     "prefill_chain_residual",FFN_FIELDS,validate,second=second)
 
 
 def ffn_references(config):
-    yield from final_references(config,"chain_ffn",FFN_FIELDS,"chained FFN mixer",positions=(config["ffn_length"],))
+    yield from chained_rank_references(config,"chain_ffn",FFN_FIELDS,"chained FFN mixer",
+                                       config.get("second_chain_ffn",False))

@@ -1,0 +1,92 @@
+{
+  "smoke": {
+    "prompt_tokens": 64,
+    "verified_sample_descriptors": 1144,
+    "rejected_second_ffn_faults": 48,
+    "rejected_stale_ffn_rows": 24,
+    "gpu_absent_boots": 2
+  },
+  "full": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2692,
+    "rejected_second_ffn_faults": 48,
+    "rejected_stale_ffn_rows": 24,
+    "gpu_absent_boots": 2
+  },
+  "matched_stock": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2768,
+    "rejected_second_ffn_faults": 48,
+    "rejected_stale_ffn_rows": 24,
+    "gpu_absent_boots": 2
+  },
+  "assembled_dispatch": {
+    "rank_weight_uploads": 4,
+    "kernel_dispatches": 12,
+    "checked_endpoints": 12,
+    "checked_failures": 28,
+    "physical_execution": false
+  },
+  "reference_controls": {
+    "unchanged_opt_out_references": {
+      "smoke": 36,
+      "full": 36
+    },
+    "rejected_reference_variants": [
+      "missing second position",
+      "reordered fields",
+      "missing FP16",
+      "duplicate trailing field"
+    ],
+    "rejected_missing_prerequisites": 3
+  },
+  "matched_stock_cpu_replay": [
+    {
+      "prompt": "rank-0",
+      "position": 1094,
+      "gate_values": 4,
+      "injection_max_abs": 1.2072813837527008e-07,
+      "bf16_values": 2560,
+      "bf16_exact": 2560,
+      "fp16_values": 2560,
+      "fp16_exact": 2559,
+      "fp16_max_ulp": 1
+    },
+    {
+      "prompt": "rank-0",
+      "position": 1095,
+      "gate_values": 4,
+      "injection_max_abs": 9.337013406884864e-08,
+      "bf16_values": 2560,
+      "bf16_exact": 2560,
+      "fp16_values": 2560,
+      "fp16_exact": 2560,
+      "fp16_max_ulp": 0
+    },
+    {
+      "prompt": "rank-1",
+      "position": 1094,
+      "gate_values": 4,
+      "injection_max_abs": 2.661414002513851e-07,
+      "bf16_values": 2560,
+      "bf16_exact": 2560,
+      "fp16_values": 2560,
+      "fp16_exact": 2560,
+      "fp16_max_ulp": 0
+    },
+    {
+      "prompt": "rank-1",
+      "position": 1095,
+      "gate_values": 4,
+      "injection_max_abs": 1.9871938605753314e-07,
+      "bf16_values": 2560,
+      "bf16_exact": 2560,
+      "fp16_values": 2560,
+      "fp16_exact": 2560,
+      "fp16_max_ulp": 0
+    }
+  ],
+  "capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "matched_stock_iso_sha256": "783e171252fc0bbd772ae2b1b9a86412f020f32e99e03821fdc3a2ebd83e0474",
+  "scope": "CPU arithmetic starts at the captured residual and uses the staged W8 mixer weights. Each prompt has four matching rank replicas. Counts describe one copy. Guest dispatch and protocol passed software controls. Physical second-row FFN verification is pending."
+}

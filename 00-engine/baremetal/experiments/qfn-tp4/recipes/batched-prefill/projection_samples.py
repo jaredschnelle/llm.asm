@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -258,7 +258,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                     extra["chain_router_file"],extra["chain_router_sha256"]=install_chain_router(build,capture,stock,length)
                 if chain_ffn:
                     from prefill_chain_mixer import install_ffn as install_chain_ffn
-                    extra["chain_ffn_file"],extra["chain_ffn_sha256"]=install_chain_ffn(build,capture,stock,length)
+                    extra["chain_ffn_file"],extra["chain_ffn_sha256"]=install_chain_ffn(build,capture,stock,length,second=second_chain_ffn)
+                    if second_chain_ffn:
+                        extra["second_chain_ffn"]=True
                 if chain_residual:
                     from prefill_chain_residual import install as install_chain_residual
                     extra["chain_residual_file"],extra["chain_residual_sha256"]=install_chain_residual(build,capture,stock,length,second=second_chain_residual)
@@ -339,6 +341,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if config.get("second_chain_ffn") and not (config.get("second_chain_residual") and "chain_ffn_file" in config):
+        raise ValueError("Second draft FFN mixer requires second-row residual and mixer references")
     if config.get("second_chain_residual") and not (config.get("second_chain_output") and "chain_residual_file" in config):
         raise ValueError("Second draft residual requires second-row output and residual references")
     if config.get("second_chain_output") and not (config.get("second_chain_combine") and "chain_output_file" in config):

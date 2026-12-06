@@ -1,4 +1,4 @@
-"""Exercise the assembled chained attention mixer without claiming GPU execution."""
+"""Exercise the assembled draft mixer dispatches and compare their output descriptors."""
 import argparse
 import ctypes as ct
 import hashlib
@@ -114,7 +114,7 @@ def check(image,nasm,ffn=False,second=False):
     depth=105
     pin=WEIGHTS_SHA
     wrapper=WRAPPER
-    if second:
+    if second and not ffn:
         wrapper="%define S2_VERIFY_HEADS 1\n"+wrapper.replace("jmp cm_run","jmp c2_mixer")
         wrapper=wrapper.replace("pm_weights: incbin","c2_heads:\n    mov eax,1\n    ret\npm_weights: incbin")
     if ffn:
@@ -122,7 +122,10 @@ def check(image,nasm,ffn=False,second=False):
         depth=119;pin=WEIGHT_HASH
         injection=(xh+5120+255)&~255
         x=injection+256;xh=x+5120
-        wrapper=wrapper.replace("jmp cm_run","jmp cf_run").replace("pm_weights: incbin", """
+        if second:
+            wrapper="%define S2_VERIFY_FFN 1\n"+wrapper
+        entry="c2_ffn" if second else "cf_run"
+        wrapper=wrapper.replace("jmp cm_run","jmp "+entry).replace("pm_weights: incbin", """
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_ffn.inc"
 pf_weights: incbin "build/pf_weights.bin"
 pm_weights: incbin""")
@@ -162,5 +165,5 @@ if __name__=="__main__":
     p.add_argument("--final",action="store_true")
     p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    if a.second and (a.ffn or a.final):p.error("--second selects the second attention mixer")
+    if a.final and a.second:p.error("--final selects the first-row final mixer")
     print(json.dumps((check_final(a.image,a.nasm) if a.final else check(a.image,a.nasm,a.ffn,a.second))[1]))
