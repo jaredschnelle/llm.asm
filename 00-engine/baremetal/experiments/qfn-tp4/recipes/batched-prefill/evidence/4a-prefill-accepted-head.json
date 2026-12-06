@@ -135,5 +135,28 @@
         "physical_execution": false
       }
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1880,
+      "verified_sample_bytes": 68813488,
+      "rejected_accepted_final_mixer_faults": 144,
+      "rejected_accepted_head_faults": 400
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3428,
+      "verified_sample_bytes": 89184496,
+      "rejected_accepted_final_mixer_faults": 144,
+      "rejected_accepted_head_faults": 400
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3504,
+      "verified_sample_bytes": 87455536,
+      "rejected_accepted_final_mixer_faults": 144,
+      "rejected_accepted_head_faults": 400
+    }
   }
 }
