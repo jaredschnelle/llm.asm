@@ -152,5 +152,33 @@
     }
   },
   "corrupted_projection_kernel_rejected": true,
-  "scope": "Assembled CPU control, stock reference integrity and absent-device boots. Hardware validation of these two new outputs is pending."
+  "scope": "Assembled CPU control, stock reference integrity and absent-device boots. Hardware validation of these two new outputs is pending.",
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1464,
+      "verified_sample_bytes": 45255840,
+      "rejected_target_attention_output_faults": 128,
+      "rejected_target_causal_score_faults": 96
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3012,
+      "verified_sample_bytes": 63484448,
+      "rejected_target_attention_output_faults": 128,
+      "rejected_target_causal_score_faults": 96
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3088,
+      "verified_sample_bytes": 61754448,
+      "rejected_target_attention_output_faults": 128,
+      "rejected_target_causal_score_faults": 96
+    }
+  },
+  "assigned_host_verifier_matches_source": true,
+  "cli_rejects_output_without_live_scores": [
+    "stage_full_prompt_state.py",
+    "stage_verification.py"
+  ]
 }
