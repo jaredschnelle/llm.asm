@@ -67,6 +67,7 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup
     driver=fw/"drivers/nvidia_ga10x"
     asm=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
     wrapper=WRAPPER
+    next_carry=False
     source_addr,gate_addr,first=PART,INJ,117
     bank,sum_addr,residual=BANK,SUM,RES
     row_count=4 if accepted else 1
@@ -95,7 +96,11 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup
         else:
             entry_name = "s2_reduce_accepted_experts" if expert else "s2_reduce_accepted_output"
         include = "mtp_prefill_accepted_ffn.inc" if expert else "mtp_prefill_accepted_output.inc"
-        entry,=[line for line in (driver/include).read_text().splitlines() if line.startswith(f"chain_reduce {entry_name},")]
+        entries=[line for line in (driver/include).read_text().splitlines() if line.startswith(f"chain_reduce {entry_name},")]
+        if followup and expert:
+            next_carry="S2_FOLLOWUP_FINAL_MIXER" in flags
+            entries=[line for line in entries if line.split(",")[6]==("nx_carry" if next_carry else "0")]
+        entry,=entries
         defs=f"%define {source_symbol} {source_addr}\n%define AA_INJ {gate_addr}\n%define AP_SUM {residual}\n"
         wrapper=defs+wrapper.replace(f"%define CO_W {BANK}",f"%define CO_W {bank}")
         wrapper=wrapper.replace(f"%define CO_Y {PART}",f"%define CO_Y {addr['CO_Y']}")
@@ -104,6 +109,8 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup
         wrapper=wrapper.replace("mov rax,CR_SUM",f"mov rax,{sum_addr}").replace("resb CR_ROW",f"resb {size}")
         if followup:
             wrapper=wrapper.replace(f"%define ZC_SUM {RES}",f"%define ZC_SUM {residual}")
+            if next_carry:
+                wrapper=wrapper.replace("red_dispatch_at:", "nx_carry:\n    mov eax,17\n    ret\nred_dispatch_at:")
             wrapper=wrapper.replace("red_dispatch_at:", "nx_mix_ffn:\n    mov eax,17\n    ret\nred_dispatch_at:")
         first=(240 if expert else 232) if followup else (205 if expert else 197)
     suffix,field="output","output"
@@ -191,7 +198,7 @@ red_dispatch_at:""")
                         return int(fail!=calls-1)
                     except Exception as e:
                         errors.append(repr(e));return 0
-                expected_return=(17 if with_carry or (followup and not expert) else 1) if fail is None else 0
+                expected_return=(17 if with_carry or next_carry or (followup and not expert) else 1) if fail is None else 0
                 assert lib.run(cb,depth)==expected_return and not errors,errors
                 assert calls==(len(operations) if fail is None else fail+1)
                 return trace

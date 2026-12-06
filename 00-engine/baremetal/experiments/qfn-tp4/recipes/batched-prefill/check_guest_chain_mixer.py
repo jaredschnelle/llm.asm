@@ -136,7 +136,24 @@ pm_weights: incbin""")
     return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,launch,second)
 
 
-def check_final(image,nasm,second=False):
+def following_final_layout(image):
+    import struct
+    from check_guest_target_dn import image_symbols
+    fw=image/"firmware/build"
+    flags=json.loads((fw/"s2_target_flags.json").read_bytes())
+    assert "S2_FOLLOWUP_FINAL_MIXER" in flags
+    names="CM_W ZC_SUM EC_CARRY MA_PART MA_HH MA_RINV ZM_X ZM_XH S2_ACCEPT HT_CACHE".split()
+    a=image_symbols(image,{k:k for k in names},flags)
+    slots=max(v[3] for v in struct.iter_unpack("<4i",(fw/"pp_layout.bin").read_bytes()))
+    spans=[(a[key],size) for key,size in (("CM_W",6894080),("ZC_SUM",40960),("EC_CARRY",40960),
+           ("MA_PART",4*10*336*4),("MA_HH",640),("MA_RINV",256),("ZM_X",5120),("ZM_XH",5120),
+           ("S2_ACCEPT",76),("HT_CACHE",slots*1040))]
+    for i,(start,size) in enumerate(spans):
+        assert all(start+size<=other or other+width<=start for other,width in spans[i+1:])
+    return a
+
+
+def check_final(image,nasm,second=False,*,following_layout=None):
     fw=image/"firmware"
     programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
     weight,residual,part=0x2100000000,0x2200000000,0x2300000000
@@ -158,10 +175,21 @@ pm_weights: incbin""")
     if second and json.loads((image/"reload/verification.json").read_bytes())["projection_samples"].get("second_chain_draft_head"):
         wrapper="%define S2_VERIFY_DRAFT_HEAD 1\n"+wrapper.replace("section .bss","c2_draft_head:\n    mov eax,17\n    ret\nsection .bss")
         success=17
+    first=128
+    if following_layout is not None:
+        assert not second
+        a=following_layout
+        weight,residual,part,hh,inv,x,xh=(a[k] for k in ("CM_W","ZC_SUM","MA_PART","MA_HH","MA_RINV","ZM_X","ZM_XH"))
+        wrapper="%define S2_FOLLOWUP_FINAL_MIXER 1\n"+wrapper.replace("jmp cz_run","jmp nx_final_mixer")
+        for symbol,old in (("ZC_EW","0x2100000000"),("ZC_SUM","0x2200000000"),("MA_PART","0x2300000000"),
+                           ("EC_CARRY","0x2000000000")):
+            value={"ZC_EW":weight,"ZC_SUM":residual,"MA_PART":part,"EC_CARRY":a["EC_CARRY"]}[symbol]
+            wrapper=wrapper.replace(f"%define {symbol} {old}",f"%define {symbol} {value}")
+        first=243
     pin="6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
     def launch(rank,slot,desc):
         check_launch(desc,slot,programs,weight,residual,part,hh,inv,0,x,xh)
-    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{128:(x,5120),129:(xh,5120)}]*4,launch,second,success=success)
+    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{first:(x,5120),first+1:(xh,5120)}]*4,launch,second,success=success)
 
 
 if __name__=="__main__":

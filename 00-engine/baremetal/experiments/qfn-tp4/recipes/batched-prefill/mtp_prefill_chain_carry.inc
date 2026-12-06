@@ -2,8 +2,8 @@
 %if (EC_CARRY+40960 > ZC_SUM) && (ZC_SUM+40960 > EC_CARRY)
 %error "Draft carry overlaps its residual source"
 %endif
-; Entry, token position and optional final mixer.
-%macro chain_carry_copy 2-3
+; Entry, token position, verification tag and optional final mixer.
+%macro chain_carry_copy 3-4
 %1:
     push r15
     xor r15d,r15d
@@ -16,12 +16,12 @@
     call m2_dma_copy
     test eax,eax
     jz .failed
-    zh_sample EC_CARRY,40960,127,%2
+    zh_sample EC_CARRY,40960,%3,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%if %0==3
-    call %3
+%if %0==4
+    call %4
 %else
     mov eax,1
 %endif
@@ -34,12 +34,12 @@
 %endmacro
 
 %ifdef CZ_VERIFY_CHAIN_FINAL_MIXER
-chain_carry_copy ck_copy,PW_LENGTH,cz_run
+chain_carry_copy ck_copy,PW_LENGTH,127,cz_run
 %else
-chain_carry_copy ck_copy,PW_LENGTH
+chain_carry_copy ck_copy,PW_LENGTH,127
 %endif
 %ifdef S2_VERIFY_FINAL_MIXER
-chain_carry_copy c2_carry,PW_LENGTH+1,c2_final_mixer
+chain_carry_copy c2_carry,PW_LENGTH+1,127,c2_final_mixer
 %endif
 
 %ifdef CZ_VERIFY_CHAIN_FINAL_MIXER
@@ -54,4 +54,9 @@ chain_mixer_run cz_run,zm_weights,0x435a00,0,ZM_X,ZM_XH,127,PW_LENGTH
 chain_mixer_run c2_final_mixer,zm_weights,0x435a10,0,ZM_X,ZM_XH,127,PW_LENGTH+1,c2_draft_head
 %elifdef S2_VERIFY_FINAL_MIXER
 chain_mixer_run c2_final_mixer,zm_weights,0x435a10,0,ZM_X,ZM_XH,127,PW_LENGTH+1
+%endif
+
+%ifdef S2_FOLLOWUP_FINAL_MIXER
+chain_carry_copy nx_carry,PW_LENGTH,242,nx_final_mixer
+chain_mixer_run nx_final_mixer,zm_weights,0x4e5a00,0,ZM_X,ZM_XH,242,PW_LENGTH
 %endif

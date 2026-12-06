@@ -69,7 +69,11 @@ chain_router_run s2_route_accepted_rows,PW_LENGTH,0x415401,s2_accepted_experts,4
 %if CR_BANK < AD_OUT+CR_ROW && CR_BANK+5*CR_ROW > AD_OUT
 %error "Following expert reduction overlaps a live source partial"
 %endif
+%ifdef S2_FOLLOWUP_FINAL_MIXER
+chain_reduce nx_reduce_experts,AD_OUT,AA_INJ,240,0x4e5801,PW_LENGTH,nx_carry,1,ZC_SUM
+%else
 chain_reduce nx_reduce_experts,AD_OUT,AA_INJ,240,0x4e5801,PW_LENGTH,0,1,ZC_SUM
+%endif
 %endif
 %ifdef S2_ACCEPTED_EXPERT_RESIDUAL
 ; All four DN32 partials must remain live until the last rank has published.

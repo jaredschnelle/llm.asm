@@ -1,0 +1,310 @@
+{
+  "scope": "Copy the following token residual to its carry and dispatch the one-row final mixer for its vocabulary head. Host checks execute the assembled guest with instrumented GPU calls.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "5969817bf071959a80c9efbe1b5809817eb33ae4778bf9410edc5819adabfef5",
+      "split_table_sha256": "6d9580c306ec163c6a375e297ebfe92e5273e475ff19b6fe97ebe5691cf807f2",
+      "prepared_reference_sha256": "4cfdb1115638e59d3a8d79a67586718f73e1120b5d9150e114871ac573802b5e",
+      "iso_sha256": "ca9b72741b4101d14a84927f9e47873ba59ab93713eea14b7f6590e473b47127",
+      "previous_references": 70,
+      "previous_efi_sha256": "149054769a44e9343a0fb7eced4a18d1a5e95a42a11138567e51395c439583bf",
+      "reference_records": 24,
+      "reference_payload_bytes": 409600,
+      "native": {
+        "carry": {
+          "local_copies": 4,
+          "checked_bytes": 163840,
+          "sample_readbacks": 4,
+          "checked_failure_exits": 8,
+          "physical_execution": false
+        },
+        "mixer": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 8,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "reduction_handoff": {
+          "prompts": 2,
+          "source_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 16,
+          "reductions_per_prompt": 4,
+          "residual_updates_per_prompt": 4,
+          "checked_failure_exits": 80,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-1-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-2-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-3-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-0-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-0-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-1-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-1-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-2-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-2-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-3-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-3-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "1-0-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-1-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-2-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-3-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-0-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-0-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-1-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-1-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-2-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-2-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-3-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-3-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847"
+        },
+        "addresses": {
+          "CM_W": "0x20438bcb00",
+          "ZC_SUM": "0x2044581700",
+          "EC_CARRY": "0x2040947f00",
+          "MA_PART": "0x2040fe5100",
+          "MA_HH": "0x2040ff2300",
+          "MA_RINV": "0x2040ff2600",
+          "ZM_X": "0x2040ff2700",
+          "ZM_XH": "0x2040ff3b00",
+          "S2_ACCEPT": "0x20247fff00",
+          "HT_CACHE": "0x203b681000"
+        }
+      }
+    },
+    "smoke": {
+      "reference_sha256": "44daede5af7c3c0077753a1caeb9b93f0e13da5ba2b886859d67b642edb265fa",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "1f74231d1e16fd4968f00fcc05243f0521e0c5ec31fc670d81d8c2f10c77290b",
+      "iso_sha256": "aeb3e24385489387f9bb44424a5518b535f487966a6f9d3cb94d75820b78fe5a",
+      "previous_references": 70,
+      "previous_efi_sha256": "c72eca8cb12059ebbfb63f231e28fb0c6f8f13e1f47eb6a9a5593b785528a7a7",
+      "reference_records": 24,
+      "reference_payload_bytes": 409600,
+      "native": {
+        "carry": {
+          "local_copies": 4,
+          "checked_bytes": 163840,
+          "sample_readbacks": 4,
+          "checked_failure_exits": 8,
+          "physical_execution": false
+        },
+        "mixer": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 8,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "reduction_handoff": {
+          "prompts": 2,
+          "source_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 16,
+          "reductions_per_prompt": 4,
+          "residual_updates_per_prompt": 4,
+          "checked_failure_exits": 80,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-1-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-2-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-3-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-0-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-0-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-1-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-1-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-2-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-2-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-3-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-3-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "1-0-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-1-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-2-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-3-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-0-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-0-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-1-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-1-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-2-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-2-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-3-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-3-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847"
+        },
+        "addresses": {
+          "CM_W": "0x203ebd5e00",
+          "ZC_SUM": "0x203f89aa00",
+          "EC_CARRY": "0x203bc61200",
+          "MA_PART": "0x203c2fe400",
+          "MA_HH": "0x203c30b600",
+          "MA_RINV": "0x203c30b900",
+          "ZM_X": "0x203c30ba00",
+          "ZM_XH": "0x203c30ce00",
+          "S2_ACCEPT": "0x20247fff00",
+          "HT_CACHE": "0x203b681000"
+        }
+      }
+    },
+    "full": {
+      "reference_sha256": "5969817bf071959a80c9efbe1b5809817eb33ae4778bf9410edc5819adabfef5",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "9fce9096c684d1a8026888989ec23b2218bcb48a2916626c96793d6a95c9e5e9",
+      "iso_sha256": "a4acb0acf6339ead20c5292e09f4a7eb36cc37e4df38b1c5da51a98070be1dad",
+      "previous_references": 70,
+      "previous_efi_sha256": "36113e4a06e9b3d5ccf16593a2b179164bc832f653c96698a6bd53ad47049901",
+      "reference_records": 24,
+      "reference_payload_bytes": 409600,
+      "native": {
+        "carry": {
+          "local_copies": 4,
+          "checked_bytes": 163840,
+          "sample_readbacks": 4,
+          "checked_failure_exits": 8,
+          "physical_execution": false
+        },
+        "mixer": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 8,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "reduction_handoff": {
+          "prompts": 2,
+          "source_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 16,
+          "reductions_per_prompt": 4,
+          "residual_updates_per_prompt": 4,
+          "checked_failure_exits": 80,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-1-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-2-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-3-242": "28a7e724f59a15b83b52fb0b1af7acc6b6d56a6a80c24f2e243c32c066f458f9",
+          "0-0-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-0-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-1-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-1-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-2-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-2-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "0-3-243": "ff8fe8a45c941f3444ff93d48384d959763d6d738ce54ef32182352f478c3733",
+          "0-3-244": "6d335cceadf7079956c7e2255e7dacf48f8daa3734a5db5efebd50d51fdc0f08",
+          "1-0-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-1-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-2-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-3-242": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6",
+          "1-0-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-0-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-1-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-1-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-2-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-2-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847",
+          "1-3-243": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e",
+          "1-3-244": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847"
+        },
+        "addresses": {
+          "CM_W": "0x20438bcb00",
+          "ZC_SUM": "0x2044581700",
+          "EC_CARRY": "0x2040947f00",
+          "MA_PART": "0x2040fe5100",
+          "MA_HH": "0x2040ff2300",
+          "MA_RINV": "0x2040ff2600",
+          "ZM_X": "0x2040ff2700",
+          "ZM_XH": "0x2040ff3b00",
+          "S2_ACCEPT": "0x20247fff00",
+          "HT_CACHE": "0x203b681000"
+        }
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "aeb3e24385489387f9bb44424a5518b535f487966a6f9d3cb94d75820b78fe5a",
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "a4acb0acf6339ead20c5292e09f4a7eb36cc37e4df38b1c5da51a98070be1dad",
+      "serial_sha256": "49b1a62ab569f9ad27d604ce624409c708dc17f7f0b87d8dcc1e42dda78dd534"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "ca9b72741b4101d14a84927f9e47873ba59ab93713eea14b7f6590e473b47127",
+      "serial_sha256": "c4bd76f3e0c7fae53174d96158938097e5ea14a461f447a0fb8c2bd4921ea535"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "ca9b72741b4101d14a84927f9e47873ba59ab93713eea14b7f6590e473b47127",
+      "serial_sha256": "c4bd76f3e0c7fae53174d96158938097e5ea14a461f447a0fb8c2bd4921ea535"
+    }
+  },
+  "stock_carry_handoff_sha256": "cf44f1d0d006ee01a830a1281da5ac31537d3889c416e20f3d0134b1cba17d21",
+  "matched_cpu_expert_replay_sha256": "6a92a235c95e201d6e6357eeadda8df585c869269b5afe2db8f7e2577c548c4e",
+  "reference_order": {
+    "matched": {
+      "existing_records": 3704,
+      "added_records": 24,
+      "total_records": 3728,
+      "unchanged_existing_bytes": true
+    },
+    "smoke": {
+      "existing_records": 2080,
+      "added_records": 24,
+      "total_records": 2104,
+      "unchanged_existing_bytes": true
+    },
+    "full": {
+      "existing_records": 3628,
+      "added_records": 24,
+      "total_records": 3652,
+      "unchanged_existing_bytes": true
+    }
+  },
+  "reference_controls": {
+    "matched": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "wrong_source",
+        "lost_carry",
+        "next_input_changed",
+        "cut_bf16",
+        "cut_fp16",
+        "stale_digest"
+      ]
+    },
+    "smoke": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "wrong_source",
+        "lost_carry",
+        "next_input_changed",
+        "cut_bf16",
+        "cut_fp16",
+        "stale_digest"
+      ]
+    },
+    "full": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "wrong_source",
+        "lost_carry",
+        "next_input_changed",
+        "cut_bf16",
+        "cut_fp16",
+        "stale_digest"
+      ]
+    }
+  }
+}

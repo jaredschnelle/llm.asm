@@ -60,10 +60,17 @@ ACCEPTED_FIELDS = ((207, "selected carry", 40960, 4),
                    (209, "final head xh", 20480, 2))
 
 
-def install_accepted(build, capture, stock, length):
+FOLLOWUP_FIELDS = ((242, "following carry", 40960, 4),
+                   (243, "following final head x", 5120, 2),
+                   (244, "following final head xh", 5120, 2))
+
+
+def install_accepted(build, capture, stock, length, *, followup=False):
     import struct
     from verify_mtp_full_scores import source
 
+    fields = FOLLOWUP_FIELDS if followup else ACCEPTED_FIELDS
+    prefix = "p1-" if followup else "p0-"
     records = bytearray()
     for case in range(2):
         folder = capture/f"rank-{case}"
@@ -72,18 +79,20 @@ def install_accepted(build, capture, stock, length):
             def read(field, size):
                 return source(folder, hashes, f"s0-r{rank}-{field}", size)
             selected, = struct.unpack("<i", read("accepted", 4))
-            pos, = struct.unpack("<i", read("p0-pos", 4))
-            if not 0 <= selected < 4 or pos != length:
+            pos, = struct.unpack("<i", read(prefix+"pos", 4))
+            if not 0 <= selected < 4 or pos != length+(selected+1 if followup else 0):
                 raise ValueError(f"Invalid accepted row or position in {folder.name}, rank {rank}")
-            final = read("p0-final", 4*40960)
-            carry = read("p0-carry", 40960)
-            if carry != final[selected*40960:(selected+1)*40960]:
-                raise ValueError(f"Draft carry differs from selected row {selected} in {folder.name}, rank {rank}")
-            values = (carry, read("p0-head-x", 20480), read("p0-head-xh", 20480))
-            for (tag, _, size, _), value in zip(ACCEPTED_FIELDS, values, strict=True):
+            final = read(prefix+"final", 40960 if followup else 4*40960)
+            carry = read(prefix+"carry", 40960)
+            expected = final if followup else final[selected*40960:(selected+1)*40960]
+            if carry != expected or (followup and read("p2-input", 40960) != carry):
+                raise ValueError(f"Draft carry disagrees with its residual or next input in {folder.name}, rank {rank}")
+            size=5120 if followup else 20480
+            values = (carry, read(prefix+"head-x", size), read(prefix+"head-xh", size))
+            for (tag, _, size, _), value in zip(fields, values, strict=True):
                 records.extend(HEADER.pack(case, length, tag, rank, 1, size))
                 records.extend(value)
-    path = build/"ad_final_mixer.ref"
+    path = build/("nx_final_mixer.ref" if followup else "ad_final_mixer.ref")
     path.write_bytes(records)
     return str(path.resolve()), hashlib.sha256(records).hexdigest()
 
@@ -92,3 +101,16 @@ def accepted_references(config):
     from prefill_ffn_replay import chained_rank_references
     yield from chained_rank_references(config, "accepted_final_mixer", ACCEPTED_FIELDS,
                                        "four-row draft final mixer", False)
+
+
+def followup_references(config):
+    from prefill_ffn_replay import chained_rank_references
+    rows = chained_rank_references(config, "followup_final_mixer", FOLLOWUP_FIELDS,
+                                   "following draft final mixer", False)
+    for case in range(2):
+        # Carry is published on all four ranks before the mixer dispatches.
+        pending = [next(rows) for _ in range(4*len(FOLLOWUP_FIELDS))]
+        yield from (item for item in pending if item[0][2]==242)
+        yield from (item for item in pending if item[0][2]!=242)
+    if next(rows,None) is not None:
+        raise ValueError("Unexpected following final mixer records")

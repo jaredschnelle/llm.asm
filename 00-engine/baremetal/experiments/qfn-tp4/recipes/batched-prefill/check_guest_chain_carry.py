@@ -30,10 +30,17 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,nasm,second=False):
+def check(image,nasm,second=False,*,following_layout=None):
     fw=image/"firmware";length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     source=macro(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+WRAPPER
     position=length+int(second)
+    src,dest,tag=SOURCE,DEST,127
+    if following_layout is not None:
+        assert not second
+        src,dest,tag=following_layout["ZC_SUM"],following_layout["EC_CARRY"],242
+        source=source.replace(f"%define ZC_SUM {SOURCE}",f"%define ZC_SUM {src}")
+        source=source.replace(f"%define EC_CARRY {DEST}",f"%define EC_CARRY {dest}")
+        source="%define S2_FOLLOWUP_FINAL_MIXER 1\n%macro chain_mixer_run 8\n%1:\n    mov eax,17\n    ret\n%endmacro\n"+source.replace("jmp ck_copy","jmp nx_carry")
     if second:
         # Only stub the downstream mixer. Its independent ABI test executes its real dispatch.
         source="%define S2_VERIFY_FINAL_MIXER 1\n%macro chain_mixer_run 8\n%1:\n    mov eax,17\n    ret\n%endmacro\n"+source.replace("jmp ck_copy","jmp c2_carry")
@@ -51,16 +58,16 @@ def check(image,nasm,second=False):
                     calls.append(event)
                     if fail==len(calls)-1:return 0
                     if event==5:
-                        assert (a,b,c)==(DEST,SOURCE,SIZE) and selected not in copies
+                        assert (a,b,c)==(dest,src,SIZE) and selected not in copies
                         copies[selected]=original[selected]
                     else:
-                        assert event==4 and (a,b,c)==(DEST,SIZE,(selected<<32)|(127<<24)|(position<<8)|1)
+                        assert event==4 and (a,b,c)==(dest,SIZE,(selected<<32)|(tag<<24)|(position<<8)|1)
                         assert copies[selected]==original[selected]
-                        samples.append((position,127,selected))
+                        samples.append((position,tag,selected))
                     return 1
                 except Exception as e:errors.append(repr(e));return 0
             ok=lib.run(cb,depth)
-            assert not errors and ok==((17 if second else 1) if fail is None else 0),errors
+            assert not errors and ok==((17 if second or following_layout is not None else 1) if fail is None else 0),errors
             if fail is None:
                 assert calls==([5,4] if depth==49 else [5])*4 and len(copies)==4
             else:assert len(calls)==fail+1
