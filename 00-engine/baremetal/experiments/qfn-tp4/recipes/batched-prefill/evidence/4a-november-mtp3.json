@@ -1,0 +1,110 @@
+{
+  "date_eastern": "2026-11-06",
+  "condition": "3201",
+  "stage": "screen",
+  "mtp_k": 3,
+  "model": "Qwen3.8-Flash-Next-QEngine",
+  "library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "samples_per_prompt_and_transport": 1,
+  "prompt_tokens": 1094,
+  "output_tokens": 512,
+  "decode_tokens": 511,
+  "cached_input_tokens": 0,
+  "timing": "Single-request server prefill and decode rates. The server supplies one prefill time per request.",
+  "input_digest_format": "little-endian signed int32 token IDs",
+  "output_verification": "Archived response text retokenizes to the current 512 reference IDs and decodes back to the identical text.",
+  "sources": {
+    "expected_prompts_sha256": "9d2a6283359cbd70fc3d0a80a4eeff19e984cbe99f4acc4127143fa04de2c272",
+    "fixtures_sha256": "7029fb54ef927524f671da2bac6d7ab23f0a9da27178fcf34f6828872fb98c5b",
+    "tokenizer_sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3",
+    "later_stock3_sha256": "7387de8a13ff82e3a8b0098688cdc14815f21c56d34ea3931a376f20a7f162c6"
+  },
+  "prompts": {
+    "rank-0": {
+      "prompt_sha256": "6af690ff79ec2ad90bd3bf9062ec8769b8c566ea5ecefa42d0a6cf75891a1b4c",
+      "output_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+      "response_text_sha256": "a05a2bd0fe3552254e87c7a8c281345b566dfcd61f7d55398fc74cb86bee5229",
+      "payload_sha256": "1c1717f03ca1da4df2c02e90088a33ce6894e40d891c05f53edf79085fa1a0e5"
+    },
+    "rank-1": {
+      "prompt_sha256": "bebc39e569a6ed2db7abf3cd466d2529fae835f04620122adc7469b809c60396",
+      "output_sha256": "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84",
+      "response_text_sha256": "39f6fe1704eb1349785e30de8c26cd2ad1fa5149a9564570f43514499c33c64a",
+      "payload_sha256": "298ce49b052c8543505b0800460da6e1dcab308bb72009a921e346008ee9b1f0"
+    }
+  },
+  "transports": {
+    "ce": {
+      "results_path": "original-four-20261106/llm-ce/results.jsonl",
+      "results_sha256": "750e230d9af536ca3748a84ac45c1afa0d289892b8e8928eeb822d3a6be8111f",
+      "launch_sha256": "7f58f717a71fefe800f3b3990f7f6bd134f4bece9025be9e729efc80301712bd",
+      "server_log_sha256": "363992bed59aa79efd4cf35bd8c25c5fdbda25bc26e600b9bdbeef6ad46815f4",
+      "observed_prefill_transport": "copy engine",
+      "samples": {
+        "rank-0": {
+          "utc": "2026-11-07T00:24:10.778698+00:00",
+          "row_sha256": "605426c52c517df435a5763258f3ec2e3ae05b6fec99b8cd49ff11ec87f06fd8",
+          "server_prefill_tps": 2340.607246005699,
+          "server_decode_tps": 343.2286657653927,
+          "steps": 174,
+          "mtp_drafted": 518,
+          "mtp_accepted": 337
+        },
+        "rank-1": {
+          "utc": "2026-11-07T00:24:14.463167+00:00",
+          "row_sha256": "429e3b0887cfa3ef00712f5c8e3ea3422930d5104a12378895449131872373fa",
+          "server_prefill_tps": 3532.983704707495,
+          "server_decode_tps": 385.4902122445955,
+          "steps": 154,
+          "mtp_drafted": 461,
+          "mtp_accepted": 357
+        }
+      }
+    },
+    "auto": {
+      "results_path": "original-four-20261106/llm/results.jsonl",
+      "results_sha256": "03fe59884a9bd42dc009bdab7ee492e680d456748387656cbe2b5084184e06ea",
+      "launch_sha256": "74009644af7f5f46a8736f34fd6d8ade9d3e88a274ed83fb1caa228203f2fa35",
+      "server_log_sha256": "108b65ad18824f0003e40d5335e8ac6c691f8ce9f020ff29a0365bdbbcf14552",
+      "observed_prefill_transport": "P2P SM loads / stores",
+      "samples": {
+        "rank-0": {
+          "utc": "2026-11-07T00:12:30.504331+00:00",
+          "row_sha256": "cacdcfb66694bb6d3e21dbb16af9254bc7249b5ac9b7a72b4992017a3eb28ff9",
+          "server_prefill_tps": 3262.810402154838,
+          "server_decode_tps": 345.2506883946029,
+          "steps": 174,
+          "mtp_drafted": 518,
+          "mtp_accepted": 337
+        },
+        "rank-1": {
+          "utc": "2026-11-07T00:12:34.030823+00:00",
+          "row_sha256": "4b59eac689eb01119b446b65dd804026dee1cf7a7c4833ff96f2ae3e8abefbdb",
+          "server_prefill_tps": 4585.794170526831,
+          "server_decode_tps": 387.29534556609406,
+          "steps": 154,
+          "mtp_drafted": 461,
+          "mtp_accepted": 357
+        }
+      }
+    }
+  },
+  "rank_uuids": [
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7"
+  ],
+  "later_stock3_replay": {
+    "rank-0": {
+      "first_differing_output_index": 54,
+      "output_sha256": "4bb0c424a3b26ea212016ea6dfc7cb6e0ba9e642504f712b6514cb3734ed27e7",
+      "measured_repetitions": 3
+    },
+    "rank-1": {
+      "first_differing_output_index": 0,
+      "output_sha256": "213bff0bf69273a278084e089f4c523363eee17221cc35278b83313b79b2e6b9",
+      "measured_repetitions": 3
+    }
+  }
+}

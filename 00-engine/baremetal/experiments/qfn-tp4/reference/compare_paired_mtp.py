@@ -7,7 +7,7 @@ from pathlib import Path
 import statistics
 import struct
 
-from paired_linux_baseline import summarize
+from paired_linux_baseline import benchmark_ranks, summarize
 from prompt_schedule_reference import sha
 
 
@@ -78,7 +78,41 @@ def read_guest(run, config_hash, order, expected, transport):
     return dict(run=run.name, serial_sha256=sha(run/"boot-1.serial"), report_sha256=sha(path), rows=rows)
 
 
-def compare(linux_path, config_path, runs):
+def include_november(report, linux, config, expected):
+    path = Path(__file__).resolve().parents[1]/"recipes/batched-prefill/evidence/4a-november-mtp3.json"
+    archive = json.loads(path.read_bytes())
+    ranks, _ = benchmark_ranks("\n".join(linux["inventory"]), linux)
+    if (archive["model"] != linux["model"] or archive["library_sha256"] != linux["library_sha256"]
+            or set(archive["rank_uuids"]) != set(ranks)):
+        raise ValueError("November model runtime or GPU identities differ")
+    for case, name in enumerate(("rank-0", "rank-1")):
+        hashes = archive["prompts"][name]
+        if (hashes["prompt_sha256"] != config["prompt_sha256"][case]
+                or hashes["output_sha256"] != expected[case]):
+            raise ValueError(f"November prompt or response differs for {name}")
+
+    report["november"] = dict(archive_sha256=sha(path), date_eastern=archive["date_eastern"],
+                             rank_uuids=archive["rank_uuids"], current_rank_uuids=ranks,
+                             samples_per_condition=archive["samples_per_prompt_and_transport"],
+                             timing=archive["timing"])
+    for row in report["comparisons"]:
+        metrics = row["metrics"]
+        row["november_server"] = {}
+        for mode, arm in archive["transports"].items():
+            sample = arm["samples"][row["prompt"]]
+            # The server timed one prefill. Keep each guest prefill definition explicit.
+            server_prefill = sample["server_prefill_tps"]
+            server_decode = sample["server_decode_tps"]
+            first = archive["prompt_tokens"] / metrics["first_prefill_seconds"]["uefi"]["median"]
+            row["november_server"][mode] = dict(
+                prefill_transport=arm["observed_prefill_transport"], server_prefill_tps=server_prefill,
+                server_decode_tps=server_decode, uefi_first_prefill_over_server=first/server_prefill,
+                uefi_warm_prefill_over_server=metrics["warm_prefill_tps"]["uefi"]["median"]/server_prefill,
+                uefi_decode_over_server=metrics["decode_tps"]["uefi"]["median"]/server_decode,
+            )
+
+
+def compare(linux_path, config_path, runs, november=False):
     linux = json.loads(linux_path.read_bytes())
     config = json.loads(config_path.read_bytes())
     expected = linux_conditions(linux, config)
@@ -100,10 +134,13 @@ def compare(linux_path, config_path, runs):
                                     uefi_over_linux=med/linux_values["median"])
             comparisons.append(dict(boot=boot, prompt=name, linux_trials=reference["trials"],
                                     uefi_trials=len(rows), metrics=metrics))
-    return dict(linux_sha256=sha(linux_path), verification_config_sha256=config_hash,
+    report = dict(linux_sha256=sha(linux_path), verification_config_sha256=config_hash,
                 logical_pci_order=linux["logical_pci_order"], uefi_transport=config["mtp_gather_transport"],
                 linux_prefill_transports={name:r["prefill_transport_counts"] for name,r in baseline.items()},
                 runs=guests, comparisons=comparisons)
+    if november:
+        include_november(report, linux, config, expected)
+    return report
 
 
 if __name__ == "__main__":
@@ -111,5 +148,6 @@ if __name__ == "__main__":
     parser.add_argument("linux", type=Path, help="paired_linux_baseline results.json")
     parser.add_argument("config", type=Path, help="assigned four-pass verification.json")
     parser.add_argument("runs", nargs="+", type=Path, help="completed physical pair-vfio directories")
+    parser.add_argument("--november", action="store_true", help="include original November 6 server rates for both transports")
     args = parser.parse_args()
-    print(json.dumps(compare(args.linux, args.config, args.runs), indent=2, allow_nan=False))
+    print(json.dumps(compare(args.linux, args.config, args.runs, args.november), indent=2, allow_nan=False))
