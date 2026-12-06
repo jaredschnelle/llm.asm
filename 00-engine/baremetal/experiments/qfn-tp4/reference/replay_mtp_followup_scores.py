@@ -1,0 +1,100 @@
+"""Replay Chevron's one-row draft attention using the causal FP8 KV prefix on each rank."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from verify_mtp_dense_scores import tile_bounds
+from verify_mtp_full_scores import PLANES, phases, source
+
+
+# E4M3FN has seven fractional subnormal values. Code 0x7f is NaN.
+FP8 = np.array([i/512 if i<8 else (1+i%8/8)*2**(i//8-7) for i in range(127)] + [np.nan])
+
+
+def visible_planes(entry, position):
+    positions = np.asarray(entry["positions"], dtype=np.int32)
+    visible = positions <= position
+    n = len(positions)
+    capacity = max(n, 1)
+    cache = entry["cache"]
+    bounds = tile_bounds(entry["stripe"], position, 1, entry["splits"], capacity)
+    keys = int(visible.sum())
+    if len(cache) != 1040*capacity or int.from_bytes(bounds[:4],"little") != keys:
+        raise ValueError("Cache geometry disagrees with the causal split table")
+    planes = {}
+    offset = 0
+    for field, width in PLANES:
+        plane = memoryview(cache)[offset:offset+width*capacity]
+        offset += width*capacity
+        if field in ("k","v"):
+            codes = np.frombuffer(plane,"u1").reshape(capacity,2,256)[:n][visible]
+            planes[field] = np.where(codes & 128, -1., 1.) * FP8[codes & 127]
+        else:
+            planes[field] = np.frombuffer(plane,"<f4").reshape(capacity,2)[:n][visible]
+    return keys, planes
+
+
+def compare_rank(query, entry, position):
+    keys, planes = visible_planes(entry, position)
+    observed = np.frombuffer(entry["partial"],"<f4").reshape(24,258)
+    if not keys:
+        if not (np.isneginf(observed[:,256]).all() and
+                np.all(observed[:,257]==0) and np.all(observed[:,:256]==0)):
+            raise ValueError("Nonempty partial on a rank with no visible keys")
+        return dict(keys=0)
+    key = planes["k"] * planes["ks"][:,:,None]
+    value = planes["v"] * planes["vs"][:,:,None]
+    # The 24 query heads share two KV heads, 12 consecutive queries per KV head.
+    # The stock tensor-core kernel rounds Q / sqrt(256) to FP16 before the dot.
+    rounded = (query / np.float32(16)).astype(np.float16).astype(np.float64)
+    heads = np.repeat(np.arange(2),12)
+    score = np.stack([key[:,h] @ row for h,row in zip(heads,rounded)])
+    maximum = score.max(axis=1)
+    weight = np.exp(score-maximum[:,None])
+    denominator = weight.sum(axis=1)
+    accum = np.stack([w @ value[:,h] for h,w in zip(heads,weight)])
+    if not (np.isfinite(observed).all() and np.isfinite(accum).all() and np.all(observed[:,257]>=1)):
+        raise ValueError("Invalid nonempty attention partial")
+    return dict(keys=keys, splits=entry["splits"],
+                max_score_abs_error=float(np.max(np.abs(maximum-observed[:,256]))),
+                max_denominator_relative_error=float(np.max(np.abs(denominator/observed[:,257]-1))),
+                max_normalized_value_abs_error=float(np.max(np.abs(
+                    accum/denominator[:,None]-observed[:,:256]/observed[:,257,None]))))
+
+
+def replay(capture):
+    manifest = (capture/"manifest.json").read_bytes()
+    cases = json.loads(manifest)["cases"]
+    results = []
+    for number in range(2):
+        name = f"rank-{number}"
+        folder = capture/name
+        state = cases[name]
+        for phase, position, rows, ranks in phases(folder,state):
+            if rows != 1:
+                continue
+            query_bytes = b"".join(entry["owners"] for entry in ranks)
+            query = np.frombuffer(query_bytes,"<f4").reshape(24,256)
+            step, proposal = phase.split("-")
+            measured = []
+            for rank, entry in enumerate(ranks):
+                kv = source(folder,state["file_sha256"],f"{step}-r{rank}-{proposal}-prepared-kv-0",4096)
+                digest = hashlib.sha256(query_bytes+kv).hexdigest()
+                measured.append(dict(rank=rank, receiver_sha256=digest, **compare_rank(query,entry,position)))
+            if sum(rec["keys"] for rec in measured) != position+1:
+                raise ValueError("The four ranks do not cover the visible prefix")
+            results.append(dict(case=number,phase=phase,position=position,ranks=measured))
+    if len(results)!=8:
+        raise ValueError("Expected two one-row proposals at each of two openings on both prompts")
+    return dict(scope="Float64 CPU attention reference against captured Chevron partials",
+                physical_uefi_execution=False, stock_manifest_sha256=hashlib.sha256(manifest).hexdigest(),
+                results=results)
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture",type=Path)
+    print(json.dumps(replay(parser.parse_args().capture),indent=2))

@@ -79,15 +79,17 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def captured(capture, case, manifest):
+def captured(capture, case, manifest, *, followup=False):
     folder = capture / f"rank-{case}"
     hashes = manifest["cases"][folder.name]["file_sha256"]
     owners, tails = [], []
     for rank in range(4):
-        prefix = f"s0-r{rank}-p0-prepared-"
-        owners.append([source(folder,hashes,prefix+f"q-{i}",Q_SLICE) for i in range(4)])
-        tails.append([source(folder,hashes,prefix+f"kv-{i}",KV) for i in range(4)])
-    joined = [b"".join(owner[row] for owner in owners) for row in range(4)]
+        row_count=1 if followup else 4
+        proposal=int(followup)
+        prefix = f"s0-r{rank}-p{proposal}-prepared-"
+        owners.append([source(folder,hashes,prefix+f"q-{i}",Q_SLICE) for i in range(row_count)])
+        tails.append([source(folder,hashes,prefix+f"kv-{i}",KV) for i in range(row_count)])
+    joined = [b"".join(owner[row] for owner in owners) for row in range(row_count)]
     expected = [b"".join(q+kv for q,kv in zip(joined,private)) for private in tails]
     return owners,tails,expected
 
@@ -173,3 +175,79 @@ def check(image, capture, nasm):
     return dict(prompts=2,rows_per_prompt=4,ranks=4,verified_receiver_bytes=2*4*SIZE,
                 owner_reads_per_prompt=4,receiver_uploads_per_prompt=4,checked_failure_exits_per_entry=24,
                 legacy_target_entry_checked=True,distinct_receiver_kv_checked=True,transport="shared guest RAM",physical_execution=False)
+
+def check_followup(image, capture, nasm):
+    """Run the single-row exchange with four private VRAM banks and shared CE staging."""
+    from check_guest_target_dn import image_symbols
+
+    fw = image / "firmware"
+    length = json.loads((image/"reload/verification.json").read_bytes())["length"]
+    flags = json.loads((fw/"build/s2_target_flags.json").read_bytes())
+    assert "S2_FOLLOWUP_EXCHANGE" in flags
+    v = image_symbols(image, {k:k for k in ("AD_HEADS","QS_QB")}, flags)
+    addr = v["AD_HEADS"]
+    ram = 0x1100000000
+    query_bytes = 4*Q_SLICE
+    wrapper = WRAPPER.replace("call s2_exchange_accepted_queries","call s2_exchange_followup_queries")
+    source = "".join(f"%define {key} {val}\n" for key,val in v.items())
+    source += f"%define S2_FOLLOWUP_EXCHANGE 1\n%define PW_LENGTH {length}\n"
+    source += macro(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc","zh_sample")+wrapper
+    manifest = json.loads((capture/"manifest.json").read_bytes())
+    traces = []
+    with TemporaryDirectory() as tmp:
+        lib = assemble(fw,Path(tmp)/"followup",source,nasm)
+        lib.run.argtypes=[CALL,ct.c_uint32,ct.c_uint32]
+        for case in range(2):
+            owners,tails,expected = captured(capture,case,manifest,followup=True)
+
+            def simulate(depth, fail=None, distinct_tails=False):
+                banks = [bytearray([0xa0+r])*(STRIDE+64) for r in range(4)]
+                staging = bytearray([0x5a])*(query_bytes+64)
+                for r,bank in enumerate(banks):
+                    bank[r*Q_SLICE:(r+1)*Q_SLICE] = owners[r][0]
+                    bank[query_bytes:STRIDE] = bytes([0x40+r])*KV if distinct_tails else tails[r][0]
+                private = [bytes(bank[query_bytes:]) for bank in banks]
+                events = [(1,r,ram+r*Q_SLICE,addr+r*Q_SLICE,Q_SLICE) for r in range(4)]
+                events += [(1,r,addr,ram,query_bytes) for r in range(4)]
+                if depth==49:
+                    events += [(3,r,228,addr,STRIDE) for r in range(4)]
+                calls,errors,trace=[],[],[]
+                @CALL
+                def dispatch(op,rank,dst,src,size):
+                    step=len(calls)
+                    try:
+                        calls.append((op,rank,dst,src,size))
+                        assert calls[-1]==events[step], (calls[-1],events[step])
+                        if step==fail:return 0
+                        if step<4:
+                            staging[dst-ram:dst-ram+size]=banks[rank][src-addr:src-addr+size]
+                        elif step<8:
+                            banks[rank][:size]=staging[:size]
+                        else:
+                            want=expected[rank][:query_bytes]+private[rank][:KV]
+                            assert banks[rank][:STRIDE]==want
+                            trace.append((length,228,rank))
+                            # A real diagnostic uses the same system-memory mapping.
+                            staging[:query_bytes]=bytes([0xd7])*query_bytes
+                        return 1
+                    except Exception as exc:
+                        errors.append(repr(exc))
+                        return 0
+                outcome=lib.run(dispatch,depth,0)
+                assert not errors,errors
+                assert outcome==int(fail is None) and calls==events[:len(events) if fail is None else fail+1]
+                assert all(b[query_bytes:]==tail for b,tail in zip(banks,private))
+                assert staging[query_bytes:]==bytes([0x5a])*64
+                if fail is None:
+                    assert all(b[:query_bytes]==expected[r][:query_bytes] for r,b in enumerate(banks))
+                return trace
+            traces.append(simulate(49))
+            assert not simulate(24)
+            simulate(49,distinct_tails=True)
+            for step in range(12):
+                simulate(49,fail=step)
+    return traces,dict(prompts=2,rows_per_prompt=1,owner_reads_per_prompt=4,receiver_writes_per_prompt=4,
+                       owner_read_bytes_per_prompt=4*Q_SLICE,receiver_write_bytes_per_prompt=4*query_bytes,
+                       diagnostic_bytes_per_prompt=4*STRIDE,checked_failure_exits=24,
+                       distinct_receiver_kv_checked=True,shared_staging_clobber_checked=True,
+                       transport="shared guest RAM",physical_execution=False)

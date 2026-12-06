@@ -1,0 +1,237 @@
+{
+  "scope": "One-row query exchange after acceptance, using four Copy Engine reads into shared guest RAM followed by four receiver uploads. Native results come from executing the staged x86 exchange against four simulated VRAM banks.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "prepared_reference_sha256": "4cfdb1115638e59d3a8d79a67586718f73e1120b5d9150e114871ac573802b5e",
+      "iso_sha256": "59f755e24616a1d203ef538de05b807d0dc3ebd2370d6d2679ab7dad606c1415",
+      "previous_references": 64,
+      "previous_efi_sha256": "93a558de26107f9cff3c244ba2d110946cab30d84090ae5d828432be3d7b57b2",
+      "reference_records": 8,
+      "reference_payload_bytes": 229376,
+      "native": {
+        "exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 1,
+          "owner_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 4,
+          "owner_read_bytes_per_prompt": 24576,
+          "receiver_write_bytes_per_prompt": 98304,
+          "diagnostic_bytes_per_prompt": 114688,
+          "checked_failure_exits": 24,
+          "distinct_receiver_kv_checked": true,
+          "shared_staging_clobber_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "receiver_sha256": {
+          "0-0": "8dcccdfae18250e2c33d2ef84f9a4b3dc1479894e4438bf8678b966982ba9c1b",
+          "0-1": "8dcccdfae18250e2c33d2ef84f9a4b3dc1479894e4438bf8678b966982ba9c1b",
+          "0-2": "8dcccdfae18250e2c33d2ef84f9a4b3dc1479894e4438bf8678b966982ba9c1b",
+          "0-3": "8dcccdfae18250e2c33d2ef84f9a4b3dc1479894e4438bf8678b966982ba9c1b",
+          "1-0": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b",
+          "1-1": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b",
+          "1-2": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b",
+          "1-3": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b"
+        },
+        "preparation": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "four_row_exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 4,
+          "ranks": 4,
+          "verified_receiver_bytes": 917504,
+          "owner_reads_per_prompt": 4,
+          "receiver_uploads_per_prompt": 4,
+          "checked_failure_exits_per_entry": 24,
+          "legacy_target_entry_checked": true,
+          "distinct_receiver_kv_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        }
+      }
+    },
+    "smoke": {
+      "prepared_reference_sha256": "1f74231d1e16fd4968f00fcc05243f0521e0c5ec31fc670d81d8c2f10c77290b",
+      "iso_sha256": "ca98b4c739663c908147ad2436e5de3c3a4d0f8b57acf897da88e20b5cbc6ce8",
+      "previous_references": 64,
+      "previous_efi_sha256": "9b48a350d5503dd309fcd06ea69146e5bcaff1f546eea0a4e3f61941e38bea15",
+      "reference_records": 8,
+      "reference_payload_bytes": 229376,
+      "native": {
+        "exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 1,
+          "owner_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 4,
+          "owner_read_bytes_per_prompt": 24576,
+          "receiver_write_bytes_per_prompt": 98304,
+          "diagnostic_bytes_per_prompt": 114688,
+          "checked_failure_exits": 24,
+          "distinct_receiver_kv_checked": true,
+          "shared_staging_clobber_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "receiver_sha256": {
+          "0-0": "2e42c49800eea3caee9c6769ccf13f160473b437c0d2e56785945d90726611b6",
+          "0-1": "398d7900d44317603064b7a4ac4ec986386074bb98fa32da41235c45e2cf9436",
+          "0-2": "6eed9686b118041d01fc8e779ec56fbe43dd6f22a0b9cc45f780eca490c46044",
+          "0-3": "fe87399eba747a86840cd0f9a9dabc23e0cc4bb1ee5aa767f94e6a4f35f6cd38",
+          "1-0": "83b9cf90bba4e449e9b9befaa81c1fa6c7dda7cd70ba48bf9179ceb45fe54999",
+          "1-1": "bfc1a93a38b328116d75c96a06a74b30cab45d0c68fe2e0fdfabaf1459950284",
+          "1-2": "1f9f527d77acaefa4fca9118b80a8490f39a0f7923f75b5936d78d0787018ec3",
+          "1-3": "91433e4752b19b407262d105d7103c7ab29fcc5d8a81f5921662420ad0c257de"
+        },
+        "preparation": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "four_row_exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 4,
+          "ranks": 4,
+          "verified_receiver_bytes": 917504,
+          "owner_reads_per_prompt": 4,
+          "receiver_uploads_per_prompt": 4,
+          "checked_failure_exits_per_entry": 24,
+          "legacy_target_entry_checked": true,
+          "distinct_receiver_kv_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        }
+      }
+    },
+    "full": {
+      "prepared_reference_sha256": "9fce9096c684d1a8026888989ec23b2218bcb48a2916626c96793d6a95c9e5e9",
+      "iso_sha256": "32a9c24123a0ab7e3e77a86e9fd635b11d502c6d66553ade07a4b73b326f46d3",
+      "previous_references": 64,
+      "previous_efi_sha256": "81bb7d47b13769aef9e4170e68b95eefe18b569f2611d574aadf37fc29b5de6c",
+      "reference_records": 8,
+      "reference_payload_bytes": 229376,
+      "native": {
+        "exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 1,
+          "owner_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 4,
+          "owner_read_bytes_per_prompt": 24576,
+          "receiver_write_bytes_per_prompt": 98304,
+          "diagnostic_bytes_per_prompt": 114688,
+          "checked_failure_exits": 24,
+          "distinct_receiver_kv_checked": true,
+          "shared_staging_clobber_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "receiver_sha256": {
+          "0-0": "7348a866d8be8e92d38d50c6b9edfdd1fd5f9db0ba258c4440d8638902f67c33",
+          "0-1": "677e70216de1a44f0e5f90ccd6a957543de0f871ef61172663539028bf0e34e1",
+          "0-2": "5a835e05214d076fc7d0ef8aa3e6ae08f0f8c83f5c95e47e885aa5b522dbf626",
+          "0-3": "4051760a6dad40654200a4227018b5d56392919ff516b6e9eb2d84def047d305",
+          "1-0": "73537627b3e306f05ca0dbdcc1b2454877ae990a88496fd74af0f8a982fe2b75",
+          "1-1": "169dff2bdc1fb933d72742b44c7d15fc745fda1f6817525969f5042a99dbf342",
+          "1-2": "c34da4e80b72e17e7f1bf528229f838366c738f8d314eee164badb8a947c9219",
+          "1-3": "95916a23b95bb8c98a58768f83145a88e2734df6164d0ac815f05bb113b61b68"
+        },
+        "preparation": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "four_row_exchange": {
+          "prompts": 2,
+          "rows_per_prompt": 4,
+          "ranks": 4,
+          "verified_receiver_bytes": 917504,
+          "owner_reads_per_prompt": 4,
+          "receiver_uploads_per_prompt": 4,
+          "checked_failure_exits_per_entry": 24,
+          "legacy_target_entry_checked": true,
+          "distinct_receiver_kv_checked": true,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        }
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "ca98b4c739663c908147ad2436e5de3c3a4d0f8b57acf897da88e20b5cbc6ce8",
+      "serial_sha256": "335b920c92ca8797ba3122efedcaa3d4fe0db17e532c413cc84ff8b72e1d47ef"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "32a9c24123a0ab7e3e77a86e9fd635b11d502c6d66553ade07a4b73b326f46d3",
+      "serial_sha256": "35f965f976520ba21c547bb0d2d5e832435ca653088a8a50648d63c0a2ba0078"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "59f755e24616a1d203ef538de05b807d0dc3ebd2370d6d2679ab7dad606c1415",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "59f755e24616a1d203ef538de05b807d0dc3ebd2370d6d2679ab7dad606c1415",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    }
+  },
+  "reference_order": {
+    "matched": {
+      "existing_records": 3592,
+      "added_records": 8,
+      "total_records": 3600,
+      "unchanged_existing_bytes": true
+    },
+    "smoke": {
+      "existing_records": 1968,
+      "added_records": 8,
+      "total_records": 1976,
+      "unchanged_existing_bytes": true
+    },
+    "full": {
+      "existing_records": 3516,
+      "added_records": 8,
+      "total_records": 3524,
+      "unchanged_existing_bytes": true
+    }
+  }
+}

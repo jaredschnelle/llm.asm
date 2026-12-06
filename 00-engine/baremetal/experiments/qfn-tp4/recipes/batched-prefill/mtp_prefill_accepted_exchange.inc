@@ -35,6 +35,61 @@ s2_exchange_accepted_queries:
     xor eax,eax
     ret
 
+%ifdef S2_FOLLOWUP_EXCHANGE
+; All ranks map the same CE staging RAM. Place each six-head fragment
+; directly into its final offset, then transfer one complete query per rank.
+s2_exchange_followup_queries:
+    push r15
+    xor r15d,r15d
+.publish:
+    mov edi,r15d
+    call red_select
+    imul eax,r15d,6144
+    mov rsi,AD_HEADS
+    add rsi,rax
+    mov rdi,0x1100000000
+    add rdi,rax
+    mov edx,6144
+    call m2_dma_copy
+    test eax,eax
+    jz .done
+    inc r15d
+    cmp r15d,4
+    jb .publish
+    xor r15d,r15d
+.replicate:
+    mov edi,r15d
+    call red_select
+    mov rdi,AD_HEADS
+    mov rsi,0x1100000000
+    mov edx,24576
+    call m2_dma_copy
+    test eax,eax
+    jz .done
+    inc r15d
+    cmp r15d,4
+    jb .replicate
+    ; Verification also uses the staging RAM. All receivers must finish first.
+    cmp dword [vf_depth],49
+    jne .success
+    xor r15d,r15d
+.verify:
+    mov edi,r15d
+    call red_select
+    zh_sample AD_HEADS,28672,228,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .verify
+.success:
+    mov eax,1
+.done:
+    pop r15
+    ret
+.failed:
+    xor eax,eax
+    jmp .done
+%endif
+
 %ifdef S2_ACCEPTED_SCORE
 %include "drivers/nvidia_ga10x/mtp_prefill_accepted_score.inc"
 %endif

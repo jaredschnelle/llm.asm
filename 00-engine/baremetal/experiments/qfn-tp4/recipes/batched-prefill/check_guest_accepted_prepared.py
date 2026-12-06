@@ -47,6 +47,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         positions = {(h[0],h[3]):struct.unpack("<i",raw)[0] for h,_,_,raw in followup_references(cfg) if h[2]==215}
         wrapper="%define S2_FOLLOWUP_PREPARED 1\n"+wrapper.replace("jmp s2_prepare_accepted_rows","jmp s2_prepare_followup")
         wrapper=wrapper.replace("bp_prompt_no:","s2_followup_position: dd TEST_POSITION\nbp_prompt_no:")
+        if "S2_FOLLOWUP_EXCHANGE" in flags:
+            wrapper="%define S2_FOLLOWUP_EXCHANGE 1\n"+wrapper.replace("bp_prompt_no:", "s2_exchange_followup_queries:\n    mov eax,29\n    ret\nbp_prompt_no:")
+            success=29
     elif "S2_ACCEPTED_EXCHANGE" in flags:
         body = (image/"firmware/drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc").read_text()
         body = body.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_exchange.inc"',

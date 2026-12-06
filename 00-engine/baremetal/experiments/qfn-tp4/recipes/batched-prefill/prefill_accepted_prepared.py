@@ -173,3 +173,23 @@ def followup_prepared_references(config):
             yield item
     if next(records, None) is not None:
         raise ValueError("Trailing followup preparation data")
+
+
+def followup_exchange_references(config):
+    """Join six query heads from each producer and retain the local KV tail."""
+    queries = []
+    tails = []
+    length = config["ffn_length"]
+    for header, _, _, data in followup_prepared_references(config):
+        case, _, tag, rank, _, _ = header
+        if tag == 222:
+            queries.append(bytes(data))
+        elif tag == 223:
+            tails.append(bytes(data))
+            if rank == 3:
+                joined = b"".join(queries)
+                for receiver, tail in enumerate(tails):
+                    result = joined + tail
+                    yield (case,length,228,receiver,1,len(result)), "next draft gathered query and KV", 4, result
+                queries.clear()
+                tails.clear()

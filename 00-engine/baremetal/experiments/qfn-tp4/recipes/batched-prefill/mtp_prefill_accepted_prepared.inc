@@ -121,7 +121,9 @@
 
 %endmacro
 
-%ifdef S2_FOLLOWUP_PREPARED
+%ifdef S2_FOLLOWUP_EXCHANGE
+accepted_prepare s2_prepare_followup,1,0x4e4401,s2_exchange_followup_queries
+%elifdef S2_FOLLOWUP_PREPARED
 accepted_prepare s2_prepare_followup,1,0x4e4401
 %endif
 %ifdef S2_ACCEPTED_EXCHANGE
