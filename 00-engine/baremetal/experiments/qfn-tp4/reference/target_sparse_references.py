@@ -77,24 +77,31 @@ def pack(seeds,trace,cases):
     return bytes(refs),positions
 
 
-def install(fw,seed_path,trace,cases):
+def forward(fw):
+    """Stage the live four-row projection program independently of cache fixtures."""
     build=fw/"build"
     kernels={
         "qsa_w8.sass":"f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67",
         "gate.sass":"480a64351c2d018bb5c0c8a5d7d6d9120bbeeb83cdefa147934428fd4c2dcc12",
-        "bs_prep.sass":"723565522d094b2086dc482629bbb44195fe37d8cf76e09f288e0b3b35cdf3f7",
     }
     for name,digest in kernels.items():
         if hashlib.sha256((build/name).read_bytes()).hexdigest()!=digest:
             raise ValueError(f"Unexpected target sparse kernel {name}")
-    seeds=seed_path.read_bytes()
-    refs,positions=pack(seeds,trace,cases)
     program=(fw/"drivers/nvidia_ga10x/ga10x_open_sparse.inc").read_bytes()
     if hashlib.sha256(program).hexdigest()!="b5de5308a9cf14e4176dae1f3aec8a230d9493a7bdd55713806c7b029d0feacd":
         raise ValueError("Unexpected four-row sparse projection program")
     code=program.decode().split("    qs_upload HC_W,[qs_mixer]",1)[1].split("    hc_launch qs_prep_code",1)[0]
     code="    qs_upload HC_W,[qs_mixer]"+code
     (fw/"target_sparse_forward.inc").write_text("\n".join(line for line in code.split("\n") if not line.strip().startswith("qs_check ")))
+
+
+def install(fw,seed_path,trace,cases):
+    build=fw/"build"
+    if hashlib.sha256((build/"bs_prep.sass").read_bytes()).hexdigest()!="723565522d094b2086dc482629bbb44195fe37d8cf76e09f288e0b3b35cdf3f7":
+        raise ValueError("Unexpected target sparse kernel bs_prep.sass")
+    forward(fw)
+    seeds=seed_path.read_bytes()
+    refs,positions=pack(seeds,trace,cases)
     (build/"tq_seeds.bin").write_bytes(seeds)
     (build/"tq_refs.bin").write_bytes(refs)
     (build/"tq_positions.bin").write_bytes(struct.pack("<4I",*positions))

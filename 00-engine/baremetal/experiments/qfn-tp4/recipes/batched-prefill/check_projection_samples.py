@@ -643,6 +643,16 @@ def check(image,capture,nasm):
                     data=(capture/f"rank-{case}"/f"s0-r{rank}-dn0-{field}").read_bytes()
                     assert len(data)==size
                     expected[case,length,level,rank]=data
+    sparse_projection="target_sparse_projection_file" in cfg["projection_samples"]
+    if sparse_projection:
+        from check_guest_target_sparse_projection import check as check_sparse_projection
+        sparse_trace=check_sparse_projection(image,nasm)
+        for case in range(2):
+            for rank in range(4):
+                for depth,field,size in ((153,"p0-qkv-projection",65536),(154,"p0-index-projection",10240)):
+                    buf=(capture/f"rank-{case}"/f"s0-r{rank}-qsa3-{field}").read_bytes()
+                    assert len(buf)==size
+                    expected[case,length,depth,rank]=buf
     with_history="target_history_file" in cfg["projection_samples"]
     if with_history:
         for case in range(2):
@@ -892,6 +902,8 @@ def check(image,capture,nasm):
             trace.extend((case,token,depth,rank) for token,depth,rank in layer0_trace)
             trace.extend((case,token,depth,rank) for token,depth,rank in ple_trace)
             trace.extend((case,token,depth,rank) for token,depth,rank in dn_trace if depth>=150)
+            if sparse_projection:
+                trace.extend((case,token,depth,rank) for token,depth,rank in sparse_trace)
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -1006,6 +1018,9 @@ def check(image,capture,nasm):
                 return
             if diagnostic is not None:
                 assert diagnostic in str(exc),exc
+            if depth in (153,154):
+                assert exc.stage=="target_sparse_projection" and "target sparse projection" in str(exc) and guest.sent[-1]==b"!"
+                return
             if depth in (151,152):
                 assert exc.stage=="target_history" and "target sparse history" in str(exc) and guest.sent[-1]==b"!"
                 return
@@ -1131,7 +1146,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152),("target_sparse_projection",153,154)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -1356,6 +1371,15 @@ def check(image,capture,nasm):
                         for offset in (0,4,8):
                             protocol((case,length+1,134,rank),fault_byte=offset)
                             triplet_faults+=1
+    projection_faults=0
+    if sparse_projection:
+        for case in range(2):
+            for rank in range(4):
+                for depth in (153,154):
+                    key=(case,length,depth,rank)
+                    for row in range(4):
+                        protocol(key,fault_byte=(row+1)*len(expected[key])//4-1)
+                        projection_faults+=1
     history_faults=0
     if with_history:
         for case in range(2):
@@ -1434,7 +1458,7 @@ def check(image,capture,nasm):
                 rejected_chained_expert_residual_faults=expert_sum_faults[0],rejected_second_expert_residual_faults=expert_sum_faults[1],
                 rejected_stale_second_expert_fields=stale_expert_fields,rejected_chained_carry_faults=carry_faults[0],rejected_chained_final_mixer_faults=final_faults[0],
                 rejected_second_carry_faults=carry_faults[1],rejected_second_final_mixer_faults=final_faults[1],rejected_stale_second_final_fields=stale_final_fields,rejected_chained_head_faults=head_faults[0],rejected_third_head_faults=head_faults[1],
-                rejected_stale_third_head_fields=stale_third_fields,rejected_proposal_triplet_faults=triplet_faults,rejected_target_window_faults=window_faults,rejected_target_row_faults=target_row_faults,rejected_target_dn_faults=target_dn_faults,rejected_layer0_expert_faults=layer0_faults,rejected_target_ple_faults=ple_faults,rejected_target_prefix_faults=prefix_faults,rejected_target_history_faults=history_faults,rejected_second_chain_faults=second_faults,
+                rejected_stale_third_head_fields=stale_third_fields,rejected_proposal_triplet_faults=triplet_faults,rejected_target_window_faults=window_faults,rejected_target_row_faults=target_row_faults,rejected_target_dn_faults=target_dn_faults,rejected_layer0_expert_faults=layer0_faults,rejected_target_ple_faults=ple_faults,rejected_target_prefix_faults=prefix_faults,rejected_target_history_faults=history_faults,rejected_target_sparse_projection_faults=projection_faults,rejected_second_chain_faults=second_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),

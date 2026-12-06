@@ -1,0 +1,122 @@
+{
+  "stage": "Run the layer-three mixer and project four live target rows into rank-local QKV and replicated index vectors",
+  "iso_sha256": "f5878899da6cb9289854170ff31d66ea815c89b1dec10a2684f027cbb4c59401",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "new_stock_reference_bytes": 606208,
+  "first_opening_per_prompt": true,
+  "checks": [
+    {
+      "mode": "64-token fixture",
+      "verified_descriptors": 1408,
+      "rejected_row_faults": 64,
+      "absent_device_boots": 2
+    },
+    {
+      "mode": "1094-token fixture",
+      "verified_descriptors": 2956,
+      "rejected_row_faults": 64,
+      "absent_device_boots": 2
+    },
+    {
+      "mode": "matched stock Chevron",
+      "verified_descriptors": 3032,
+      "rejected_row_faults": 64,
+      "absent_device_boots": 2
+    }
+  ],
+  "assigned_runner_absent_device_boots": 2,
+  "native_dispatch": {
+    "ranks": 4,
+    "mixer_calls": 4,
+    "projection_kernel_submissions": 8,
+    "checked_failures": 37,
+    "skip_diagnostics_and_retry": true
+  },
+  "controls": {
+    "checked_protected_range_pairs": 35,
+    "opt_out": {
+      "smoke": {
+        "identical_reference_files": 42,
+        "identical_efi_sha256": "6b6c7d2804d5e60fd3e204b445eb4216747a5ac5d9a5d9a17ee5c5f09bfda6c6"
+      },
+      "full": {
+        "identical_reference_files": 42,
+        "identical_efi_sha256": "f8dd271d7661437891e48c9773673b1ec8964ed1a171603369dedca56a661a96"
+      }
+    },
+    "rejected": [
+      "projection without live ancestors",
+      "projection protocol without layer-two output",
+      "changed ga10x_open_sparse.inc",
+      "changed qsa_w8.sass",
+      "changed gate.sass",
+      "bad reference digest",
+      "changed rank-local stock blob",
+      "rehashed inconsistent replicated index"
+    ],
+    "program_sha256": "d5f83a2bc48aec6d44542a3ad0258c9fe5b7facc8cd4e65e755b64ac90ac2cf6",
+    "stock_reference_sha256": "130f39617c81fe4fd2b9ea4c351e638dfc0eac5a44111f141aa2e287c16ad282"
+  },
+  "independent_projection_without_history": {
+    "smoke": {
+      "ordered_descriptors": 1392,
+      "layer_three_samples": 16,
+      "history_samples": 0
+    },
+    "full": {
+      "ordered_descriptors": 2940,
+      "layer_three_samples": 16,
+      "history_samples": 0
+    }
+  },
+  "next_prepared_head_cpu_check": {
+    "stock_rank_openings": 16,
+    "packet_crc32": "0x9d10e68",
+    "kernels": {
+      "bs_prep": {
+        "sass_sha256": "723565522d094b2086dc482629bbb44195fe37d8cf76e09f288e0b3b35cdf3f7",
+        "direct_constant_banks": [
+          "0x0"
+        ]
+      },
+      "bs_index": {
+        "sass_sha256": "aba136e3520067ccc15217c02fa8458fdccd378318c2b7c4035dede2da5a0ef8",
+        "direct_constant_banks": [
+          "0x0"
+        ]
+      }
+    },
+    "fields": {
+      "owned_q": {
+        "values": 98304,
+        "exact_float32": 59833,
+        "max_abs": 0.00013297796249389648,
+        "outside_tolerance": 0,
+        "outside_tolerance_non_rotary": 0
+      },
+      "key": {
+        "values": 32768,
+        "exact_float32": 18372,
+        "max_abs": 8.887052536010742e-05,
+        "outside_tolerance": 0,
+        "outside_tolerance_non_rotary": 0
+      },
+      "value": {
+        "values": 32768,
+        "exact_float32": 32768,
+        "max_abs": 0.0,
+        "outside_tolerance": 0,
+        "outside_tolerance_non_rotary": 0
+      },
+      "index_query": {
+        "values": 32768,
+        "exact_float32": 14200,
+        "max_abs": 4.6759843826293945e-05,
+        "outside_tolerance": 0,
+        "outside_tolerance_non_rotary": 0
+      }
+    },
+    "scope": "Independent CPU reconstruction. Physical head preparation is pending."
+  },
+  "scope": "Guest assembly and host verification controls. Numerical parity of the new projection on physical GPUs is pending."
+}

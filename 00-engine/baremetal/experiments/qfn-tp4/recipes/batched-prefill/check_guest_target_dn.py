@@ -62,10 +62,15 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     with_ple="S2_TARGET_PLE" in flags
     with_prefix="S2_TARGET_PREFIX" in flags
     with_history="S2_TARGET_HISTORY" in flags
-    names.discard("S2_TARGET_HISTORY")
+    names.difference_update(("S2_TARGET_HISTORY","S2_TARGET_SPARSE_PROJECTION"))
     if with_history:
         names.update(("BQH_CACHE_BASE","CT_TAIL","CT_POOL"))
         code="%define S2_TARGET_HISTORY 1\n"+code
+    with_projection="S2_TARGET_SPARSE_PROJECTION" in flags
+    if with_projection:
+        code="%define S2_TARGET_SPARSE_PROJECTION 1\n"+code.replace(
+            '%include "drivers/nvidia_ga10x/mtp_prefill_target_sparse.inc"',
+            'section .text\ns2_project_target_sparse:\n    mov r9d,11\n    jmp event\nsection .data')
     layers=range(3 if with_prefix else 1)
     names.difference_update(("S2_TARGET_LAYER0","S2_TARGET_PLE","S2_TARGET_PREFIX"))
     if with_prefix:code="%define S2_TARGET_PREFIX 1\n"+code
@@ -115,9 +120,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 layer=word("fm_desc").value
                 assert layer in layers
                 hist,state,conv,rp=slots(layer)
-                if tag in (4,9,10):phases.append((tag,layer))
+                if tag in (4,9,10,11):phases.append((tag,layer))
                 if tag==4:
                     assert a==layer
+                elif tag==11:
+                    assert with_projection and rank==3 and layer==2
                 elif tag==10:
                     assert with_ple and events[-2]==(9,3)
                 elif tag==9:
@@ -173,13 +180,14 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         if with_experts:expected_phases.append((9,0))
         if with_ple:expected_phases.append((10,0))
         if with_prefix:expected_phases.extend(((4,1),(9,1),(4,2),(9,2)))
+        if with_projection:expected_phases.append((11,2))
         assert phases==expected_phases
         assert moves==[(rank,*copy) for layer in layers for rank in range(4) for copy in input_copies(layer)]
         assert zeros==[(rank,addr,n) for layer in layers for rank in range(4)
                       for addr,n in zip(slots(layer)[2:],(40960,v["REC_PENDING_BYTES"]))]
         forward=[2,2,2,5,2,2,0x444e11,3,3,3,3,0x444e12,0x444e13,0x444e14,2,2,0x444e15]
         for rank in range(4):
-            tags=[t for t,r in events if r==rank and t not in (4,9,10)]
+            tags=[t for t,r in events if r==rank and t not in (4,9,10,11)]
             expected_tags=[3,3,2,2,3,138,139]+forward+[140,141,142]
             if with_prefix:expected_tags+=2*([3,3,2,2]+forward)+[150]
             if with_history:expected_tags.extend((151,152))

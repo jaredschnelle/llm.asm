@@ -114,7 +114,11 @@ s2_target_dn:
     inc r15d
     cmp r15d,4
     jb .exit_rank
+%ifdef S2_TARGET_SPARSE_PROJECTION
+    call s2_project_target_sparse
+%else
     mov eax,1
+%endif
 %endif
 %endif
 %else
@@ -138,4 +142,7 @@ s2_dn_descriptor: times OD_DESC_BYTES db 0
 %endif
 %ifdef S2_TARGET_PLE
 %include "drivers/nvidia_ga10x/mtp_prefill_target_ple.inc"
+%endif
+%ifdef S2_TARGET_SPARSE_PROJECTION
+%include "drivers/nvidia_ga10x/mtp_prefill_target_sparse.inc"
 %endif

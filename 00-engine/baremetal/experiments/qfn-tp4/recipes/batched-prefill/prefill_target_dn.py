@@ -13,6 +13,7 @@ PLE_FIELDS=((146,"seed",9*40960),(147,"exit",4*40960),(148,"pending",4*40960),(1
 
 
 STAGES = {
+    "qsa3": ("target_sparse_projection", ((153,"p0-qkv-projection",4*4096*4),(154,"p0-index-projection",4*640*4)), "target sparse projection"),
     "dn0": ("target_dn", FIELDS, "target DeltaNet"),
     "layer0": ("target_layer0", LAYER0_FIELDS, "target layer zero"),
     "ple1": ("target_ple", PLE_FIELDS, "target PLE"),
@@ -33,7 +34,9 @@ def install(build,capture,stock,*,layer0=False,ple=False,stage="dn0"):
         for rank in range(4):
             for _,field,size in fields:
                 data=source(capture/name,stock["cases"][name]["file_sha256"],f"s0-r{rank}-{stem}-{field}",size)
-                if (stem in ("ple1","prefix2") or stem=="layer0" and field in ("exit","route")) and replicas.setdefault(field,data)!=data:
+                replicated=(stem in ("ple1","prefix2") or stem=="layer0" and field in ("exit","route")
+                            or stem=="qsa3" and field=="p0-index-projection")
+                if replicated and replicas.setdefault(field,data)!=data:
                     raise ValueError(f"Stock {stem} {field} differs between ranks for {name}")
                 if stem=="ple1" and field=="history" and data!=replicas["seed"]:
                     raise ValueError("First target opening modified committed PLE history")
