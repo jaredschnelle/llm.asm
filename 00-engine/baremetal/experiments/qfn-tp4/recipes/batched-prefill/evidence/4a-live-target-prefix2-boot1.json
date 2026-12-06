@@ -1,0 +1,68 @@
+{
+  "run": "pair-vfio-7KUFf1",
+  "invocation": "febd46b58fb14e43beda41a738557d09",
+  "boot": 1,
+  "prompt_tokens": 1094,
+  "iso_sha256": "38557c14cee4ab3a1c45a1f5c725441478c197ebdce026efbff1008fe71e62c4",
+  "serial_bytes_through_complete": 539571,
+  "serial_sha256_through_complete": "468ce121cfed521bc9fd3b1ab7632e34450cb2c36c651a021532fe6f407528e1",
+  "verified_logit_shards": 16,
+  "verified_diagnostic_tensors": 3000,
+  "cases": [
+    {
+      "case": "A",
+      "stock_logit_shards": 8,
+      "verified_diagnostic_tensors": 1500,
+      "four_row_target_stages": {
+        "dn0": {
+          "tensors": 20,
+          "bytes": 3794432
+        },
+        "layer0": {
+          "tensors": 12,
+          "bytes": 819840
+        },
+        "ple1": {
+          "tensors": 16,
+          "bytes": 4259840
+        },
+        "prefix2": {
+          "tensors": 4,
+          "bytes": 655360,
+          "stock_sha256_on_all_four_ranks": "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48"
+        }
+      }
+    },
+    {
+      "case": "B",
+      "stock_logit_shards": 8,
+      "verified_diagnostic_tensors": 1500,
+      "four_row_target_stages": {
+        "dn0": {
+          "tensors": 20,
+          "bytes": 3794432
+        },
+        "layer0": {
+          "tensors": 12,
+          "bytes": 819840
+        },
+        "ple1": {
+          "tensors": 16,
+          "bytes": 4259840
+        },
+        "prefix2": {
+          "tensors": 4,
+          "bytes": 655360,
+          "stock_sha256_on_all_four_ranks": "11d5a382f0ce7314e370a454981fbda8a707af645df09bf1476d78c9dad747a5"
+        }
+      }
+    }
+  ],
+  "physical_rank_assignments": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "scope": "Both prompts on the first boot. Hardware parity through target layer two. Second boot and Linux restoration pending."
+}
