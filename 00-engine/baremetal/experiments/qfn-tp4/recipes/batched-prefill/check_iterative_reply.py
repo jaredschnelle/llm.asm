@@ -38,7 +38,29 @@ def check(image, nasm, stock_source, schedule=None):
     samples = cfg["projection_samples"]
     archived = cfg["mtp_reply_reference"]
     prefix += "%define HD_ROWS 62080\n%define S2_ACCEPT_STREAM 1\n%define S2_FULL_REPLY 1\n"
+    timed = "S2_PHASE_CLOCK" in flags
+    depth = 50 if timed else 49
     program = ASM.replace('%include "drivers/', STUB+'\n%include "drivers/') + DRIVER
+    if timed:
+        prefix += "%define S2_PHASE_CLOCK 1\n"
+        # Assemble the exact guest phase routines with a deterministic clock.
+        clocks = (fw/"drivers/nvidia_ga10x/verify_dma.inc").read_text().split("\nvf_clock:\n",1)[1]
+        clocks = clocks[:clocks.index("\n%endif")]
+        clocks = clocks.replace("align 8,db 0","section .data\nalign 8,db 0")
+        program += """
+section .text
+global vf_drafts_ready,vf_prefill_end,vf_warm_start,vf_reply_end,vf_skipped
+global vf_started,vf_forward,vf_bench_active,test_clock
+edge_tsc:
+    mov rax,[test_clock]
+    ret
+section .bss
+test_clock: resq 1
+vf_started: resq 1
+vf_forward: resq 1
+section .text
+vf_clock:
+""" + clocks
     results = []
     first = samples["opening_windows"]
     second = [struct.unpack("<6i", raw) for h, _, _, raw in next_window_references(samples) if h[2:4] == (256, 0)]
@@ -64,6 +86,16 @@ def check(image, nasm, stock_source, schedule=None):
             for fail in (True, False):
                 lines, errors, targets, states = [], [], {}, {}
                 rank_reads = 0
+                if timed:
+                    qword = lambda name: ct.c_uint64.in_dll(lib,name)
+                    clock = qword("test_clock")
+                    clock.value = 2000
+                    useful_ticks = 2000
+                    for symbol in ("vf_started","vf_forward","vf_warm_start","vf_reply_end"):
+                        qword(symbol).value = 0
+                    ct.c_ubyte.in_dll(lib,"vf_bench_active").value = 1
+                    lib.vf_drafts_ready()
+                    assert qword("vf_prefill_end").value == useful_ticks
                 def setup(step):
                     start = cfg['length'] if step == 0 else record[0]
                     var('s2_next_position').value = start
@@ -82,7 +114,13 @@ def check(image, nasm, stock_source, schedule=None):
 
                 @CALLBACK
                 def device(dst,src,n,op,rank):
-                    nonlocal rank_reads
+                    nonlocal rank_reads, useful_ticks
+                    if timed:
+                        if op == 5:
+                            clock.value += 10000  # deliberately expensive serial output
+                        else:
+                            useful_ticks += 100
+                            clock.value += 100
                     try:
                         step = var('as_steps').value
                         if op == 5:
@@ -104,7 +142,7 @@ def check(image, nasm, stock_source, schedule=None):
                             if widths is not None:
                                 assert state[10]==widths[step]
                         else:
-                            assert op==(3 if step<2 else 4) and src==layout['S2_ACCEPT']+16 and n==48
+                            assert op==(3 if step<2 and not timed else 4) and src==layout['S2_ACCEPT']+16 and n==48
                             if fail and step==3 and rank==2:return 0
                             rank_reads+=1
                             ct.memmove(buffer,ct.byref(states[rank],16),n)
@@ -116,12 +154,12 @@ def check(image, nasm, stock_source, schedule=None):
                 var('bp_prompt_no').value=case
                 for step in range(2):
                     setup(step)
-                    ok=lib.run(49,device)
+                    ok=lib.run(depth,device)
                     if errors: raise errors[0]
                     assert ok
                 ok=lib.s2_finish_reply()
                 if errors: raise errors[0]
-                assert var('vf_depth').value==49 and var('s2_next_dn_armed').value==0
+                assert var('vf_depth').value==depth and var('s2_next_dn_armed').value==0
                 tokens, cursor, steps, excess = snapshot(lib)
                 assert lines==tokens==ids[:len(lines)] and var('s2_published').value==len(lines)
                 if fail:
@@ -130,8 +168,18 @@ def check(image, nasm, stock_source, schedule=None):
                     assert ok and len(lines)==512 and rank_reads==steps*4
                     assert cursor==cfg['length']+511+excess
                     if widths is not None: assert steps==len(widths)
+                    if timed:
+                        assert qword("vf_reply_end").value == useful_ticks == clock.value - 512*10000
+                        assert 2000 < qword("vf_warm_start").value < useful_ticks
+                        if widths:
+                            skipped = 0
+                            for width in widths:
+                                skipped += width
+                                if skipped >= 32:
+                                    break
+                            assert var("vf_skipped").value == skipped
                     results.append(dict(words=len(lines), openings=steps, four_rank_reads=rank_reads, excess=excess))
-    return dict(cases=results, rejected_partial_openings=2, capture_backed_openings_per_case=2,
+    return dict(cases=results, serial_clock_exclusion_tested=timed, rejected_partial_openings=2, capture_backed_openings_per_case=2,
                 later_widths="stock trace" if schedule else "synthetic",
                 later_target_predictions="constructed for control testing", physical_execution=False)
 

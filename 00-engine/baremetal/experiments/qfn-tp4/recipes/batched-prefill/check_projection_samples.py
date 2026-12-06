@@ -288,6 +288,9 @@ def reorder_expert_lists(raw, ids, rows, slots):
 
 def check(image,capture,nasm):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
+    # This harness directly drives depth-49 sample routines and their transcript.
+    # The full-reply timing protocol has separate no-intermediate-transfer coverage.
+    cfg.pop("mtp_reply_timing", None)
     length=cfg["length"]
     receipt=json.loads((capture/"manifest.json").read_bytes())
     assert hashlib.sha256((capture/"manifest.json").read_bytes()).hexdigest()==cfg["projection_samples"]["stock_manifest_sha256"]

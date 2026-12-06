@@ -86,6 +86,9 @@ s2_accept_opening:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_PHASE_CLOCK
+    call vf_accept_clock
+%endif
 %ifdef S2_ACCEPT_STREAM
     cmp dword [s2_dn_step],2
     jne .accepted
@@ -93,6 +96,12 @@ s2_accept_opening:
     mov r15d,[s2_published]
 %else
     xor r15d,r15d
+%endif
+%ifdef S2_PHASE_CLOCK
+    cmp byte [vf_bench_active],0
+    je .publish
+    call vf_clock
+    mov [vf_forward],rax           ; token lines are verification transport
 %endif
 .publish:
     show32 s2_reply_prompt,[bp_prompt_no]
@@ -105,6 +114,13 @@ s2_accept_opening:
     inc r15d
     cmp r15d,[as_length]
     jb .publish
+%ifdef S2_PHASE_CLOCK
+    cmp byte [vf_bench_active],0
+    je .published
+    call edge_tsc
+    mov [vf_started],rax
+.published:
+%endif
 %ifdef S2_FULL_REPLY
     mov [s2_published],r15d
 %endif

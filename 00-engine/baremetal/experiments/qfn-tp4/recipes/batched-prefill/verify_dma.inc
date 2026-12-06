@@ -19,11 +19,23 @@ vf_begin:
     cmp al,49
     ja .bad
     movzx eax,al
+%ifdef S2_PHASE_CLOCK
+    mov byte [vf_bench_active],0
+    cmp eax,49
+    jne .set_depth
+    mov byte [vf_bench_active],1
+    mov eax,50                      ; logits only, with required compute transfers
+.set_depth:
+%endif
     mov [vf_depth],eax
     mov dword [vf_case],0
     mov byte [vf_cancel],0
     cmp eax,49
+%ifdef S2_PHASE_CLOCK
+    jae .ready
+%else
     je .ready
+%endif
     call read_key_dual
     sub al,'0'
     cmp al,1
@@ -37,6 +49,12 @@ vf_begin:
     xor eax,eax
     ret
 vf_start:
+%ifdef S2_PHASE_CLOCK
+    mov qword [vf_prefill_end],0
+    mov qword [vf_warm_start],0
+    mov dword [vf_skipped],0
+    mov qword [vf_reply_end],0
+%endif
     mov qword [vf_forward],0
     call edge_tsc
     mov [vf_started],rax
@@ -45,6 +63,19 @@ vf_finish:
     call edge_tsc
     sub rax,[vf_started]
     add [vf_forward],rax
+%ifdef S2_PHASE_CLOCK
+    cmp byte [vf_bench_active],0
+    je .summary
+    show32 vf_phase,[bp_prompt_no]
+    show64 vf_pf_ticks,[vf_prefill_end]
+    show64 vf_warm_ticks,[vf_warm_start]
+    show64 vf_end_ticks,[vf_reply_end]
+    show32 vf_skip_words,[vf_skipped]
+    show32 vf_step_count,[as_steps]
+    show32 vf_extra_words,[as_excess]
+    call nl
+.summary:
+%endif
     show32 vf_time,[bp_prompt_no]
     show64 vf_ticks,[vf_forward]
     call nl
@@ -139,3 +170,55 @@ vf_rank: db " rank=",0
 vf_rows: db " rows=",0
 vf_bytes: db " bytes=",0
 vf_ticks: db " ticks=",0
+
+%ifdef S2_PHASE_CLOCK
+; Read the same forward clock used by vf_emit, excluding verifier waits.
+vf_clock:
+    call edge_tsc
+    sub rax,[vf_started]
+    add rax,[vf_forward]
+    ret
+
+vf_drafts_ready:
+    cmp byte [vf_bench_active],0
+    je .done
+    call vf_clock
+    mov [vf_prefill_end],rax
+.done:
+    ret
+
+vf_accept_clock:
+    cmp byte [vf_bench_active],0
+    je .done
+    mov ecx,[as_length]
+    cmp ecx,33                     ; Chevron skips the seed and >=32 decode IDs
+    jb .done
+    cmp qword [vf_warm_start],0
+    jne .final_check
+    call vf_clock
+    mov [vf_warm_start],rax
+    dec ecx
+    mov [vf_skipped],ecx
+.final_check:
+    mov ecx,[as_limit]
+    cmp ecx,[as_length]
+    jne .done
+    call vf_clock
+    mov [vf_reply_end],rax
+.done:
+    ret
+
+align 8,db 0
+vf_prefill_end: dq 0
+vf_warm_start: dq 0
+vf_reply_end: dq 0
+vf_skipped: dd 0
+vf_bench_active: db 0
+vf_phase: db "QFN MTP PHASE prompt=",0
+vf_pf_ticks: db " prefill=",0
+vf_warm_ticks: db " warm=",0
+vf_end_ticks: db " end=",0
+vf_skip_words: db " skipped=",0
+vf_step_count: db " openings=",0
+vf_extra_words: db " extra=",0
+%endif

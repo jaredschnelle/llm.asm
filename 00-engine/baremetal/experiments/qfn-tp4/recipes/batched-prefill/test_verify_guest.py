@@ -129,6 +129,46 @@ class VerificationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Archived reply"):
                 run()
 
+    def test_timed_full_reply(self):
+        ids = [list(range(512)), list(range(512, 1024))]
+        cfg = dict(length=1094, outputs=1, atol=0, rtol=0, mtp_accepted_stream=True,
+                   projection_samples={}, mtp_reply_reference=ids, mtp_reply_timing=True)
+        def lines(fault):
+            yield record(v.CAL, 3579545, 3579545)
+            yield record(v.READY, 0x100000)
+            for case, words in enumerate(ids):
+                for i, word in enumerate(words):
+                    yield record(v.REPLY, case, i, word)
+                fields = [case, 1000, 1100, 1500, 33, 174, 3]
+                if case == 0:
+                    if fault == "clock": fields[2] = fields[1]
+                    if fault == "warmup": fields[4] = 36
+                    if fault == "count": fields[5] = 125
+                    if fault == "duration": fields[3] = 1601
+                if not (case == 0 and fault == "missing"):
+                    yield record(v.PHASE, *fields)
+                if case == 0 and fault == "duplicate":
+                    yield record(v.PHASE, *fields)
+                for rank in range(4):
+                    yield record(v.DATA, case, 1093, 49, rank, 1, v.SHARD*4, 10)
+                yield record(v.TIME, case, 1600)
+            yield v.FINISH
+            yield b"m0> "
+        def run(fault=None):
+            ram, refs = Mock(), Mock()
+            ram.tensor.return_value = refs.read.return_value = bytes(4*v.SHARD)
+            with patch("prefill_target_trunk.accepted_reply_prefixes", return_value=[a[:4] for a in ids]), patch(
+                    "projection_samples.references", side_effect=AssertionError("unexpected tensor verification")):
+                return v.run_boot(Transcript(lines(fault)), ram, cfg, refs, 49, [])
+        for result in run():
+            clock = result["mtp_phase"]
+            self.assertEqual((clock["decode_tokens"], clock["warm_decode_tokens"]), (511,478))
+            self.assertAlmostEqual(clock["decode_s"],500/3579545)
+            self.assertEqual(result["dma_submissions"],4)
+        for fault in ("clock","warmup","count","duration","missing","duplicate"):
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError,"MTP phase"):
+                run(fault)
+
     def test_mtp_window_coverage(self):
         base=list(smoke_lines())
         def marked(first,second):

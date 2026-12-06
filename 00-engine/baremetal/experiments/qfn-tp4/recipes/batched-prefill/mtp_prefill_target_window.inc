@@ -6,6 +6,10 @@
 %endif
 
 s2_bind_window:
+%ifdef S2_PHASE_CLOCK
+    ; All three resident proposals are ready before the first target opening.
+    call vf_drafts_ready
+%endif
     push r15
     mov dword [s2_window_valid],0
 %ifdef S2_TARGET_ROWS

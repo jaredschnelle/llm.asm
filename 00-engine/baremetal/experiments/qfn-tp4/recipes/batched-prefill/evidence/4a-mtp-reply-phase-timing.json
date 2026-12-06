@@ -1,0 +1,44 @@
+{
+  "physical_phase_measurements": 0,
+  "iso_sha256": "c47c7b5368047983255507dccce91bc76f0dedd0c38b11131febddb02057bc36",
+  "efi_sha256": {
+    "timed": "ec011d02aa7289ba861f6d9c2b3d008c9f053c6c74a5e014e227c61035578bbc",
+    "detailed": "88b60b42b33a332a156a0be82fca3a4e975306e3738110296e171e3427e424f6"
+  },
+  "unchanged_reference_files": 84,
+  "no_device_boots": 4,
+  "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2",
+  "native_clock_control": {
+    "cases": [
+      {
+        "words": 512,
+        "openings": 174,
+        "four_rank_reads": 696,
+        "excess": 3
+      },
+      {
+        "words": 512,
+        "openings": 154,
+        "four_rank_reads": 616,
+        "excess": 1
+      }
+    ],
+    "serial_clock_exclusion_tested": true,
+    "rejected_partial_openings": 2,
+    "capture_backed_openings_per_case": 2,
+    "later_widths": "stock trace",
+    "later_target_predictions": "constructed for control testing",
+    "physical_execution": false
+  },
+  "verifier_unit_tests": 12,
+  "prefill_boundary": "All three initial drafts ready, before the first target window is bound",
+  "decode_boundary": "Final four-rank acceptance, 511 requested decode tokens after the seed",
+  "warm_boundary": "First completed opening with at least 32 decode tokens after the seed",
+  "exclusions": [
+    "Verification DMA and ACK",
+    "Per-token verification serial output"
+  ],
+  "captures_warm_prefill_repetitions": false,
+  "default_archived_reply_efi_sha256": "ec011d02aa7289ba861f6d9c2b3d008c9f053c6c74a5e014e227c61035578bbc",
+  "assigned_control_serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+}
