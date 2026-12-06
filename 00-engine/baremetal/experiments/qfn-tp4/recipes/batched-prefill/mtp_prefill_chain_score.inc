@@ -43,7 +43,11 @@ cs_score:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CB_VERIFY_COMBINE
+    call cb_combine
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -52,6 +56,9 @@ cs_score:
     pop r14
     pop rbx
     ret
+%ifdef CB_VERIFY_COMBINE
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_combine.inc"
+%endif
 align 128, db 0
 md_warp: incbin "build/mtp_dense_warps.sass"
 md_warp_end:

@@ -1,0 +1,48 @@
+{
+  "evidence": "Two synthetic prompts per image length. Four host-side memory banks exercise the real assembled copy sequence and kernel descriptors. The numerical combine still needs execution on DHD.",
+  "physical_chained_combine_parity": false,
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "f12447cf59ad66d0152bdd97775b62abe0e6df5e918717c41eeb3e618e3fa906",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "eb21e5afcf370fba92a55bc78b2a9ff7a3c5fb8030a2aaaa6389cd869dde0c09",
+      "dispatch": {
+        "prompts": 2,
+        "source_reads_per_prompt": 4,
+        "slice_writes_per_prompt": 16,
+        "remote_slices_per_prompt": 12,
+        "combined_bf16_words_per_rank": 1536,
+        "checked_failure_exits": 56,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 792,
+      "rejected_chained_combine_faults": 48,
+      "rejected_stage_faults": 66,
+      "rejected_protocol_faults": 286
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "ccfdd9407711090da25b508a0fb5c819f3ab0d6438bb3a9a14914908ae35af68",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "26cd9cca5518defd2b3d1838e47d4df87a3dbdec46424f595a5c0be02a018f5b",
+      "dispatch": {
+        "prompts": 2,
+        "source_reads_per_prompt": 4,
+        "slice_writes_per_prompt": 16,
+        "remote_slices_per_prompt": 12,
+        "combined_bf16_words_per_rank": 1536,
+        "checked_failure_exits": 56,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 2340,
+      "rejected_chained_combine_faults": 48,
+      "rejected_stage_faults": 66,
+      "rejected_protocol_faults": 287
+    }
+  }
+}
