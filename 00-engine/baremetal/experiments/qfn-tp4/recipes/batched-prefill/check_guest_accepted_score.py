@@ -11,7 +11,7 @@ from prefill_target_score import PARTIAL_BYTES
 from verify_mtp_dense_scores import tile_bounds
 
 
-def check(image, capture, nasm, *, followup=False, last=False):
+def check(image, capture, nasm, *, followup=False, last=False, opening_offsets=(0, 0)):
     build = image/"firmware/build"
     flags = json.loads((build/"s2_target_flags.json").read_bytes())
     names = "AD_HEADS HT_CACHE AP_SUM AA_QY HC_ROW MD_BOUNDS MD_WARP S2_SCORE_ROW S2_SCORE_SPLIT S2_SCORE_PART ZH_MAP".split()
@@ -59,6 +59,11 @@ section .text
     if followup:
         wrapper="%define S2_FOLLOWUP_SCORE 1\n"+wrapper.replace("jmp s2_score_accepted_rows","jmp s2_score_followup")
         wrapper=wrapper.replace("s2_score_window: dd","s2_followup_position: dd LIVE_POSITION,1\ns2_score_window: dd")
+    if "S2_ACCEPT_STREAM" in flags:
+        wrapper = "%define S2_ACCEPT_STREAM 1\n" + wrapper
+        wrapper += "\nsection .data\ns2_draft_window: dd LIVE_POSITION,4\n"
+    else:
+        assert opening_offsets == (0, 0)
     proposal=2 if last else int(followup)
     if followup and "S2_LAST_PROPOSAL" in flags:
         wrapper="%define S2_LAST_PROPOSAL 1\n"+wrapper.replace("bp_prompt_no: dd SCORE_CASE",f"nx_last_active: db {int(last)}\nalign 4,db 0\nbp_prompt_no: dd SCORE_CASE")
@@ -66,7 +71,7 @@ section .text
     for case in range(2):
         counts, uploads, capacities, visible = [], [], [], []
         folder=capture/f"rank-{case}"
-        position=struct.unpack("<i",(folder/f"s0-r0-p{proposal}-pos").read_bytes())[0] if followup else length
+        position=struct.unpack("<i",(folder/f"s0-r0-p{proposal}-pos").read_bytes())[0] if followup else length + opening_offsets[case]
         for rank in range(4):
             prefix = folder/f"s0-r{rank}-p{proposal}-score-layout"
             if followup:
@@ -88,8 +93,8 @@ section .text
                                   [2+int(c>1) for c in counts],[{tag:(addr["S2_SCORE_PART"],rows*(PARTIAL_BYTES//4))}]*4,launch)
         traces.append(trace)
         result=dict(checked,splits=counts,capacities=capacities)
+        assert sum(visible)==position+1
         if followup:
-            assert sum(visible)==position+1
             result.update(live_position=position,visible_keys=visible)
         stats.append(result)
     return traces, stats

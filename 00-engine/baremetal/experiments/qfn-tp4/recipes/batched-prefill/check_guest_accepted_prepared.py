@@ -10,7 +10,7 @@ from check_guest_draft_head import HOST_CALLS
 from check_guest_target_dn import image_symbols
 
 
-def check(image, nasm, *, followup=False):
+def check(image, nasm, *, followup=False, opening_offsets=(0, 0)):
     build = image / "firmware/build"
     flags = json.loads((build / "s2_target_flags.json").read_bytes())
     names = "ZH_W ZH_MAP AA_QY AA_IY S2_SPARSE_CACHE HT_CACHE AD_NORM AD_HEADS".split()
@@ -57,6 +57,18 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         wrapper = "%define S2_ACCEPTED_EXCHANGE 1\n" + wrapper.replace(
             '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc"',body)
         success = 23
+    if "S2_ACCEPT_STREAM" in flags:
+        wrapper = "%define S2_ACCEPT_STREAM 1\n%define MS_CPU_SIMULATION 1\n" + wrapper
+        wrapper += """
+section .data
+AS_CAPACITY equ 512
+as_steps: dd 1
+as_rank: dd 0
+as_position: dd TEST_POSITION+1
+as_committed: dd TEST_POSITION+1,1,TEST_POSITION
+"""
+    else:
+        assert opening_offsets == (0, 0)
     recipe = Path(__file__).resolve().parent.parent / "mtp"
     pin = json.loads((recipe / "prefill-prepare-kernel.json").read_bytes())["kernels"]["mtp_prefill_prepare"]
     norm = json.loads((recipe / "cache-prep-check.json").read_bytes())["norm_sha256"]
@@ -66,7 +78,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     assert len(layouts)==8 and addr["AD_HEADS"] >= addr["AA_IY"] + 10240
     traces, stats = [], []
     for case in range(2):
-        position = positions[case,0] if followup else length
+        position = positions[case,0] if followup else length + opening_offsets[case]
         if followup:
             assert all(positions[case,rank]==position for rank in range(4))
         def launch(rank, slot, packet):

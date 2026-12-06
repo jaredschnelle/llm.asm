@@ -87,7 +87,11 @@
     md_score_dispatch AD_HEADS,HT_CACHE,%2,MD_WARP,S2_SCORE_SPLIT,S2_SCORE_PART
 %endmacro
 
+%ifdef S2_ACCEPT_STREAM
+accepted_score s2_score_accepted_rows,4,ad_score_splits,s2_draft_window,ad_dispatch_score,194
+%else
 accepted_score s2_score_accepted_rows,4,ad_score_splits,s2_score_window,ad_dispatch_score,194
+%endif
 %ifdef S2_FOLLOWUP_SCORE
 accepted_score s2_score_followup,1,nx_score_splits,s2_followup_position,nx_dispatch_score,229
 align 4, db 0

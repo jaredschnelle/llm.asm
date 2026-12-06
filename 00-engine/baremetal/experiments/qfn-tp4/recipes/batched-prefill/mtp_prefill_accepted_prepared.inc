@@ -6,8 +6,8 @@
 %error "Four-row draft preparation exceeds its scratch allocation"
 %endif
 
-; Entry, row count, launch identifier and optional next stage. The opening
-; starts at PW_LENGTH. The one-row call uses the replicated live position.
+; Entry, row count, launch identifier and optional next stage. The four-row
+; draft replaces candidates at the old target cursor after acceptance.
 %macro accepted_prepare 3-4
 %1:
     push rbx
@@ -16,6 +16,13 @@
     push r13
     push r14
     push r15
+%ifdef S2_ACCEPT_STREAM
+%if %2 == 4
+    call s2_set_draft_window
+    test eax,eax
+    jz .failed
+%endif
+%endif
     xor r15d,r15d
 .rank:
     mov edi,r15d
@@ -52,7 +59,12 @@
     jae .failed
 %%nonowner:
 %else
+%ifdef S2_ACCEPT_STREAM
+    mov eax,[s2_draft_window]
+    mov [rdi+0x184],eax
+%else
     mov dword [rdi+0x184],PW_LENGTH
+%endif
 %endif
     mov rax,[r14]
     mov [rdi+0x188],rax
@@ -120,6 +132,43 @@
     jmp .done
 
 %endmacro
+
+%ifdef S2_ACCEPT_STREAM
+; as_committed is published only after the four acceptance replicas agree.
+; Keep this draft window separate from the target scorer's first-window state.
+s2_set_draft_window:
+    cmp dword [as_steps],0
+    je .bad
+    cmp dword [as_rank],0
+    jne .bad
+    mov eax,[as_committed+8]     ; first row of the completed target opening
+    lea edx,[rax-PW_LENGTH]
+    cmp edx,AS_CAPACITY-2
+    ja .bad
+    mov ecx,[as_committed+4]
+    lea edx,[rcx-1]
+    cmp edx,3
+    ja .bad
+    add ecx,eax
+    cmp ecx,[as_committed]
+    jne .bad
+    cmp ecx,[as_position]
+    jne .bad
+    mov [s2_draft_window],eax
+    mov eax,1
+    ret
+.bad:
+    xor eax,eax
+    ret
+%ifdef MS_CPU_SIMULATION
+section .data
+%endif
+align 4,db 0
+s2_draft_window: dd 0,4
+%ifdef MS_CPU_SIMULATION
+section .text
+%endif
+%endif
 
 %ifdef S2_FOLLOWUP_EXCHANGE
 accepted_prepare s2_prepare_followup,1,0x4e4401,s2_exchange_followup_queries

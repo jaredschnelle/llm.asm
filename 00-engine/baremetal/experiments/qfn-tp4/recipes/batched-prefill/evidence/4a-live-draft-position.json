@@ -1,0 +1,338 @@
+{
+  "scope": "Post-acceptance draft preparation and causal attention use the committed opening position. CPU execution of assembled guest code and captured launch parameters. Physical later-opening parity is pending.",
+  "fixtures": {
+    "smoke": {
+      "iso_sha256": "513159646b28011a48635041433609549f3e5881046536341032708ace9c1100",
+      "unchanged_reference_files": 84,
+      "stream_disabled_efi_sha256": "980b72cb7cf9c86df198f259eb4fc1da7a593e1660adf47d2bd01a04fd88b2ab",
+      "window": {
+        "opening_positions": [
+          64,
+          574
+        ],
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "rank_local_bound_tables": 4088,
+        "rejected_invalid_states": 8,
+        "physical_execution": false
+      },
+      "dispatch": {
+        "final legal opening": {
+          "positions": [
+            574,
+            574
+          ],
+          "prepared": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            }
+          ],
+          "score": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 11,
+              "checked_endpoints": 4,
+              "checked_failures": 19,
+              "physical_execution": false,
+              "splits": [
+                1,
+                2,
+                4,
+                8
+              ],
+              "capacities": [
+                512,
+                68,
+                1,
+                1
+              ]
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 11,
+              "checked_endpoints": 4,
+              "checked_failures": 19,
+              "physical_execution": false,
+              "splits": [
+                2,
+                4,
+                8,
+                1
+              ],
+              "capacities": [
+                148,
+                144,
+                144,
+                144
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "full": {
+      "iso_sha256": "93e4380b585b40b7ef3f2d447ed961bcc83b82f424c8fb23d66c2de522f21f0d",
+      "unchanged_reference_files": 84,
+      "stream_disabled_efi_sha256": "22cf5676c44931a11eb5e2a8fb35347d24da87bd709c35f0a776ba18cf3b9315",
+      "window": {
+        "opening_positions": [
+          1094,
+          1604
+        ],
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "rank_local_bound_tables": 4088,
+        "rejected_invalid_states": 8,
+        "physical_execution": false
+      },
+      "dispatch": {
+        "final legal opening": {
+          "positions": [
+            1604,
+            1604
+          ],
+          "prepared": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            }
+          ],
+          "score": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 11,
+              "checked_endpoints": 4,
+              "checked_failures": 19,
+              "physical_execution": false,
+              "splits": [
+                1,
+                2,
+                4,
+                8
+              ],
+              "capacities": [
+                512,
+                512,
+                512,
+                74
+              ]
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 11,
+              "checked_endpoints": 4,
+              "checked_failures": 19,
+              "physical_execution": false,
+              "splits": [
+                2,
+                4,
+                8,
+                1
+              ],
+              "capacities": [
+                410,
+                400,
+                400,
+                400
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "matched": {
+      "iso_sha256": "bdf14f7ff50bd082438195fd5f255ce7cc648191c107ff6bb3158e8e96eb11c6",
+      "unchanged_reference_files": 84,
+      "stream_disabled_efi_sha256": "533ed4d65c0b0da9c03ff9d5d4bff5ee8b8ba36d255c077c4f7454b123a83267",
+      "window": {
+        "opening_positions": [
+          1094,
+          1604
+        ],
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "rank_local_bound_tables": 4088,
+        "rejected_invalid_states": 8,
+        "physical_execution": false
+      },
+      "dispatch": {
+        "second captured opening": {
+          "positions": [
+            1097,
+            1098
+          ],
+          "prepared": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            }
+          ],
+          "score": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 12,
+              "checked_endpoints": 4,
+              "checked_failures": 20,
+              "physical_execution": false,
+              "splits": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "capacities": [
+                512,
+                512,
+                512,
+                74
+              ]
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 12,
+              "checked_endpoints": 4,
+              "checked_failures": 20,
+              "physical_execution": false,
+              "splits": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "capacities": [
+                512,
+                512,
+                512,
+                74
+              ]
+            }
+          ]
+        },
+        "final legal opening": {
+          "positions": [
+            1604,
+            1604
+          ],
+          "prepared": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 4,
+              "checked_endpoints": 36,
+              "checked_failures": 44,
+              "physical_execution": false
+            }
+          ],
+          "score": [
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 12,
+              "checked_endpoints": 4,
+              "checked_failures": 20,
+              "physical_execution": false,
+              "splits": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "capacities": [
+                512,
+                512,
+                512,
+                74
+              ]
+            },
+            {
+              "rank_weight_uploads": 4,
+              "kernel_dispatches": 12,
+              "checked_endpoints": 4,
+              "checked_failures": 20,
+              "physical_execution": false,
+              "splits": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "capacities": [
+                512,
+                512,
+                512,
+                74
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4ba5e652b84d06c1b94687f3a7d30471854663e73bc129a00ab09f57475bae4b"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "0501f08d74e41cbd62ad4bc998eec5f0d17af54a7fb7f8cbfb586fc2412dd8f8"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+    }
+  },
+  "verifier_unit_tests": 11
+}
