@@ -1,0 +1,47 @@
+{
+  "iso_sha256": "cd7249b216efc2f1b133210fc4b0cccb51b1e4e7fdcc1ce9a13c4171a6dd627f",
+  "rank_to_host_bdf": [
+    "0000:c2:00.0",
+    "0000:81:00.0",
+    "0000:83:00.0",
+    "0000:82:00.0"
+  ],
+  "qemu_declaration_order": [
+    "0000:82:00.0",
+    "0000:c2:00.0",
+    "0000:81:00.0",
+    "0000:83:00.0"
+  ],
+  "first_attempt": {
+    "run": "pair-vfio-6QSRs0",
+    "host_boot_id": "799b6419-7f71-4501-ac1d-1e211ba8deb6",
+    "invocation": "4bf5fdd2dac24c87a6855647774443e6",
+    "guest_slot": 7,
+    "identity_check_reason": 4,
+    "compared_shards": 0,
+    "serial_sha256": "57d99768d8277a6c830d6cbf1226bef89ee5bc2d7954223a9868392b26d8f040",
+    "missing_linux_uuid_suffix": "c77d"
+  },
+  "recovery": {
+    "host_boot_id": "5f484c6b-0086-4057-ba24-24510e75dca5",
+    "nvidia_uuid_suffixes_before_retry": [
+      "8c4c",
+      "d09c",
+      "c77d",
+      "6369",
+      "8bb7"
+    ],
+    "persistence": "Enabled on all five",
+    "power_limit_w": 225,
+    "gdm": "active",
+    "boot_vga_uuid_suffix": "6369"
+  },
+  "retry": {
+    "run": "pair-vfio-YX7vaa",
+    "host_boot_id": "5f484c6b-0086-4057-ba24-24510e75dca5",
+    "invocation": "7ebe27df7041460f839d529d2c95b922",
+    "four_ranks_initialized": true,
+    "marker": "VERIFY READY",
+    "scope": "First guest boot reached the model verifier."
+  }
+}
