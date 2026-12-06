@@ -1,0 +1,107 @@
+{
+  "scope": "Linux control using the guest SM86 preparation kernel on four headless GPUs and captured Chevron projection inputs",
+  "physical_execution": true,
+  "prompt_tokens": 1094,
+  "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "replaced_positions_per_prompt": [
+    1094,
+    1095
+  ],
+  "appended_positions_per_prompt": [
+    1096,
+    1097
+  ],
+  "verified_bytes": 2290080,
+  "ranks": [
+    {
+      "case": 0,
+      "rank": 0,
+      "owned_writes": [],
+      "capacity": 512,
+      "checked_bytes": 532480,
+      "incoming_sha256": "7c4dd083d4b3b6d8481fbe266debec1a4f9cac81dde17293d403c3b6991603d8",
+      "outgoing_sha256": "7c4dd083d4b3b6d8481fbe266debec1a4f9cac81dde17293d403c3b6991603d8",
+      "linux_gpu_bdf": "0000:c2:00.0"
+    },
+    {
+      "case": 0,
+      "rank": 1,
+      "owned_writes": [],
+      "capacity": 512,
+      "checked_bytes": 532480,
+      "incoming_sha256": "de00382ef3d9f366e2819d341f5fc2a1865f79adae3203c1f2f9a73dd4ef04e8",
+      "outgoing_sha256": "de00382ef3d9f366e2819d341f5fc2a1865f79adae3203c1f2f9a73dd4ef04e8",
+      "linux_gpu_bdf": "0000:81:00.0"
+    },
+    {
+      "case": 0,
+      "rank": 2,
+      "owned_writes": [
+        1094,
+        1095,
+        1096,
+        1097
+      ],
+      "capacity": 76,
+      "checked_bytes": 79040,
+      "incoming_sha256": "b38723a4d7bd5ca2759de0e0c84604bc7b278468484d60e39ae94792f58ccd7f",
+      "outgoing_sha256": "f80ca7fcfce87db24c13e0ffe20ac6d19cb2e6340307924b892bff58909239e0",
+      "linux_gpu_bdf": "0000:83:00.0"
+    },
+    {
+      "case": 0,
+      "rank": 3,
+      "owned_writes": [],
+      "capacity": 1,
+      "checked_bytes": 1040,
+      "incoming_sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79",
+      "outgoing_sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79",
+      "linux_gpu_bdf": "0000:82:00.0"
+    },
+    {
+      "case": 1,
+      "rank": 0,
+      "owned_writes": [],
+      "capacity": 512,
+      "checked_bytes": 532480,
+      "incoming_sha256": "f80b487783aaa356a1d167a580f05ff33cc2b4464a0e62d4612ca620cf82a46e",
+      "outgoing_sha256": "f80b487783aaa356a1d167a580f05ff33cc2b4464a0e62d4612ca620cf82a46e",
+      "linux_gpu_bdf": "0000:c2:00.0"
+    },
+    {
+      "case": 1,
+      "rank": 1,
+      "owned_writes": [],
+      "capacity": 512,
+      "checked_bytes": 532480,
+      "incoming_sha256": "6a88ea2e7df3212ebc32afdfe232cbc052d2d4d8216bdc272401ca971e341864",
+      "outgoing_sha256": "6a88ea2e7df3212ebc32afdfe232cbc052d2d4d8216bdc272401ca971e341864",
+      "linux_gpu_bdf": "0000:81:00.0"
+    },
+    {
+      "case": 1,
+      "rank": 2,
+      "owned_writes": [
+        1094,
+        1095,
+        1096,
+        1097
+      ],
+      "capacity": 76,
+      "checked_bytes": 79040,
+      "incoming_sha256": "4e25922f17c8c0b3d6c58fbd16c9f7494709a934852dcc708261ace9d559c111",
+      "outgoing_sha256": "463fee4a9750d137adecdd449e9c50c1556ef2e9711c7b3fb271bfc97f9e0ff7",
+      "linux_gpu_bdf": "0000:83:00.0"
+    },
+    {
+      "case": 1,
+      "rank": 3,
+      "owned_writes": [],
+      "capacity": 1,
+      "checked_bytes": 1040,
+      "incoming_sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79",
+      "outgoing_sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79",
+      "linux_gpu_bdf": "0000:82:00.0"
+    }
+  ]
+}

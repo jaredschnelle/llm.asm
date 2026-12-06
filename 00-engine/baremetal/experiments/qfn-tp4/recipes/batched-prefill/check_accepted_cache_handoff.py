@@ -63,12 +63,70 @@ def replay(layout, before, tokens, read):
     return after, writes
 
 
-def check(image, capture):
+def gpu_control(image, cubin):
+    """Run the same kernel binary under Linux on the four assigned headless GPUs."""
+    from build_projection_kernels import section_data
+    from prompt_schedule_reference import idle
+    from verify_boundary import Device, call
+
+    recipe = Path(__file__).resolve().parent.parent / "mtp"
+    pin = json.loads((recipe / "prefill-prepare-kernel.json").read_bytes())
+    build = image / "firmware/build"
+    kernel = section_data(cubin, "mtp_prefill_prepare")
+    if (hashlib.sha256(cubin.read_bytes()).hexdigest() != pin["cubin_sha256"] or
+            kernel != (build / "pp_prepare.sass").read_bytes() or
+            hashlib.sha256(kernel).hexdigest() != pin["kernels"]["mtp_prefill_prepare"]["sha256"]):
+        raise ValueError("Linux control and guest differ in their preparation kernel")
+    norm = (build / "pp_norm.bin").read_bytes()
+    if hashlib.sha256(norm).hexdigest() != json.loads((recipe / "cache-prep-check.json").read_bytes())["norm_sha256"]:
+        raise ValueError("Unexpected draft normalization inputs")
+
+    idle()
+    call("cuInit", 0)
+    guard = bytes.fromhex("217bd246") * 4
+    devices = []
+    for bdf in ("0000:c2:00.0", "0000:81:00.0", "0000:83:00.0", "0000:82:00.0"):
+        sysdev = Path("/sys/bus/pci/devices") / bdf
+        if (sysdev / "boot_vga").read_text().strip() != "0":
+            raise ValueError(f"Expected headless GPU at {bdf}")
+        device = Device(bdf)
+        device.load(cubin, {"prepare": "mtp_prefill_prepare"})
+        device.put("norm", norm)
+        device.alloc("kv", 1106 * 1040 + len(guard))
+        devices.append((device, bdf))
+
+    def run(rank, layout, before, after, read):
+        device, bdf = devices[rank]
+        device.select()
+        row_bytes = 28 * 1024
+        heads = bytearray([0xa5]) * (4 * row_bytes)
+        projection = read("p0-qkv-projection", 4 * 16384)
+        device.put("projection", projection)
+        device.put("heads", bytes(heads) + guard)
+        device.put("kv", bytes(before) + guard)
+        device.kernel("prepare", (10,4), 256, "projection", "norm", "heads", "kv",
+                      rank, PROMPT, *layout[:4])
+        for row in range(4):
+            query = row * row_bytes + rank * 6144
+            keys = row * row_bytes + 24 * 1024
+            heads[query:query+6144] = read(f"p0-prepared-q-{row}", 6144)
+            heads[keys:keys+4096] = read(f"p0-prepared-kv-{row}", 4096)
+        equal(device.get("heads", len(heads)+len(guard)), bytes(heads)+guard, "prepared heads and unused lanes")
+        equal(device.get("kv", len(after)+len(guard)), bytes(after)+guard, "full draft cache and guard")
+        equal(device.get("projection", len(projection)), projection, "input projection after preparation")
+        equal(device.get("norm", len(norm)), norm, "normalization weights after preparation")
+        return bdf
+
+    return run
+
+
+def check(image, capture, cubin=None):
     manifest = (capture / "manifest.json").read_bytes()
     cfg = json.loads((image / "reload/verification.json").read_bytes())["projection_samples"]
     if cfg["stock_manifest_sha256"] != hashlib.sha256(manifest).hexdigest():
         raise ValueError("Staged references and Chevron capture use different manifests")
     cases = json.loads(manifest)["cases"]
+    run = gpu_control(image, cubin) if cubin is not None else None
     records = []
     schedule = [[], []]
     tokens = range(PROMPT, PROMPT+4)
@@ -84,12 +142,15 @@ def check(image, capture):
         records.append(dict(case=case, rank=rank, owned_writes=writes, capacity=layout.capacity,
                             checked_bytes=len(after), incoming_sha256=hashlib.sha256(before).hexdigest(),
                             outgoing_sha256=hashlib.sha256(after).hexdigest()))
+        if run is not None:
+            records[-1]["linux_gpu_bdf"] = run(rank, layout, before, after, read)
     if [(r["case"], r["rank"]) for r in records] != [(c, r) for c in range(2) for r in range(4)]:
         raise ValueError("Incomplete cache handoff")
     if any(sorted(rows) != list(tokens) for rows in schedule):
         raise ValueError("Missing or overlapping writes across the four ranks")
-    return dict(scope="CPU replay of the captured four-row draft KV update after the two prior appends",
-                physical_execution=False, prompt_tokens=PROMPT, stock_manifest_sha256=cfg["stock_manifest_sha256"],
+    scope = ("CPU replay of the captured four-row draft KV update after the two prior appends" if run is None else
+             "Linux control using the guest SM86 preparation kernel on four headless GPUs and captured Chevron projection inputs")
+    return dict(scope=scope, physical_execution=run is not None, prompt_tokens=PROMPT, stock_manifest_sha256=cfg["stock_manifest_sha256"],
                 replaced_positions_per_prompt=list(tokens)[:2], appended_positions_per_prompt=list(tokens)[2:],
                 verified_bytes=sum(r["checked_bytes"] for r in records), ranks=records)
 
@@ -98,5 +159,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("capture", type=Path)
+    parser.add_argument("--cubin", type=Path, help="Also execute the matching SM86 kernel on DHD's four headless Linux GPUs")
     args = parser.parse_args()
-    print(json.dumps(check(args.image, args.capture), indent=2))
+    print(json.dumps(check(args.image, args.capture, args.cubin), indent=2))
