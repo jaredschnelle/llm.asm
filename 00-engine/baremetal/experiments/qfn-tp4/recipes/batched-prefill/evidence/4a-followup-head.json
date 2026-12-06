@@ -1,0 +1,307 @@
+{
+  "scope": "Score the following token across four balanced vocabulary shards and retain the first two proposals on each rank. Host checks execute the assembled guest with instrumented GPU calls.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "4fc063ffbb22f2f0dc650bc5a4fefd761bec19525b2f323775fcb6acf24e27a3",
+      "split_table_sha256": "6d9580c306ec163c6a375e297ebfe92e5273e475ff19b6fe97ebe5691cf807f2",
+      "prepared_reference_sha256": "4cfdb1115638e59d3a8d79a67586718f73e1120b5d9150e114871ac573802b5e",
+      "iso_sha256": "8f1f8270c3606f0f1ce9e722ab3c9b0b05a5e5d30702b6bfbffaeaaf12bc7d80",
+      "previous_references": 71,
+      "previous_efi_sha256": "09edfed618cb49e14de3161d869fa80c79fab3ae04c263cceb879f046ff952ef",
+      "reference_records": 32,
+      "reference_payload_bytes": 416,
+      "native": {
+        "head": {
+          "rank_disk_bytes": 42663936,
+          "disk_reads": 652,
+          "dispatches": 12,
+          "gathered_pairs": 4,
+          "checked_failures": 52,
+          "physical_execution": false
+        },
+        "mixer_handoff": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 8,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-245": "c4c985afe0f4c4d43da864821694d4c9d698ac74fe4421a62095132b20440178",
+          "0-1-245": "7d011d7ff980f359c1586de0b3fd2e08068734a7acdcac783d2746b731e687ba",
+          "0-2-245": "d9e4a7be45c89f4b1cbdf26141688e3f3f6d41cc55bccd7c2b1316ca03ae9b48",
+          "0-3-245": "d1ee7eaa1bf028e0cc7f582252b8e6fa0b22dbc32f34fce6aeced1fe2675d7a9",
+          "0-0-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-0-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-0-248": "83d161be1955229224482b86d8591a772a8f78e72abae86a2cd0ff583b5ef56e",
+          "0-1-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-1-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-1-248": "83d161be1955229224482b86d8591a772a8f78e72abae86a2cd0ff583b5ef56e",
+          "0-2-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-2-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-2-248": "83d161be1955229224482b86d8591a772a8f78e72abae86a2cd0ff583b5ef56e",
+          "0-3-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-3-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-3-248": "83d161be1955229224482b86d8591a772a8f78e72abae86a2cd0ff583b5ef56e",
+          "1-0-245": "283b4234bbcd2370e39625e98ccdbcfb8110773b150e7cbaaefd51f617fe2923",
+          "1-1-245": "563172523145e21a4a2f0eda4df003cda2b83d5bd97582791e7c5811fd81a336",
+          "1-2-245": "4ef4cf7c084d3e074920881f4042b4d21e9b4668c4324e2d6846705545521eef",
+          "1-3-245": "952e05f9c2c8fc56a831ab373625d4716317e014dbf1d36bc26097c100b8ffbf",
+          "1-0-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-0-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-0-248": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363",
+          "1-1-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-1-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-1-248": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363",
+          "1-2-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-2-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-2-248": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363",
+          "1-3-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-3-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-3-248": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363"
+        },
+        "proposals": {
+          "rank-0": [
+            198,
+            33
+          ],
+          "rank-1": [
+            12654,
+            11669
+          ]
+        }
+      }
+    },
+    "smoke": {
+      "reference_sha256": "60ccfd0023d89b054fdd4260c72f32cba323d10a96aa26bf4d64901c00493819",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "1f74231d1e16fd4968f00fcc05243f0521e0c5ec31fc670d81d8c2f10c77290b",
+      "iso_sha256": "ee4776e8be1386ad90df5d5e8499beb4883c1ee72360dbd53e55f0a8a6c79dd5",
+      "previous_references": 71,
+      "previous_efi_sha256": "f81859c403129a3f593acf238aa0ad03fe0f18033bfbc4c568ea71ab9a8cd46f",
+      "reference_records": 32,
+      "reference_payload_bytes": 416,
+      "native": {
+        "head": {
+          "rank_disk_bytes": 42663936,
+          "disk_reads": 652,
+          "dispatches": 12,
+          "gathered_pairs": 4,
+          "checked_failures": 52,
+          "physical_execution": false
+        },
+        "mixer_handoff": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 8,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-245": "c4c985afe0f4c4d43da864821694d4c9d698ac74fe4421a62095132b20440178",
+          "0-1-245": "7d011d7ff980f359c1586de0b3fd2e08068734a7acdcac783d2746b731e687ba",
+          "0-2-245": "d9e4a7be45c89f4b1cbdf26141688e3f3f6d41cc55bccd7c2b1316ca03ae9b48",
+          "0-3-245": "d1ee7eaa1bf028e0cc7f582252b8e6fa0b22dbc32f34fce6aeced1fe2675d7a9",
+          "0-0-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-0-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-0-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "0-1-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-1-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-1-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "0-2-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-2-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-2-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "0-3-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-3-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-3-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "1-0-245": "283b4234bbcd2370e39625e98ccdbcfb8110773b150e7cbaaefd51f617fe2923",
+          "1-1-245": "563172523145e21a4a2f0eda4df003cda2b83d5bd97582791e7c5811fd81a336",
+          "1-2-245": "4ef4cf7c084d3e074920881f4042b4d21e9b4668c4324e2d6846705545521eef",
+          "1-3-245": "952e05f9c2c8fc56a831ab373625d4716317e014dbf1d36bc26097c100b8ffbf",
+          "1-0-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-0-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-0-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a",
+          "1-1-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-1-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-1-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a",
+          "1-2-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-2-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-2-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a",
+          "1-3-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-3-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-3-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a"
+        },
+        "proposals": {
+          "rank-0": [
+            3000,
+            33
+          ],
+          "rank-1": [
+            3104,
+            11669
+          ]
+        }
+      }
+    },
+    "full": {
+      "reference_sha256": "445f1cc7d0825eb6907282cc5754986f5ae54a9a2ff61df963e6c09f81de36d3",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "9fce9096c684d1a8026888989ec23b2218bcb48a2916626c96793d6a95c9e5e9",
+      "iso_sha256": "728628a0adee1c16de1fc666037f25ce74b3fb6fd4a558360f158c64bb076d9e",
+      "previous_references": 71,
+      "previous_efi_sha256": "55b60e31b0580c8578e565a4f93d264e061c40fa068e8edc3766178789190a69",
+      "reference_records": 32,
+      "reference_payload_bytes": 416,
+      "native": {
+        "head": {
+          "rank_disk_bytes": 42663936,
+          "disk_reads": 652,
+          "dispatches": 12,
+          "gathered_pairs": 4,
+          "checked_failures": 52,
+          "physical_execution": false
+        },
+        "mixer_handoff": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 8,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-245": "c4c985afe0f4c4d43da864821694d4c9d698ac74fe4421a62095132b20440178",
+          "0-1-245": "7d011d7ff980f359c1586de0b3fd2e08068734a7acdcac783d2746b731e687ba",
+          "0-2-245": "d9e4a7be45c89f4b1cbdf26141688e3f3f6d41cc55bccd7c2b1316ca03ae9b48",
+          "0-3-245": "d1ee7eaa1bf028e0cc7f582252b8e6fa0b22dbc32f34fce6aeced1fe2675d7a9",
+          "0-0-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-0-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-0-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "0-1-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-1-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-1-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "0-2-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-2-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-2-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "0-3-246": "d8704b9dcae67d253427431609d74744562cafa3b3f8b70d87b75a8ce4e8e7bf",
+          "0-3-247": "9a090610d0aa9445db0890179a9dea330334e3b9086987e93af97dbc978fe311",
+          "0-3-248": "ed1a586893db768c8393b5ad5484847b7373e2da93208c382e6133557d4959de",
+          "1-0-245": "283b4234bbcd2370e39625e98ccdbcfb8110773b150e7cbaaefd51f617fe2923",
+          "1-1-245": "563172523145e21a4a2f0eda4df003cda2b83d5bd97582791e7c5811fd81a336",
+          "1-2-245": "4ef4cf7c084d3e074920881f4042b4d21e9b4668c4324e2d6846705545521eef",
+          "1-3-245": "952e05f9c2c8fc56a831ab373625d4716317e014dbf1d36bc26097c100b8ffbf",
+          "1-0-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-0-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-0-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a",
+          "1-1-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-1-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-1-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a",
+          "1-2-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-2-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-2-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a",
+          "1-3-246": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183",
+          "1-3-247": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397",
+          "1-3-248": "c9d26bc8b7134efb8102414784323cbf5559acfcf8e62cd8cde909ff9a504f8a"
+        },
+        "proposals": {
+          "rank-0": [
+            3000,
+            33
+          ],
+          "rank-1": [
+            3104,
+            11669
+          ]
+        }
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "ee4776e8be1386ad90df5d5e8499beb4883c1ee72360dbd53e55f0a8a6c79dd5",
+      "serial_sha256": "3ceac748e84b806708b6bb76c8a40d00d674bbcfbd14af061f82640c069d8774"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "728628a0adee1c16de1fc666037f25ce74b3fb6fd4a558360f158c64bb076d9e",
+      "serial_sha256": "49b1a62ab569f9ad27d604ce624409c708dc17f7f0b87d8dcc1e42dda78dd534"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "8f1f8270c3606f0f1ce9e722ab3c9b0b05a5e5d30702b6bfbffaeaaf12bc7d80",
+      "serial_sha256": "c4bd76f3e0c7fae53174d96158938097e5ea14a461f447a0fb8c2bd4921ea535"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "8f1f8270c3606f0f1ce9e722ab3c9b0b05a5e5d30702b6bfbffaeaaf12bc7d80",
+      "serial_sha256": "c4bd76f3e0c7fae53174d96158938097e5ea14a461f447a0fb8c2bd4921ea535"
+    }
+  },
+  "stock_carry_handoff_sha256": "cf44f1d0d006ee01a830a1281da5ac31537d3889c416e20f3d0134b1cba17d21",
+  "matched_cpu_head_replay_sha256": "b6eaee4072421c1db5b58a596a309e89a0102439babeb5da37f1cdaf770ec82e",
+  "reference_order": {
+    "matched": {
+      "existing_records": 3728,
+      "added_records": 32,
+      "total_records": 3760,
+      "unchanged_existing_bytes": true
+    },
+    "smoke": {
+      "existing_records": 2104,
+      "added_records": 32,
+      "total_records": 2136,
+      "unchanged_existing_bytes": true
+    },
+    "full": {
+      "existing_records": 3652,
+      "added_records": 32,
+      "total_records": 3684,
+      "unchanged_existing_bytes": true
+    }
+  },
+  "reference_controls": {
+    "matched": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "nonfinite",
+        "bad_vocab",
+        "bad_first",
+        "bad_opening",
+        "wrong_winner",
+        "lost_next_input",
+        "short_pair",
+        "stale_digest"
+      ]
+    },
+    "smoke": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "nonfinite",
+        "bad_vocab",
+        "bad_first",
+        "bad_opening",
+        "wrong_winner",
+        "lost_next_input",
+        "short_pair",
+        "stale_digest"
+      ]
+    },
+    "full": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "nonfinite",
+        "bad_vocab",
+        "bad_first",
+        "bad_opening",
+        "wrong_winner",
+        "lost_next_input",
+        "short_pair",
+        "stale_digest"
+      ]
+    }
+  }
+}

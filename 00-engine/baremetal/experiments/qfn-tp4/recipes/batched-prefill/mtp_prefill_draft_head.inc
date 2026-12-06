@@ -64,8 +64,13 @@
     jnz %%chunk
 %endmacro
 
-; Entry point, first sample field, token position, launch tag, optional successor.
-%macro balanced_head 4-5
+; Optional operands select a successor and a two-proposal destination in live state.
+%macro balanced_head 4-6
+%if %0 == 6
+    %define %%result (%6+4)
+%else
+    %define %%result ZH_RESULT(%3)
+%endif
 %1:
     push rbx
     push rbp
@@ -95,8 +100,12 @@
     rec_ptr 0x170,ZH_PAIR
     rec_ptr 0x178,ZH_MAP
     qs_submit
+%if %0 == 6
+    zh_sample ZH_PAIR,8,%2,%3
+%else
     zh_sample ZH_LOG,65536,%2+0,%3
     zh_sample ZH_PAIR,8,%2+1,%3
+%endif
     mov rdi,0x1100000000
     mov rsi,ZH_PAIR
     mov edx,8
@@ -124,20 +133,30 @@
     rec_ptr 0x160,ZH_ALL
     mov dword [rdi+0x168],4
     mov dword [rdi+0x16c],1
-    rec_ptr 0x170,ZH_RESULT(%3)
+    rec_ptr 0x170,%%result
     qs_submit
+%if %0 == 6
+    zh_sample ZH_ALL,32,%2+1,%3
+    zh_sample %%result,4,%2+2,%3
+    zh_sample %6,8,%2+3,%3
+%else
     zh_sample ZH_ALL,32,%2+2,%3
-    zh_sample ZH_RESULT(%3),4,%2+3,%3
+    zh_sample %%result,4,%2+3,%3
 %ifdef S2_VERIFY_DRAFT_HEAD
 %if (%3) == PW_LENGTH+1
     zh_sample ZH_ID,12,134,%3
 %endif
 %endif
+%endif
     inc r15d
     cmp r15d,4
     jb .merge
-%if %0 == 5
+%if %0 >= 5
+%ifnidni %5,0
     call %5
+%else
+    mov eax,1
+%endif
 %else
     mov eax,1
 %endif

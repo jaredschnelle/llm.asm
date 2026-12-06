@@ -185,6 +185,9 @@ pm_weights: incbin""")
                            ("EC_CARRY","0x2000000000")):
             value={"ZC_EW":weight,"ZC_SUM":residual,"MA_PART":part,"EC_CARRY":a["EC_CARRY"]}[symbol]
             wrapper=wrapper.replace(f"%define {symbol} {old}",f"%define {symbol} {value}")
+        if "S2_FOLLOWUP_HEAD" in json.loads((fw/"build/s2_target_flags.json").read_bytes()):
+            wrapper="%define S2_FOLLOWUP_HEAD 1\n"+wrapper.replace("section .bss","nx_head:\n    mov eax,29\n    ret\nsection .bss")
+            success=29
         first=243
     pin="6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
     def launch(rank,slot,desc):

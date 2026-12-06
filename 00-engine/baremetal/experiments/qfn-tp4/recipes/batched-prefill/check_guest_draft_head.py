@@ -106,7 +106,7 @@ section .text
 """
 
 
-def check(image,nasm,chained=False,*,second=False,accepted=False):
+def check(image,nasm,chained=False,*,second=False,accepted=False,following=False):
     fw=image/"firmware"
     build=fw/"build"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -180,6 +180,35 @@ def check(image,nasm,chained=False,*,second=False,accepted=False):
         for name in ("ZM_X","ZM_XH","M2_VA_SMOKE_VRAM","PF_ARENA_MIB"):
             wrapper="\n".join(f"%define {name} {v[name]}" if line.startswith(f"%define {name} ") else line for line in wrapper.split("\n"))
         wrapper+="".join(f"%define {n} {v[n]}\n" for n in ("AA_X","S2_ACCEPT","TR_QS_STATE"))
+    if following:
+        import hashlib
+        from check_guest_target_dn import image_symbols
+        from prefill_draft_head import GEMV, ARGMAX
+
+        assert not (accepted or second or chained)
+        flags=json.loads((build/"s2_target_flags.json").read_bytes())
+        assert "S2_FOLLOWUP_HEAD" in flags
+        names=("ZM_X ZM_XH ZH_W ZH_MAP ZH_LOG ZH_PAIR ZH_ALL ZH_ID AH_NEXT AA_X "
+               "S2_ACCEPT TR_QS_STATE HT_CACHE EC_CARRY M2_VA_SMOKE_VRAM PF_ARENA_MIB").split()
+        v=image_symbols(image,{name:name for name in names},flags)
+        weight,mapping,logits,pair,table,token=(v[n] for n in ("ZH_W","ZH_MAP","ZH_LOG","ZH_PAIR","ZH_ALL","AH_NEXT"))
+        assert v["AH_NEXT"]==v["S2_ACCEPT"]+64 and token+12<=v["TR_QS_STATE"]
+        slots=max(row[3] for row in struct.iter_unpack("<4i",(build/"pp_layout.bin").read_bytes()))
+        spans_in_use=[(weight,42598400),(mapping,65536),(logits,65536),(pair,8),(table,32),
+                      (v["ZH_ID"],12),(v["ZM_X"],5120),(v["ZM_XH"],5120),(v["HT_CACHE"],slots*1040),
+                      (v["EC_CARRY"],40960),(v["S2_ACCEPT"],64),(token,4),(token+4,4),(token+8,4)]
+        for i,(start,size) in enumerate(spans_in_use):
+            assert all(start+size<=other or other+n<=start for other,n in spans_in_use[i+1:])
+        assert [hashlib.sha256(code).hexdigest() for code in programs]==[GEMV,ARGMAX["head_local.sass"],ARGMAX["head_final.sass"]]
+        pos=length
+        local_fields,merged_fields=(245,),(246,247,248)
+        buffers={245:(pair,8),246:(table,32),247:(token+4,4),248:(token,8)}
+        pointers=[{0x160:weight,0x168:weight+16384*2560,0x178:v["ZM_X"],0x188:logits},
+                  {0x160:logits,0x170:pair,0x178:mapping},{0x160:table,0x170:token+4}]
+        wrapper="%define S2_FOLLOWUP_HEAD 1\n"+wrapper.replace("jmp zh_run","jmp nx_head")
+        for name in ("ZM_X","ZM_XH","M2_VA_SMOKE_VRAM","PF_ARENA_MIB"):
+            wrapper="\n".join(f"%define {name} {v[name]}" if line.startswith(f"%define {name} ") else line for line in wrapper.split("\n"))
+        wrapper+="".join(f"%define {n} {v[n]}\n" for n in ("AA_X","S2_ACCEPT","TR_QS_STATE"))
     sentinel=ct.create_string_buffer(8)
     source=macro(fw/"drivers/nvidia_ga10x/ga10x_dn_rec.inc","rec_ptr")
     source+=macro(fw/"drivers/nvidia_ga10x/ga10x_dn_rec.inc","rec_launch_shape")
@@ -197,7 +226,7 @@ def check(image,nasm,chained=False,*,second=False,accepted=False):
         guest=guest.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_window.inc"',
                             's2_bind_window:\n    mov eax,17\n    ret')
     source+=guest.replace("zh_pairs: times 4 dq 0","section .bss\nzh_pairs: resq 4\nsection .text")+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n"
-    if accepted:
+    if accepted or following:
         source += '\nsection .text\n%define MS_CPU_SIMULATION 1\n%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"\n'
     followup=accepted and "S2_FOLLOWUP_PROJECTION" in flags
     if followup:

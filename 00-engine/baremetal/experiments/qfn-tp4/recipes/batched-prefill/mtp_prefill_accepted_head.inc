@@ -132,3 +132,7 @@ s2_followup_position: dd 0
 section .text
 %endif
 %endif
+
+%ifdef S2_FOLLOWUP_HEAD
+balanced_head nx_head,245,PW_LENGTH,0x4e4800,0,AH_NEXT
+%endif

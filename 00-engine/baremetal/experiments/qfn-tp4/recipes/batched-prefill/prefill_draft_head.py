@@ -1,6 +1,7 @@
 """Stage the balanced four-rank draft head and its stock endpoint observations."""
 import hashlib
 import json
+import math
 from pathlib import Path
 import shlex
 import struct
@@ -243,3 +244,66 @@ def accepted_references(config):
                     yield item
     if next(rows,None) is not None:
         raise ValueError("Extra post-acceptance head record")
+
+
+FOLLOWUP_FIELDS = [(245, "local winner", 8, 4), (246, "gathered winners", 32, 4),
+                   (247, "second proposal", 4, 4), (248, "first two proposals", 8, 4)]
+
+
+def following_outputs(capture, stock, case, length):
+    from verify_mtp_full_scores import source
+    from verify_mtp_head import global_ids
+
+    folder = capture/f"rank-{case}"
+    hashes = stock["cases"][folder.name]["file_sha256"]
+
+    def read(rank, key, size):
+        return source(folder, hashes, f"s0-r{rank}-{key}", size)
+
+    pairs = [read(rank, "p1-head-pair", 8) for rank in range(4)]
+    for rank, pair in enumerate(pairs):
+        score, token = struct.unpack("<fi", pair)
+        if not math.isfinite(score) or not 0 <= token < 248320:
+            raise ValueError("Invalid following draft vocabulary winner")
+        yield rank, 245, pair
+    merged = global_ids(pairs)
+    first = read(0, "p1-tokens", 4)
+    for rank in range(4):
+        accepted, = struct.unpack("<i", read(rank, "accepted", 4))
+        pos, = struct.unpack("<i", read(rank, "p1-pos", 4))
+        if accepted not in range(4) or pos != length+accepted+1:
+            raise ValueError("Following draft position disagrees with acceptance")
+        opening = read(rank, "p0-ids", 16)
+        if first != opening[4*accepted:4*accepted+4] or first != read(rank, "p1-tokens", 4):
+            raise ValueError("First proposal changed between draft calls")
+        if merged != read(rank, "p1-ids", 4) or merged != read(rank, "p2-tokens", 4):
+            raise ValueError("Following vocabulary winner disagrees with next draft input")
+        yield rank, 246, b"".join(pairs)
+        yield rank, 247, merged
+        yield rank, 248, first+merged
+
+
+def install_followup(build, capture, stock, length):
+    payload = bytearray()
+    for case in range(2):
+        for rank, depth, raw in following_outputs(capture, stock, case, length):
+            payload.extend(HEADER.pack(case,length,depth,rank,1,len(raw)))
+            payload.extend(raw)
+    path = build/"nx_head.ref"
+    path.write_bytes(payload)
+    return str(path.resolve()), hashlib.sha256(payload).hexdigest()
+
+
+def followup_references(config):
+    pos = config["ffn_length"]
+    rows = final_references(config, "followup_head", FOLLOWUP_FIELDS, "following vocabulary head", [pos])
+    for case in range(2):
+        for group in (FOLLOWUP_FIELDS[:1], FOLLOWUP_FIELDS[1:]):
+            for rank in range(4):
+                for depth, _, size, _ in group:
+                    item = next(rows, None)
+                    if item is None or item[0] != (case,pos,depth,rank,1,size):
+                        raise ValueError("Missing or out-of-order following head result")
+                    yield item
+    if next(rows,None) is not None:
+        raise ValueError("Unexpected trailing following head result")
