@@ -50,6 +50,11 @@ ec_replicate:
     cmp r15d,4
     jb .rank
     call ec_read_final
+%ifdef ZM_VERIFY_FINAL
+    test eax,eax
+    jz .failed
+    call zm_run
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -61,3 +66,6 @@ ec_replicate:
 align 4,db 0
 ec_sources: incbin "build/ec_sources.bin"
 final_reads ec_read_final,"build/ec_reads.inc"
+%ifdef ZM_VERIFY_FINAL
+%include "drivers/nvidia_ga10x/mtp_prefill_final_mixer.inc"
+%endif

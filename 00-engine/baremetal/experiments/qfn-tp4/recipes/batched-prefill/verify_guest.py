@@ -15,7 +15,7 @@ import zlib
 CAPACITY=512*5120
 SHARD=62080
 SAMPLE_STAGE = {**dict.fromkeys(range(50,55),"projection"), **dict.fromkeys(range(55,58),"mixer"),
-                58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index", 62:"prepared_heads", 63:"prepared_heads", 64:"prefill_cache", **dict.fromkeys(range(65,69),"query_receive"),69:"attention_partial",70:"attention_combine",71:"attention_projection",72:"attention_residual", **dict.fromkeys(range(73,76),"ffn_mixer"), **dict.fromkeys(range(76,81),"draft_router"), **dict.fromkeys(range(81,84),"expert_quant"), **dict.fromkeys(range(84,87),"expert_jobs"),87:"expert_down",88:"expert_residual",89:"draft_carry",90:"draft_carry"}
+                58:"attention_input", 59:"attention_input", 60:"qkv", 61:"index", 62:"prepared_heads", 63:"prepared_heads", 64:"prefill_cache", **dict.fromkeys(range(65,69),"query_receive"),69:"attention_partial",70:"attention_combine",71:"attention_projection",72:"attention_residual", **dict.fromkeys(range(73,76),"ffn_mixer"), **dict.fromkeys(range(76,81),"draft_router"), **dict.fromkeys(range(81,84),"expert_quant"), **dict.fromkeys(range(84,87),"expert_jobs"),87:"expert_down",88:"expert_residual",89:"draft_carry",90:"draft_carry",91:"final_mixer"}
 HEX=rb"([0-9a-fA-F]{16})"
 READY=rb"VERIFY READY gpa="+HEX
 CAL=rb"FOUR calibration cycles="+HEX+rb" pm_ticks="+HEX
@@ -172,7 +172,7 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     watch_inputs = config.get("mtp_prefill_inputs", False) and depth==49
     input_cursor = [0, 0]
     def sample_window(pos, depth):
-        last = config["length"]-1 if SAMPLE_STAGE.get(depth) in ("ffn_mixer","draft_router","expert_quant","expert_jobs","expert_down","expert_residual","draft_carry") else pos
+        last = config["length"]-1 if SAMPLE_STAGE.get(depth) in ("ffn_mixer","draft_router","expert_quant","expert_jobs","expert_down","expert_residual","draft_carry","final_mixer") else pos
         return last//512*512
     marker = PREFILL_FC if config.get("mtp_prefill_fc") else PREFILL_INPUTS
     if config.get("mtp_replay_fc"):

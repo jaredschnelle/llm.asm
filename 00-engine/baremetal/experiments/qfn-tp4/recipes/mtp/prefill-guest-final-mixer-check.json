@@ -1,0 +1,41 @@
+{
+  "execution": "assembled guest control and two GPU-absent boots per prompt length",
+  "weights_sha256": "6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa",
+  "media": "pinned source VMDK field staged in the firmware image",
+  "references": "archive head rows injected after synthetic residuals for protocol controls",
+  "physical_mixer_parity": false,
+  "cases": {
+    "smoke": {
+      "efi_sha256": "3d180014d40f72e79b6f83b7a63a2a846d2de95d9c7b636d5c9f2443e480af73",
+      "disabled_matches_previous": "20febb474cef2f4580fcd601caf8e54a9d5f18100f71bfde91478531e627c5fb",
+      "identical_builds": 3,
+      "absent_gpu_boots": 2,
+      "compared_mixer_endpoints": 8,
+      "dispatch": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 12,
+        "checked_failures": 17,
+        "physical_execution": false
+      },
+      "protocol_endpoints": 600,
+      "rejected_protocol_faults": 142,
+      "isolated_reload_reference_count": 600
+    },
+    "full": {
+      "efi_sha256": "7837a6fac229bfddda77e232481a90c03b56bde040c4be3d0e6868489cd42ad9",
+      "disabled_matches_previous": "8948b25051737274e73d64379b59955e7d3d0dbcfa08fe46e2d84ce26eef1078",
+      "identical_builds": 3,
+      "absent_gpu_boots": 2,
+      "compared_mixer_endpoints": 8,
+      "dispatch": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 12,
+        "checked_failures": 17,
+        "physical_execution": false
+      },
+      "protocol_endpoints": 2148,
+      "rejected_protocol_faults": 143,
+      "isolated_reload_reference_count": 2148
+    }
+  }
+}

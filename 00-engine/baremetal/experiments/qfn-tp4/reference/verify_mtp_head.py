@@ -1,5 +1,6 @@
 """Verify the balanced draft vocabulary on stock head inputs, then capture draft logits."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -20,9 +21,9 @@ GEMV="1b2a617d9de50b1a597032a33e29961d8f0f2da5a10ad802592cbeee79bcf3ee"
 OPS="0cf3c0b376de078907f8a0a345ac92a430cf13ae877234a53fb45bbbfeb412a9"
 
 
-def shards(media):
+@contextmanager
+def draft_fields(media):
     layout=json.loads((media/"draft-layout.json").read_bytes())
-    pins=json.loads((RECIPES/"mtp/balanced-head-weights.json").read_bytes())["ranks"]
     descriptor=media/"draft.vmdk"
     valid=json.loads((RECIPES/"mtp/media-verification.json").read_bytes())
     same(sha(descriptor),valid["descriptor_sha256"],"draft disk descriptor")
@@ -41,11 +42,17 @@ def shards(media):
         same(hashlib.sha256(v).hexdigest(),digest,name)
         return v
     with (media/"draft-weights.bin").open("rb") as disk:
+        yield lambda name,size,digest: read(disk,name,size,digest)
+
+
+def shards(media):
+    pins=json.loads((RECIPES/"mtp/balanced-head-weights.json").read_bytes())["ranks"]
+    with draft_fields(media) as read:
         for rank in range(RANKS):
             pin=pins[rank]
             same((pin["rank"],pin["rows"],pin["columns"]),(rank,N,H),"balanced rank geometry")
             prefix=f"MTP-r{rank}-head"
-            yield read(disk,prefix+".w8",QSIZE+QSIZE//64,pin["sha256"]), read(disk,prefix+"-map.bin",N*4,pin["map_sha256"])
+            yield read(prefix+".w8",QSIZE+QSIZE//64,pin["sha256"]), read(prefix+"-map.bin",N*4,pin["map_sha256"])
 
 
 def local_pairs(raw,mapping):

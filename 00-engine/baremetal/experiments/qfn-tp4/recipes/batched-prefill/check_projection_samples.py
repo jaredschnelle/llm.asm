@@ -29,6 +29,13 @@ sample_window:
 %ifdef FQ_VERIFY_EXPERT_QUANT
 %ifdef ER_VERIFY_RESIDUAL
 %ifdef EC_VERIFY_CARRY
+%ifdef ZM_VERIFY_FINAL
+    cmp ecx,20
+    jne .before_final_mixer
+    call zm_read_final
+    jmp .done
+.before_final_mixer:
+%endif
     cmp ecx,19
     jne .before_carry
     call ec_read_final
@@ -204,6 +211,10 @@ final_reads er_read_final,"build/er_reads.inc"
 %ifdef EC_VERIFY_CARRY
 %define EC_CARRY 0x3900000000
 final_reads ec_read_final,"build/ec_reads.inc"
+%ifdef ZM_VERIFY_FINAL
+%define ZM_X 0x3a00000000
+final_reads zm_read_final,"build/zm_reads.inc"
+%endif
 %endif
 %endif
 %ifdef FQ_VERIFY_EXPERT_QUANT
@@ -287,6 +298,7 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    compare_final = "final_mixer_file" in cfg["projection_samples"]
     compare_carry = "draft_carry_file" in cfg["projection_samples"]
     compare_er = "expert_residual_file" in cfg["projection_samples"]
     compare_down = bool(cfg["projection_samples"].get("expert_down"))
@@ -439,6 +451,9 @@ def check(image,capture,nasm):
                 data=(capture/f"rank-{case}-prefill"/f"r{rank}-p{length}-chain-input").read_bytes()
                 for d in (89,90):
                     expected[case,length-1,d,rank]=data
+        if compare_final:
+            for rank in range(4):
+                expected[case,length-1,91,rank]=(capture/f"rank-{case}-prefill-final-head"/f"r{rank}-head-input").read_bytes()
     job_trace=[[],[]]
     if compare_jobs:
         from check_guest_router import check as check_router
@@ -453,7 +468,9 @@ def check(image,capture,nasm):
             key=(case,token,depth,rank)
             assert key in expected and size==len(expected[key]) and rows==1
             slot = depth-50 if depth<58 else depth-52
-            if depth in (89,90):
+            if depth==91:
+                assert pos==(length-1)//512*512 and token==length-1 and addr==0x3a00000000
+            elif depth in (89,90):
                 assert pos==(length-1)//512*512 and token==length-1
                 assert addr==(0x3800000000+token*40960 if depth==89 else 0x3900000000)
             elif depth==88:
@@ -488,7 +505,7 @@ def check(image,capture,nasm):
             return 0
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
-        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+("%define PP_VERIFY_CACHE 1\n" if compare_cache else "")+("%define QR_VERIFY_RECEIVE 1\n" if compare_query else "")+("%define PA_VERIFY_PARTIALS 1\n" if compare_partials else "")+("%define PX_VERIFY_COMBINE 1\n" if compare_combine else "")+("%define PO_VERIFY_PROJECTION 1\n" if compare_output else "")+("%define PR_VERIFY_RESIDUAL 1\n" if compare_residual else "")+("%define PF_VERIFY_FFN 1\n" if compare_ffn else "")+("%define FR_VERIFY_ROUTER 1\n" if compare_router else "")+("%define FQ_VERIFY_EXPERT_QUANT 1\n" if compare_expert else "")+("%define ER_VERIFY_RESIDUAL 1\n" if compare_er else "")+("%define EC_VERIFY_CARRY 1\n" if compare_carry else "")+f"%define PW_LENGTH {length}\n"+WRAPPER)
+        (root/"check.asm").write_text(("%define PM_REPLAY_MIXER 1\n" if cfg["projection_samples"].get("mixer_file") else "")+("%define PQ_SAMPLE_INPUTS 1\n" if compare_qsa else "")+("%define PV_REPLAY_QKV 1\n" if compare_qkv else "")+("%define PI_REPLAY_INDEX 1\n" if compare_index else "")+("%define PP_REPLAY_PREPARED 1\n" if compare_prepared else "")+("%define PP_VERIFY_CACHE 1\n" if compare_cache else "")+("%define QR_VERIFY_RECEIVE 1\n" if compare_query else "")+("%define PA_VERIFY_PARTIALS 1\n" if compare_partials else "")+("%define PX_VERIFY_COMBINE 1\n" if compare_combine else "")+("%define PO_VERIFY_PROJECTION 1\n" if compare_output else "")+("%define PR_VERIFY_RESIDUAL 1\n" if compare_residual else "")+("%define PF_VERIFY_FFN 1\n" if compare_ffn else "")+("%define FR_VERIFY_ROUTER 1\n" if compare_router else "")+("%define FQ_VERIFY_EXPERT_QUANT 1\n" if compare_expert else "")+("%define ER_VERIFY_RESIDUAL 1\n" if compare_er else "")+("%define EC_VERIFY_CARRY 1\n" if compare_carry else "")+("%define ZM_VERIFY_FINAL 1\n" if compare_final else "")+f"%define PW_LENGTH {length}\n"+WRAPPER)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",root/"check.asm","-o",root/"check.o"],cwd=image/"firmware",check=True)
         subprocess.run(["cc","-shared",root/"check.o","-o",root/"check.so"],check=True)
         run=ct.CDLL(str(root/"check.so")).sample_window
@@ -530,6 +547,8 @@ def check(image,capture,nasm):
                 assert run(case,pos,min(512,length-pos),18,49,emit)==1 and not errors,errors
             if compare_carry:
                 assert run(case,pos,min(512,length-pos),19,49,emit)==1 and not errors,errors
+            if compare_final:
+                assert run(case,pos,min(512,length-pos),20,49,emit)==1 and not errors,errors
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -636,6 +655,9 @@ def check(image,capture,nasm):
                 assert "vs plane" in exc.details["error"] and "byte 7" in exc.details["error"]
                 assert guest.sent[-1]==b"!"
                 return
+            if depth==91:
+                assert exc.stage=="final_mixer" and "draft mixer BF16" in str(exc) and guest.sent[-1]==b"!"
+                return
             if depth in (89,90):
                 assert exc.stage=="draft_carry" and "draft final" in str(exc) and guest.sent[-1]==b"!"
                 return
@@ -686,7 +708,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -707,7 +729,7 @@ def check(image,capture,nasm):
         if length>512:
             protocol(framing="window marker too late")
             extra_faults+=1
-    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry)):
+    for first_depth,enabled in ((58,compare_qsa),(60,compare_qkv),(61,compare_index),(62,compare_prepared),(64,compare_cache),(65,compare_query),(69,compare_partials),(70,compare_combine),(71,compare_output),(72,compare_residual),(73,compare_ffn),(76,compare_router),(81,compare_expert),(82,compare_expert),(84,compare_jobs),(85,compare_jobs),(86,compare_jobs),(87,compare_down),(88,compare_er),(89,compare_carry),(90,compare_carry),(91,compare_final)):
         if not enabled:
             continue
         consumer=next(k for k in original if k[2]==first_depth)
