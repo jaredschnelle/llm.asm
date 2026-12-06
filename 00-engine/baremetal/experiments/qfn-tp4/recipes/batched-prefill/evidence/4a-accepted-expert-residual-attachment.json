@@ -98,5 +98,63 @@
     ],
     "no_device_boots": 2,
     "no_device_serial_sha256": "bd0c9b7a980783ecb3ea88ab7de3e46b0e56c0f13cadad89a0fd31d961ad0143"
+  },
+  "before_declaration_retry": {
+    "boot_id": "f8cf89b1-861a-4fb4-a877-350f1bcf7499",
+    "checked_at": "2026-12-06T13:20:24.158637+00:00",
+    "cards": {
+      "8c4c": {
+        "uuid": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+        "bdf": "0000:81:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "d09c": {
+        "uuid": "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c",
+        "bdf": "0000:82:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "c77d": {
+        "uuid": "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+        "bdf": "0000:83:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "6369": {
+        "uuid": "GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369",
+        "bdf": "0000:c1:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 1
+      },
+      "8bb7": {
+        "uuid": "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+        "bdf": "0000:c2:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      }
+    },
+    "compute_clients": 0,
+    "gdm": "active",
+    "desktop_display_active": true
+  },
+  "declaration_retry": {
+    "run": "pair-vfio-KVDHWU",
+    "invocation": "e6719a15ab84420d8fdc76e2eac06cab",
+    "host_boot_id": "f8cf89b1-861a-4fb4-a877-350f1bcf7499",
+    "initialized_ranks": 4,
+    "marker": "VERIFY READY gpa=000000006465A000",
+    "serial_prefix_sha256": "1bd41c7ccb08fc707c8b576647ff3ecb14a567c6268d0895f0f1a2f3479b86d2",
+    "scope": "The same final-mixer ISO reached the model verifier on its first boot with the alternate declaration order."
   }
 }
