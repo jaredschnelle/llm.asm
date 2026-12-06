@@ -7,9 +7,11 @@
 #include "prefill_chain_ffn.inc"
 #include "prefill_chain_router.inc"
 #include "prefill_chain_experts.inc"
+#include "prefill_chain_carry.inc"
 struct ChainReceive {
     ChainRouter router;
     ChainExperts experts;
+    ChainCarry carry;
     ChainFFN ffn;
     ChainResidual reduction,expert_sum;
     ChainOutput projection;
@@ -29,6 +31,8 @@ struct ChainReceive {
         if (reduction.reading) ffn.launch(name,grid,args,valid && st==stream);
         reduction.launch(name,grid,args,st);
         expert_sum.launch(name,grid,args,st);
+        if (expert_sum.done)
+            carry.launch(name,grid,args,valid && expert_sum.valid && st==stream,expert_sum.updated);
         projection.launch(name,grid,args,st);
         if (prefix.empty() || !name) return;
         if (!std::strcmp(name,"_ZN5flash12k_attn_mergeENS_7AttnDstEi")) {
@@ -106,6 +110,7 @@ struct ChainReceive {
         router.finish();
         experts.finish();
         expert_sum.finish();
+        carry.finish();
         *this=ChainReceive{};
     }
 };

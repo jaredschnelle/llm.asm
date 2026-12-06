@@ -460,6 +460,8 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
     if (pf_ && &weights==&mtp_mixer_) final_mixer_input(R_,Rmin_,x_,m,inject,st_);
 #endif
 #if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
+    if (!pf_ && &weights==&mtp_mixer_)
+        prefill_trace::capture_chain_carry(p_.rank,m,inject,ypend_,R_,Rmin_,st_);
     const bool chain_ffn=!pf_ && &weights==&mtp_.hcm &&
         prefill_trace::begin_chain_residual_read(p_.rank,m,inject,ypend_,y_,R_,inj_,st_);
 #endif

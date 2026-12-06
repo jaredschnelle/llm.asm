@@ -32,6 +32,7 @@ void chained_ffn_row(bool consumer,int rank,int rows,const void* res,const void*
                      const void* q,const void* scales,const void* norm,cudaStream_t stream);
 bool begin_chain_router(const ChainRouterArgs& buffers,const void* xh,const void* act,const void* part,const int* pos,int rank,int rows,int capacity,cudaStream_t stream);
 void end_chain_router(cudaStream_t stream);
+void capture_chain_carry(int rank,int rows,bool inject,bool pending,const void* residual,const void* carry,cudaStream_t stream);
 void end_chain_receive();
 #endif
 void begin(int pos, int rows, int rank);

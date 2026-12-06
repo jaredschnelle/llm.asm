@@ -343,6 +343,8 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
         r.expert_sum.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
         r.expert_sum.explicit_flush=true;
     }
+    if (const char* out=std::getenv("QFN_PREFILL_CHAIN_CARRY"))
+        r.carry.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
@@ -399,6 +401,11 @@ void end_chain_router(cudaStream_t stream) {
     auto& r=chained_receiver;
     r.router.end(stream);
     r.experts.end(r.router,stream);
+}
+void capture_chain_carry(int rank,int m,bool inject,bool pending,const void* residual,const void* carry,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    r.carry.capture(r.valid && r.expert_sum.valid && r.expert_sum.done && !pending && !inject &&
+                    rank==r.rank && m==1 && stream==r.stream,residual,carry,stream);
 }
 void end_chain_receive() { chained_receiver.finish(); }
 #endif
