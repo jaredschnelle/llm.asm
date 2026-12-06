@@ -1,6 +1,8 @@
 ; The preceding attention residual is resident in AP_SUM on every rank.
 ; The FFN mixer can now reuse the attention mixer's weights and scratch.
-s2_mix_accepted_ffn:
+; Entry, residual address, rows, launch tag, first diagnostic and optional router.
+%macro accepted_ffn_mixer 5-6 0
+%1:
     push rbx
     push rbp
     push r12
@@ -17,15 +19,15 @@ s2_mix_accepted_ffn:
     call pm_upload
     test eax,eax
     jz .done
-    ma_mixer AA_MIX,0x414600,AP_SUM,4,AA_INJ,AA_X,AA_XH,AA_PART,AA_HH,AA_RINV
-    zh_sample AA_INJ,4*16,199,PW_LENGTH
-    zh_sample AA_X,4*5120,200,PW_LENGTH
-    zh_sample AA_XH,4*5120,201,PW_LENGTH
+    ma_mixer AA_MIX,%4,%2,%3,AA_INJ,AA_X,AA_XH,AA_PART,AA_HH,AA_RINV
+    zh_sample AA_INJ,%3*16,%5,PW_LENGTH
+    zh_sample AA_X,%3*5120,%5+1,PW_LENGTH
+    zh_sample AA_XH,%3*5120,%5+2,PW_LENGTH
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef S2_ACCEPTED_ROUTER
-    call s2_route_accepted_rows
+%ifnidni %6,0
+    call %6
 %else
     mov eax,1
 %endif
@@ -40,6 +42,16 @@ s2_mix_accepted_ffn:
 .failed:
     xor eax,eax
     jmp .done
+%endmacro
+
+%ifdef S2_ACCEPTED_ROUTER
+accepted_ffn_mixer s2_mix_accepted_ffn,AP_SUM,4,0x414600,199,s2_route_accepted_rows
+%else
+accepted_ffn_mixer s2_mix_accepted_ffn,AP_SUM,4,0x414600,199
+%endif
+%ifdef S2_FOLLOWUP_FFN
+accepted_ffn_mixer nx_mix_ffn,ZC_SUM,1,0x4e4600,234
+%endif
 
 %ifdef S2_ACCEPTED_ROUTER
 %ifdef S2_ACCEPTED_EXPERTS

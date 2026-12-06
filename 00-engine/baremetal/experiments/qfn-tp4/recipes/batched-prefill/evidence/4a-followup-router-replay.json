@@ -1,0 +1,231 @@
+{
+  "backend": "CPU",
+  "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "router_weights_sha256": "66125ce6b9b3aa5fd48160b150179abf2ec5f148dcaac0de4445c15b8056e8f5",
+  "cases": [
+    {
+      "case": "rank-0",
+      "opening": 0,
+      "proposal": 1,
+      "position": 1097,
+      "ffn_x_sha256": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+      "top10": [
+        458,
+        265,
+        59,
+        343,
+        354,
+        22,
+        38,
+        3,
+        321,
+        315
+      ],
+      "jobs_by_rank": [
+        12,
+        13,
+        15,
+        15
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 2.0714411630429197e-08,
+      "shared_gate_error": 1.906069510559938e-08
+    },
+    {
+      "case": "rank-0",
+      "opening": 0,
+      "proposal": 2,
+      "position": 1098,
+      "ffn_x_sha256": "aebd20c77bea3d3536f4faf919c62dfda716e8891f1c96277fbaec81fe36acf9",
+      "top10": [
+        462,
+        213,
+        501,
+        173,
+        372,
+        439,
+        22,
+        251,
+        184,
+        448
+      ],
+      "jobs_by_rank": [
+        15,
+        14,
+        13,
+        13
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 2.6432116911889736e-08,
+      "shared_gate_error": 2.3292195949764505e-10
+    },
+    {
+      "case": "rank-0",
+      "opening": 1,
+      "proposal": 1,
+      "position": 1101,
+      "ffn_x_sha256": "d6466b3d8af8dab9d711c75377e7b511b21996ffa732b650e1f05e6e5bf0ebf0",
+      "top10": [
+        41,
+        146,
+        157,
+        306,
+        439,
+        502,
+        410,
+        212,
+        445,
+        19
+      ],
+      "jobs_by_rank": [
+        13,
+        14,
+        15,
+        13
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 3.027985978620862e-08,
+      "shared_gate_error": 1.4467505027315752e-08
+    },
+    {
+      "case": "rank-0",
+      "opening": 1,
+      "proposal": 2,
+      "position": 1102,
+      "ffn_x_sha256": "e2e3ef10639f0d5574f6297921f1317bf3da57c16523aceaf1057c90a4eb503b",
+      "top10": [
+        179,
+        41,
+        399,
+        306,
+        439,
+        157,
+        146,
+        332,
+        410,
+        116
+      ],
+      "jobs_by_rank": [
+        14,
+        13,
+        14,
+        14
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 4.898809966014106e-08,
+      "shared_gate_error": 4.5862663389240055e-09
+    },
+    {
+      "case": "rank-1",
+      "opening": 0,
+      "proposal": 1,
+      "position": 1098,
+      "ffn_x_sha256": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+      "top10": [
+        179,
+        41,
+        399,
+        306,
+        157,
+        439,
+        146,
+        332,
+        152,
+        116
+      ],
+      "jobs_by_rank": [
+        15,
+        13,
+        13,
+        14
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 2.7997651294575654e-08,
+      "shared_gate_error": 3.083923116875553e-10
+    },
+    {
+      "case": "rank-1",
+      "opening": 0,
+      "proposal": 2,
+      "position": 1099,
+      "ffn_x_sha256": "48de43bdd7f5dd8f93b9f7c8aca891688b3b15bbe2ee9f693f9828d3ae5c1cf9",
+      "top10": [
+        41,
+        439,
+        182,
+        306,
+        116,
+        147,
+        132,
+        412,
+        370,
+        327
+      ],
+      "jobs_by_rank": [
+        15,
+        12,
+        14,
+        14
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 1.596038648465914e-08,
+      "shared_gate_error": 9.818540036565793e-09
+    },
+    {
+      "case": "rank-1",
+      "opening": 1,
+      "proposal": 1,
+      "position": 1099,
+      "ffn_x_sha256": "453fab43f211557692f5b458542bb322a23e8f2a36001fab560ab3922e12a020",
+      "top10": [
+        316,
+        41,
+        259,
+        106,
+        116,
+        152,
+        229,
+        287,
+        170,
+        289
+      ],
+      "jobs_by_rank": [
+        15,
+        14,
+        13,
+        13
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 9.675226897432054e-09,
+      "shared_gate_error": 1.1938015909152e-08
+    },
+    {
+      "case": "rank-1",
+      "opening": 1,
+      "proposal": 2,
+      "position": 1100,
+      "ffn_x_sha256": "b2e9bf68ac6c8c2529a2fd26c2a18d31a40ada7fb426e647a9afc95262d78248",
+      "top10": [
+        265,
+        321,
+        354,
+        59,
+        101,
+        39,
+        343,
+        96,
+        145,
+        458
+      ],
+      "jobs_by_rank": [
+        13,
+        15,
+        13,
+        14
+      ],
+      "max_logit_error": 9.5367431640625e-07,
+      "max_weight_error": 3.945342869071666e-08,
+      "shared_gate_error": 4.658324198603125e-09
+    }
+  ]
+}

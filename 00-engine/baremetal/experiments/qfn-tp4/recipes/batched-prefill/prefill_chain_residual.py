@@ -53,34 +53,55 @@ FOUR_ROW_FIELDS = ((197,"attention-sum",4*10240), (198,"ffn-residual",4*40960))
 FFN_FIELDS = ((199,"ffn-inject",4*16), (200,"ffn-x",4*5120), (201,"ffn-xh",4*5120))
 
 
-def install_accepted(build, capture, stock, length, *, ffn=False):
+FOLLOWUP_FIELDS = ((232,"attention-sum",10240), (233,"ffn-residual",40960),
+                   (234,"ffn-inject",16), (235,"ffn-x",5120), (236,"ffn-xh",5120))
+
+
+def install_accepted(build, capture, stock, length, *, ffn=False, followup=False):
     import struct
     from verify_mtp_full_scores import source
 
-    fields = FFN_FIELDS if ffn else FOUR_ROW_FIELDS
+    fields = FOLLOWUP_FIELDS if followup else FFN_FIELDS if ffn else FOUR_ROW_FIELDS
     data=bytearray()
     for case in ("rank-0","rank-1"):
         hashes=stock["cases"][case]["file_sha256"]
         for rank in range(4):
-            prefix=f"s0-r{rank}-p0-"
-            if source(capture/case,hashes,prefix+"pos",4)!=struct.pack("<i",length):
+            prefix=f"s0-r{rank}-p{int(followup)}-"
+            position=length
+            if followup:
+                accepted,=struct.unpack("<i",source(capture/case,hashes,f"s0-r{rank}-accepted",4))
+                if not 0<=accepted<4:
+                    raise ValueError("Invalid opening acceptance for the followup residual")
+                position+=accepted+1
+            if source(capture/case,hashes,prefix+"pos",4)!=struct.pack("<i",position):
                 raise ValueError(f"Wrong opening residual position in {case}, rank {rank}")
             for _,field,size in fields:
                 data.extend(source(capture/case,hashes,prefix+field,size))
-    path=build/("ad_ffn.ref" if ffn else "ad_residual.ref")
+    path=build/("nx_ffn.ref" if followup else "ad_ffn.ref" if ffn else "ad_residual.ref")
     path.write_bytes(data)
     return str(path.resolve()),hashlib.sha256(data).hexdigest()
 
 
-def accepted_references(config, *, ffn=False):
+def accepted_references(config, *, ffn=False, followup=False):
     from pathlib import Path
 
-    fields = FFN_FIELDS if ffn else FOUR_ROW_FIELDS
-    key = "accepted_ffn" if ffn else "accepted_residual"
+    fields = FOLLOWUP_FIELDS if followup else FFN_FIELDS if ffn else FOUR_ROW_FIELDS
+    key = "followup_ffn" if followup else "accepted_ffn" if ffn else "accepted_residual"
     data=Path(config[key+"_file"]).read_bytes()
     if len(data)!=8*sum(size for _,_,size in fields) or hashlib.sha256(data).hexdigest()!=config[key+"_sha256"]:
-        raise ValueError(f"Invalid four-row draft reference for {key}")
+        raise ValueError(f"Invalid draft reference for {key}")
     view=memoryview(data)
+    if followup:
+        stride=sum(size for _,_,size in fields)
+        offsets={tag:sum(f[2] for f in fields[:i]) for i,(tag,_,_) in enumerate(fields)}
+        for case in range(2):
+            for phase in (fields[:2],fields[2:]):
+                for rank in range(4):
+                    for tag,field,size in phase:
+                        start=(case*4+rank)*stride+offsets[tag]
+                        width=2 if field in ("ffn-x","ffn-xh") else 4
+                        yield (case,config["ffn_length"],tag,rank,1,size),"one-row draft "+field,width,view[start:start+size]
+        return
     offset=0
     for case in range(2):
         for rank in range(4):

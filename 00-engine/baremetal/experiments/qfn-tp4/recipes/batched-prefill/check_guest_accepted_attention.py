@@ -96,14 +96,18 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     return exercise(image,nasm,wrapper,uploads,5,[outputs]*4,check_kernel,success=success)
 
 
-def check_ffn(image, nasm):
+def check_ffn(image, nasm, *, followup=False):
     """Verify the three FFN launches consume the reduced rows and pinned FFN weights."""
     from prefill_ffn_replay import WEIGHT_HASH
 
     build = image / "firmware/build"
     flags = json.loads((build / "s2_target_flags.json").read_bytes())
-    assert "S2_ACCEPTED_FFN" in flags
+    assert ("S2_FOLLOWUP_FFN" if followup else "S2_ACCEPTED_FFN") in flags
+    rows=1 if followup else 4
+    tag=234 if followup else 199
     names = "AP_SUM AA_MIX AA_INJ AA_X AA_XH AA_PART AA_HH AA_RINV".split()
+    if followup:
+        names.append("ZC_SUM")
     v = image_symbols(image, {name:name for name in names}, flags)
     constants = "".join(f"%define {name} {v[name]}\n" for name in names)
     kernel_names = ("hc_down","hc_mid","hc_up")
@@ -130,11 +134,13 @@ vf_depth: resd 1
 vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
+    if followup:
+        wrapper="%define S2_FOLLOWUP_FFN 1\n"+wrapper.replace("jmp s2_mix_accepted_ffn","jmp nx_mix_ffn")
     def kernel(rank, slot, desc):
-        check_launch(desc,slot,kernel_data,v["AA_MIX"],v["AP_SUM"],v["AA_PART"],v["AA_HH"],
-                     v["AA_RINV"],v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=4)
+        check_launch(desc,slot,kernel_data,v["AA_MIX"],v["ZC_SUM" if followup else "AP_SUM"],v["AA_PART"],v["AA_HH"],
+                     v["AA_RINV"],v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=rows)
     uploads=[[(v["AA_MIX"],6894080,WEIGHT_HASH)] for _ in range(4)]
-    buffers={199:(v["AA_INJ"],64),200:(v["AA_X"],20480),201:(v["AA_XH"],20480)}
+    buffers={tag:(v["AA_INJ"],rows*16),tag+1:(v["AA_X"],rows*5120),tag+2:(v["AA_XH"],rows*5120)}
     return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,kernel)
 
 

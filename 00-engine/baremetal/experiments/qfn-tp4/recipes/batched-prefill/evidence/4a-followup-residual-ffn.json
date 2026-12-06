@@ -1,0 +1,324 @@
+{
+  "scope": "Reduce the first following proposal\u2019s attention projection in rank order, update its resident residual and run the FFN input mixer. Host checks execute the assembled guest with instrumented GPU calls.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "32c57cd8cef83e37c315f9c8c91139e1baaa89457398ae9ec5f8799c26003818",
+      "split_table_sha256": "6d9580c306ec163c6a375e297ebfe92e5273e475ff19b6fe97ebe5691cf807f2",
+      "prepared_reference_sha256": "4cfdb1115638e59d3a8d79a67586718f73e1120b5d9150e114871ac573802b5e",
+      "iso_sha256": "351dd343218c98a41a38fafcfe530f415237b9a3d58a21daee50f280ed481ef5",
+      "previous_references": 66,
+      "previous_efi_sha256": "c5e274664f9dc940538ff50d0a3e7182e2dc4743227133a527d85f4ec962bb95",
+      "reference_records": 40,
+      "reference_payload_bytes": 491648,
+      "native": {
+        "collective": {
+          "prompts": 2,
+          "source_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 16,
+          "reductions_per_prompt": 4,
+          "residual_updates_per_prompt": 4,
+          "checked_failure_exits": 80,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "mixer": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 12,
+          "checked_failures": 28,
+          "physical_execution": false
+        },
+        "output_handoff": {
+          "producer_reads": 4,
+          "receiver_uploads": 16,
+          "gather_bytes": 99072,
+          "kernel_dispatches": 8,
+          "checked_failures": 160,
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-0-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-1-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-1-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-2-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-2-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-3-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-3-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-0-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-0-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-0-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-1-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-1-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-1-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-2-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-2-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-2-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-3-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-3-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-3-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "1-0-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-0-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-1-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-1-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-2-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-2-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-3-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-3-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-0-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-0-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-0-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-1-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-1-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-1-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-2-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-2-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-2-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-3-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-3-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-3-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab"
+        }
+      }
+    },
+    "smoke": {
+      "reference_sha256": "32c57cd8cef83e37c315f9c8c91139e1baaa89457398ae9ec5f8799c26003818",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "1f74231d1e16fd4968f00fcc05243f0521e0c5ec31fc670d81d8c2f10c77290b",
+      "iso_sha256": "e1f70c8de1d6a3ff6d3e0313d8b8de888b833c9545bf0f6f9cfffd0f80860b2c",
+      "previous_references": 66,
+      "previous_efi_sha256": "b1188c7a9b95957f5dcb609da7e51189387055c6b6ae27eba8f73c2b20adadb7",
+      "reference_records": 40,
+      "reference_payload_bytes": 491648,
+      "native": {
+        "collective": {
+          "prompts": 2,
+          "source_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 16,
+          "reductions_per_prompt": 4,
+          "residual_updates_per_prompt": 4,
+          "checked_failure_exits": 80,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "mixer": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 12,
+          "checked_failures": 28,
+          "physical_execution": false
+        },
+        "output_handoff": {
+          "producer_reads": 4,
+          "receiver_uploads": 16,
+          "gather_bytes": 99072,
+          "kernel_dispatches": 8,
+          "checked_failures": 160,
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-0-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-1-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-1-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-2-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-2-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-3-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-3-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-0-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-0-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-0-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-1-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-1-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-1-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-2-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-2-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-2-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-3-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-3-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-3-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "1-0-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-0-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-1-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-1-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-2-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-2-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-3-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-3-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-0-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-0-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-0-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-1-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-1-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-1-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-2-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-2-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-2-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-3-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-3-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-3-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab"
+        }
+      }
+    },
+    "full": {
+      "reference_sha256": "32c57cd8cef83e37c315f9c8c91139e1baaa89457398ae9ec5f8799c26003818",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "9fce9096c684d1a8026888989ec23b2218bcb48a2916626c96793d6a95c9e5e9",
+      "iso_sha256": "093ba2770fab71bd94eb1ddb0e6c42268e308f549309071897b1daf8c315a0e2",
+      "previous_references": 66,
+      "previous_efi_sha256": "73b27ee1e14444d540b9cf3c351dbd25cca4dc7b3438e58d910251e3e588cee6",
+      "reference_records": 40,
+      "reference_payload_bytes": 491648,
+      "native": {
+        "collective": {
+          "prompts": 2,
+          "source_reads_per_prompt": 4,
+          "receiver_writes_per_prompt": 16,
+          "reductions_per_prompt": 4,
+          "residual_updates_per_prompt": 4,
+          "checked_failure_exits": 80,
+          "transport": "shared guest RAM",
+          "physical_execution": false
+        },
+        "mixer": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 12,
+          "checked_failures": 28,
+          "physical_execution": false
+        },
+        "output_handoff": {
+          "producer_reads": 4,
+          "receiver_uploads": 16,
+          "gather_bytes": 99072,
+          "kernel_dispatches": 8,
+          "checked_failures": 160,
+          "physical_execution": false
+        },
+        "field_sha256": {
+          "0-0-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-0-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-1-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-1-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-2-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-2-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-3-232": "032870cf2bc55e48ccddf7e6002a258289082f46d55bd13ac783e23e8f4ae6ec",
+          "0-3-233": "d8882e1be23ae0c7f0ed0120860f4124090b2f37acf0115e9b9d285c74b08a69",
+          "0-0-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-0-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-0-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-1-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-1-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-1-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-2-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-2-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-2-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "0-3-234": "80563f40488860f18f46a399ccea8a5aeb7eae36ea33ea61ea9fc8e522b00c54",
+          "0-3-235": "19a6917c56943beafff15aaf12719a05b9bd71d2bf8d1640a379c5095006d0e0",
+          "0-3-236": "f957b17587284b66b1b13c8a05c1260eedf1ccc650dc7fd9c784195410c96b33",
+          "1-0-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-0-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-1-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-1-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-2-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-2-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-3-232": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2",
+          "1-3-233": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073",
+          "1-0-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-0-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-0-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-1-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-1-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-1-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-2-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-2-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-2-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab",
+          "1-3-234": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c",
+          "1-3-235": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93",
+          "1-3-236": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab"
+        }
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "e1f70c8de1d6a3ff6d3e0313d8b8de888b833c9545bf0f6f9cfffd0f80860b2c",
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "093ba2770fab71bd94eb1ddb0e6c42268e308f549309071897b1daf8c315a0e2",
+      "serial_sha256": "397d2e5c7c096cdfe39100f832a0a209d499d2d54805e5da07784f8306d61e91"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "351dd343218c98a41a38fafcfe530f415237b9a3d58a21daee50f280ed481ef5",
+      "serial_sha256": "26960a193f4409d25323acfeaf68a8868d323aceb144127bdada8dee2c20b33a"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "351dd343218c98a41a38fafcfe530f415237b9a3d58a21daee50f280ed481ef5",
+      "serial_sha256": "26960a193f4409d25323acfeaf68a8868d323aceb144127bdada8dee2c20b33a"
+    }
+  },
+  "router_replay_sha256": "02e2a307e1672ef3a3d62274ce28cd18fce2f087c478471a2a5a70ffde94b69f",
+  "reference_order": {
+    "matched": {
+      "existing_records": 3624,
+      "added_records": 40,
+      "total_records": 3664,
+      "unchanged_existing_bytes": true
+    },
+    "smoke": {
+      "existing_records": 2000,
+      "added_records": 40,
+      "total_records": 2040,
+      "unchanged_existing_bytes": true
+    },
+    "full": {
+      "existing_records": 3548,
+      "added_records": 40,
+      "total_records": 3588,
+      "unchanged_existing_bytes": true
+    }
+  },
+  "reference_controls": {
+    "matched": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "short_sum",
+        "short_residual",
+        "short_gate",
+        "short_x",
+        "short_xh",
+        "stale_digest"
+      ]
+    },
+    "smoke": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "short_sum",
+        "short_residual",
+        "short_gate",
+        "short_x",
+        "short_xh",
+        "stale_digest"
+      ]
+    },
+    "full": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "short_sum",
+        "short_residual",
+        "short_gate",
+        "short_x",
+        "short_xh",
+        "stale_digest"
+      ]
+    }
+  }
+}

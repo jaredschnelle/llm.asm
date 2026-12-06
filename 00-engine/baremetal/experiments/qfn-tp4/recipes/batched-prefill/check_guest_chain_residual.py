@@ -56,7 +56,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm,expert=False,*,second=False,accepted=False):
+def check(image,capture,nasm,expert=False,*,second=False,accepted=False,followup=False):
+    if followup and (accepted or second or expert):
+        raise ValueError("Select one residual stage")
     recipe=Path(__file__).resolve().parents[1]/"mtp"
     config=json.loads((image/"reload/verification.json").read_bytes())
     length=config["length"]
@@ -69,23 +71,26 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False):
     bank,sum_addr,residual=BANK,SUM,RES
     row_count=4 if accepted else 1
     size=ROW*row_count
-    if accepted:
+    if accepted or followup:
         if second:
             raise ValueError("The four-row opening precedes the chained single-row updates")
         from check_guest_target_dn import image_symbols
         flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
         source_symbol = "AD_OUT" if expert else "OD_PART"
-        names=[source_symbol, *"AA_INJ AP_SUM CR_BANK CO_Y ZH_MAP HT_CACHE".split()]
+        residual_symbol="ZC_SUM" if followup else "AP_SUM"
+        names=[source_symbol,residual_symbol,*"AA_INJ CR_BANK CO_Y ZH_MAP HT_CACHE".split()]
+        if followup:
+            assert "S2_FOLLOWUP_FFN" in flags
         addr=image_symbols(image,{name:name for name in names},flags)
         bank,source_addr=addr["CR_BANK"],addr[source_symbol]
-        gate_addr,residual=addr["AA_INJ"],addr["AP_SUM"]
+        gate_addr,residual=addr["AA_INJ"],addr[residual_symbol]
         sum_addr=bank+4*size
         slots=max(v[3] for v in struct.iter_unpack("<4i",(fw/"build/pp_layout.bin").read_bytes()))
         spans=[(bank,5*size),(source_addr,size),(gate_addr,64),(residual,4*size),(addr["HT_CACHE"],slots*1040)]
         for i,(a,n) in enumerate(spans):
             assert all(a+n<=b or b+m<=a for b,m in spans[i+1:])
         assert sum_addr+size<=addr["ZH_MAP"]
-        entry_name = "s2_reduce_accepted_experts" if expert else "s2_reduce_accepted_output"
+        entry_name = "nx_reduce_output" if followup else "s2_reduce_accepted_experts" if expert else "s2_reduce_accepted_output"
         include = "mtp_prefill_accepted_ffn.inc" if expert else "mtp_prefill_accepted_output.inc"
         entry,=[line for line in (driver/include).read_text().splitlines() if line.startswith(f"chain_reduce {entry_name},")]
         defs=f"%define {source_symbol} {source_addr}\n%define AA_INJ {gate_addr}\n%define AP_SUM {residual}\n"
@@ -94,7 +99,10 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False):
         wrapper=wrapper.replace("%define ZH_MAP (CO_W+42598400)",f"%define ZH_MAP {addr['ZH_MAP']}")
         wrapper=wrapper.replace("jmp cr_reduce","jmp "+entry_name).replace("red_dispatch_at:",entry+"\nred_dispatch_at:")
         wrapper=wrapper.replace("mov rax,CR_SUM",f"mov rax,{sum_addr}").replace("resb CR_ROW",f"resb {size}")
-        first=205 if expert else 197
+        if followup:
+            wrapper=wrapper.replace(f"%define ZC_SUM {RES}",f"%define ZC_SUM {residual}")
+            wrapper=wrapper.replace("red_dispatch_at:", "nx_mix_ffn:\n    mov eax,17\n    ret\nred_dispatch_at:")
+        first=232 if followup else 205 if expert else 197
     suffix,field="output","output"
     with_carry=False
     if second and not expert:
@@ -129,10 +137,10 @@ red_dispatch_at:""")
         lib=assemble(fw,Path(tmp)/"residual",asm,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
         for case in range(2):
-            if accepted:
+            if accepted or followup:
                 folder=capture/f"rank-{case}"
                 field = "expert-part" if expert else "output-partial"
-                rows=[(folder/f"s0-r{rank}-p0-{field}").read_bytes() for rank in range(4)]
+                rows=[(folder/f"s0-r{rank}-p{int(followup)}-{field}").read_bytes() for rank in range(4)]
             else:
                 folder=capture/f"rank-{case}-prefill-chain-{suffix}"
                 rows=[(folder/f"r{rank}-p{pos}-{field}").read_bytes() for rank in range(4)]
@@ -180,7 +188,7 @@ red_dispatch_at:""")
                         return int(fail!=calls-1)
                     except Exception as e:
                         errors.append(repr(e));return 0
-                expected_return=(17 if with_carry else 1) if fail is None else 0
+                expected_return=(17 if with_carry or followup else 1) if fail is None else 0
                 assert lib.run(cb,depth)==expected_return and not errors,errors
                 assert calls==(len(operations) if fail is None else fail+1)
                 return trace

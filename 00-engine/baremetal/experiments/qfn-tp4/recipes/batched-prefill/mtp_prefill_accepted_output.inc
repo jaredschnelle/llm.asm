@@ -127,7 +127,11 @@ nx_project_output:
     inc r15d
     cmp r15d,4
     jb .receiver
+%ifdef S2_FOLLOWUP_FFN
+    call nx_reduce_output
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop r13
@@ -137,4 +141,8 @@ nx_project_output:
 .failed:
     xor eax,eax
     jmp .done
+
+%ifdef S2_FOLLOWUP_FFN
+chain_reduce nx_reduce_output,OD_PART,AA_INJ,232,0x4e5201,PW_LENGTH,nx_mix_ffn,1,ZC_SUM
+%endif
 %endif
