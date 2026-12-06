@@ -323,5 +323,28 @@
       "transport": "shared guest RAM",
       "physical_execution": false
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1824,
+      "verified_sample_bytes": 68156688,
+      "rejected_accepted_expert_faults": 128,
+      "rejected_accepted_expert_residual_faults": 128
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3372,
+      "verified_sample_bytes": 88527696,
+      "rejected_accepted_expert_faults": 128,
+      "rejected_accepted_expert_residual_faults": 128
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3448,
+      "verified_sample_bytes": 86798736,
+      "rejected_accepted_expert_faults": 128,
+      "rejected_accepted_expert_residual_faults": 128
+    }
   }
 }
