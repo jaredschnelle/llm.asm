@@ -13,5 +13,90 @@
   "host_boot_id": "d210e8b5-aa16-420e-9636-a699c0ba86fe",
   "serial_sha256": "234787a1f53c50447a79877889c40949de0f0b1a2a66df31bf615655837a02d9",
   "verification_sha256": "d1078cacd16044f4868846eed86d757d04bab07a6475a59df728a9b63f03e4a7",
-  "host_restoration": "Driver reported four GPU UUIDs. c77d missing. Remaining four at 225 W with persistence enabled. GDM active on 6369."
+  "host_restoration": "Driver reported four GPU UUIDs. c77d missing. Remaining four at 225 W with persistence enabled. GDM active on 6369.",
+  "post_reboot": {
+    "boot_id": "74d51f59-90ee-4d3e-aa77-62beadec584d",
+    "checked_at": "2026-12-06T13:15:50.700330+00:00",
+    "cards": {
+      "8c4c": {
+        "uuid": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+        "bdf": "0000:81:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "d09c": {
+        "uuid": "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c",
+        "bdf": "0000:82:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "c77d": {
+        "uuid": "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+        "bdf": "0000:83:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "6369": {
+        "uuid": "GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369",
+        "bdf": "0000:c1:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 1
+      },
+      "8bb7": {
+        "uuid": "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+        "bdf": "0000:c2:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      }
+    },
+    "compute_clients": 0,
+    "gdm": "active",
+    "desktop_display_active": true
+  },
+  "cold_start_attempt": {
+    "run": "pair-vfio-Ohvk0C",
+    "invocation": "3cf0302113f944cbaadb4b9c960c27c1",
+    "host_boot_id": "74d51f59-90ee-4d3e-aa77-62beadec584d",
+    "iso_sha256": "19cfc9bcda220ed4b7f5275812a54a03dbbd5fb470dda865ce6bf7d15b946379",
+    "guest_slot": 7,
+    "host_bdf": "0000:83:00.0",
+    "identity_check_reason": 4,
+    "completed_cases": 0,
+    "serial_sha256": "234787a1f53c50447a79877889c40949de0f0b1a2a66df31bf615655837a02d9",
+    "verification_sha256": "c8bb9bab93b45c34d656ebd6d01955829fad87b79170097264fcc72738cd2976",
+    "host_restoration": "c77d missing again. Linux reported RmInitAdapter failure on 83:00.0."
+  },
+  "declaration_control": {
+    "iso_sha256": "19cfc9bcda220ed4b7f5275812a54a03dbbd5fb470dda865ce6bf7d15b946379",
+    "rank_order": [
+      "c2",
+      "81",
+      "83",
+      "82"
+    ],
+    "original_declarations": [
+      "82",
+      "c2",
+      "81",
+      "83"
+    ],
+    "next_declarations": [
+      "c2",
+      "82",
+      "83",
+      "81"
+    ],
+    "no_device_boots": 2,
+    "no_device_serial_sha256": "bd0c9b7a980783ecb3ea88ab7de3e46b0e56c0f13cadad89a0fd31d961ad0143"
+  }
 }
