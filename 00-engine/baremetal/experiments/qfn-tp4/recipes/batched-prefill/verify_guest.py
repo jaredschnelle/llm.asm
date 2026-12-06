@@ -383,9 +383,12 @@ def bisect_depth(mismatch):
     return {"last_matching_boundary":low,"first_bad_boundary":high}
 
 def verify(guest,directory,serial,configuration):
-    cfg=json.loads(configuration.read_text())
+    config_bytes=configuration.read_bytes()
+    cfg=json.loads(config_bytes)
     ram=None
     result=dict(status="running",length=cfg["length"],outputs=cfg["outputs"],atol=cfg["atol"],rtol=cfg["rtol"],boots=[],diagnostics=[])
+    if cfg.get("mtp_reply_timing"):
+        result["verification_config_sha256"]=hashlib.sha256(config_bytes).hexdigest()
     if cfg.get("mtp_gather_transport"):
         result["mtp_gather_transport"]=cfg["mtp_gather_transport"]
     if cfg.get("projection_samples"):

@@ -1,0 +1,165 @@
+{
+  "observation": "Guest block reads during the physical MTP3 parity run",
+  "boot": 1,
+  "prompt": "rank-0",
+  "run": "pair-vfio-f91Wnh",
+  "invocation": "3aa8c4c6dcad4a0bbda88dc109452382",
+  "qemu_pid": 196051,
+  "qemu_start_ticks": "1720808",
+  "iso_sha256": "9ba5abf34236ac0cd8d0490f70dc65a8888a8b75b94b3eccbbd8ea6a7891e5c6",
+  "source": "QMP query-blockstats and /proc/PID/io at completed serial token boundaries",
+  "poll_interval_s": 0.4,
+  "initial_partial_interval_excluded": true,
+  "start_utc": "2026-12-06T18:36:40.740198+00:00",
+  "end_utc": "2026-12-06T18:39:34.344757+00:00",
+  "elapsed_s": 173.604558623,
+  "completed_openings": 4,
+  "new_verified_tokens": 12,
+  "guest_block_delta": {
+    "model": {
+      "rd_bytes": 0,
+      "rd_operations": 0,
+      "rd_total_time_ns": 0
+    },
+    "experts": {
+      "rd_bytes": 30274075648,
+      "rd_operations": 63851,
+      "rd_total_time_ns": 7095921773
+    }
+  },
+  "linux_process_io_delta": {
+    "rchar": 30275101408,
+    "syscr": 192077,
+    "read_bytes": 0
+  },
+  "stock_widths_sha256": "d8ba75cd249019be939b3563cf7972e978a150c8791e88f9478e1a4b723b0f72",
+  "observations": [
+    {
+      "verified_prefix": 49,
+      "stock_opening": 19,
+      "serial_prefix_sha256": "f770f9f2a014f3b55fc41bae76786235673abaf53e07e54509dc43486beed65b",
+      "utc": "2026-12-06T18:36:40.740198+00:00",
+      "device_totals": {
+        "model": {
+          "rd_bytes": 2571898880,
+          "rd_operations": 994,
+          "rd_total_time_ns": 241841075
+        },
+        "experts": {
+          "rd_bytes": 339253460992,
+          "rd_operations": 706450,
+          "rd_total_time_ns": 69693787138
+        }
+      },
+      "qemu_io_totals": {
+        "rchar": 342223036852,
+        "syscr": 2539577,
+        "read_bytes": 69632
+      }
+    },
+    {
+      "verified_prefix": 52,
+      "stock_opening": 20,
+      "serial_prefix_sha256": "2e8879d332aac5740bf01863ceaffbbcf73de683c21e7cce30a2fb88002929ee",
+      "utc": "2026-12-06T18:37:24.240904+00:00",
+      "device_totals": {
+        "model": {
+          "rd_bytes": 2571898880,
+          "rd_operations": 994,
+          "rd_total_time_ns": 241841075
+        },
+        "experts": {
+          "rd_bytes": 346837819904,
+          "rd_operations": 722444,
+          "rd_total_time_ns": 71439654414
+        }
+      },
+      "qemu_io_totals": {
+        "rchar": 349807652716,
+        "syscr": 2587693,
+        "read_bytes": 69632
+      }
+    },
+    {
+      "verified_prefix": 54,
+      "stock_opening": 21,
+      "serial_prefix_sha256": "5646b0b3577cb797fbbfb429eb66bfa235028c3674ee2d27f1d50e3a418bc11b",
+      "utc": "2026-12-06T18:38:08.145754+00:00",
+      "device_totals": {
+        "model": {
+          "rd_bytes": 2571898880,
+          "rd_operations": 994,
+          "rd_total_time_ns": 241841075
+        },
+        "experts": {
+          "rd_bytes": 354632535040,
+          "rd_operations": 738853,
+          "rd_total_time_ns": 73239214494
+        }
+      },
+      "qemu_io_totals": {
+        "rchar": 357602631436,
+        "syscr": 2637052,
+        "read_bytes": 69632
+      }
+    },
+    {
+      "verified_prefix": 58,
+      "stock_opening": 22,
+      "serial_prefix_sha256": "b20c0b4d3064ced2e59136e839b5ac9ab6c6150d196e8aa229abe3e62d40d2ff",
+      "utc": "2026-12-06T18:38:52.453195+00:00",
+      "device_totals": {
+        "model": {
+          "rd_bytes": 2571898880,
+          "rd_operations": 994,
+          "rd_total_time_ns": 241841075
+        },
+        "experts": {
+          "rd_bytes": 362467798016,
+          "rd_operations": 755342,
+          "rd_total_time_ns": 75094052323
+        }
+      },
+      "qemu_io_totals": {
+        "rchar": 365438159268,
+        "syscr": 2686649,
+        "read_bytes": 69632
+      }
+    },
+    {
+      "verified_prefix": 61,
+      "stock_opening": 23,
+      "serial_prefix_sha256": "53f2001fef46cce4dfae1b010083a0761665d989af42c0e3acde570b0f9f0c4a",
+      "utc": "2026-12-06T18:39:34.344757+00:00",
+      "device_totals": {
+        "model": {
+          "rd_bytes": 2571898880,
+          "rd_operations": 994,
+          "rd_total_time_ns": 241841075
+        },
+        "experts": {
+          "rd_bytes": 369527536640,
+          "rd_operations": 770301,
+          "rd_total_time_ns": 76789708911
+        }
+      },
+      "qemu_io_totals": {
+        "rchar": 372498138260,
+        "syscr": 2731654,
+        "read_bytes": 69632
+      }
+    }
+  ],
+  "guest_read_only_layer_packets": {
+    "layers": [
+      4,
+      47
+    ],
+    "count": 44,
+    "bytes_per_traversal": 2485288960,
+    "record_table_sha256": "f0014e42668583f388c8fcd88bb25b10cc2fb593c4049fc4089a13127917232d",
+    "behavior": "s2_run_target_trunk and its sparse branch call tr_load, which reads each packet into a reusable slab and checks its CRC."
+  },
+  "interpretation": "Block counters count logical reads from each virtual drive. The experts drive contains several types of model data. These counters do not measure VRAM or physical PCIe traffic.",
+  "benchmark": false
+}
