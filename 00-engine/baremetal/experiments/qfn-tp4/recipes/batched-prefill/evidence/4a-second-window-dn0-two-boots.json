@@ -1,0 +1,144 @@
+{
+  "run": "pair-vfio-wWcS6U",
+  "invocation": "79fdd776c3cf4b8785b81784329ccb1c",
+  "iso_sha256": "2f38422e0809a2727a6bd3b920331d36b9f8e4b10fc9fb5545abc72ba0176058",
+  "cases": [
+    {
+      "boot": 1,
+      "case": "A",
+      "opening_acceptance": {
+        "accepted": 2,
+        "emitted": 3,
+        "next_position": 1097,
+        "emission_sha256": "8b5f7caadd555aac089c07f0661d9e8d08caa4b7e144efa040ef6e8b9837e543"
+      },
+      "diagnostic_tensors": 1932,
+      "bit_identical_logit_shards": 8,
+      "completed_serial_segment_sha256": "adc498d94a6854c90b5a81dbbc78dcaa9e39f551cd0ad8a96edf011efccde68c",
+      "next_target_dn": {
+        "dma_bytes": 525824,
+        "dma_submissions": 12,
+        "dma_s": 0.0040162326729984875,
+        "compare_s": 0.001184746
+      }
+    },
+    {
+      "boot": 1,
+      "case": "B",
+      "opening_acceptance": {
+        "accepted": 3,
+        "emitted": 4,
+        "next_position": 1098,
+        "emission_sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+      },
+      "diagnostic_tensors": 1932,
+      "bit_identical_logit_shards": 8,
+      "completed_serial_segment_sha256": "01853450737b42e9588d4d6db3fa8a66ff82f2c8d2f43b395079f112bfa4919b",
+      "next_target_dn": {
+        "dma_bytes": 525824,
+        "dma_submissions": 12,
+        "dma_s": 0.00405457444288911,
+        "compare_s": 0.0014351440000000002
+      }
+    },
+    {
+      "boot": 2,
+      "case": "A",
+      "opening_acceptance": {
+        "accepted": 2,
+        "emitted": 3,
+        "next_position": 1097,
+        "emission_sha256": "8b5f7caadd555aac089c07f0661d9e8d08caa4b7e144efa040ef6e8b9837e543"
+      },
+      "diagnostic_tensors": 1932,
+      "bit_identical_logit_shards": 8,
+      "completed_serial_segment_sha256": "6ee8219ad048fa9a5f3569b5be8113d18cb2e07b53700615383cdff999955520",
+      "next_target_dn": {
+        "dma_bytes": 525824,
+        "dma_submissions": 12,
+        "dma_s": 0.0040324811057299206,
+        "compare_s": 0.0018401779999999998
+      }
+    },
+    {
+      "boot": 2,
+      "case": "B",
+      "opening_acceptance": {
+        "accepted": 3,
+        "emitted": 4,
+        "next_position": 1098,
+        "emission_sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+      },
+      "diagnostic_tensors": 1932,
+      "bit_identical_logit_shards": 8,
+      "completed_serial_segment_sha256": "d503e7b24b75aefaf2abbe0657489de000e07c5bfd17a4ded9d0220c3401bfdb",
+      "next_target_dn": {
+        "dma_bytes": 525824,
+        "dma_submissions": 12,
+        "dma_s": 0.004072104573098426,
+        "compare_s": 0.0013233200000000002
+      }
+    }
+  ],
+  "diagnostic_tensors": 7728,
+  "bit_identical_logit_shards": 32,
+  "layer_zero_dma_submissions": 48,
+  "layer_zero_dma_bytes": 2103296,
+  "linux_restoration": {
+    "cards": {
+      "8c4c": {
+        "uuid": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+        "bdf": "0000:81:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "d09c": {
+        "uuid": "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c",
+        "bdf": "0000:82:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "c77d": {
+        "uuid": "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+        "bdf": "0000:83:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "6369": {
+        "uuid": "GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369",
+        "bdf": "0000:c1:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 1
+      },
+      "8bb7": {
+        "uuid": "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+        "bdf": "0000:c2:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      }
+    },
+    "gdm": "active",
+    "compute_clients": 0,
+    "observed_at": "2026-12-06T18:00:57.058540+00:00"
+  },
+  "serial_sha256": "944bda4f577f8815360d875614663359be5681175978a54486339f16bd893fe8",
+  "verification_sha256": "37beb1eb43c69aadcbe751a1133a1ba034d3a53eefbe39fb7a6f27bcdf8a5ba9",
+  "guest_ranks": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "inter_gpu_transport": "shared guest RAM",
+  "scope": "Layer-zero DeltaNet in the second speculative target window across two UEFI boots."
+}
