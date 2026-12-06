@@ -1108,5 +1108,34 @@
       }
     ],
     "physical_guest_execution": false
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 2416,
+      "verified_sample_bytes": 102039536,
+      "rejected_next_output_faults": 128,
+      "rejected_next_layer3_faults": 192,
+      "rejected_next_trunk_faults": 128,
+      "rejected_next_accept_faults": 96
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3964,
+      "verified_sample_bytes": 122410544,
+      "rejected_next_output_faults": 128,
+      "rejected_next_layer3_faults": 192,
+      "rejected_next_trunk_faults": 128,
+      "rejected_next_accept_faults": 96
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 4040,
+      "verified_sample_bytes": 120681584,
+      "rejected_next_output_faults": 128,
+      "rejected_next_layer3_faults": 192,
+      "rejected_next_trunk_faults": 128,
+      "rejected_next_accept_faults": 96
+    }
   }
 }
