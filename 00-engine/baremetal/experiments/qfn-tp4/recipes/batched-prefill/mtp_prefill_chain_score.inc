@@ -63,7 +63,9 @@ chained_score cs_score,PW_LENGTH,cs_plan,cb_combine
 %else
 chained_score cs_score,PW_LENGTH,cs_plan
 %endif
-%ifdef S2_VERIFY_SCORE
+%ifdef S2_VERIFY_COMBINE
+chained_score c2_score,PW_LENGTH+1,c2_score_plan,c2_combine
+%elifdef S2_VERIFY_SCORE
 chained_score c2_score,PW_LENGTH+1,c2_score_plan
 %endif
 %ifdef CB_VERIFY_COMBINE

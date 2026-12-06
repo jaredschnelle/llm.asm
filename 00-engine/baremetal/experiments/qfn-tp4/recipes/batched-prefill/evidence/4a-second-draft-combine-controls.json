@@ -1,0 +1,36 @@
+{
+  "scope": "Assembled guest descriptor and DMA simulation, reference protocol, and GPU-absent guest boots.",
+  "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "matched_efi_sha256": "eeca787fe955204cceb4967c14edfbf35fbc14a72f91d7b1a98893916afd0c55",
+  "combine_transport": "shared guest RAM",
+  "software_checks": {
+    "smoke_64": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1096,
+      "rejected_second_combine_faults": 48,
+      "rejected_stale_combine_rows": 8,
+      "checked_dispatch_failure_exits": 56,
+      "gpu_absent_control_boots": 2
+    },
+    "full_1094": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 2644,
+      "rejected_second_combine_faults": 48,
+      "rejected_stale_combine_rows": 8,
+      "checked_dispatch_failure_exits": 56,
+      "gpu_absent_control_boots": 2
+    },
+    "matched_chevron_1094": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 2720,
+      "rejected_second_combine_faults": 48,
+      "rejected_stale_combine_rows": 8,
+      "checked_dispatch_failure_exits": 56,
+      "gpu_absent_control_boots": 2
+    }
+  },
+  "unchanged_previous_efi_with_option_disabled": {
+    "smoke": "7d8ef9de9a1da16e2e5746eaddbe4d8edc47a307dc4d3cb019d9819cf54b534d",
+    "full": "b534c7c5e4a37c24f4c6d7844ff7f5cbcf62d2423b808a9878010f7ba4a15456"
+  }
+}

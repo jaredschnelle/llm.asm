@@ -6,7 +6,9 @@
 %error "Chained combine overlaps live partials"
 %endif
 
-cb_combine:
+; Entry point, token position and optional output projection.
+%macro chained_combine 2-3
+%1:
     push rbx
     push r12
     push r13
@@ -52,12 +54,12 @@ cb_combine:
     rec_ptr 0x170,CB_OUT
     mov [rdi+0x178],r15d
     qs_submit
-    zh_sample CB_OUT,3072,115,PW_LENGTH
+    zh_sample CB_OUT,3072,115,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CO_VERIFY_OUTPUT
-    call co_project
+%if %0 == 3
+    call %3
 %else
     mov eax,1
 %endif
@@ -70,6 +72,16 @@ cb_combine:
     pop r12
     pop rbx
     ret
+%endmacro
+
+%ifdef CO_VERIFY_OUTPUT
+chained_combine cb_combine,PW_LENGTH,co_project
+%else
+chained_combine cb_combine,PW_LENGTH
+%endif
+%ifdef S2_VERIFY_COMBINE
+chained_combine c2_combine,PW_LENGTH+1
+%endif
 
 %ifdef CO_VERIFY_OUTPUT
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_output.inc"

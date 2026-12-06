@@ -38,7 +38,7 @@ global run
 run:
     mov [callback],rdi
     mov [vf_depth],esi
-    jmp cb_combine
+    jmp COMBINE_ENTRY
 """+HOST_CALLS[:HOST_CALLS.index("m2_dma_copy:")]+COPY+HOST_CALLS[HOST_CALLS.index("dispatch:"):]+"""
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_combine.inc"
 align 128, db 0
@@ -52,11 +52,17 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,second=False):
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    token=length+int(second)
     fw=image/"firmware";driver=fw/"drivers/nvidia_ga10x"
     asm=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
-    asm+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+WRAPPER
+    asm+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"
+    if second:
+        asm+="%define S2_VERIFY_COMBINE 1\n%define COMBINE_ENTRY c2_combine\n"
+    else:
+        asm+="%define COMBINE_ENTRY cb_combine\n"
+    asm+=WRAPPER
     recipe=Path(__file__).resolve().parents[1]/"mtp"
     code_digest=json.loads((recipe/"score-check.json").read_bytes())["kernels"]["qs_combine"]
     traces=[]
@@ -65,7 +71,7 @@ def check(image,capture,nasm):
         lib.run.argtypes=[CALL,ct.c_int]
         for case in range(2):
             root=f"rank-{case}-prefill-chain-"
-            partials=[(capture/(root+"score")/f"r{r}-p{length}-partial").read_bytes() for r in range(4)]
+            partials=[(capture/(root+"score")/f"r{r}-p{token}-partial").read_bytes() for r in range(4)]
             observed=capture/(root+"combine")
             def simulate(depth=49,fail=None):
                 banks=[bytearray([0xa3])*16*PART for _ in range(4)]
@@ -77,7 +83,7 @@ def check(image,capture,nasm):
                     for rank in range(4):
                         off=owner*4*PART+rank*SLICE
                         data=(part[rank*SLICE:(rank+1)*SLICE] if owner==rank else
-                              (observed/f"r{rank}-p{length}-from-{owner}").read_bytes())
+                              (observed/f"r{rank}-p{token}-from-{owner}").read_bytes())
                         assert len(data)==SLICE
                         expected[rank][off:off+SLICE]=data
                         copies.append((rank,ALL+off,RAM+rank*SLICE,SLICE))
@@ -110,9 +116,9 @@ def check(image,capture,nasm):
                             if step==fail:return 0
                         else:
                             assert event==4 and events[-2]==3 and depth==49
-                            assert (a,b,c)==(OUT,3072,rank<<32|115<<24|length<<8|1)
+                            assert (a,b,c)==(OUT,3072,rank<<32|115<<24|token<<8|1)
                             if step==fail:return 0
-                            trace.append((length,115,rank))
+                            trace.append((token,115,rank))
                             bounce=None
                         return 1
                     except Exception as exc:
@@ -132,5 +138,6 @@ def check(image,capture,nasm):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("image","capture","nasm"):p.add_argument(name,type=Path)
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve(),a.second)[1]))
