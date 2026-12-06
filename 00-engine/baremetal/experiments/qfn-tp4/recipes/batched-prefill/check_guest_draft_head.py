@@ -199,6 +199,12 @@ def check(image,nasm,chained=False,*,second=False,accepted=False):
     source+=guest.replace("zh_pairs: times 4 dq 0","section .bss\nzh_pairs: resq 4\nsection .text")+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n"
     if accepted:
         source += '\nsection .text\n%define MS_CPU_SIMULATION 1\n%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"\n'
+    followup=accepted and "S2_FOLLOWUP_PROJECTION" in flags
+    if followup:
+        driver=fw/"drivers/nvidia_ga10x"
+        body=(driver/"mtp_prefill_accepted_head.inc").read_text().rsplit("%ifdef S2_FOLLOWUP_PROJECTION",1)[0]
+        body+="s2_project_next_draft:\n    mov eax,23\n    ret\n"
+        source="%define S2_FOLLOWUP_PROJECTION 1\n"+source.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"',body)
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"head",source,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
@@ -250,7 +256,7 @@ def check(image,nasm,chained=False,*,second=False,accepted=False):
                     errors.append((index,kind,repr(error)));return 0
             outcome=lib.run(call,depth)
             assert not errors,errors
-            expected_return=(17 if with_window else 1) if failure is None else 0
+            expected_return=(23 if followup else 17 if with_window else 1) if failure is None else 0
             assert outcome==expected_return and len(calls)==(len(plan) if failure is None else failure+1)
             return plan,samples
         plan,samples=run()

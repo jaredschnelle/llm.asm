@@ -10,12 +10,17 @@ from check_guest_final_mixer import check_launch
 from check_guest_target_dn import image_symbols
 
 
-def check(image, nasm):
+def check(image, nasm, *, followup=False):
     fw = image / "firmware"
     build = fw / "build"
     flags = json.loads((build / "s2_target_flags.json").read_bytes())
     names = ("MA_QW MA_IW ZH_MAP PI_BYTES PV_WEIGHT AP_SUM AP_PACK HC_ROW S2_SPARSE_CACHE "
              "AA_PART AA_HH AA_RINV AA_INJ AA_X AA_XH AA_QY AA_IY AA_MIX").split()
+    if followup:
+        assert "S2_FOLLOWUP_PROJECTION" in flags
+        names.append("ZC_SUM")
+    rows=1 if followup else 4
+    tag=218 if followup else 180
     v = image_symbols(image, {name:name for name in names}, flags)
     constants = "".join(f"%define {name} {v[name]}\n" for name in names if not name.startswith("AA_"))
     wrapper = "default rel\n"+constants+"""
@@ -50,8 +55,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     uploads = [[(v["AA_MIX"],6894080,WEIGHTS_SHA),
                 (v["MA_QW"],10649600,weights[f"MTP-r{rank}-qkv.bin"]["sha256"]),
                 (v["MA_IW"],3276800,weights["MTP-index.bin"]["sha256"])] for rank in range(4)]
-    outputs = {180:(v["AA_INJ"],64),181:(v["AA_X"],20480),
-               182:(v["AA_QY"],65536),183:(v["AA_IY"],10240)}
+    outputs={tag+i:(v[name],rows*width) for i,(name,width) in enumerate(
+        (("AA_INJ",16),("AA_X",5120),("AA_QY",16384),("AA_IY",2560)))}
     assert v["MA_QW"]+10649600<=v["MA_IW"] and v["MA_IW"]+3276800<=v["AA_MIX"]
     assert v["AA_MIX"]+6894080<=v["ZH_MAP"]
     assert v["AA_PART"]>=v["AP_SUM"]+4*40960 and v["AA_HH"]>=v["AA_PART"]+4*4*10*336*4
@@ -59,8 +64,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 
     def check_kernel(rank,slot,packet):
         if slot<3:
-            check_launch(packet,slot,binaries,v["AA_MIX"],v["AP_SUM"],v["AA_PART"],v["AA_HH"],v["AA_RINV"],
-                         v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=4)
+            check_launch(packet,slot,binaries,v["AA_MIX"],v["ZC_SUM" if followup else "AP_SUM"],v["AA_PART"],v["AA_HH"],v["AA_RINV"],
+                         v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=rows)
             return
         code, size, regs, shared = struct.unpack_from("<QIII",packet,0x30)
         assert ct.string_at(code,size)==binaries[slot]
@@ -68,14 +73,16 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         if slot==3:
             assert (regs,shared,shape)==(40,4096,(160,1,1,256,1,1))
             assert struct.unpack_from("<QQI4xQI4xQII",packet,0x160)==(
-                v["MA_QW"],v["MA_QW"]+4096*2560,2560,v["AA_X"],2560,v["AA_QY"],4096,4)
+                v["MA_QW"],v["MA_QW"]+4096*2560,2560,v["AA_X"],2560,v["AA_QY"],4096,rows)
         else:
             assert (regs,shared,shape)==(44,4096,(256,1,1,40,1,1))
             assert struct.unpack_from("<QI4xQI4xQII",packet,0x160)==(
-                v["MA_IW"],2560,v["AA_X"],2560,v["AA_IY"],640,4)
+                v["MA_IW"],2560,v["AA_X"],2560,v["AA_IY"],640,rows)
 
     success = 1
-    if "S2_ACCEPTED_PREPARED" in flags:
+    if followup:
+        wrapper="%define S2_FOLLOWUP_PROJECTION 1\n"+wrapper.replace("jmp s2_accepted_attention","jmp s2_next_draft_attention")
+    elif "S2_ACCEPTED_PREPARED" in flags:
         driver = fw / "drivers/nvidia_ga10x"
         body = (driver / "mtp_prefill_accepted_attention.inc").read_text()
         body = body.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc"',

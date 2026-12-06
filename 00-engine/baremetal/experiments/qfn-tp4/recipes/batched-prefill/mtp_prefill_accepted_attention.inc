@@ -13,7 +13,9 @@
 %error "Four-row draft attention overlaps live inputs or the private target cache"
 %endif
 
-s2_accepted_attention:
+; Entry, projection result, row count, launch tag, diagnostic start, optional successor.
+%macro accepted_attention 5-6
+%1:
     push rbx
     push rbp
     push r12
@@ -44,17 +46,17 @@ s2_accepted_attention:
     call pm_upload
     test eax,eax
     jz .failed
-    ma_mixer AA_MIX,0x414100,AP_SUM,4,AA_INJ,AA_X,AA_XH,AA_PART,AA_HH,AA_RINV
-    ma_project_heads AA_X,AA_QY,AA_IY,4,0x414100,zh_gemv,zh_gemv_end
-    zh_sample AA_INJ,4*16,180,PW_LENGTH
-    zh_sample AA_X,4*5120,181,PW_LENGTH
-    zh_sample AA_QY,4*16384,182,PW_LENGTH
-    zh_sample AA_IY,4*2560,183,PW_LENGTH
+    ma_mixer AA_MIX,%4,%2,%3,AA_INJ,AA_X,AA_XH,AA_PART,AA_HH,AA_RINV
+    ma_project_heads AA_X,AA_QY,AA_IY,%3,%4,zh_gemv,zh_gemv_end
+    zh_sample AA_INJ,%3*16,%5+0,PW_LENGTH
+    zh_sample AA_X,%3*5120,%5+1,PW_LENGTH
+    zh_sample AA_QY,%3*16384,%5+2,PW_LENGTH
+    zh_sample AA_IY,%3*2560,%5+3,PW_LENGTH
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef S2_ACCEPTED_PREPARED
-    call s2_prepare_accepted_rows
+%if %0 == 6
+    call %6
 %else
     mov eax,1
 %endif
@@ -70,6 +72,16 @@ s2_accepted_attention:
     xor eax,eax
     jmp .done
 
+%endmacro
+
+%ifdef S2_FOLLOWUP_PROJECTION
+accepted_attention s2_next_draft_attention,ZC_SUM,1,0x4e4100,218
+%endif
+%ifdef S2_ACCEPTED_PREPARED
+accepted_attention s2_accepted_attention,AP_SUM,4,0x414100,180,s2_prepare_accepted_rows
+%else
+accepted_attention s2_accepted_attention,AP_SUM,4,0x414100,180
+%endif
 %ifdef S2_ACCEPTED_PREPARED
 %include "drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc"
 %endif

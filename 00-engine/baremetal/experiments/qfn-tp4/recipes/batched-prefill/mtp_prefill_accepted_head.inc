@@ -83,7 +83,11 @@ s2_accepted_draft_head:
     inc r15d
     cmp r15d,4
     jb .merge
+%ifdef S2_FOLLOWUP_PROJECTION
+    call s2_project_next_draft
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -106,4 +110,11 @@ align 8,db 0
 ah_pairs: times 4*4 dq 0
 %ifdef MS_CPU_SIMULATION
 section .text
+%endif
+
+%ifdef S2_FOLLOWUP_PROJECTION
+chained_projection s2_project_next_draft,PW_LENGTH,0,0x4e5000,s2_next_draft_attention,AH_NEXT
+align 128,db 0
+zc_setpos: incbin "build/zc_setpos.sass"
+zc_setpos_end:
 %endif

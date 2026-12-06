@@ -62,7 +62,7 @@ def references(config):
                 offset += size
 
 
-def install_accept_kernel(cubin, build, *, carry=False, draft_head=False):
+def install_accept_kernel(cubin, build, *, carry=False, draft_head=False, followup=False):
     import json
     from build_projection_kernels import section_data
     from verify_mtp_accept import KERNELS, MTP
@@ -83,6 +83,12 @@ def install_accept_kernel(cubin, build, *, carry=False, draft_head=False):
         if hashlib.sha256(code).hexdigest() != pin["sha256"]:
             raise ValueError("Unexpected stock SM86 first-proposal selector")
         (build/"ah_select.sass").write_bytes(code)
+    if followup:
+        code = section_data(cubin,KERNELS["setpos"][0])
+        pin = json.loads((MTP/"accept-check.json").read_bytes())["kernels"]["setpos"]
+        if hashlib.sha256(code).hexdigest()!=pin["sha256"]:
+            raise ValueError("Unexpected stock SM86 position kernel")
+        (build/"zc_setpos.sass").write_bytes(code)
 
 
 def install_accept_reference(build, capture, stock, length, windows, trunk_config):

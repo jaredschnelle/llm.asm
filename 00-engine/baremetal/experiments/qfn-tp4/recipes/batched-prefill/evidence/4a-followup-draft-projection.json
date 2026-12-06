@@ -1,0 +1,254 @@
+{
+  "scope": "Single-row projection from the selected token, retained carry and live target position, followed by the attention input mixer and QKV/index projections. UEFI calls exercised in the native host harness.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "6de0ae40996baa99a13562b699eea14301e55ebf1d737bfe42aba0590f9d4b0f",
+      "iso_sha256": "f61d19cb265d3e0ca051343f503dbd1b9b15aec5d4117760031c27543d05758e",
+      "previous_references": 62,
+      "previous_efi_sha256": "b462f2fa7cc9f872b579c1267b0cab8eec42c98c4e8001eb243870cde85f8336",
+      "native": {
+        "projection": {
+          "rank_seed_reads": 4,
+          "rank_embeddings": 4,
+          "kernel_dispatches": 20,
+          "samples_per_case": 16,
+          "checked_sequences": 0,
+          "failure_cases": 56,
+          "rank_disagreements": 3,
+          "invalid_id_cases": 1,
+          "physical_execution": false
+        },
+        "attention": {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        },
+        "previous_head": {
+          "rank_disk_bytes": 42663936,
+          "disk_reads": 652,
+          "dispatches": 16,
+          "gathered_pairs": 16,
+          "checked_failures": 56,
+          "physical_execution": false
+        }
+      }
+    },
+    "smoke": {
+      "reference_sha256": "dd2240976cc8bc46de0ee81fc84d4541805334752cf9832084128fd175dc1f3c",
+      "iso_sha256": "83b7e22c96249ef5fa5aa725279f2376b377e69c4ba448b7c723b94fac188d9d",
+      "previous_references": 62,
+      "previous_efi_sha256": "98abc92f9a538a32a007889ad2dcde3a14720e5c1fa728fd44bd15d33a0c6d58",
+      "native": {
+        "projection": {
+          "rank_seed_reads": 4,
+          "rank_embeddings": 4,
+          "kernel_dispatches": 20,
+          "samples_per_case": 16,
+          "checked_sequences": 0,
+          "failure_cases": 56,
+          "rank_disagreements": 3,
+          "invalid_id_cases": 1,
+          "physical_execution": false
+        },
+        "attention": {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        },
+        "previous_head": {
+          "rank_disk_bytes": 42663936,
+          "disk_reads": 652,
+          "dispatches": 16,
+          "gathered_pairs": 16,
+          "checked_failures": 56,
+          "physical_execution": false
+        }
+      }
+    },
+    "full": {
+      "reference_sha256": "e16507c8e4a97efdc77b77393a85806ac4e4103b87545e89c019f554827bdb6d",
+      "iso_sha256": "de8720f4ca347f01021602c4e7cd9e96bfbeace4762a4011266dc411962574ed",
+      "previous_references": 62,
+      "previous_efi_sha256": "d0999d4ed5bf8f5e188e701526c75cfe20093f27ecde2a2c73cac0e95a4494a3",
+      "native": {
+        "projection": {
+          "rank_seed_reads": 4,
+          "rank_embeddings": 4,
+          "kernel_dispatches": 20,
+          "samples_per_case": 16,
+          "checked_sequences": 0,
+          "failure_cases": 56,
+          "rank_disagreements": 3,
+          "invalid_id_cases": 1,
+          "physical_execution": false
+        },
+        "attention": {
+          "rank_weight_uploads": 12,
+          "kernel_dispatches": 20,
+          "checked_endpoints": 16,
+          "checked_failures": 48,
+          "physical_execution": false
+        },
+        "previous_head": {
+          "rank_disk_bytes": 42663936,
+          "disk_reads": 652,
+          "dispatches": 16,
+          "gathered_pairs": 16,
+          "checked_failures": 56,
+          "physical_execution": false
+        }
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "83b7e22c96249ef5fa5aa725279f2376b377e69c4ba448b7c723b94fac188d9d",
+      "serial_sha256": "335b920c92ca8797ba3122efedcaa3d4fe0db17e532c413cc84ff8b72e1d47ef"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "de8720f4ca347f01021602c4e7cd9e96bfbeace4762a4011266dc411962574ed",
+      "serial_sha256": "35f965f976520ba21c547bb0d2d5e832435ca653088a8a50648d63c0a2ba0078"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "f61d19cb265d3e0ca051343f503dbd1b9b15aec5d4117760031c27543d05758e",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "f61d19cb265d3e0ca051343f503dbd1b9b15aec5d4117760031c27543d05758e",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    }
+  },
+  "matched_cpu_replay": {
+    "scope": "Pinned host position kernel with guarded output, stock checkpoint embeddings, two five-warp W8 projections and a four-stream sum against the Linux capture.",
+    "cases": {
+      "rank-0-s0-p1": {
+        "token": 198,
+        "position": 1097,
+        "rows": 4,
+        "values": 10240,
+        "exact": 5336,
+        "largest_abs": 4.76837158203125e-07,
+        "reference_max": 3.369819164276123,
+        "rms": 2.744593212464741e-08
+      },
+      "rank-0-s0-p2": {
+        "token": 33,
+        "position": 1098,
+        "rows": 4,
+        "values": 10240,
+        "exact": 4337,
+        "largest_abs": 0.0007455945014953613,
+        "reference_max": 3.3742215633392334,
+        "rms": 1.6250750975405805e-05
+      },
+      "rank-0-s1-p1": {
+        "token": 26930,
+        "position": 1101,
+        "rows": 4,
+        "values": 10240,
+        "exact": 6183,
+        "largest_abs": 2.384185791015625e-07,
+        "reference_max": 4.511824607849121,
+        "rms": 2.741360455973346e-08
+      },
+      "rank-0-s1-p2": {
+        "token": 12654,
+        "position": 1102,
+        "rows": 4,
+        "values": 10240,
+        "exact": 5645,
+        "largest_abs": 3.5762786865234375e-07,
+        "reference_max": 4.30055046081543,
+        "rms": 2.9035580370386432e-08
+      },
+      "rank-1-s0-p1": {
+        "token": 12654,
+        "position": 1098,
+        "rows": 4,
+        "values": 10240,
+        "exact": 5413,
+        "largest_abs": 4.76837158203125e-07,
+        "reference_max": 3.7269444465637207,
+        "rms": 2.933650374294572e-08
+      },
+      "rank-1-s0-p2": {
+        "token": 11669,
+        "position": 1099,
+        "rows": 4,
+        "values": 10240,
+        "exact": 5748,
+        "largest_abs": 4.76837158203125e-07,
+        "reference_max": 4.042424201965332,
+        "rms": 2.7989788280393654e-08
+      },
+      "rank-1-s1-p1": {
+        "token": 18182,
+        "position": 1099,
+        "rows": 4,
+        "values": 10240,
+        "exact": 5489,
+        "largest_abs": 4.76837158203125e-07,
+        "reference_max": 4.742384910583496,
+        "rms": 3.053695920178415e-08
+      },
+      "rank-1-s1-p2": {
+        "token": 271,
+        "position": 1100,
+        "rows": 4,
+        "values": 10240,
+        "exact": 4837,
+        "largest_abs": 2.384185791015625e-07,
+        "reference_max": 4.183709144592285,
+        "rms": 3.224853837511984e-08
+      }
+    }
+  },
+  "legacy_regressions": {
+    "attention": {
+      "rank_weight_uploads": 12,
+      "kernel_dispatches": 20,
+      "checked_endpoints": 16,
+      "checked_failures": 48,
+      "physical_execution": false
+    },
+    "head": {
+      "rank_disk_bytes": 42663936,
+      "disk_reads": 652,
+      "dispatches": 16,
+      "gathered_pairs": 16,
+      "checked_failures": 56,
+      "physical_execution": false
+    },
+    "first": {
+      "rank_seed_reads": 4,
+      "rank_embeddings": 4,
+      "kernel_dispatches": 16,
+      "samples_per_case": 36,
+      "checked_sequences": 0,
+      "failure_cases": 76,
+      "rank_disagreements": 3,
+      "invalid_id_cases": 1,
+      "physical_execution": false
+    },
+    "second": {
+      "rank_seed_reads": 4,
+      "rank_embeddings": 4,
+      "kernel_dispatches": 16,
+      "samples_per_case": 36,
+      "checked_sequences": 6,
+      "failure_cases": 76,
+      "rank_disagreements": 3,
+      "invalid_id_cases": 1,
+      "physical_execution": false
+    }
+  }
+}

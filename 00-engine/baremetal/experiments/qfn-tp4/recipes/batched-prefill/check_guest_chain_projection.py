@@ -50,7 +50,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm,second=False):
+def check(image,capture,nasm,second=False,*,followup=False):
     fw=image/"firmware"
     build=fw/"build"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -72,10 +72,29 @@ qfn_text_embedding:""")
         wrapper=wrapper.replace("pw_config: incbin","c2_mixer:\n    mov eax,1\n    ret\npw_config: incbin")
     if resident:
         wrapper="%define S2_VERIFY_DRAFT_HEAD 1\n"+wrapper
-    input_id=BASE+4*int(second and resident)
+    base=BASE
+    carry=CARRY
+    if followup:
+        from check_guest_target_dn import image_symbols
+        assert not second
+        flags=json.loads((build/"s2_target_flags.json").read_bytes())
+        names="ZH_ID ZC_EM ZC_EN ZC_SUM EC_CARRY S2_ACCEPT AH_NEXT ZC_POS HT_CACHE AP_SUM M2_VA_SMOKE_VRAM PF_ARENA_MIB".split()
+        v=image_symbols(image,dict(zip(names,names)),flags)
+        base,carry=v["ZH_ID"],v["EC_CARRY"]
+        wrapper=wrapper.replace("jmp zc_project","jmp s2_project_next_draft")
+        wrapper=wrapper.replace("0x2100000000",hex(base)).replace("0x2000000000",hex(carry))
+        wrapper=wrapper.replace("M2_VA_SMOKE_VRAM ZH_ID","M2_VA_SMOKE_VRAM "+hex(v["M2_VA_SMOKE_VRAM"])).replace("PF_ARENA_MIB 16","PF_ARENA_MIB "+str(v["PF_ARENA_MIB"]))
+        wrapper=("%define S2_FOLLOWUP_PROJECTION 1\n"+f'%define AH_NEXT {v["AH_NEXT"]}\n%define S2_ACCEPT {v["S2_ACCEPT"]}\n'+wrapper)
+        wrapper=wrapper.replace("pw_config: incbin","s2_next_draft_attention:\n    mov eax,19\n    ret\npw_config: incbin")
+        tokens=[int.from_bytes((capture/f"rank-{case}"/"s0-r0-p1-tokens").read_bytes(),"little") for case in range(2)]
+        # Distinct lookup rows expose an incorrect token or source pointer in the upload.
+        embeddings=[struct.pack("<I",t)*1280 for t in tokens]
+        instantiation=(driver/"mtp_prefill_accepted_head.inc").read_text().split("%ifdef S2_FOLLOWUP_PROJECTION")[-1]
+        wrapper=wrapper.replace('pw_config: incbin', '%ifdef S2_FOLLOWUP_PROJECTION'+instantiation+'\npw_config: incbin')
+    input_id=v["AH_NEXT"] if followup else base+4*int(second and resident)
     token_pos=length+int(second)
     source+=f"%define PW_LENGTH {length}\n"+wrapper
-    em=BASE+256
+    em=(base+12+255)&~255
     we=em+5120
     wh=we+5120
     ids=wh+20480
@@ -88,15 +107,28 @@ qfn_text_embedding:""")
     fe=hn+20480
     fh=fe+10240
     combined=fh+40960
-    fields=[(input_id,4),(pos,4),(em,5120),(CARRY,40960),(en,5120),(hn,20480),
+    fields=[(input_id,4),(pos,4),(em,5120),(carry,40960),(en,5120),(hn,20480),
             (fe,10240),(fh,40960),(combined,40960)]
     shapes=[(256,1,1,1,5,1),(160,1,1,160,1,1),(160,1,1,160,1,1),(512,1,1,1,1,1)]
     regs=[(32,128),(40,4096),(40,4096),(22,0)]
     programs=[(build/k).read_bytes() for k in ("pw_prep.sass","zh_gemv.sass","zh_gemv.sass","pw_fc_combine.sass")]
-    ptrs=[{0x160:em,0x168:ids,0x170:CARRY,0x178:we,0x180:wh,0x188:en,0x190:hn},
+    ptrs=[{0x160:em,0x168:ids,0x170:carry,0x178:we,0x180:wh,0x188:en,0x190:hn},
           {0x160:ew,0x168:ew+q,0x178:en,0x188:fe},
           {0x160:hw,0x168:hw+q,0x178:hn,0x188:fh},
           {0x160:fe,0x168:fh,0x170:combined}]
+    if followup:
+        import hashlib
+        assert (em,en,combined,pos)==(v["ZC_EM"],v["ZC_EN"],v["ZC_SUM"],v["ZC_POS"])
+        assert input_id==v["S2_ACCEPT"]+64
+        slots=max(row[3] for row in struct.iter_unpack("<4i",(build/"pp_layout.bin").read_bytes()))
+        spans=[(em,combined+40960-em),(carry,40960),(v["S2_ACCEPT"],76),(v["AP_SUM"],163840),(v["HT_CACHE"],slots*1040)]
+        for idx,(start,size) in enumerate(spans):
+            assert all(start+size<=other or other+n<=start for other,n in spans[idx+1:])
+        code=(build/"zc_setpos.sass").read_bytes()
+        pin=json.loads((Path(__file__).resolve().parents[1]/"mtp/accept-check.json").read_bytes())["kernels"]["setpos"]
+        assert hashlib.sha256(code).hexdigest()==pin["sha256"]
+        programs.append(code);shapes.append((1,1,1,1,1,1));regs.append((10,0))
+        ptrs.append({0x160:pos,0x168:v["S2_ACCEPT"]+16})
     norms=(build/"pw_norms.bin").read_bytes()+struct.pack("<2I",0,1)
     weights=(build/"pw_fc_weights.bin").read_bytes()
     failure_count=0
@@ -105,15 +137,19 @@ qfn_text_embedding:""")
         lib.run.argtypes=[CALL,ct.c_int]
         def run(case,depth=49,fail=None,wrong_rank=None,invalid=False):
             name=f"rank-{case}"
-            token=receipt["cases"][name]["prefill_chain_projection"]["tokens"][int(second)]
-            emb=(capture/(name+"-prefill-chain-projection")/f"r0-p{token_pos}-embedding").read_bytes()
+            if followup:
+                token,emb=tokens[case],embeddings[case]
+            else:
+                token=receipt["cases"][name]["prefill_chain_projection"]["tokens"][int(second)]
+                emb=(capture/(name+"-prefill-chain-projection")/f"r0-p{token_pos}-embedding").read_bytes()
             buf=ct.create_string_buffer(emb)
             expected=[]
             for rank in range(4):
-                expected.extend((rank,event,slot) for event,slot in [(0,0),(5,0),(6,0)]+
-                                [(2,i) for i in range(4)]+[(3,i) for i in range(4)])
+                position_event=(3,4) if followup else (2,2)
+                expected.extend((rank,event,slot) for event,slot in
+                                [(0,0),(5,0),(6,0),(2,0),(2,1),position_event,(2,3)]+[(3,i) for i in range(4)])
                 if depth==49:
-                    expected.extend((rank,4,d) for d in range(96,105))
+                    expected.extend((rank,4,d) for d in (range(214,218) if followup else range(96,105)))
             seen=[];samples=[];errors=[]
             @CALL
             def call(kind,a,b,c):
@@ -140,11 +176,13 @@ qfn_text_embedding:""")
                         assert (reg,shared)==regs[slot] and struct.unpack_from("<6I",d)==shapes[slot]
                         assert n==len(programs[slot]) and ct.string_at(ptr,n)==programs[slot]
                         assert all(struct.unpack_from("<Q",d,off)[0]==value for off,value in ptrs[slot].items())
+                        if slot==4:assert struct.unpack_from("<i",d,0x170)[0]==0
                         if slot in (1,2):
                             assert all(struct.unpack_from("<I",d,off)[0]==2560 for off in (0x170,0x180,0x190))
                             assert struct.unpack_from("<I",d,0x194)[0]==(1 if slot==1 else 4)
                     elif kind==4:
-                        assert (a,b)==fields[slot-96] and c==(rank<<32|slot<<24|token_pos<<8|1)
+                        field=(fields[0],fields[1],fields[3],fields[8])[slot-214] if followup else fields[slot-96]
+                        assert (a,b)==field and c==(rank<<32|slot<<24|token_pos<<8|1)
                         samples.append((token_pos,slot,rank))
                     if fail==index or (kind==6 and invalid):return 0
                     return ct.addressof(buf) if kind==6 else 1
@@ -159,7 +197,7 @@ qfn_text_embedding:""")
             elif fail is not None:
                 limit=fail+1
             else:limit=len(expected)
-            assert len(seen)==limit and status==int(not invalid and wrong_rank is None and fail is None)
+            assert len(seen)==limit and status==((19 if followup else 1) if not invalid and wrong_rank is None and fail is None else 0)
             return expected,samples
         traces=[]
         for case in range(2):
@@ -208,7 +246,7 @@ qfn_text_embedding:""")
             for case in range(2):
                 for failure in (0,1,None):
                     sequence(case,failure)
-    return traces,dict(rank_seed_reads=4,rank_embeddings=4,kernel_dispatches=16,samples_per_case=36,
+    return traces,dict(rank_seed_reads=4,rank_embeddings=4,kernel_dispatches=20 if followup else 16,samples_per_case=len(traces[0]),
                        checked_sequences=6 if second else 0,failure_cases=failure_count,rank_disagreements=3,invalid_id_cases=1,physical_execution=False)
 
 

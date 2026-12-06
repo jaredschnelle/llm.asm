@@ -33,8 +33,14 @@
     qs_submit
 %endmacro
 
-; Entry point, token position, position record, launch tag and optional successor.
-%macro chained_projection 4-5
+; A sixth argument supplies the live token buffer for a post-acceptance draft.
+; In that mode the third argument is the offset from the current target position.
+%macro chained_projection 4-6
+%if %0 == 6
+    %define %%token %6
+%else
+    %define %%token ZC_INPUT_ID(%2)
+%endif
 %1:
     push rbx
     push rbp
@@ -47,7 +53,7 @@
     mov edi,r15d
     call red_select
     mov rdi,0x1100000000
-    mov rsi,ZC_INPUT_ID(%2)
+    mov rsi,%%token
     mov edx,4
     call m2_dma_copy
     test eax,eax
@@ -77,12 +83,20 @@
     call pm_upload
     test eax,eax
     jz .failed
+%if %0 == 6
+    hc_launch zc_setpos,zc_setpos_end,10,0,1,1,1,%4
+    rec_ptr 0x160,ZC_POS
+    rec_ptr 0x168,S2_ACCEPT+16
+    mov dword [rdi+0x170],%3
+    qs_submit
+%else
     mov rdi,ZC_POS
     lea rsi,[%3]
     mov edx,8
     call pm_upload
     test eax,eax
     jz .failed
+%endif
     mov rdi,ZC_EW
     lea rsi,[pc_weights]
     mov edx,2*PC_WEIGHT
@@ -101,7 +115,13 @@
     zc_gemv ZC_EW,ZC_EN,ZC_FE,1,%4+2
     zc_gemv ZC_HW,ZC_HN,ZC_FH,4,%4+3
     mp_merge ZC_FE,ZC_FH,ZC_SUM,1,%4+4
-    zh_sample ZC_INPUT_ID(%2),4,96,%2
+%if %0 == 6
+    zh_sample %%token,4,214,%2
+    zh_sample ZC_POS,4,215,%2
+    zh_sample EC_CARRY,40960,216,%2
+    zh_sample ZC_SUM,40960,217,%2
+%else
+    zh_sample %%token,4,96,%2
     zh_sample ZC_POS,4,97,%2
     zh_sample ZC_EM,5120,98,%2
     zh_sample EC_CARRY,40960,99,%2
@@ -110,10 +130,11 @@
     zh_sample ZC_FE,10240,102,%2
     zh_sample ZC_FH,40960,103,%2
     zh_sample ZC_SUM,40960,104,%2
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
-%if %0 == 5
+%if %0 >= 5
     call %5
 %else
     mov eax,1
@@ -130,8 +151,10 @@
     pop rbx
     ret
 
+%if %0 != 6
 align 8, db 0
 %3: dd %2,0
+%endif
 %endmacro
 
 %ifdef CM_VERIFY_MIXER
