@@ -312,6 +312,7 @@ def check(image,capture,nasm):
     compare_cb = "chain_combine_file" in cfg["projection_samples"]
     compare_score = "chain_score_file" in cfg["projection_samples"]
     compare_exchange = cfg["projection_samples"].get("chain_exchange",False)
+    second_router = cfg["projection_samples"].get("second_chain_router",False)
     second_ffn = cfg["projection_samples"].get("second_chain_ffn",False)
     second_residual = cfg["projection_samples"].get("second_chain_residual",False)
     second_output = cfg["projection_samples"].get("second_chain_output",False)
@@ -562,19 +563,20 @@ def check(image,capture,nasm):
                         expected[case,pos,level,rank]=(folder/f"r{rank}-p{pos}-{field}").read_bytes()
         if compare_ct:
             folder=capture/(name+"-prefill-chain-router")
-            for rank in range(4):
-                def raw(field):
-                    return (folder/f"r{rank}-p{length}-{field}").read_bytes()
-                payload=bytearray([0xa5])*41748
-                for offset,data in ((16,bytes(4)),(48,raw("logits")),(8512,raw("ids")),(8688,raw("weights")),
-                                    (8864,raw("shared")),(41728,raw("count"))):
-                    payload[offset:offset+len(data)]=data
-                weights=raw("job-weights")
-                for j,(slot,) in enumerate(struct.iter_unpack("<i",raw("local"))):
-                    base=0x2028000000+slot*506880
-                    struct.pack_into("<4Q",payload,8896+32*j,base,base+327680,base+337920,base+501760)
-                    payload[15472+128*j:15476+128*j]=weights[4*j:4*j+4]
-                expected[case,length,122,rank]=bytes(payload)
+            for pos in range(length,length+1+int(second_router)):
+                for rank in range(4):
+                    def raw(field):
+                        return (folder/f"r{rank}-p{pos}-{field}").read_bytes()
+                    payload=bytearray([0xa5])*41748
+                    for offset,data in ((16,bytes(4)),(48,raw("logits")),(8512,raw("ids")),(8688,raw("weights")),
+                                        (8864,raw("shared")),(41728,raw("count"))):
+                        payload[offset:offset+len(data)]=data
+                    weights=raw("job-weights")
+                    for j,(slot,) in enumerate(struct.iter_unpack("<i",raw("local"))):
+                        base=0x2028000000+slot*506880
+                        struct.pack_into("<4Q",payload,8896+32*j,base,base+327680,base+337920,base+501760)
+                        payload[15472+128*j:15476+128*j]=weights[4*j:4*j+4]
+                    expected[case,pos,122,rank]=bytes(payload)
         if compare_ce:
             folder=capture/(name+"-prefill-chain-experts")
             for rank in range(4):
@@ -675,7 +677,8 @@ def check(image,capture,nasm):
         output=check_co(image,nasm,second=True)[0] if second_output else []
         residual=check_cr(image,capture,nasm,second=True)[0] if second_residual else [[],[]]
         ffn=check_cf(image,nasm,ffn=True,second=True)[0] if second_ffn else []
-        second_trace=[row+mixer+heads+prepared+exchange+score+result+output+updated+ffn
+        router=check_ct(image,nasm,second=True)[0] if second_router else []
+        second_trace=[row+mixer+heads+prepared+exchange+score+result+output+updated+ffn+router
                       for row,prepared,exchange,score,result,updated in zip(projection,prepared_traces,exchange_traces,scores,combined,residual)]
     head_trace=[]
     if compare_head:
@@ -1157,13 +1160,30 @@ def check(image,capture,nasm):
                         if row and expected[case,length,level,rank]!=expected[key]:
                             protocol(key,replacement=expected[case,length,level,rank])
                             stale_ffn_faults+=1
-    router_faults=0
+    router_faults=[0,0]
+    stale_router_faults=0
+    reordered_router_faults=0
     if compare_ct:
-        for case in range(2):
-            for rank in range(4):
-                for offset in (16,48,8512,8688,8864,8896,15472,41728,41747):
-                    protocol((case,length,122,rank),fault_byte=offset)
-                    router_faults+=1
+        for row in range(1+int(second_router)):
+            for case in range(2):
+                for rank in range(4):
+                    key=(case,length+row,122,rank)
+                    for offset in (16,48,8512,8688,8864,8896,15472,41728,41747):
+                        protocol(key,fault_byte=offset)
+                        router_faults[row]+=1
+                    if row:
+                        previous=expected[case,length,122,rank]
+                        if previous!=expected[key]:
+                            protocol(key,replacement=previous)
+                            stale_router_faults+=1
+                        # The fused single-row kernel uses a prefix sum to emit jobs in slot order.
+                        swapped=bytearray(expected[key])
+                        assert struct.unpack_from("<I",swapped,41728)[0]>=2
+                        for start,width in ((8896,32),(15472,128)):
+                            mid=start+width
+                            swapped[start:mid+width]=swapped[mid:mid+width]+swapped[start:mid]
+                        protocol(key,replacement=bytes(swapped))
+                        reordered_router_faults+=1
     expert_faults=0
     if compare_ce:
         for case in range(2):
@@ -1218,7 +1238,9 @@ def check(image,capture,nasm):
                 rejected_stale_combine_rows=stale_combine_faults,rejected_chained_output_faults=output_faults[0],
                 rejected_second_output_faults=output_faults[1],rejected_stale_output_rows=stale_output_faults,rejected_chained_residual_faults=residual_faults[0],
                 rejected_second_residual_faults=residual_faults[1],rejected_stale_residual_rows=stale_residual_faults,rejected_chained_ffn_faults=ffn_faults[0],
-                rejected_second_ffn_faults=ffn_faults[1],rejected_stale_ffn_rows=stale_ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
+                rejected_second_ffn_faults=ffn_faults[1],rejected_stale_ffn_rows=stale_ffn_faults,rejected_chained_router_faults=router_faults[0],
+                rejected_second_router_faults=router_faults[1],rejected_stale_router_rows=stale_router_faults,
+                rejected_reordered_second_router_jobs=reordered_router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),

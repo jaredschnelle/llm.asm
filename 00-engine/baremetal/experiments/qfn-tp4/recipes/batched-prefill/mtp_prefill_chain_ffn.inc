@@ -14,6 +14,8 @@ chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119,PW_LENGTH,ct_ro
 chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119,PW_LENGTH
 %endif
 
-%ifdef S2_VERIFY_FFN
+%ifdef S2_VERIFY_ROUTER
+chain_mixer_run c2_ffn,pf_weights,0x434700,CF_INJ,CF_X,CF_XH,119,PW_LENGTH+1,c2_router
+%elifdef S2_VERIFY_FFN
 chain_mixer_run c2_ffn,pf_weights,0x434700,CF_INJ,CF_X,CF_XH,119,PW_LENGTH+1
 %endif

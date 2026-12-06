@@ -40,7 +40,7 @@ vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
-def check(image,nasm):
+def check(image,nasm,*,second=False):
     weights=0x2100000000
     row=0x2200000000
     group=0x2028000000
@@ -76,11 +76,15 @@ def check(image,nasm):
             assert actual==expected,(rank,hex(offset),hex(actual),hex(expected))
         assert struct.unpack_from("<I",desc,0x178)[0]==1
         assert struct.unpack_from("<I",desc,0x1d8)[0]==641+(rank==0)
-    return exercise(image,nasm,WRAPPER,uploads,1,[{122:(result,41748)}]*4,launch)
+    wrapper=WRAPPER
+    if second:
+        wrapper="%define S2_VERIFY_ROUTER 1\n"+wrapper.replace("jmp ct_route","jmp c2_router")
+    return exercise(image,nasm,wrapper,uploads,1,[{122:(result,41748)}]*4,launch,second)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image",type=Path)
     parser.add_argument("nasm",type=Path)
+    parser.add_argument("--second",action="store_true")
     args=parser.parse_args()
-    print(json.dumps(check(args.image.resolve(),args.nasm.resolve())[1]))
+    print(json.dumps(check(args.image.resolve(),args.nasm.resolve(),second=args.second)[1]))

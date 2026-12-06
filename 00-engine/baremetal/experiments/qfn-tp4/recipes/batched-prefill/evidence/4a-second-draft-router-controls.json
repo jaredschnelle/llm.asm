@@ -1,0 +1,170 @@
+{
+  "fixture64": {
+    "prompt_tokens": 64,
+    "verified_sample_descriptors": 1152,
+    "rejected_second_router_faults": 72,
+    "rejected_stale_router_rows": 8,
+    "rejected_reordered_second_router_jobs": 8,
+    "gpu_absent_boots": 2
+  },
+  "fixture1094": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2700,
+    "rejected_second_router_faults": 72,
+    "rejected_stale_router_rows": 8,
+    "rejected_reordered_second_router_jobs": 8,
+    "gpu_absent_boots": 2
+  },
+  "matched_stock": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2776,
+    "rejected_second_router_faults": 72,
+    "rejected_stale_router_rows": 8,
+    "rejected_reordered_second_router_jobs": 8,
+    "gpu_absent_boots": 2
+  },
+  "assembled_router_per_prompt": {
+    "host_uploads": 16,
+    "router_dispatches": 4,
+    "workspace_readbacks": 4,
+    "injected_failure_exits": 24
+  },
+  "options_and_reference_validation": {
+    "opt_out": {
+      "smoke": {
+        "unchanged_reference_files": 36,
+        "unchanged_efi_sha256": "58f0033979dbef2dd6b7e19b07389c4f0c32c9e3887733af8399d75a3503becb"
+      },
+      "full": {
+        "unchanged_reference_files": 36,
+        "unchanged_efi_sha256": "6e3155ceb2093a5f5d705f6295731fec6b23c64e95e6ba440459a0be8a5c9744"
+      }
+    },
+    "rejected_reference_variants": [
+      "missing second position",
+      "reordered second-row ranks",
+      "missing rank",
+      "duplicate final rank"
+    ],
+    "rejected_missing_prerequisites": 3
+  },
+  "cpu_replay": {
+    "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "rows": [
+      {
+        "prompt": "rank-0",
+        "position": 1094,
+        "top_10": [
+          179,
+          399,
+          262,
+          152,
+          353,
+          15,
+          386,
+          215,
+          99,
+          316
+        ],
+        "rank_job_counts": [
+          14,
+          12,
+          13,
+          16
+        ],
+        "max_abs_logit_error": 9.5367431640625e-07,
+        "max_abs_gate_error": 2.7997653834210823e-08,
+        "shared_gate_error": 5.336700498181912e-09,
+        "padded_logit_values": 528
+      },
+      {
+        "prompt": "rank-0",
+        "position": 1095,
+        "top_10": [
+          265,
+          458,
+          38,
+          343,
+          22,
+          8,
+          96,
+          470,
+          354,
+          321
+        ],
+        "rank_job_counts": [
+          14,
+          13,
+          16,
+          12
+        ],
+        "max_abs_logit_error": 9.5367431640625e-07,
+        "max_abs_gate_error": 3.5192306291342845e-08,
+        "shared_gate_error": 1.6368510574737982e-08,
+        "padded_logit_values": 528
+      },
+      {
+        "prompt": "rank-1",
+        "position": 1094,
+        "top_10": [
+          462,
+          213,
+          439,
+          501,
+          173,
+          372,
+          41,
+          184,
+          370,
+          147
+        ],
+        "rank_job_counts": [
+          14,
+          15,
+          13,
+          13
+        ],
+        "max_abs_logit_error": 9.5367431640625e-07,
+        "max_abs_gate_error": 3.571626364107239e-08,
+        "shared_gate_error": 2.0895243035834454e-09,
+        "padded_logit_values": 528
+      },
+      {
+        "prompt": "rank-1",
+        "position": 1095,
+        "top_10": [
+          41,
+          257,
+          157,
+          146,
+          214,
+          410,
+          306,
+          475,
+          175,
+          212
+        ],
+        "rank_job_counts": [
+          13,
+          14,
+          15,
+          13
+        ],
+        "max_abs_logit_error": 9.5367431640625e-07,
+        "max_abs_gate_error": 8.701752748918601e-09,
+        "shared_gate_error": 8.357341818587827e-09,
+        "padded_logit_values": 528
+      }
+    ]
+  },
+  "selected_weight_media": {
+    "rank-0": 55,
+    "rank-1": 55,
+    "unique_selected_groups": 105,
+    "unique_selected_bytes": 53222400,
+    "checked_split_group": 2118,
+    "scope": "Verification of byte ranges on the guest VMDK before GPU loading"
+  },
+  "matched_stock_iso_sha256": "a3b692b2eb24b15867ffc2d594e31ad0cd53bd46b8c493127964efb0d8496886",
+  "scope": "Software validation. The independent CPU router used the captured FFN activation and staged W8 weights. Rank job counts include the shared expert. Hardware execution of the second-row router is pending."
+}

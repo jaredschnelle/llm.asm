@@ -8,7 +8,9 @@
 %if CT_RESULT+CT_BYTES > ZH_MAP || BJ_GROUPS != 0x2028000000
 %error "Chained router exceeds the retired head workspace or uses the wrong expert group base"
 %endif
-ct_route:
+; Entry, token position, launch tag and optional expert successor.
+%macro chain_router_run 3-4
+%1:
     push rbx
     push r15
     xor r15d,r15d
@@ -42,7 +44,7 @@ ct_route:
     test eax,eax
     jz .failed
 
-    hc_launch ct_kernel,ct_kernel_end,64,36864,9,5,512,0x435401
+    hc_launch ct_kernel,ct_kernel_end,64,36864,9,5,512,%3
     and dword [rbx+17*4],~(0x3f<<18)
     or dword [rbx+17*4],17<<18
     and dword [rbx+20*4],~(0x3f<<17)
@@ -68,12 +70,12 @@ ct_route:
     rec_ptr 0x1e8,CT_JW
     rec_ptr 0x1f0,CT_NJ
     qs_submit
-    zh_sample CT_RESULT,CT_BYTES,122,PW_LENGTH
+    zh_sample CT_RESULT,CT_BYTES,122,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CE_VERIFY_EXPERTS
-    call ce_run
+%if %0 == 4
+    call %4
 %else
     mov eax,1
 %endif
@@ -84,6 +86,16 @@ ct_route:
     pop r15
     pop rbx
     ret
+%endmacro
+
+%ifdef S2_VERIFY_ROUTER
+chain_router_run c2_router,PW_LENGTH+1,0x435402
+%endif
+%ifdef CE_VERIFY_EXPERTS
+chain_router_run ct_route,PW_LENGTH,0x435401,ce_run
+%else
+chain_router_run ct_route,PW_LENGTH,0x435401
+%endif
 
 %ifdef CE_VERIFY_EXPERTS
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_experts.inc"
