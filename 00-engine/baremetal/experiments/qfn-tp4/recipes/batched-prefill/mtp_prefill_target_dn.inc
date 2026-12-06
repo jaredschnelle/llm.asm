@@ -8,6 +8,59 @@
 %error "First target DeltaNet state overlaps live inputs"
 %endif
 
+%macro s2_seed_dn_slot 1
+    bd_copy S2_DN_STATE+%1*0x200000+OD_HIST,TR_DN_STATE+%1*0x200000,BD_LEN_HIST
+    bd_copy S2_DN_STATE+%1*0x200000+OD_S,TR_DN_STATE+%1*0x200000+BD_LEN_HIST,BD_LEN_STATE
+    qs_upload S2_DN_STATE+%1*0x200000+OD_PEND,[rec_zeros],4*DN_ROW
+    qs_upload S2_DN_STATE+%1*0x200000+OD_RP,[rec_zeros],REC_PENDING_BYTES
+%endmacro
+
+%macro s2_forward_dn_slot 1
+    imul esi,r15d,OD_DESC_BYTES
+    lea rax,[od_desc]
+    add rsi,rax
+    lea rdi,[s2_dn_descriptor]
+    mov ecx,OD_DESC_BYTES/8
+    rep movsq
+    lea rsi,[s2_dn_descriptor]
+    mov rax,S2_DN_STATE+%1*0x200000
+    mov [rsi+24],rax
+    mov edi,r15d
+    call td_forward
+    test eax,eax
+    jz .failed
+%endmacro
+
+%ifdef S2_TARGET_PREFIX
+%if OD_STLEN > 0x200000 || 2*0x200000+OD_STLEN > PC_WEIGHT
+%error "The three target DeltaNet states exceed their reserved storage"
+%endif
+
+; Layers zero, one and two are consecutive DeltaNet slots. Each rank's HC_R
+; carries its four rows from the preceding expert block or PLE operation.
+%macro s2_continue_dn_layer 1
+    mov dword [fm_desc],%1
+    mov edi,%1
+    call tr_load
+    test eax,eax
+    jz .failed
+    call tr_dn_descriptors
+    xor r15d,r15d
+%%rank:
+    mov edi,r15d
+    call red_select
+    s2_seed_dn_slot %1
+    s2_forward_dn_slot %1
+    inc r15d
+    cmp r15d,4
+    jb %%rank
+    lea rdi,[fm_desc]
+    call tm_layer
+    test eax,eax
+    jz .failed
+%endmacro
+%endif
+
 s2_target_dn:
     push r15
     mov eax,[fm_desc]
@@ -24,27 +77,12 @@ s2_target_dn:
 .rank:
     mov edi,r15d
     call red_select
-    bd_copy S2_DN_STATE+OD_HIST,TR_DN_STATE,BD_LEN_HIST
-    bd_copy S2_DN_STATE+OD_S,TR_DN_STATE+BD_LEN_HIST,BD_LEN_STATE
-    qs_upload S2_DN_STATE+OD_PEND,[rec_zeros],4*DN_ROW
-    qs_upload S2_DN_STATE+OD_RP,[rec_zeros],REC_PENDING_BYTES
+    s2_seed_dn_slot 0
     bd_copy HC_R,S2_RESIDUAL,4*HC_ROW
     zh_sample S2_DN_STATE+OD_HIST,BD_LEN_HIST,138,PW_LENGTH
     zh_sample S2_DN_STATE+OD_S,BD_LEN_STATE,139,PW_LENGTH
 
-    imul esi,r15d,OD_DESC_BYTES
-    lea rax,[od_desc]
-    add rsi,rax
-    lea rdi,[s2_dn_descriptor]
-    mov ecx,OD_DESC_BYTES/8
-    rep movsq
-    lea rsi,[s2_dn_descriptor]
-    mov rax,S2_DN_STATE
-    mov [rsi+24],rax
-    mov edi,r15d
-    call td_forward
-    test eax,eax
-    jz .failed
+    s2_forward_dn_slot 0
     zh_sample OD_PART,4*OUT_N*4,140,PW_LENGTH
     zh_sample S2_DN_STATE+OD_PEND,4*DN_ROW,141,PW_LENGTH
     ; Opening step one writes the odd recurrent pending bank.
@@ -59,6 +97,21 @@ s2_target_dn:
     test eax,eax
     jz .failed
     call s2_apply_target_ple
+%ifdef S2_TARGET_PREFIX
+    test eax,eax
+    jz .failed
+    s2_continue_dn_layer 1
+    s2_continue_dn_layer 2
+    xor r15d,r15d
+.exit_rank:
+    mov edi,r15d
+    call red_select
+    zh_sample HC_R,4*HC_ROW,150,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .exit_rank
+    mov eax,1
+%endif
 %endif
 %else
     mov eax,1

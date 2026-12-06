@@ -60,7 +60,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     names.update(("PW_LENGTH","REC_LOG","REC_PAD"))
     with_experts="S2_TARGET_LAYER0" in flags
     with_ple="S2_TARGET_PLE" in flags
-    names.difference_update(("S2_TARGET_LAYER0","S2_TARGET_PLE"))
+    with_prefix="S2_TARGET_PREFIX" in flags
+    layers=range(3 if with_prefix else 1)
+    names.difference_update(("S2_TARGET_LAYER0","S2_TARGET_PLE","S2_TARGET_PREFIX"))
+    if with_prefix:code="%define S2_TARGET_PREFIX 1\n"+code
     if with_ple:
         code="%define S2_TARGET_PLE 1\n"+code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_ple.inc"',
             'section .text\ns2_apply_target_ple:\n    mov r9d,10\n    jmp event\nsection .data')
@@ -81,11 +84,19 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         word=lambda name:ct.c_int.in_dll(lib,name)
         op=ct.CFUNCTYPE(ct.c_uint64,ct.c_int,ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint64)
         retained=v["TR_DN_STATE"]; work=v["S2_DN_STATE"]
-        hist,state,conv,rp=[work+v[x] for x in ("OD_HIST","OD_S","OD_PEND","OD_RP")]
-        readbacks={138:(hist,30720),139:(state,786432),140:(v["OD_PART"],40960),
-                   141:(conv,40960),142:(rp+v["REC_PENDING_BYTES"]//2,49536)}
-        copies=[(hist,retained,30720),(state,retained+30720,786432),(v["HC_R"],v["S2_RESIDUAL"],163840)]
-        trace=[];events=[];errors=[];moves=[];zeros=[];failure=None
+        def slots(layer):
+            base=work+layer*0x200000
+            return tuple(base+v[key] for key in ("OD_HIST","OD_S","OD_PEND","OD_RP"))
+        def input_copies(layer):
+            hist,state,_,_=slots(layer)
+            source=retained+layer*0x200000
+            copies=[(hist,source,30720),(state,source+30720,786432)]
+            if layer==0:copies.append((v["HC_R"],v["S2_RESIDUAL"],163840))
+            return copies
+        h0,s0,c0,r0=slots(0)
+        readbacks={138:(h0,30720),139:(s0,786432),140:(v["OD_PART"],40960),
+                   141:(c0,40960),142:(r0+v["REC_PENDING_BYTES"]//2,49536),150:(v["HC_R"],163840)}
+        trace=[];events=[];errors=[];moves=[];zeros=[];phases=[];failure=None
         samples_enabled=True
 
         @op
@@ -93,16 +104,20 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             try:
                 events.append((tag,rank))
                 if len(events)-1==failure:return 0
+                layer=word("fm_desc").value
+                assert layer in layers
+                hist,state,conv,rp=slots(layer)
+                if tag in (4,9,10):phases.append((tag,layer))
                 if tag==4:
-                    assert a==0 and word("fm_desc").value==0
+                    assert a==layer
                 elif tag==10:
                     assert with_ple and events[-2]==(9,3)
                 elif tag==9:
-                    assert with_experts and a==ct.addressof(word("fm_desc")) and word("fm_desc").value==0
+                    assert with_experts and a==ct.addressof(word("fm_desc"))
                 elif tag==3:
                     if a in (hist,state,v["HC_R"]):
                         moves.append((rank,a,b,n))
-                        assert (a,b,n) in copies
+                        assert (a,b,n) in input_copies(layer)
                     else:
                         i=(a-v["OD_GATE"])//96
                         assert 0<=i<4 and (a,b,n)==(v["OD_GATE"]+96*i,v["OD_RAW"]+128*i,96)
@@ -114,6 +129,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     assert n==8 and ct.string_at(b,n)==bytes([1,0,0,0,0,0,0,0])
                 elif tag in readbacks:
                     assert samples_enabled and b==length and (a,n)==readbacks[tag]
+                    assert layer==(2 if tag==150 else 0)
                     trace.append((b,tag,rank))
                 elif tag>=0x444e11:
                     q=lambda off:ct.c_uint64.from_address(a+off).value
@@ -135,7 +151,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         ct.c_void_p.in_dll(lib,"callback").value=ct.cast(callback,ct.c_void_p).value
         def run(fail=None,depth=49,ready=1):
             nonlocal failure,samples_enabled
-            trace.clear();events.clear();errors.clear();moves.clear();zeros.clear()
+            trace.clear();events.clear();errors.clear();moves.clear();zeros.clear();phases.clear()
             failure=fail;samples_enabled=depth==49
             word("s2_rows_valid").value=ready;word("vf_depth").value=depth
             assert lib.run()==int(fail is None and ready) and not errors,errors
@@ -143,21 +159,28 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             if fail is not None:assert len(events)==fail+1
         run()
         expected=[(length,field,rank) for rank in range(4) for field in range(138,143)]
+        if with_prefix:expected.extend((length,150,r) for r in range(4))
         assert trace==expected
-        if with_ple:assert events[-2:]==[(9,3),(10,3)]
-        elif with_experts:assert events[-1]==(9,3)
-        assert moves==[(r,*copy) for r in range(4) for copy in copies]
-        assert zeros==[(r,addr,n) for r in range(4) for addr,n in ((conv,40960),(rp,v["REC_PENDING_BYTES"]))]
+        expected_phases=[(4,0)]
+        if with_experts:expected_phases.append((9,0))
+        if with_ple:expected_phases.append((10,0))
+        if with_prefix:expected_phases.extend(((4,1),(9,1),(4,2),(9,2)))
+        assert phases==expected_phases
+        assert moves==[(rank,*copy) for layer in layers for rank in range(4) for copy in input_copies(layer)]
+        assert zeros==[(rank,addr,n) for layer in layers for rank in range(4)
+                      for addr,n in zip(slots(layer)[2:],(40960,v["REC_PENDING_BYTES"]))]
+        forward=[2,2,2,5,2,2,0x444e11,3,3,3,3,0x444e12,0x444e13,0x444e14,2,2,0x444e15]
         for rank in range(4):
             tags=[t for t,r in events if r==rank and t not in (4,9,10)]
-            expected_tags=[3,3,2,2,3,138,139,2,2,2,5,2,2,0x444e11,3,3,3,3,0x444e12,0x444e13,0x444e14,2,2,0x444e15,140,141,142]
+            expected_tags=[3,3,2,2,3,138,139]+forward+[140,141,142]
+            if with_prefix:expected_tags+=2*([3,3,2,2]+forward)+[150]
             assert tags==expected_tags,(rank,tags)
             descriptor=ct.addressof(ct.c_uint8.in_dll(lib,"od_desc"))+rank*v["OD_DESC_BYTES"]
-            assert ct.c_uint64.from_address(descriptor+24).value==retained
+            assert ct.c_uint64.from_address(descriptor+24).value==retained+0x200000*layers[-1]
         steps=len(events)
         for i in range(steps):run(fail=i)
         run(ready=0);assert not events
         run(depth=24);assert not trace
-        assert sum(0x444e11<=tag<=0x444e15 for tag,_ in events)==20
+        assert sum(0x444e11<=tag<=0x444e15 for tag,_ in events)==20*len(layers)
         run()
         return trace.copy()

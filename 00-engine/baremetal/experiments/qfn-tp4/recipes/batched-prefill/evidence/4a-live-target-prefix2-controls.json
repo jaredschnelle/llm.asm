@@ -1,0 +1,125 @@
+{
+  "stage": "Layers one and two following the first live four-row PLE residual",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "iso_sha256": "38557c14cee4ab3a1c45a1f5c725441478c197ebdce026efbff1008fe71e62c4",
+  "packed_exit_reference_sha256": "40e8522f494654c77c89e8097287e9c3904ec98b21487f6945b62642e9890d1c",
+  "checks": [
+    {
+      "input": "smoke_fixture",
+      "prompt_tokens": 64,
+      "protocol_descriptors": 1376,
+      "rejected_terminal_row_faults": 32,
+      "absent_device_boots": 2
+    },
+    {
+      "input": "full_fixture",
+      "prompt_tokens": 1094,
+      "protocol_descriptors": 2924,
+      "rejected_terminal_row_faults": 32,
+      "absent_device_boots": 2
+    },
+    {
+      "input": "matched_stock",
+      "prompt_tokens": 1094,
+      "protocol_descriptors": 3000,
+      "rejected_terminal_row_faults": 32,
+      "absent_device_boots": 2
+    }
+  ],
+  "assigned_runner_absent_device_boots": 2,
+  "validation": {
+    "opt_out": {
+      "smoke": {
+        "references": 40,
+        "efi_sha256": "37a6c32c5bd9d00a9a9f52ebba8df690902cfafcab2d33c5ba88763043812759"
+      },
+      "full": {
+        "references": 40,
+        "efi_sha256": "7641bc0154e39698ed4f8e65f9c619e9d8201757f3ca86723dbc5ddbce324b99"
+      }
+    },
+    "invalid_capture_rejected": true,
+    "rehash_of_single_rank_rejected": true,
+    "missing_prerequisite_rejected": true,
+    "truncated_or_changed_packed_reference_rejected": true
+  },
+  "independently_checked_archived_state_fields": 32,
+  "archived_input_bytes_checked": 13074432,
+  "scratch_addresses": [
+    "0x2043f15b00",
+    "0x2044115b00",
+    "0x2044315b00"
+  ],
+  "layer2_stock_exit_sha256": [
+    "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
+    "11d5a382f0ce7314e370a454981fbda8a707af645df09bf1476d78c9dad747a5"
+  ],
+  "layer_model_packets": [
+    {
+      "layer": 1,
+      "packet_bytes": 48560640,
+      "crc32": "0x1fbd95cf",
+      "packet_sha256": "38aaa1a89bce728508517ae73339f932974be1a30f2670d27ad966e34fb83ecb",
+      "ranks": [
+        {
+          "rank": 0,
+          "expert_groups": 642,
+          "deltanet_sha256": "5c99a65623b6caa49f10143d23d4ff591ff08047ba2b920efcfadfa78832dba1",
+          "expert_ids_sha256": "5983af5a7864726b7c5c4ff2ec8723d6574ea52e37a4235c0a47b3e7c75068c9"
+        },
+        {
+          "rank": 1,
+          "expert_groups": 641,
+          "deltanet_sha256": "a07e6caa6bfabb3e4185fb99cf34a23bbb59b263442e05632ccd5d29e3fb3bb5",
+          "expert_ids_sha256": "e23c67252ccc46e769af5af2fb0e3bcc42ecc97fd3d31f0f2f1cffbf5f017ba3"
+        },
+        {
+          "rank": 2,
+          "expert_groups": 641,
+          "deltanet_sha256": "7882551a4547d76629bafe721b073c1e9ba0838d6b7e289cba4a2f83e4997b19",
+          "expert_ids_sha256": "bc2c6da36311fd67c2c593c67bff5a0c82c452c425ddc09f9ee150667faed4a6"
+        },
+        {
+          "rank": 3,
+          "expert_groups": 641,
+          "deltanet_sha256": "c1f324e14d92eaecfcc2a2d306accc398a8d06308f8d17e0b0982129ba94d7fd",
+          "expert_ids_sha256": "f72a3bb2b3a21044a3da07d9dd7173947bb271d018648d6b1bcfe169ed632871"
+        }
+      ]
+    },
+    {
+      "layer": 2,
+      "packet_bytes": 48560640,
+      "crc32": "0xa04dcafa",
+      "packet_sha256": "90cb7ffa6a1a2c5e516e7734d756b9b023fc7a95b30026d2c693de665a9ab4db",
+      "ranks": [
+        {
+          "rank": 0,
+          "expert_groups": 642,
+          "deltanet_sha256": "7f8e1d1801796c1bc94236e00be407454e977295f0d5a4ee494132c4389f68c6",
+          "expert_ids_sha256": "5983af5a7864726b7c5c4ff2ec8723d6574ea52e37a4235c0a47b3e7c75068c9"
+        },
+        {
+          "rank": 1,
+          "expert_groups": 641,
+          "deltanet_sha256": "0e747443380e791656d8450aaf390442cd856d225de60d195dadc419d45c3f86",
+          "expert_ids_sha256": "e23c67252ccc46e769af5af2fb0e3bcc42ecc97fd3d31f0f2f1cffbf5f017ba3"
+        },
+        {
+          "rank": 2,
+          "expert_groups": 641,
+          "deltanet_sha256": "1f061c14dfc7d06dd5c8176df6a35df275e68eb6ac0dbf1426bd6b0f9d35c35e",
+          "expert_ids_sha256": "bc2c6da36311fd67c2c593c67bff5a0c82c452c425ddc09f9ee150667faed4a6"
+        },
+        {
+          "rank": 3,
+          "expert_groups": 641,
+          "deltanet_sha256": "77e360665a7bf8a82f9c7953a877a5f13bd08c7f28551ad467c163487f459e3a",
+          "expert_ids_sha256": "f72a3bb2b3a21044a3da07d9dd7173947bb271d018648d6b1bcfe169ed632871"
+        }
+      ]
+    }
+  ],
+  "native_schedule": "Five DeltaNet GPU launches per rank for each of three layers, then a four-rank expert block per layer. PLE runs between layers zero and one. Native x86 controls use instrumented GPU calls and exercise failure propagation, disabled diagnostics and healthy retry.",
+  "physical_execution": false
+}

@@ -29,6 +29,7 @@ def compile_probe(guest, root, live=False):
         flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
     values = image_symbols(guest, {k:k for k in tokens},flags)
     header = "".join(f"%define {k} {v}\n" for k,v in values.items())
+    if live and "S2_TARGET_PREFIX" in flags:header+="%define S2_TARGET_PREFIX 1\n"
     if (fw/"target_prefix_guest.inc").is_file():header+="%define MD_TARGET_PREFIX 1\n"
     if (fw/"build/t3_refs.bin").is_file():header+="%define MD_TARGET_LAYER3 1\nglobal t3_reference\n"
     wrapper = """
@@ -247,12 +248,18 @@ def check(guest,live=False):
         assert run(0)==1 and not any(tag in (143,144,145) for tag,_,_,_ in events)
         assert sum(tag==down for tag,_,_,_ in events)==4
         word("vf_depth").value=49
-    if (guest/"firmware/target_prefix_guest.inc").is_file():
+    batched_prefix=live and "S2_TARGET_PREFIX" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
+    if batched_prefix or (guest/"firmware/target_prefix_guest.inc").is_file():
         for layer in (1,2):
             word("fm_desc").value=layer
             assert run(0)==1
             assert [b for t,r,b,n in events if t==5]==[v["RT_JOBS"]]*3
             assert sum(t==7 for t,r,b,n in events)==208
+            if batched_prefix:
+                assert [b for t,r,b,n in events if t==1]==[v["OD_PART"],v["XP_Y"]]
+                assert not any(t in (143,144,145) for t,r,b,n in events)
+                for rank in range(4):
+                    assert [t for t,r,b,n in events if r==rank and t in (router,gu,down,4)]==[router,gu,down,4]
         word("fm_desc").value=0
     sample_faults = (143,144,145) if live else ("residual",)
     for layer in tables:
