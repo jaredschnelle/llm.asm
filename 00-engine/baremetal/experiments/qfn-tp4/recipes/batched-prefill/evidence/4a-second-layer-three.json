@@ -906,5 +906,28 @@
     ],
     "rank_rows_checked": 32,
     "selected_expert_ids": 320
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 2392,
+      "verified_sample_bytes": 94092784,
+      "rejected_next_output_faults": 128,
+      "rejected_next_layer3_faults": 192
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3940,
+      "verified_sample_bytes": 114463792,
+      "rejected_next_output_faults": 128,
+      "rejected_next_layer3_faults": 192
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 4016,
+      "verified_sample_bytes": 112734832,
+      "rejected_next_output_faults": 128,
+      "rejected_next_layer3_faults": 192
+    }
   }
 }
