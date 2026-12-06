@@ -29,7 +29,27 @@ def compare_exit(actual, expected):
                 max_absolute_error=float(np.max(np.abs(got.astype(np.float64)-want))))
 
 
-def replay(capture, image, packed):
+def rank_contributions(reducer, before, gates, partials, reference, root):
+    """Measure each sender's effect by zeroing its partial in the rank-ordered sum."""
+    zero = root/'zero-partial.f32'
+    zero.write_bytes(bytes(4*H*4))
+    full = np.frombuffer(reference, '<f4')
+    contributions = []
+    for rank in range(4):
+        sources = list(partials)
+        sources[rank] = zero
+        dest = root/f'without-rank-{rank}'
+        reduce_rows(reducer,4,before,gates,sources,dest)
+        reduced = np.fromfile(dest/'residual.f32', '<f4')
+        if reduced.shape != full.shape or not np.isfinite(reduced).all():
+            raise ValueError("Invalid residual in a rank-omission replay")
+        outside = ~np.isclose(reduced,full,atol=1e-6,rtol=1e-5)
+        contributions.append(dict(rank=rank, values_outside_tolerance=int(outside.sum()),
+                                  max_absolute_delta=float(np.max(np.abs(reduced.astype(np.float64)-full)))))
+    return contributions
+
+
+def replay(capture, image, packed, *, check_second_contributions=False):
     config = json.loads((image/'reload/verification.json').read_bytes())['projection_samples']
     manifest = (capture/'manifest.json').read_bytes()
     if hashlib.sha256(manifest).hexdigest() != config['stock_manifest_sha256']:
@@ -68,6 +88,13 @@ def replay(capture, image, packed):
                 reduce_rows(reducer,4,residual,gates,partials,expert)
                 expected = files('layer3-exit',4*RW*4,True)[0].read_bytes()
                 result = compare_exit((expert/'residual.f32').read_bytes(),expected)
+                if check_second_contributions and opening == 1:
+                    for stage, base, inject, sources, full in (
+                            ('attention',before,injections,projections,residual.read_bytes()),
+                            ('expert',residual,gates,partials,expected)):
+                        probe_root=root/f'{case}-{stage}-contributions'
+                        probe_root.mkdir()
+                        result[stage+'_rank_contributions']=rank_contributions(reducer,base,inject,sources,full,probe_root)
                 results.append(dict(case=case,opening=opening,**result,
                                     attention_sum_sha256=hashlib.sha256((attention/'sum.f32').read_bytes()).hexdigest(),
                                     attention_residual_sha256=hashlib.sha256(residual.read_bytes()).hexdigest()))
@@ -80,5 +107,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('capture','image','packed'):
         parser.add_argument(name,type=Path)
+    parser.add_argument('--check-second-contributions',action='store_true',
+                        help="Measure the change in each second-opening reduction when one rank contributes zero")
     args = parser.parse_args()
-    print(json.dumps(replay(args.capture,args.image,args.packed),indent=2))
+    print(json.dumps(replay(args.capture,args.image,args.packed,check_second_contributions=args.check_second_contributions),indent=2))

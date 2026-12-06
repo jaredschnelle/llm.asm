@@ -72,6 +72,8 @@ def check(image, nasm, *, draft=False, followup=False, second=False):
     if followup:
         assert "S2_FOLLOWUP_OUTPUT" in flags
         source+="%define S2_FOLLOWUP_SCORE 1\n%define S2_FOLLOWUP_OUTPUT 1\n"
+    second_layer3=second and "S2_NEXT_LAYER3" in flags
+    if second_layer3:source+="%define S2_NEXT_LAYER3 1\n"
     next_residual=followup and "S2_FOLLOWUP_FFN" in flags
     if next_residual:
         # A distinct return value confirms the real output routine calls the collective.
@@ -262,7 +264,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     assert receiver_slices==[(r,s) for r in range(4) for s in range(4)]
             plan.extend((r,k) for r in range(4) for k in kinds)
             valid_layer=layer==3 or (trunk and not second and 3<=layer<=47 and layer%4==3)
-            if layer3 and valid_layer and not second:
+            if layer3 and valid_layer and (not second or second_layer3):
                 plan.append((3,"layer three"))
             assert events == (plan if fail is None else plan[:fail+1])
             assert value == ((17 if next_residual else 1) if fail is None and valid_layer else 0)

@@ -17,6 +17,7 @@ PLE_FIELDS=((146,"seed",9*40960),(147,"exit",4*40960),(148,"pending",4*40960),(1
 
 STAGES = {
     "qsa3": ("target_sparse_projection", ((153,"p0-qkv-projection",4*4096*4),(154,"p0-index-projection",4*640*4)), "target sparse projection"),
+    "next_layer3": ("next_layer3", tuple((tag+116,field,n) for tag,field,n in LAYER3_FIELDS), "second target layer three"),
     "next_layer0": ("next_layer0", tuple((t+119,f,n) for t,f,n in LAYER0_FIELDS), "second target layer zero"),
     "next_ple1": ("next_ple", tuple((t+118,f,n) for t,f,n in PLE_FIELDS if f!="seed"), "second target PLE"),
     "next_prefix2": ("next_prefix", ((268,"exit",4*40960),), "second target layer-two exit"),

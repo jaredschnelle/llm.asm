@@ -29,6 +29,7 @@ def compile_probe(guest, root, live=False):
         flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
     values = image_symbols(guest, {k:k for k in tokens},flags)
     header = "".join(f"%define {k} {v}\n" for k,v in values.items())
+    if live and "S2_NEXT_LAYER3" in flags:header+="%define S2_NEXT_LAYER3 1\n"
     if live and "S2_NEXT_LAYER0" in flags:header+="%define S2_NEXT_LAYER0 1\n"
     if live and "S2_TARGET_PREFIX" in flags:header+="%define S2_TARGET_PREFIX 1\n"
     if live and "S2_TARGET_LAYER3" in flags:header+="%define S2_TARGET_LAYER3 1\n"
@@ -159,14 +160,15 @@ def check(guest,live=False,*,live_layer=0,next_opening=False):
     if (guest/"firmware/build/t3_refs.bin").is_file():
         tables[3]="t3_reference"
     tags=(143,144,145)
-    if next_opening:
-        assert live and live_layer==0 and "S2_NEXT_LAYER0" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
-        word("s2_dn_step").value=2
-        tags=(262,263,264)
     if live and live_layer==3:
         assert "S2_TARGET_LAYER3" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
         tables={3:None}
         tags=(162,163,164)
+    if next_opening:
+        assert live and live_layer in (0,3)
+        assert f"S2_NEXT_LAYER{live_layer}" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
+        word("s2_dn_step").value=2
+        tags=(262,263,264) if live_layer==0 else (278,279,280)
     reference_tables = {} if live else tables
     for layer,table in reference_tables.items():
         delta=30*layer
@@ -227,6 +229,8 @@ def check(guest,live=False,*,live_layer=0,next_opening=False):
             elif tag==2 and group<=a<group+642*cap:
                 slot=(a-group)//cap
                 assert n==cap and b==0x100000+rank*205+slot
+            if fault==(tag,rank) or (tag==1 and fault==("reduce",b)):
+                return 0
             return int(tag!=fault)
         except Exception as exc:
             errors.append((tag,rank,repr(exc)))
@@ -269,7 +273,7 @@ def check(guest,live=False,*,live_layer=0,next_opening=False):
             assert sum(t==7 for t,r,b,n in events)==208
             if batched_prefix:
                 assert [b for t,r,b,n in events if t==1]==[v["OD_PART"],v["XP_Y"]]
-                assert not any(t in (143,144,145,162,163,164,262,263,264) for t,r,b,n in events)
+                assert not any(t in (143,144,145,162,163,164,262,263,264,278,279,280) for t,r,b,n in events)
                 for rank in range(4):
                     assert [t for t,r,b,n in events if r==rank and t in (router,gu,down,4)]==[router,gu,down,4]
         word("fm_desc").value=0
@@ -280,6 +284,16 @@ def check(guest,live=False,*,live_layer=0,next_opening=False):
             assert run(0)==0,fault
             if fault=="residual":
                 assert [b for t,r,b,n in events if r==2 and t==5][-3:]==[v["HC_R"],v["RT_IDS"],v["XP_Y"]]
+    if next_opening and live_layer==3:
+        for source in (v["OD_PART"],v["XP_Y"]):
+            fault=("reduce",source)
+            assert run(0)==0
+            tag,_,buffer,_=events[-1]
+            assert tag==1 and buffer==source
+        for rank in range(4):
+            for tag in (router,gu,down,4,*tags):
+                fault=(tag,rank)
+                assert run(0)==0 and events[-1][:2]==fault
     fault=None
     bad=addr("maps")+v["FM_MAP_BYTES"]+4+205*4
     u32(bad).value=1

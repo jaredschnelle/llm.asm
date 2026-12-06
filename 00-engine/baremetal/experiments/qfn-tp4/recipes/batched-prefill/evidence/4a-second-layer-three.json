@@ -1,0 +1,910 @@
+{
+  "scope": "Second target opening layer three reduces the four rank-local attention projections and then the expert partials. Native x86 tests instrument GPU and disk calls. The CPU arithmetic replay uses authenticated Chevron partials.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "previous_fields": 2368,
+      "new_fields": [
+        [
+          0,
+          64,
+          278,
+          0,
+          163840,
+          "e23c2715eeebd0dfd976e30474550c8b5d6a04be23e3860346845ff87e388caa"
+        ],
+        [
+          0,
+          64,
+          279,
+          0,
+          160,
+          "20a62819fa6c29628f898fca6113a946389fcaec65a135d55c563f7dca1403a6"
+        ],
+        [
+          0,
+          64,
+          280,
+          0,
+          40960,
+          "ba8208552b24c3dc7cc6778759c495d2c5ff05bcca3481ac1016115f1faf19f9"
+        ],
+        [
+          0,
+          64,
+          278,
+          1,
+          163840,
+          "e23c2715eeebd0dfd976e30474550c8b5d6a04be23e3860346845ff87e388caa"
+        ],
+        [
+          0,
+          64,
+          279,
+          1,
+          160,
+          "20a62819fa6c29628f898fca6113a946389fcaec65a135d55c563f7dca1403a6"
+        ],
+        [
+          0,
+          64,
+          280,
+          1,
+          40960,
+          "f4ae189956e19a3320132d23bb0dacc2e78dd6d7ee474523593e15ee2a06ecc8"
+        ],
+        [
+          0,
+          64,
+          278,
+          2,
+          163840,
+          "e23c2715eeebd0dfd976e30474550c8b5d6a04be23e3860346845ff87e388caa"
+        ],
+        [
+          0,
+          64,
+          279,
+          2,
+          160,
+          "20a62819fa6c29628f898fca6113a946389fcaec65a135d55c563f7dca1403a6"
+        ],
+        [
+          0,
+          64,
+          280,
+          2,
+          40960,
+          "52617739c60ce1865055e589fb1f891bb74f062e567cc47b8de45a7eaa349919"
+        ],
+        [
+          0,
+          64,
+          278,
+          3,
+          163840,
+          "e23c2715eeebd0dfd976e30474550c8b5d6a04be23e3860346845ff87e388caa"
+        ],
+        [
+          0,
+          64,
+          279,
+          3,
+          160,
+          "20a62819fa6c29628f898fca6113a946389fcaec65a135d55c563f7dca1403a6"
+        ],
+        [
+          0,
+          64,
+          280,
+          3,
+          40960,
+          "5c08f00fbdaea3486d63f804110dda9539c8c178e7aa4023df65ba4720d3125e"
+        ],
+        [
+          1,
+          64,
+          278,
+          0,
+          163840,
+          "2d950a57893bfa08fe6a87cc66121ac9036856d6435b6db1e108162bab362b48"
+        ],
+        [
+          1,
+          64,
+          279,
+          0,
+          160,
+          "c387a43d6ab7eee8522816c91a1e36981b97066622f60bfe5cb29862fc10ab39"
+        ],
+        [
+          1,
+          64,
+          280,
+          0,
+          40960,
+          "cfecbadb5c7fa7e36525160118511a7c31c85f3c7a7ff0b19018b39a4c628cd5"
+        ],
+        [
+          1,
+          64,
+          278,
+          1,
+          163840,
+          "2d950a57893bfa08fe6a87cc66121ac9036856d6435b6db1e108162bab362b48"
+        ],
+        [
+          1,
+          64,
+          279,
+          1,
+          160,
+          "c387a43d6ab7eee8522816c91a1e36981b97066622f60bfe5cb29862fc10ab39"
+        ],
+        [
+          1,
+          64,
+          280,
+          1,
+          40960,
+          "52df66d985f1bc75745a627cb6ca59cb7e9ab565af568e46415406092395e8d6"
+        ],
+        [
+          1,
+          64,
+          278,
+          2,
+          163840,
+          "2d950a57893bfa08fe6a87cc66121ac9036856d6435b6db1e108162bab362b48"
+        ],
+        [
+          1,
+          64,
+          279,
+          2,
+          160,
+          "c387a43d6ab7eee8522816c91a1e36981b97066622f60bfe5cb29862fc10ab39"
+        ],
+        [
+          1,
+          64,
+          280,
+          2,
+          40960,
+          "4b5a5052235120e78903ca8f7fbd1fb383e81e66627303bd8affdb605fa9470f"
+        ],
+        [
+          1,
+          64,
+          278,
+          3,
+          163840,
+          "2d950a57893bfa08fe6a87cc66121ac9036856d6435b6db1e108162bab362b48"
+        ],
+        [
+          1,
+          64,
+          279,
+          3,
+          160,
+          "c387a43d6ab7eee8522816c91a1e36981b97066622f60bfe5cb29862fc10ab39"
+        ],
+        [
+          1,
+          64,
+          280,
+          3,
+          40960,
+          "bf4d9a8f29c6947784c1c974f6d4a13f7807c737a0075ed92eede9309f3d4628"
+        ]
+      ],
+      "second_opening_collective_sources": [
+        "OD_PART",
+        "XP_Y"
+      ],
+      "second_opening_rank_job_controls": [
+        0,
+        1,
+        2,
+        205
+      ],
+      "rank_targeted_failures": 28,
+      "source_targeted_reduction_failures": 2,
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "opening_control": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "reference_sha256": "51a0d97a1832982a800fb2407dfbd0a3975ad4ae5e92c4d71849b0073fa24d5f",
+      "previous_efi_sha256": "7c93e95807c7dfe44cb243b7403207e6a7e0a554a0dd0936c6c8a4768fad8393",
+      "unchanged_reference_files": 81,
+      "iso_sha256": "daf9fc1734f70cf970d4f3bd9239a3eac21051791abbfe0841a3de537ed296fa",
+      "physical_execution": false
+    },
+    "full": {
+      "previous_fields": 3916,
+      "new_fields": [
+        [
+          0,
+          1094,
+          278,
+          0,
+          163840,
+          "623eaefe6384e48e2139c880d8e7d0200c29404e0233e146c6b4f741b8a2b8e0"
+        ],
+        [
+          0,
+          1094,
+          279,
+          0,
+          160,
+          "a6e7bc72c99bec86cc31a77b45e342b5b24e7a6172ace877f66e6078eef10663"
+        ],
+        [
+          0,
+          1094,
+          280,
+          0,
+          40960,
+          "e95a714b2529aa3867be7f1af44db8660593c3ad310f2fdfbb4beb594d76f92c"
+        ],
+        [
+          0,
+          1094,
+          278,
+          1,
+          163840,
+          "623eaefe6384e48e2139c880d8e7d0200c29404e0233e146c6b4f741b8a2b8e0"
+        ],
+        [
+          0,
+          1094,
+          279,
+          1,
+          160,
+          "a6e7bc72c99bec86cc31a77b45e342b5b24e7a6172ace877f66e6078eef10663"
+        ],
+        [
+          0,
+          1094,
+          280,
+          1,
+          40960,
+          "1306d526a1658b196a3f0eb8c784e673f7502bd22278cb1de22f5b8c047739ac"
+        ],
+        [
+          0,
+          1094,
+          278,
+          2,
+          163840,
+          "623eaefe6384e48e2139c880d8e7d0200c29404e0233e146c6b4f741b8a2b8e0"
+        ],
+        [
+          0,
+          1094,
+          279,
+          2,
+          160,
+          "a6e7bc72c99bec86cc31a77b45e342b5b24e7a6172ace877f66e6078eef10663"
+        ],
+        [
+          0,
+          1094,
+          280,
+          2,
+          40960,
+          "57d776a17dada9ef06051d3eb70208be423d76952a157ab1291220faa18c08d6"
+        ],
+        [
+          0,
+          1094,
+          278,
+          3,
+          163840,
+          "623eaefe6384e48e2139c880d8e7d0200c29404e0233e146c6b4f741b8a2b8e0"
+        ],
+        [
+          0,
+          1094,
+          279,
+          3,
+          160,
+          "a6e7bc72c99bec86cc31a77b45e342b5b24e7a6172ace877f66e6078eef10663"
+        ],
+        [
+          0,
+          1094,
+          280,
+          3,
+          40960,
+          "3192559a4181fa1804fee08e81983c66b04fb5cab5e226df83372ee9c2c96314"
+        ],
+        [
+          1,
+          1094,
+          278,
+          0,
+          163840,
+          "e2b01025871ad63bf9a06150c532b8c7fd76bb34445eba3b605c44f443df0f29"
+        ],
+        [
+          1,
+          1094,
+          279,
+          0,
+          160,
+          "06a652d565fc829f37e04f8d2050b7aec9472eedf9867b29dba11570b7b40e4c"
+        ],
+        [
+          1,
+          1094,
+          280,
+          0,
+          40960,
+          "b7686b07100e2186787668df4a79502849c8e8c594a6a4bd49f80e0e5665186e"
+        ],
+        [
+          1,
+          1094,
+          278,
+          1,
+          163840,
+          "e2b01025871ad63bf9a06150c532b8c7fd76bb34445eba3b605c44f443df0f29"
+        ],
+        [
+          1,
+          1094,
+          279,
+          1,
+          160,
+          "06a652d565fc829f37e04f8d2050b7aec9472eedf9867b29dba11570b7b40e4c"
+        ],
+        [
+          1,
+          1094,
+          280,
+          1,
+          40960,
+          "73454b4b490ca6caa87952a57d13ad8c1e522fe1e2346ad1ad10f72ef2b01e89"
+        ],
+        [
+          1,
+          1094,
+          278,
+          2,
+          163840,
+          "e2b01025871ad63bf9a06150c532b8c7fd76bb34445eba3b605c44f443df0f29"
+        ],
+        [
+          1,
+          1094,
+          279,
+          2,
+          160,
+          "06a652d565fc829f37e04f8d2050b7aec9472eedf9867b29dba11570b7b40e4c"
+        ],
+        [
+          1,
+          1094,
+          280,
+          2,
+          40960,
+          "50fcdf43d73cf81fdcdbbcf649dc6d1175155a733f3d3b6feb880fc29fa1cd31"
+        ],
+        [
+          1,
+          1094,
+          278,
+          3,
+          163840,
+          "e2b01025871ad63bf9a06150c532b8c7fd76bb34445eba3b605c44f443df0f29"
+        ],
+        [
+          1,
+          1094,
+          279,
+          3,
+          160,
+          "06a652d565fc829f37e04f8d2050b7aec9472eedf9867b29dba11570b7b40e4c"
+        ],
+        [
+          1,
+          1094,
+          280,
+          3,
+          40960,
+          "e43ac78b6fec419e3a1708b178972bc271e7f25a2affd06a715ca6d4ded35450"
+        ]
+      ],
+      "second_opening_collective_sources": [
+        "OD_PART",
+        "XP_Y"
+      ],
+      "second_opening_rank_job_controls": [
+        0,
+        1,
+        2,
+        205
+      ],
+      "rank_targeted_failures": 28,
+      "source_targeted_reduction_failures": 2,
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "opening_control": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "reference_sha256": "d3046aef4d698eddc3d274825ea98804a6ba6e88791930f48e40f42d28437fa5",
+      "previous_efi_sha256": "8c2df0a61c12ea86dd40c17af3530f9fe5eac39f734559a480fc42e82805bab1",
+      "unchanged_reference_files": 81,
+      "iso_sha256": "c7db8f7ce37f0af1a4b9254cd3f40c0320df71957690b14267f2fad5f1b1ed0a",
+      "physical_execution": false
+    },
+    "matched": {
+      "previous_fields": 3992,
+      "new_fields": [
+        [
+          0,
+          1094,
+          278,
+          0,
+          163840,
+          "26430e853cd8fc47fb70f8be76f5b2686af8b4eebab89833daeff8ac2697b6b9"
+        ],
+        [
+          0,
+          1094,
+          279,
+          0,
+          160,
+          "7d205f7a3bb07d7473b7a48b9f3c3b3ed249e8976283a8d84065fa413191776c"
+        ],
+        [
+          0,
+          1094,
+          280,
+          0,
+          40960,
+          "b7a8a41023737b8c62ef9dc988875dd8773966f39d6d5583487f635fa6c37ab0"
+        ],
+        [
+          0,
+          1094,
+          278,
+          1,
+          163840,
+          "26430e853cd8fc47fb70f8be76f5b2686af8b4eebab89833daeff8ac2697b6b9"
+        ],
+        [
+          0,
+          1094,
+          279,
+          1,
+          160,
+          "7d205f7a3bb07d7473b7a48b9f3c3b3ed249e8976283a8d84065fa413191776c"
+        ],
+        [
+          0,
+          1094,
+          280,
+          1,
+          40960,
+          "d6036c7c6f906a79b01dea8b055a7706624f91c07274bc5c1a9df8956915c767"
+        ],
+        [
+          0,
+          1094,
+          278,
+          2,
+          163840,
+          "26430e853cd8fc47fb70f8be76f5b2686af8b4eebab89833daeff8ac2697b6b9"
+        ],
+        [
+          0,
+          1094,
+          279,
+          2,
+          160,
+          "7d205f7a3bb07d7473b7a48b9f3c3b3ed249e8976283a8d84065fa413191776c"
+        ],
+        [
+          0,
+          1094,
+          280,
+          2,
+          40960,
+          "71eadd3d78736a6b214b2740e8e3e0b3e64b147fdccc9724f7864beaf433aeb9"
+        ],
+        [
+          0,
+          1094,
+          278,
+          3,
+          163840,
+          "26430e853cd8fc47fb70f8be76f5b2686af8b4eebab89833daeff8ac2697b6b9"
+        ],
+        [
+          0,
+          1094,
+          279,
+          3,
+          160,
+          "7d205f7a3bb07d7473b7a48b9f3c3b3ed249e8976283a8d84065fa413191776c"
+        ],
+        [
+          0,
+          1094,
+          280,
+          3,
+          40960,
+          "b3e26406f7e3f8873d1b53a45c4506c9a704b6de44d7265020f55fce18fd0ab6"
+        ],
+        [
+          1,
+          1094,
+          278,
+          0,
+          163840,
+          "b6e25e87981610d23c1905f2b22488a4e00392c0176aceeb8b79b06128e7f2ef"
+        ],
+        [
+          1,
+          1094,
+          279,
+          0,
+          160,
+          "00adeb74eec1fdb467ec75e209947bc1b3ee860203fbbad3a0f61cbe3b1cff15"
+        ],
+        [
+          1,
+          1094,
+          280,
+          0,
+          40960,
+          "0258cfd73be917b109ec8fb2e04690739434cfca1f219ccc9397ba7230e23528"
+        ],
+        [
+          1,
+          1094,
+          278,
+          1,
+          163840,
+          "b6e25e87981610d23c1905f2b22488a4e00392c0176aceeb8b79b06128e7f2ef"
+        ],
+        [
+          1,
+          1094,
+          279,
+          1,
+          160,
+          "00adeb74eec1fdb467ec75e209947bc1b3ee860203fbbad3a0f61cbe3b1cff15"
+        ],
+        [
+          1,
+          1094,
+          280,
+          1,
+          40960,
+          "8a6a280ad46a290887fbd3a5541dab0939422ab4845270e525ad60dfb7478095"
+        ],
+        [
+          1,
+          1094,
+          278,
+          2,
+          163840,
+          "b6e25e87981610d23c1905f2b22488a4e00392c0176aceeb8b79b06128e7f2ef"
+        ],
+        [
+          1,
+          1094,
+          279,
+          2,
+          160,
+          "00adeb74eec1fdb467ec75e209947bc1b3ee860203fbbad3a0f61cbe3b1cff15"
+        ],
+        [
+          1,
+          1094,
+          280,
+          2,
+          40960,
+          "77353e229ee12ba7c830f80b173e96c0a7f16e9e65cab989d1dd9e467a4168e9"
+        ],
+        [
+          1,
+          1094,
+          278,
+          3,
+          163840,
+          "b6e25e87981610d23c1905f2b22488a4e00392c0176aceeb8b79b06128e7f2ef"
+        ],
+        [
+          1,
+          1094,
+          279,
+          3,
+          160,
+          "00adeb74eec1fdb467ec75e209947bc1b3ee860203fbbad3a0f61cbe3b1cff15"
+        ],
+        [
+          1,
+          1094,
+          280,
+          3,
+          40960,
+          "ac381c620aedee644960ff8352568de296741c0e56328cd25e57166f8cb23c3a"
+        ]
+      ],
+      "second_opening_collective_sources": [
+        "OD_PART",
+        "XP_Y"
+      ],
+      "second_opening_rank_job_controls": [
+        0,
+        1,
+        2,
+        205
+      ],
+      "rank_targeted_failures": 28,
+      "source_targeted_reduction_failures": 2,
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "opening_control": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "reference_sha256": "c5c3aa0867f874da5b910b79e2af585302edb4cadea0f16197c4415744609a76",
+      "previous_efi_sha256": "a6811118b2a36c9a7fee8425337286d2b88230882cff8483c5ddef83f14b0cdd",
+      "unchanged_reference_files": 81,
+      "iso_sha256": "b01dc7f90459acc9d47ea11a1b3db5bcc357ce38ea3527c97d4d650f91e457ed",
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4dd30df51a81c8130d6043ad84b526cb1ef8787a3151c8358c9ce632393c613d",
+      "iso_sha256": "daf9fc1734f70cf970d4f3bd9239a3eac21051791abbfe0841a3de537ed296fa"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "e57ad7c2258a3f45ae5c7e843c095f0f2e589cb6ba0389ecedddabee5326369e",
+      "iso_sha256": "c7db8f7ce37f0af1a4b9254cd3f40c0320df71957690b14267f2fad5f1b1ed0a"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "b01dc7f90459acc9d47ea11a1b3db5bcc357ce38ea3527c97d4d650f91e457ed"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "b01dc7f90459acc9d47ea11a1b3db5bcc357ce38ea3527c97d4d650f91e457ed"
+    }
+  },
+  "arithmetic": {
+    "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "ffn_mixer_sha256": "5a28336c011836a33a216ebe338adc232a048bb926539a2764cf792846914e65",
+    "layer": 3,
+    "atol": 1e-06,
+    "rtol": 1e-05,
+    "openings": [
+      {
+        "case": "rank-0",
+        "opening": 0,
+        "values": 40960,
+        "bit_identical": 26159,
+        "max_absolute_error": 7.450580596923828e-09,
+        "attention_sum_sha256": "2ce12b5acca19d8ca00a8ebd410a8d36051a23d5df389d9edfd75b1062e6cc3e",
+        "attention_residual_sha256": "3f3da8f9e4e9647e66fa793ed32dd1b88e7da8f069e8756751e8d16dc06c5c3a"
+      },
+      {
+        "case": "rank-0",
+        "opening": 1,
+        "values": 40960,
+        "bit_identical": 28436,
+        "max_absolute_error": 1.4901161193847656e-08,
+        "attention_rank_contributions": [
+          {
+            "rank": 0,
+            "values_outside_tolerance": 30578,
+            "max_absolute_delta": 0.027979588136076927
+          },
+          {
+            "rank": 1,
+            "values_outside_tolerance": 30567,
+            "max_absolute_delta": 0.044039033353328705
+          },
+          {
+            "rank": 2,
+            "values_outside_tolerance": 30525,
+            "max_absolute_delta": 0.03479109890758991
+          },
+          {
+            "rank": 3,
+            "values_outside_tolerance": 30469,
+            "max_absolute_delta": 0.04090367059689015
+          }
+        ],
+        "expert_rank_contributions": [
+          {
+            "rank": 0,
+            "values_outside_tolerance": 40432,
+            "max_absolute_delta": 0.014969139359891415
+          },
+          {
+            "rank": 1,
+            "values_outside_tolerance": 40323,
+            "max_absolute_delta": 0.013840812258422375
+          },
+          {
+            "rank": 2,
+            "values_outside_tolerance": 40427,
+            "max_absolute_delta": 0.014818694442510605
+          },
+          {
+            "rank": 3,
+            "values_outside_tolerance": 40527,
+            "max_absolute_delta": 0.010794328525662422
+          }
+        ],
+        "attention_sum_sha256": "b259e73c3ef22b5b446dcb35fab7ce35d0dc5f060dcfa4332d2ffd57d318ceaa",
+        "attention_residual_sha256": "5730d1ff26a8588e734e390d47457ca19bd98c28072d0d49fc2e862e2c24294b"
+      },
+      {
+        "case": "rank-1",
+        "opening": 0,
+        "values": 40960,
+        "bit_identical": 33394,
+        "max_absolute_error": 7.450580596923828e-09,
+        "attention_sum_sha256": "42952ce6a76de05b9ae149f814a1c1db58204b2675bae0c783cbc78bbf5a9ff5",
+        "attention_residual_sha256": "bff4560b920800c00874a0a1a795d6184ff2f6be95e8dd4d44b5f99f6435bdeb"
+      },
+      {
+        "case": "rank-1",
+        "opening": 1,
+        "values": 40960,
+        "bit_identical": 25794,
+        "max_absolute_error": 1.4901161193847656e-08,
+        "attention_rank_contributions": [
+          {
+            "rank": 0,
+            "values_outside_tolerance": 30505,
+            "max_absolute_delta": 0.03301349701359868
+          },
+          {
+            "rank": 1,
+            "values_outside_tolerance": 30528,
+            "max_absolute_delta": 0.0442363265901804
+          },
+          {
+            "rank": 2,
+            "values_outside_tolerance": 30495,
+            "max_absolute_delta": 0.032397173810750246
+          },
+          {
+            "rank": 3,
+            "values_outside_tolerance": 30515,
+            "max_absolute_delta": 0.04458965826779604
+          }
+        ],
+        "expert_rank_contributions": [
+          {
+            "rank": 0,
+            "values_outside_tolerance": 40761,
+            "max_absolute_delta": 0.023220162838697433
+          },
+          {
+            "rank": 1,
+            "values_outside_tolerance": 40670,
+            "max_absolute_delta": 0.016142887994647026
+          },
+          {
+            "rank": 2,
+            "values_outside_tolerance": 40722,
+            "max_absolute_delta": 0.0178244449198246
+          },
+          {
+            "rank": 3,
+            "values_outside_tolerance": 40685,
+            "max_absolute_delta": 0.020935311913490295
+          }
+        ],
+        "attention_sum_sha256": "d9a305920e8671bf68b10028c7aa6948602b6266bfcbb0d6095531c7c1b2ed04",
+        "attention_residual_sha256": "c6fbd4383ef61321f706f26c07f12c35592a428bb31f2001bf062ebced5fa27c"
+      }
+    ],
+    "scope": "CPU replay uses captured four-rank partials for attention and experts. FFN injection gates are recomputed from the matched mixer weights."
+  },
+  "controls": {
+    "rejected": [
+      [
+        "rank-0 s1-r1-layer3-exit",
+        "Stock next_layer3 exit differs between ranks for rank-0"
+      ],
+      [
+        "rank-0 s1-r3-layer3-route",
+        "Stock next_layer3 route differs between ranks for rank-0"
+      ],
+      [
+        "rank-0 s1-r0-layer3-partial",
+        "Unexpected full-prompt input s1-r0-layer3-partial"
+      ],
+      [
+        "rank-0 s1-r3-layer3-partial",
+        "Unexpected full-prompt input s1-r3-layer3-partial"
+      ],
+      [
+        "rank-1 s1-r1-layer3-exit",
+        "Stock next_layer3 exit differs between ranks for rank-1"
+      ],
+      [
+        "rank-1 s1-r3-layer3-route",
+        "Stock next_layer3 route differs between ranks for rank-1"
+      ],
+      [
+        "rank-1 s1-r0-layer3-partial",
+        "Unexpected full-prompt input s1-r0-layer3-partial"
+      ],
+      [
+        "rank-1 s1-r3-layer3-partial",
+        "Unexpected full-prompt input s1-r3-layer3-partial"
+      ],
+      [
+        "truncated",
+        "Invalid second target layer three references"
+      ],
+      [
+        "extended",
+        "Invalid second target layer three references"
+      ],
+      [
+        "unbound",
+        "Invalid second target layer three references"
+      ],
+      [
+        "prompt 0 stale first-opening expert contribution",
+        "Opened reference differs from its matched Chevron tensor"
+      ],
+      [
+        "prompt 1 stale first-opening expert contribution",
+        "Opened reference differs from its matched Chevron tensor"
+      ]
+    ],
+    "rank_rows_checked": 32,
+    "selected_expert_ids": 320
+  }
+}

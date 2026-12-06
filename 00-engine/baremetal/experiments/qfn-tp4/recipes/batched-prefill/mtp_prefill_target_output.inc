@@ -105,8 +105,10 @@ s2_target_attention_output:
     jne .opening_layer
     cmp dword [rdi],3
     jne .failed
+%ifndef S2_NEXT_LAYER3
     mov eax,1
     jmp .done
+%endif
 .opening_layer:
 %endif
     call tm_layer

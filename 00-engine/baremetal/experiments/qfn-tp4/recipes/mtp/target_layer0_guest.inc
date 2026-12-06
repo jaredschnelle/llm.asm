@@ -133,6 +133,15 @@ tm_verify:
 .layer_three:
     push r15
     mov r15d,r12d
+%ifdef S2_NEXT_LAYER3
+    cmp dword [s2_dn_step],2
+    jne .opening_layer_three
+    zh_sample HC_R,4*HC_ROW,278,PW_LENGTH
+    zh_sample RT_IDS,4*10*4,279,PW_LENGTH
+    zh_sample XP_Y,SUM_STRIDE,280,PW_LENGTH
+    jmp .passed
+.opening_layer_three:
+%endif
     zh_sample HC_R,4*HC_ROW,162,PW_LENGTH
     zh_sample RT_IDS,4*10*4,163,PW_LENGTH
     zh_sample XP_Y,SUM_STRIDE,164,PW_LENGTH
