@@ -1,0 +1,132 @@
+"""Exercise the assembled one-row collective and update against four independent memory banks."""
+import ctypes as ct
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+from tempfile import TemporaryDirectory
+
+from check_guest_chain_combine import COPY
+from check_guest_draft_head import CALL,HOST_CALLS
+from check_prefill_gather import assemble
+from check_projection_replay import macro
+
+ROW=10240
+RAM=0x1100000000
+PART=0x2100000000
+BANK=PART+524288
+SUM=BANK+4*ROW
+RES=0x2300000000
+INJ=0x2400000000
+WRAPPER=f"""
+default rel
+section .text
+%define CO_Y {PART}
+%define CO_W {BANK}
+%define ZH_MAP (CO_W+42598400)
+%define ZC_SUM {RES}
+%define CM_INJ {INJ}
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp cr_reduce
+"""+HOST_CALLS[:HOST_CALLS.index("m2_dma_copy:")]+COPY+HOST_CALLS[HOST_CALLS.index("dispatch:"):]+"""
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_residual.inc"
+red_dispatch_at:
+    mov rax,CR_SUM
+    cmp rcx,rax
+    jne .bad
+    mov ecx,edx
+    mov rdx,rsi
+    mov esi,edi
+    mov edi,6
+    jmp dispatch
+.bad:
+    xor eax,eax
+    ret
+exit_write: incbin "build/exit_write.sass"
+exit_write_end:
+section .bss
+descriptor: resb 0x300
+callback: resq 1
+vf_depth: resd 1
+bp_zeros: resb CR_ROW
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+
+
+def check(image,capture,nasm):
+    recipe=Path(__file__).resolve().parents[1]/"mtp"
+    length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    fw=image/"firmware"
+    driver=fw/"drivers/nvidia_ga10x"
+    asm=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
+    asm+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+WRAPPER
+    digest=hashlib.sha256((fw/"build/exit_write.sass").read_bytes()).hexdigest()
+    assert digest in (recipe/"residual-check.json").read_text()
+    traces=[]
+    with TemporaryDirectory() as tmp:
+        lib=assemble(fw,Path(tmp)/"residual",asm,nasm)
+        lib.run.argtypes=[CALL,ct.c_int]
+        for case in range(2):
+            folder=capture/f"rank-{case}-prefill-chain-output"
+            rows=[(folder/f"r{rank}-p{length}-output").read_bytes() for rank in range(4)]
+            assert all(len(row)==ROW for row in rows)
+            def run(depth=49,fail=None):
+                banks=[[None]*4 for _ in range(4)]
+                operations=[]
+                for source in range(4):
+                    operations.append((5,source,RAM,PART,ROW))
+                    for dest in range(4):
+                        operations.append((5,dest,BANK+source*ROW,RAM,ROW))
+                for dest in range(4):
+                    operations.extend([(2,dest),(6,dest)])
+                    if depth==49:operations.append((4,dest,117,SUM,ROW))
+                    operations.append((3,dest))
+                    if depth==49:operations.append((4,dest,118,RES,4*ROW))
+                calls=0;rank=None;bounce=None;errors=[];trace=[]
+                @CALL
+                def cb(event,a,b,c):
+                    nonlocal calls,rank,bounce
+                    try:
+                        if event==0:
+                            assert a<4
+                            rank=a;return 1
+                        op=operations[calls];calls+=1
+                        assert op[:2]==(event,rank)
+                        if event==5:
+                            assert op[2:]==(a,b,c)
+                            if a==RAM:bounce=rows[rank]
+                            else:banks[rank][(a-BANK)//ROW]=bounce
+                        elif event==2:
+                            assert a==SUM and c==ROW and ct.string_at(b,c)==bytes(ROW)
+                        elif event==6:
+                            assert (a,b,c)==(1,BANK,ROW) and banks[rank]==rows
+                        elif event==3:
+                            desc=ct.string_at(a,0x200)
+                            addr,n,regs,shared=struct.unpack_from("<QIII",desc,0x30)
+                            assert (regs,shared)==(22,0) and hashlib.sha256(ct.string_at(addr,n)).hexdigest()==digest
+                            assert struct.unpack_from("<6I",desc)==(512,1,1,1,1,1)
+                            assert struct.unpack_from("<3Q",desc,0x160)==(RES,INJ,SUM)
+                        else:
+                            _,_,level,src,sz=op
+                            assert (a,b,c)==(src,sz,(rank<<32)|(level<<24)|(length<<8)|1)
+                            trace.append((length,level,rank))
+                        return int(fail!=calls-1)
+                    except Exception as e:
+                        errors.append(repr(e));return 0
+                assert lib.run(cb,depth)==int(fail is None) and not errors,errors
+                assert calls==(len(operations) if fail is None else fail+1)
+                return trace
+            traces.append(run())
+            assert len(traces[-1])==8 and not run(24)
+            for failure in range(40):run(fail=failure)
+    return traces,dict(prompts=2,source_reads_per_prompt=4,receiver_writes_per_prompt=16,
+                       reductions_per_prompt=4,residual_updates_per_prompt=4,checked_failure_exits=80,
+                       transport="shared guest RAM",physical_execution=False)
+
+
+if __name__=="__main__":
+    print(json.dumps(check(*map(Path,sys.argv[1:]))[1]))

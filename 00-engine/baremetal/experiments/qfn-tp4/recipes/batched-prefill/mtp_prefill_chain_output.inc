@@ -33,7 +33,11 @@ co_project:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CR_VERIFY_RESIDUAL
+    call cr_reduce
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -41,3 +45,7 @@ co_project:
     pop r15
     pop rbx
     ret
+
+%ifdef CR_VERIFY_RESIDUAL
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_residual.inc"
+%endif
