@@ -636,5 +636,61 @@
         "stale_digest"
       ]
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 2192,
+      "verified_sample_bytes": 72992048,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64,
+      "rejected_followup_output_faults": 256,
+      "rejected_followup_ffn_faults": 176,
+      "rejected_followup_router_faults": 256,
+      "rejected_followup_expert_faults": 32,
+      "rejected_followup_expert_residual_faults": 80,
+      "rejected_followup_final_faults": 96,
+      "rejected_followup_head_faults": 104,
+      "rejected_last_proposal_faults": 112
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3740,
+      "verified_sample_bytes": 93363056,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64,
+      "rejected_followup_output_faults": 256,
+      "rejected_followup_ffn_faults": 176,
+      "rejected_followup_router_faults": 256,
+      "rejected_followup_expert_faults": 32,
+      "rejected_followup_expert_residual_faults": 80,
+      "rejected_followup_final_faults": 96,
+      "rejected_followup_head_faults": 104,
+      "rejected_last_proposal_faults": 112
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3816,
+      "verified_sample_bytes": 91634096,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64,
+      "rejected_followup_output_faults": 256,
+      "rejected_followup_ffn_faults": 176,
+      "rejected_followup_router_faults": 256,
+      "rejected_followup_expert_faults": 32,
+      "rejected_followup_expert_residual_faults": 80,
+      "rejected_followup_final_faults": 96,
+      "rejected_followup_head_faults": 104,
+      "rejected_last_proposal_faults": 112
+    }
   }
 }
