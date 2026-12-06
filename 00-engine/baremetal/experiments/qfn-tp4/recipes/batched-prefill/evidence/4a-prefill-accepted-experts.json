@@ -288,5 +288,28 @@
         }
       ]
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1808,
+      "verified_sample_bytes": 66518288,
+      "rejected_accepted_expert_faults": 128,
+      "rejected_accepted_router_faults": 240
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3356,
+      "verified_sample_bytes": 86889296,
+      "rejected_accepted_expert_faults": 128,
+      "rejected_accepted_router_faults": 240
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3432,
+      "verified_sample_bytes": 85160336,
+      "rejected_accepted_expert_faults": 128,
+      "rejected_accepted_router_faults": 240
+    }
   }
 }
