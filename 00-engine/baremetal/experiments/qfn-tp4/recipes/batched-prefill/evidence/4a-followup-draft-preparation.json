@@ -355,5 +355,31 @@
         "stale_hash": "Corrupt staged single-row draft preparation references"
       }
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1968,
+      "verified_sample_bytes": 69745552,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3516,
+      "verified_sample_bytes": 90116560,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3592,
+      "verified_sample_bytes": 88387600,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48
+    }
   }
 }
