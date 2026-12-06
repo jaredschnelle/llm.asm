@@ -126,3 +126,61 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     uploads=[[(v["AA_MIX"],6894080,WEIGHT_HASH)] for _ in range(4)]
     buffers={199:(v["AA_INJ"],64),200:(v["AA_X"],20480),201:(v["AA_XH"],20480)}
     return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,kernel)
+
+
+def check_final(image, nasm):
+    """Check carry selection and the four-row final mixer at the linked guest addresses."""
+    import hashlib
+    from draft_head_references import CARRY_SHA256
+    from verify_mtp_final import DRAFT_SHA
+
+    build = image / "firmware/build"
+    flags = json.loads((build/"s2_target_flags.json").read_bytes())
+    assert "S2_ACCEPTED_FINAL_MIXER" in flags
+    names = "AP_SUM EC_CARRY AA_MIX AA_X AA_XH AA_PART AA_HH AA_RINV S2_ACCEPT HT_CACHE".split()
+    v = image_symbols(image, {name:name for name in names}, flags)
+    cache_slots = max(row[3] for row in struct.iter_unpack("<4i",(build/"pp_layout.bin").read_bytes()))
+    live = [(v["EC_CARRY"],40960),(v["AP_SUM"],163840),(v["S2_ACCEPT"],64),(v["HT_CACHE"],cache_slots*1040),
+            (v["AA_MIX"],6894080),(v["AA_PART"],4*4*10*336*4),(v["AA_HH"],4*320*2),
+            (v["AA_RINV"],4*4*4),(v["AA_X"],20480),(v["AA_XH"],20480)]
+    for index,(start,size) in enumerate(live):
+        assert all(start+size<=other or other+length<=start for other,length in live[index+1:])
+    constants = "".join(f"%define {name} {v[name]}\n" for name in names)
+    wrapper = "default rel\n%define HC_ROW 40960\n"+constants+"""
+section .text
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp s2_final_accepted_rows
+""" + HOST_CALLS + """
+%include "build/zm_dispatch.inc"
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_final.inc"
+zm_weights: incbin "build/zm_weights.bin"
+zm_weights_end:
+"""
+    kernel_names = ("hc_down","hc_mid","hc_up")
+    inputs = [(build/f"{name}.sass").read_bytes() for name in kernel_names]
+    for name in kernel_names:
+        wrapper += f'{name}: incbin "build/{name}.sass"\n{name}_end:\n'
+    wrapper += """
+section .bss
+descriptor: resb 0x300
+callback: resq 1
+vf_depth: resd 1
+vf_buffer: resq 1
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+    def launch(rank, slot, desc):
+        if slot:
+            check_launch(desc,slot-1,inputs,v["AA_MIX"],v["AP_SUM"],v["AA_PART"],v["AA_HH"],
+                         v["AA_RINV"],0,v["AA_X"],v["AA_XH"],rows=4)
+            return
+        ptr,n,regs,shared = struct.unpack_from("<QIII",desc,0x30)
+        assert hashlib.sha256(ct.string_at(ptr,n)).hexdigest()==CARRY_SHA256
+        assert (regs,shared)==(10,0) and struct.unpack_from("<6I",desc)==(512,1,1,20,1,1)
+        assert struct.unpack_from("<3Qi",desc,0x160)==(v["EC_CARRY"],v["AP_SUM"],v["S2_ACCEPT"]+28,3)
+
+    uploads = [[(v["AA_MIX"],6894080,DRAFT_SHA)] for _ in range(4)]
+    buffers = {207:(v["EC_CARRY"],40960),208:(v["AA_X"],20480),209:(v["AA_XH"],20480)}
+    return exercise(image,nasm,wrapper,uploads,4,[buffers]*4,launch)

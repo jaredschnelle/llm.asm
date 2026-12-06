@@ -53,3 +53,42 @@ def install(build, capture, stock, media, length):
 
 def references(config):
     yield from final_references(config,"final_mixer",[(91,"BF16 head input",5120,2)],"draft mixer")
+
+
+ACCEPTED_FIELDS = ((207, "selected carry", 40960, 4),
+                   (208, "final head x", 20480, 2),
+                   (209, "final head xh", 20480, 2))
+
+
+def install_accepted(build, capture, stock, length):
+    import struct
+    from verify_mtp_full_scores import source
+
+    records = bytearray()
+    for case in range(2):
+        folder = capture/f"rank-{case}"
+        hashes = stock["cases"][folder.name]["file_sha256"]
+        for rank in range(4):
+            def read(field, size):
+                return source(folder, hashes, f"s0-r{rank}-{field}", size)
+            selected, = struct.unpack("<i", read("accepted", 4))
+            pos, = struct.unpack("<i", read("p0-pos", 4))
+            if not 0 <= selected < 4 or pos != length:
+                raise ValueError(f"Invalid accepted row or position in {folder.name}, rank {rank}")
+            final = read("p0-final", 4*40960)
+            carry = read("p0-carry", 40960)
+            if carry != final[selected*40960:(selected+1)*40960]:
+                raise ValueError(f"Draft carry differs from selected row {selected} in {folder.name}, rank {rank}")
+            values = (carry, read("p0-head-x", 20480), read("p0-head-xh", 20480))
+            for (tag, _, size, _), value in zip(ACCEPTED_FIELDS, values, strict=True):
+                records.extend(HEADER.pack(case, length, tag, rank, 1, size))
+                records.extend(value)
+    path = build/"ad_final_mixer.ref"
+    path.write_bytes(records)
+    return str(path.resolve()), hashlib.sha256(records).hexdigest()
+
+
+def accepted_references(config):
+    from prefill_ffn_replay import chained_rank_references
+    yield from chained_rank_references(config, "accepted_final_mixer", ACCEPTED_FIELDS,
+                                       "four-row draft final mixer", False)

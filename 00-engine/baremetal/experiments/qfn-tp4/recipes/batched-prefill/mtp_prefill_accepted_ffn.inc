@@ -52,6 +52,9 @@ chain_router_run s2_route_accepted_rows,PW_LENGTH,0x415401,s2_accepted_experts,4
 %error "Accepted expert reduction overlaps its live DN32 partials"
 %endif
 chain_reduce s2_reduce_accepted_experts,AD_OUT,AA_INJ,205,0x415801,PW_LENGTH,0,4,AP_SUM
+%ifdef S2_ACCEPTED_FINAL_MIXER
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_final.inc"
+%endif
 %endif
 %else
 chain_router_run s2_route_accepted_rows,PW_LENGTH,0x415401,0,4,AA_X,202

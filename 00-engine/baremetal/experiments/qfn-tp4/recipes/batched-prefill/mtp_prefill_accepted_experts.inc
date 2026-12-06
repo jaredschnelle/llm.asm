@@ -40,6 +40,11 @@ s2_accepted_experts:
     jb .rank
 %ifdef S2_ACCEPTED_EXPERT_RESIDUAL
     call s2_reduce_accepted_experts
+%ifdef S2_ACCEPTED_FINAL_MIXER
+    test eax,eax
+    jz .done
+    call s2_final_accepted_rows
+%endif
 %else
     mov eax,1
 %endif

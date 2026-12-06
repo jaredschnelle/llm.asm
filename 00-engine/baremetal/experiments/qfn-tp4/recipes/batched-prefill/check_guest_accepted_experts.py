@@ -53,8 +53,13 @@ ce_down_end:
     if residual:
         wrapper = "%define S2_ACCEPTED_EXPERT_RESIDUAL 1\n" + wrapper.replace(
             "section .bss", "s2_reduce_accepted_experts:\n    mov eax,17\n    ret\nsection .bss")
+    success = 17 if residual else 1
+    if "S2_ACCEPTED_FINAL_MIXER" in flags:
+        wrapper = "%define S2_ACCEPTED_FINAL_MIXER 1\n" + wrapper.replace(
+            "section .bss", "s2_final_accepted_rows:\n    cmp eax,17\n    jne .err\n    mov eax,19\n    ret\n.err:\n    xor eax,eax\n    ret\nsection .bss")
+        success = 19
     digest = hashlib.sha256(b"\x01").hexdigest()
     samples, result = exercise(image,nasm,wrapper,[[(r,1,digest)] for r in range(4)],
-                              2,[{203:(act,1024),204:(out,40960)}]*4,launch,success=17 if residual else 1)
+                              2,[{203:(act,1024),204:(out,40960)}]*4,launch,success=success)
     result["weight_loader_calls"] = result.pop("rank_weight_uploads")
     return samples, result

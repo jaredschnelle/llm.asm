@@ -62,7 +62,7 @@ def references(config):
                 offset += size
 
 
-def install_accept_kernel(cubin, build):
+def install_accept_kernel(cubin, build, *, carry=False):
     import json
     from build_projection_kernels import section_data
     from verify_mtp_accept import KERNELS, MTP
@@ -71,6 +71,12 @@ def install_accept_kernel(cubin, build):
     if hashlib.sha256(code).hexdigest() != pinned["sha256"]:
         raise ValueError("Unexpected stock SM86 acceptance kernel")
     (build / "s2_accept.sass").write_bytes(code)
+    if carry:
+        from draft_head_references import CARRY_SHA256
+        copy = section_data(cubin, KERNELS["copy_row"][0])
+        if hashlib.sha256(copy).hexdigest() != CARRY_SHA256:
+            raise ValueError("Unexpected stock SM86 carry kernel")
+        (build / "mx_copy.sass").write_bytes(copy)
 
 
 def install_accept_reference(build, capture, stock, length, windows, trunk_config):

@@ -1,0 +1,204 @@
+{
+  "scope": "Post-acceptance device-side carry selection and four-row final head mixer in the UEFI host harness. Stock CPU replay uses the matched four-rank Linux capture.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "aafe5d40cbc38f70414d9cf3095a6996609a6a261fbecdafb0288df2d0402baa",
+      "iso_sha256": "19cfc9bcda220ed4b7f5275812a54a03dbbd5fb470dda865ce6bf7d15b946379",
+      "previous_references": 60,
+      "previous_efi_sha256": "11362717c89383f4139a273911f9d94a637236d1e3ec858c39d46e191a4e0b46",
+      "native": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 16,
+        "checked_endpoints": 12,
+        "checked_failures": 32,
+        "physical_execution": false
+      }
+    },
+    "smoke": {
+      "reference_sha256": "f86984d5de358b97cadc21eee02a21654c44e72acbc8742e19b6318aa4394045",
+      "iso_sha256": "733b07ab4c2ccbc8b6dd4b7274cc264ebe4f8cda08ab465f20ea19ca7769c2ec",
+      "previous_references": 60,
+      "previous_efi_sha256": "5947af237f183530649a587fd35dcad5a5e12ca8f799260af9d79b942bcf718f",
+      "native": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 16,
+        "checked_endpoints": 12,
+        "checked_failures": 32,
+        "physical_execution": false
+      }
+    },
+    "full": {
+      "reference_sha256": "15a72623af835d4ae8021ccdf1c281c51cde43bc28b22586174dfad177996e00",
+      "iso_sha256": "4ea6c45d879ecef36a09708030390599df1ff43bad3cdfb019efa753aa0c2a32",
+      "previous_references": 60,
+      "previous_efi_sha256": "9624eb4a4e54632c0001adfe4809c1fdedb7c3d288532a5d9cdac22c58eaebac",
+      "native": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 16,
+        "checked_endpoints": 12,
+        "checked_failures": 32,
+        "physical_execution": false
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "733b07ab4c2ccbc8b6dd4b7274cc264ebe4f8cda08ab465f20ea19ca7769c2ec",
+      "serial_sha256": "26960a193f4409d25323acfeaf68a8868d323aceb144127bdada8dee2c20b33a"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "4ea6c45d879ecef36a09708030390599df1ff43bad3cdfb019efa753aa0c2a32",
+      "serial_sha256": "7c65cb5397bcce5dc96924c29f6b37f429161c5148b45ef71982fb1e97117a0e"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "19cfc9bcda220ed4b7f5275812a54a03dbbd5fb470dda865ce6bf7d15b946379",
+      "serial_sha256": "bd0c9b7a980783ecb3ea88ab7de3e46b0e56c0f13cadad89a0fd31d961ad0143"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "19cfc9bcda220ed4b7f5275812a54a03dbbd5fb470dda865ce6bf7d15b946379",
+      "serial_sha256": "bd0c9b7a980783ecb3ea88ab7de3e46b0e56c0f13cadad89a0fd31d961ad0143"
+    }
+  },
+  "matched_cpu_replay": {
+    "scope": "Matched two-step Linux final mixer and head outputs versus independent CPU replay",
+    "weight_sha256": "6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa",
+    "cases": {
+      "rank-0-step0": {
+        "position": 1094,
+        "replicated_ranks": 4,
+        "residual_sha256": "0d64abbd7329cd3edfc72c212b85d54a5611f86b4c5d78cfb56e3bd54f3eecaf",
+        "bf16_values": 10240,
+        "bf16_exact": 10240,
+        "bf16_max_ulp": 0,
+        "fp16_values": 10240,
+        "fp16_exact": 10238,
+        "fp16_max_ulp": 1,
+        "selected_row": 2,
+        "carry_sha256": "cfca7a01c382e866f04cbccd0b63645263a3d1dcc67b835e24d6f56b451edce2",
+        "selected_token": 198
+      },
+      "rank-0-step1": {
+        "position": 1097,
+        "replicated_ranks": 4,
+        "residual_sha256": "d9bf4aad0e78c23d0b0df7e3bbaf241eb7cc520591601950cbf942a9d8bb78a7",
+        "bf16_values": 10240,
+        "bf16_exact": 10236,
+        "bf16_max_ulp": 1,
+        "fp16_values": 10240,
+        "fp16_exact": 10224,
+        "fp16_max_ulp": 2,
+        "selected_row": 3,
+        "carry_sha256": "38b321fec1f6fb8950c02af8020f262a45e4fe8e69f65af566be632cfdcc764e",
+        "selected_token": 26930
+      },
+      "rank-1-step0": {
+        "position": 1094,
+        "replicated_ranks": 4,
+        "residual_sha256": "b3cbbc61a03ea7e55399bbf3af8d229a1b1571ae5841b9efd36b30c020439c08",
+        "bf16_values": 10240,
+        "bf16_exact": 10239,
+        "bf16_max_ulp": 1,
+        "fp16_values": 10240,
+        "fp16_exact": 10235,
+        "fp16_max_ulp": 1,
+        "selected_row": 3,
+        "carry_sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30",
+        "selected_token": 12654
+      },
+      "rank-1-step1": {
+        "position": 1098,
+        "replicated_ranks": 4,
+        "residual_sha256": "225f23d0818cc348a4ca6506ac49ed9a5fab785c4452ec5b285c650658ebe2e0",
+        "bf16_values": 10240,
+        "bf16_exact": 10240,
+        "bf16_max_ulp": 0,
+        "fp16_values": 10240,
+        "fp16_exact": 10234,
+        "fp16_max_ulp": 1,
+        "selected_row": 0,
+        "carry_sha256": "b74a64ac843cc8f684960a77a3aaa004dae03610d8d293143546d3b3173a026a",
+        "selected_token": 18182
+      }
+    }
+  },
+  "guarded_stock_source_copy": {
+    "stock_host_source_sha256": "116f5a15ddcdf1dac19ef34714c7e6e7116277d22c51cba34b0b3c566a2db8f0",
+    "guard_bytes_each_side": 32,
+    "guarded_copies": 20,
+    "verified_bytes": 819200,
+    "cases": {
+      "rank-0-step0": {
+        "selectors": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "null_default": 3,
+        "accepted": 2,
+        "carry_sha256": "cfca7a01c382e866f04cbccd0b63645263a3d1dcc67b835e24d6f56b451edce2"
+      },
+      "rank-0-step1": {
+        "selectors": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "null_default": 3,
+        "accepted": 3,
+        "carry_sha256": "38b321fec1f6fb8950c02af8020f262a45e4fe8e69f65af566be632cfdcc764e"
+      },
+      "rank-1-step0": {
+        "selectors": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "null_default": 3,
+        "accepted": 3,
+        "carry_sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+      },
+      "rank-1-step1": {
+        "selectors": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "null_default": 3,
+        "accepted": 0,
+        "carry_sha256": "b74a64ac843cc8f684960a77a3aaa004dae03610d8d293143546d3b3173a026a"
+      }
+    }
+  },
+  "legacy_and_successor_checks": {
+    "final_mixer": {
+      "kernel_dispatches": 8,
+      "checked_endpoints": 8,
+      "checked_failures": 20,
+      "physical_execution": false,
+      "weight_loader_calls": 4
+    },
+    "expert_residual": {
+      "kernel_dispatches": 8,
+      "checked_endpoints": 8,
+      "checked_failures": 20,
+      "physical_execution": false,
+      "weight_loader_calls": 4
+    },
+    "experts": {
+      "kernel_dispatches": 8,
+      "checked_endpoints": 8,
+      "checked_failures": 20,
+      "physical_execution": false,
+      "weight_loader_calls": 4
+    }
+  }
+}
