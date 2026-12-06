@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "case": 0,
+      "positions_consumed": 7,
+      "next_position": 1101,
+      "emitted_including_prefill": [
+        71093,
+        12305,
+        198,
+        12237,
+        198,
+        33,
+        12705,
+        1577
+      ],
+      "archive_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94"
+    },
+    {
+      "case": 1,
+      "positions_consumed": 5,
+      "next_position": 1099,
+      "emitted_including_prefill": [
+        2,
+        417,
+        12705,
+        1577,
+        26930,
+        11669
+      ],
+      "archive_sha256": "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84"
+    }
+  ],
+  "rank_records_checked": 16,
+  "guest_execution": false
+}
