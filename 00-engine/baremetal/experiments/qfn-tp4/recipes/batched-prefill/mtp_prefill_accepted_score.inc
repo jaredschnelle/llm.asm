@@ -44,6 +44,10 @@
     test eax,eax
     jz .done
 %endif
+%elifdef S2_FOLLOWUP_OUTPUT
+    call nx_collect_score
+    test eax,eax
+    jz .done
 %endif
     inc r15d
     cmp r15d,4
@@ -54,6 +58,8 @@
 %else
     mov eax,1
 %endif
+%elifdef S2_FOLLOWUP_OUTPUT
+    call nx_project_output
 %else
     mov eax,1
 %endif

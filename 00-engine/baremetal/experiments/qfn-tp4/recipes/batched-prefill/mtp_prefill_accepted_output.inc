@@ -59,3 +59,82 @@ chain_reduce s2_reduce_accepted_output,OD_PART,AA_INJ,197,0x415201,PW_LENGTH,0,4
 %ifdef S2_ACCEPTED_FFN
 %include "drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc"
 %endif
+
+%ifdef S2_FOLLOWUP_OUTPUT
+; Save one live row per producer before the verifier reuses vf_buffer.
+nx_collect_score:
+    cmp dword [vf_depth],49
+    je .save
+    mov rdi,0x1100000000
+    mov rsi,S2_SCORE_PART
+    mov edx,S2_SCORE_ROW
+    call m2_dma_copy
+    test eax,eax
+    jz .done
+.save:
+    mfence
+    imul eax,r15d,S2_SCORE_ROW
+    lea rdi,[ms_partials_cpu]
+    add rdi,rax
+    lea rsi,[vf_buffer]
+    mov ecx,S2_SCORE_ROW/8
+    rep movsq
+    mov eax,1
+.done:
+    ret
+
+nx_project_output:
+    push rbx
+    push r12
+    push r13
+    push r15
+    xor r15d,r15d
+.receiver:
+    mov edi,r15d
+    call red_select
+    imul r12d,r15d,S2_SCORE_ROW/4
+    xor r13d,r13d
+.producer:
+    ; qs_combine uses a four-row producer stride and global head numbers.
+    ; Each receiver consumes only its six heads from each producer's row zero.
+    imul eax,r13d,4*S2_SCORE_ROW
+    mov rdi,S2_ALL_PARTS
+    add rdi,rax
+    add rdi,r12
+    imul eax,r13d,S2_SCORE_ROW
+    lea rsi,[ms_partials_cpu]
+    add rsi,rax
+    add rsi,r12
+    mov edx,S2_SCORE_ROW/4
+    call pm_upload
+    test eax,eax
+    jz .done
+    inc r13d
+    cmp r13d,4
+    jb .producer
+    to_combine_heads S2_ALL_PARTS,S2_GATED,AA_QY,1
+    zh_sample S2_GATED,1536*2,230,PW_LENGTH
+    imul eax,r15d,PO_WEIGHT
+    lea rsi,[po_weights]
+    add rsi,rax
+    mov rdi,HC_W
+    mov edx,PO_WEIGHT
+    call pm_upload
+    test eax,eax
+    jz .done
+    to_project_heads S2_GATED,1
+    zh_sample OD_PART,2560*4,231,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .receiver
+    mov eax,1
+.done:
+    pop r15
+    pop r13
+    pop r12
+    pop rbx
+    ret
+.failed:
+    xor eax,eax
+    jmp .done
+%endif

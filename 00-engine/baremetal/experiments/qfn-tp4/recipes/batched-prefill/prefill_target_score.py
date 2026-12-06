@@ -68,7 +68,11 @@ def install_draft_output(build, capture, stock, length):
     return _install_output(build,capture,stock,length,"p0-pos","p0-","ad_output.ref")
 
 
-def _install_output(build,capture,stock,length,position,prefix_field,filename):
+def install_followup_output(build,capture,stock,length):
+    return _install_output(build,capture,stock,length,"p1-pos","p1-","nx_output.ref",rows=1)
+
+
+def _install_output(build,capture,stock,length,position,prefix_field,filename,rows=4):
     from verify_mtp_full_scores import source
 
     records = bytearray()
@@ -76,10 +80,16 @@ def _install_output(build,capture,stock,length,position,prefix_field,filename):
         hashes = stock["cases"][case]["file_sha256"]
         for rank in range(4):
             prefix = f"s0-r{rank}-"
-            if struct.unpack("<i", source(capture/case, hashes, prefix+position, 4))[0] != length:
+            expected = length
+            if rows == 1:
+                accepted, = struct.unpack("<i", source(capture/case, hashes, prefix+"accepted", 4))
+                if not 0 <= accepted < 4:
+                    raise ValueError("Invalid opening acceptance for followup output")
+                expected += accepted + 1
+            if struct.unpack("<i", source(capture/case, hashes, prefix+position, 4))[0] != expected:
                 raise ValueError("Attention output reference starts at the wrong position")
             for _, field, size, _ in OUTPUT_FIELDS:
-                records.extend(source(capture/case, hashes, prefix+prefix_field+field, size))
+                records.extend(source(capture/case, hashes, prefix+prefix_field+field, rows*(size//4)))
     path = build/filename
     path.write_bytes(records)
     return str(path.resolve()), hashlib.sha256(records).hexdigest()
@@ -93,16 +103,21 @@ def draft_output_references(config):
     yield from _output_references(config,"accepted_output","four-row draft",195)
 
 
-def _output_references(config,key,label,first):
+def followup_output_references(config):
+    yield from _output_references(config,"followup_output","one-row draft",230,rows=1)
+
+
+def _output_references(config,key,label,first,rows=4):
     raw = Path(config[key+"_file"]).read_bytes()
-    total = 8 * sum(size for _, _, size, _ in OUTPUT_FIELDS)
+    total = 8 * rows * sum(size//4 for _, _, size, _ in OUTPUT_FIELDS)
     if len(raw) != total or hashlib.sha256(raw).hexdigest() != config[key+"_sha256"]:
         raise ValueError(f"Invalid {label} attention output reference")
     offset = 0
     view = memoryview(raw)
     for case in range(2):
         for rank in range(4):
-            for tag, field, size, word in OUTPUT_FIELDS:
+            for tag, field, full_size, word in OUTPUT_FIELDS:
+                size = rows * (full_size//4)
                 descriptor = (case, config["ffn_length"], first+tag-160, rank, 1, size)
                 yield descriptor, label+" "+field, word, view[offset:offset+size]
                 offset += size
