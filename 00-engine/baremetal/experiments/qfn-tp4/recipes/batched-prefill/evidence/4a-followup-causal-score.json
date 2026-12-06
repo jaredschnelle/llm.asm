@@ -472,5 +472,37 @@
         "stale_digest"
       ]
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1984,
+      "verified_sample_bytes": 70173072,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3532,
+      "verified_sample_bytes": 90544080,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3608,
+      "verified_sample_bytes": 88815120,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64
+    }
   }
 }
