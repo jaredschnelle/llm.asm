@@ -1,0 +1,45 @@
+{
+  "run": "pair-vfio-7KUFf1",
+  "invocation": "febd46b58fb14e43beda41a738557d09",
+  "iso_sha256": "38557c14cee4ab3a1c45a1f5c725441478c197ebdce026efbff1008fe71e62c4",
+  "boot": 1,
+  "prompt": "A",
+  "prompt_tokens": 1094,
+  "target_rows": 4,
+  "checked_target_stages": {
+    "dn0": {
+      "verified_tensors": 20,
+      "bytes": 3794432
+    },
+    "layer0": {
+      "verified_tensors": 12,
+      "bytes": 819840
+    },
+    "ple1": {
+      "verified_tensors": 16,
+      "bytes": 4259840
+    },
+    "prefix2": {
+      "verified_tensors": 4,
+      "bytes": 655360,
+      "matching_rank_digests": [
+        "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
+        "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
+        "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
+        "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48"
+      ]
+    }
+  },
+  "physical_ranks": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "target_reference_bytes_per_rank": 163840,
+  "verified_diagnostic_tensors": 1500,
+  "bit_identical_target_logit_shards": 8,
+  "serial_bytes_through_prompt": 279068,
+  "serial_sha256_through_prompt": "0e803b87b2cbb83e182e111632c347ab86d5462e9c8fc5131105257576a6a9fd",
+  "scope": "First prompt of the first physical boot. The four-row target has reached layer two. The remainder of the trunk, acceptance, cache commit and a matched UEFI throughput measurement are pending."
+}
