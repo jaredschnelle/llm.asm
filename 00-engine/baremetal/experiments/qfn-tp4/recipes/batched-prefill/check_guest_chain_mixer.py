@@ -60,7 +60,7 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
             for rank in range(4):
                 plan.append((0,rank,0))
                 plan.extend((2,rank,slot) for slot in range(len(uploads[rank])))
-                plan.extend((3,rank,slot) for slot in range(kernels))
+                plan.extend((3,rank,slot) for slot in range(kernels if isinstance(kernels,int) else kernels[rank]))
                 if depth==49:
                     plan.extend((4,rank,field) for field in buffers[rank])
             calls=[];samples=[];errors=[]

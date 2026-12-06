@@ -1,0 +1,68 @@
+{
+  "evidence": "Two synthetic requests at each length. Four rank-local causal score descriptors were checked against the stock kernel pins, live query and cache bindings, and independent bounds. The score programs were not executed on physical GPUs in these checks.",
+  "physical_chained_score_parity": false,
+  "legacy": {
+    "execution": "native x86 dispatch on CPU",
+    "shapes": 32,
+    "checked_descriptors": 92,
+    "native_bounds_cases": 1120,
+    "rejected_invalid_bounds": 8,
+    "physical_gpu_execution": "pending"
+  },
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "eb21e5afcf370fba92a55bc78b2a9ff7a3c5fb8030a2aaaa6389cd869dde0c09",
+      "identical_builds": 3,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "67a4811924c3ce9b485c2d6269a761406fbb83a92f6bc81b36b75dc79edc1f05",
+      "dispatch_by_prompt": [
+        {
+          "kernel_dispatches": 11,
+          "checked_endpoints": 4,
+          "checked_failures": 19,
+          "physical_execution": false,
+          "bound_uploads": 4
+        },
+        {
+          "kernel_dispatches": 11,
+          "checked_endpoints": 4,
+          "checked_failures": 19,
+          "physical_execution": false,
+          "bound_uploads": 4
+        }
+      ],
+      "verified_sample_descriptors": 784,
+      "rejected_chained_score_faults": 24,
+      "rejected_stage_faults": 65,
+      "rejected_protocol_faults": 280
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "26cd9cca5518defd2b3d1838e47d4df87a3dbdec46424f595a5c0be02a018f5b",
+      "identical_builds": 3,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "d07b6ec0be071bdd0df0afbe3da70a9cb7025351e31d81c2a47e6b3f437155d6",
+      "dispatch_by_prompt": [
+        {
+          "kernel_dispatches": 11,
+          "checked_endpoints": 4,
+          "checked_failures": 19,
+          "physical_execution": false,
+          "bound_uploads": 4
+        },
+        {
+          "kernel_dispatches": 11,
+          "checked_endpoints": 4,
+          "checked_failures": 19,
+          "physical_execution": false,
+          "bound_uploads": 4
+        }
+      ],
+      "verified_sample_descriptors": 2332,
+      "rejected_chained_score_faults": 24,
+      "rejected_stage_faults": 65,
+      "rejected_protocol_faults": 281
+    }
+  }
+}

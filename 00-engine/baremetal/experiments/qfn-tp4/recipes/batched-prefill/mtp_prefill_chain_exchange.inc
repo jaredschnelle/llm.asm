@@ -44,7 +44,11 @@ cx_exchange:
     inc r15d
     cmp r15d,4
     jb .check
+%ifdef CS_VERIFY_SCORE
+    call cs_score
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -53,3 +57,7 @@ cx_exchange:
     pop r13
     pop r12
     ret
+
+%ifdef CS_VERIFY_SCORE
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_score.inc"
+%endif

@@ -300,7 +300,10 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             shutil.copyfile(HERE/"full_cache_guest.inc",fw/"full_cache_guest.inc")
             record["prepared_queries"]["kv_source"]="computed rank-local updates after prompt prefix load"
             record["live_cache"]["kernel_sha256"]=sha(code)
-        shutil.copyfile(HERE/"dense_score_guest.inc",fw/"dense_score_guest.inc")
+        # Historical guest descriptor checks read the self-contained staged assembly.
+        source=(HERE/"dense_score_guest.inc").read_text().replace('%include "dense_score_dispatch.inc"\n',
+                                                                 (HERE/"dense_score_dispatch.inc").read_text())
+        (fw/"dense_score_guest.inc").write_text(source)
         pair=fw/DRIVER/"ga10x_pair.inc"
         s=once(pair.read_text(),"    call mtp_projection_test\n","    call md_run\n")
         s=once(s,".projection_embeddings_ready:\n", """.projection_embeddings_ready:
