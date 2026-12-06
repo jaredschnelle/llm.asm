@@ -1,0 +1,17 @@
+{
+  "run": "pair-vfio-K6Qefo",
+  "invocation": "de56e146b9b34792a7600c614d9fc1bd",
+  "iso_sha256": "e85a68bf8cef9211a0534b4e75b67b3ded410dc2adcc98fd3d6e5386df296024",
+  "boot": 2,
+  "case": 0,
+  "matched_resident_proposals": [
+    12305,
+    198,
+    464
+  ],
+  "matching_ranks": 4,
+  "accepted_draft_diagnostics": 1436,
+  "bit_identical_target_shards": 8,
+  "serial_sha256_after_first_complete_through_prompt_time": "2a9bdf4cbd2c8ae10aaf5a877182dba31aa2b86be9a43dd50c4db08d08d34b81",
+  "serial_bytes": 268185
+}
