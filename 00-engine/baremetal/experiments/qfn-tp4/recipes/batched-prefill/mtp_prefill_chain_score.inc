@@ -1,5 +1,4 @@
-; Only the first post-prefill draft row is live. The query and KV remain in
-; their producer allocations; all private score scratch reuses retired head weights.
+; Each draft row uses its own causal plan and the current query and cache.
 %include "build/mtp_dense_launch.inc"
 %define MD_BOUNDS ZH_W
 %define MD_WARP (MD_BOUNDS+512)
@@ -11,7 +10,8 @@
 %include "drivers/nvidia_ga10x/dense_score_dispatch.inc"
 cs_dispatch:
     md_score_dispatch CP_HEADS,HT_CACHE,1
-cs_score:
+%macro chained_score 3-4
+%1:
     push rbx
     push r14
     push r15
@@ -22,7 +22,7 @@ cs_score:
     mov eax,[bp_prompt_no]
     lea eax,[rax*4+r15]
     imul eax,520
-    lea r14,[cs_plan]
+    lea r14,[%3]
     add r14,rax
     mov eax,[r14]
     mov [md_splits],eax
@@ -39,12 +39,12 @@ cs_score:
     call cs_dispatch
     test eax,eax
     jz .failed
-    zh_sample MS_PART,24768,114,PW_LENGTH
+    zh_sample MS_PART,24768,114,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CB_VERIFY_COMBINE
-    call cb_combine
+%if %0 == 4
+    call %4
 %else
     mov eax,1
 %endif
@@ -56,6 +56,16 @@ cs_score:
     pop r14
     pop rbx
     ret
+%endmacro
+
+%ifdef CB_VERIFY_COMBINE
+chained_score cs_score,PW_LENGTH,cs_plan,cb_combine
+%else
+chained_score cs_score,PW_LENGTH,cs_plan
+%endif
+%ifdef S2_VERIFY_SCORE
+chained_score c2_score,PW_LENGTH+1,c2_score_plan
+%endif
 %ifdef CB_VERIFY_COMBINE
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_combine.inc"
 %endif
@@ -77,3 +87,7 @@ md_warp_count: dd 0
 md_slots: dd 0
 cs_plan: incbin "build/cs_plan.bin"
 times -(($-cs_plan)!=8*520) db 0
+%ifdef S2_VERIFY_SCORE
+c2_score_plan: incbin "build/c2_score_plan.bin"
+times -(($-c2_score_plan)!=8*520) db 0
+%endif

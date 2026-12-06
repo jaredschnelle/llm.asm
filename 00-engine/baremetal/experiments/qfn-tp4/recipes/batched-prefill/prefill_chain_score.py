@@ -1,4 +1,4 @@
-"""Install the measured split geometry, score kernels and first chained softmax reference."""
+"""Install the measured split geometry, score kernels and rank-local softmax references."""
 import hashlib
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ from prefill_ffn_replay import final_references
 FIELDS=((114,"partial",24768,4),)
 
 
-def install(build,media,capture,stock,length):
+def install(build,media,capture,stock,length,second=False):
     from check_prefill_chain_score import validate
     from check_prefill_expert_residual import checked_file
     from verify_mtp_dense_scores import tile_bounds
@@ -24,7 +24,9 @@ def install(build,media,capture,stock,length):
         (build/(name+".sass")).write_bytes(raw)
         macros.extend((f"%define {name.upper()}_REGS {pin['registers']}",f"%define {name.upper()}_SHARED {pin['shared_bytes']}"))
     (build/"mtp_dense_launch.inc").write_text("\n".join(macros)+"\n")
-    plan,refs=bytearray(),bytearray()
+    positions=range(length,length+1+int(second))
+    plans={pos:bytearray() for pos in positions}
+    refs=bytearray()
     if stock.get("prefill_chain_score_errors") or stock.get("prefill_chain_receive_errors"):
         raise ValueError("Stock chained attention capture failed")
     layouts=list(struct.iter_unpack("<4i",(build/"pp_layout.bin").read_bytes()))
@@ -39,16 +41,24 @@ def install(build,media,capture,stock,length):
         if (remote!=state.get("prefill_chain_receive") or report!=state.get("prefill_chain_score") or
                 remote["positions"]!=[length,length+1]):
             raise ValueError("Changed stock chained attention receipt")
-        for rank,row in enumerate(report["rows"][:4]):
-            stripe=layouts[case*4+rank][:3]
-            slots=layouts[case*4+rank][3]
-            if row["consumer"]!=2 or tuple(state["layouts"][rank][:3])!=stripe:
-                raise ValueError(f"Dense decode score requires the matching k_qsa_dec kernel and cache stripe at {name} rank {rank}")
-            splits=row["splits"]
-            plan.extend(struct.pack("<2I",splits,slots)+tile_bounds(stripe,length,1,splits,slots))
-            raw=checked_file(folder,report,f"r{rank}-p{length}-partial")
-            refs.extend(HEADER.pack(case,length,114,rank,1,len(raw))+raw)
-    (build/"cs_plan.bin").write_bytes(plan)
+        for row_index,pos in enumerate(positions):
+            rows=report["rows"][4*row_index:4*row_index+4]
+            if [(r["position"],r["rank"]) for r in rows]!=[(pos,rank) for rank in range(4)]:
+                raise ValueError(f"Stale or incomplete score plan at {name} token {pos}")
+            for rank,row in enumerate(rows):
+                *stripe,slots=layouts[case*4+rank]
+                if row["consumer"]!=2 or list(state["layouts"][rank][:3])!=stripe:
+                    raise ValueError(f"Dense decode requires k_qsa_dec and the measured cache stripe at {name} rank {rank}")
+                splits=row["splits"]
+                bounds=tile_bounds(stripe,pos,1,splits,slots)
+                if struct.unpack_from("<i",bounds)[0]!=row["visible_keys"]:
+                    raise ValueError(f"Causal key count differs from stock at {name} rank {rank} token {pos}")
+                plans[pos].extend(struct.pack("<2I",splits,slots)+bounds)
+                raw=checked_file(folder,report,f"r{rank}-p{pos}-partial")
+                refs.extend(HEADER.pack(case,pos,114,rank,1,len(raw))+raw)
+    (build/"cs_plan.bin").write_bytes(plans[length])
+    if second:
+        (build/"c2_score_plan.bin").write_bytes(plans[length+1])
     path=build/"cs_samples.ref"
     path.write_bytes(refs)
     return str(path.resolve()),hashlib.sha256(refs).hexdigest()
@@ -56,5 +66,15 @@ def install(build,media,capture,stock,length):
 
 def references(config):
     from prefill_attention_partials import PartialRow
-    for header,name,_,data in final_references(config,"chain_score",FIELDS,"chained attention score",positions=(config["ffn_length"],)):
-        yield header,name,PartialRow(),data
+    length=config["ffn_length"]
+    positions=range(length,length+1+int(config.get("second_chain_score",False)))
+    rows=final_references(config,"chain_score",FIELDS,"chained attention score",positions=positions)
+    for case in range(2):
+        for pos in positions:
+            for rank in range(4):
+                item=next(rows,None)
+                if item is None or item[0]!=(case,pos,114,rank,1,24768):
+                    raise ValueError("Missing or out-of-order chained attention partial")
+                yield item[0],item[1],PartialRow(),item[3]
+    if next(rows,None) is not None:
+        raise ValueError("Unexpected trailing chained attention partial")

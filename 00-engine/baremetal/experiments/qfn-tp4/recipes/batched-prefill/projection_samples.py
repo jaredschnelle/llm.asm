@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -270,7 +270,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                     extra["chain_combine_file"],extra["chain_combine_sha256"]=install_chain_combine(build,capture,stock,length)
                 if chain_score:
                     from prefill_chain_score import install as install_chain_score
-                    extra["chain_score_file"],extra["chain_score_sha256"]=install_chain_score(build,chain_score,capture,stock,length)
+                    extra["chain_score_file"],extra["chain_score_sha256"]=install_chain_score(build,chain_score,capture,stock,length,second_chain_score)
+                    if second_chain_score:
+                        extra["second_chain_score"]=True
                 if chain_exchange:
                     extra["chain_exchange"]=True
                     if second_chain_exchange:
@@ -331,6 +333,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if config.get("second_chain_score") and not (config.get("second_chain_exchange") and "chain_score_file" in config):
+        raise ValueError("Second draft score requires second query exchange and first draft score")
     if config.get("second_chain_exchange") and not (config.get("chain_exchange") and "second_prepared_file" in config):
         raise ValueError("Second query exchange requires second-row preparation and the first exchange")
     if "second_prepared_file" in config and not (config.get("second_chain_heads") and "chain_prepared_file" in config):

@@ -65,7 +65,9 @@ chained_exchange cx_exchange,PW_LENGTH,cs_score
 %else
 chained_exchange cx_exchange,PW_LENGTH
 %endif
-%ifdef S2_EXCHANGE
+%ifdef S2_VERIFY_SCORE
+chained_exchange c2_exchange,PW_LENGTH+1,c2_score
+%elifdef S2_EXCHANGE
 chained_exchange c2_exchange,PW_LENGTH+1
 %endif
 

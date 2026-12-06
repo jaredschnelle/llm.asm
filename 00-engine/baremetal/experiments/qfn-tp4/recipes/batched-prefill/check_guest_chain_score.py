@@ -36,9 +36,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,second=False):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
     length=cfg["length"];horizon=length+cfg["outputs"]+4
+    token=length+int(second)
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     recipe=Path(__file__).resolve().parents[1]/"mtp"
     pins=json.loads((recipe/"full-score-kernels.json").read_bytes())["kernels"]
@@ -48,10 +49,10 @@ def check(image,capture,nasm):
         state=cases[f"rank-{case}"];uploads=[];splits=[];capacities=[]
         folder=capture/(f"rank-{case}-prefill-chain-score")
         for rank,(period,start,width,_) in enumerate(state["layouts"]):
-            layout=struct.unpack("<7i",(folder/f"r{rank}-p{length}-layout").read_bytes())
+            layout=struct.unpack("<7i",(folder/f"r{rank}-p{token}-layout").read_bytes())
             count=layout[1]
             slots=max(1,sum(start<=pos%period<start+width for pos in range(horizon)))
-            keys=sum(start<=pos%period<start+width for pos in range(length+1))
+            keys=sum(start<=pos%period<start+width for pos in range(token+1))
             tiles=(keys+15)//16
             bounds=b"".join(struct.pack("<4i",keys,z*tiles//count,(z+1)*tiles//count,0) for z in range(count))
             uploads.append([(BASE,512,hashlib.sha256(bounds+b"\xff"*(512-len(bounds))).hexdigest())])
@@ -70,8 +71,9 @@ def check(image,capture,nasm):
                 assert struct.unpack_from("<2Q",desc,0x160)==(warp,split if count>1 else result)
             else:
                 assert count>1 and struct.unpack_from("<2QI",desc,0x160)==(split,result,count)
-        trace,stats=exercise(image,nasm,f"%define TEST_CASE {case}\n"+WRAPPER,uploads,
-                             [2+int(v>1) for v in splits],[{114:(result,PART)} for _ in splits],launch)
+        wrapper=("%define S2_VERIFY_SCORE 1\n"+WRAPPER.replace("jmp cs_score","jmp c2_score") if second else WRAPPER)
+        trace,stats=exercise(image,nasm,f"%define TEST_CASE {case}\n"+wrapper,uploads,
+                             [2+int(v>1) for v in splits],[{114:(result,PART)} for _ in splits],launch,second)
         stats["bound_uploads"]=stats.pop("rank_weight_uploads")
         traces.append(trace);runs.append(stats)
     return traces,runs
@@ -80,5 +82,6 @@ def check(image,capture,nasm):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("image","capture","nasm"):p.add_argument(name,type=Path)
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve(),a.second)[1]))
