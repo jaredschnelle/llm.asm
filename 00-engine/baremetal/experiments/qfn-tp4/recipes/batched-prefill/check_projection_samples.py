@@ -312,6 +312,7 @@ def check(image,capture,nasm):
     compare_cb = "chain_combine_file" in cfg["projection_samples"]
     compare_score = "chain_score_file" in cfg["projection_samples"]
     compare_exchange = cfg["projection_samples"].get("chain_exchange",False)
+    second_exchange = cfg["projection_samples"].get("second_chain_exchange",False)
     second_prepared = "second_prepared_file" in cfg["projection_samples"]
     compare_cp = "chain_prepared_file" in cfg["projection_samples"]
     compare_heads = "chain_heads_file" in cfg["projection_samples"]
@@ -520,6 +521,13 @@ def check(image,capture,nasm):
             query=b"".join(expected[case,length,110,owner] for owner in range(4))
             for rank in range(4):
                 expected[case,length,113,rank]=query
+        if second_exchange:
+            # The independent oracle uses each receiver's own stock capture for its three remote slices.
+            pos=length+1
+            receives=capture/(name+"-prefill-chain-receive")
+            for rank in range(4):
+                expected[case,pos,113,rank]=b"".join(expected[case,pos,110,rank] if owner==rank else
+                    (receives/f"r{rank}-p{pos}-from-{owner}").read_bytes() for owner in range(4))
         if compare_score:
             for rank in range(4):
                 folder=capture/(name+"-prefill-chain-score")
@@ -651,7 +659,9 @@ def check(image,capture,nasm):
         mixer,_=check_mixer(image,nasm,second=True)
         heads,_=check_chain_heads(image,nasm,second=True)
         prepared_traces=check_cp(image,capture,nasm,second=True)[0] if second_prepared else [[],[]]
-        second_trace=[row+mixer+heads+prepared for row,prepared in zip(projection,prepared_traces)]
+        exchange_traces=check_exchange(image,capture,nasm,second=True)[0] if second_exchange else [[],[]]
+        second_trace=[row+mixer+heads+prepared+exchange
+                      for row,prepared,exchange in zip(projection,prepared_traces,exchange_traces)]
     head_trace=[]
     if compare_head:
         from check_guest_draft_head import check as check_head
@@ -812,7 +822,7 @@ def check(image,capture,nasm):
     zeros=bytes(v.SHARD*4)
     class Logits:
         def read(self,*args): return zeros
-    def protocol(fault=None, framing=None, frame_key=None, use_reordered=False, fault_byte=-1, diagnostic=None):
+    def protocol(fault=None, framing=None, frame_key=None, use_reordered=False, fault_byte=-1, diagnostic=None, replacement=None):
         lines=[record(v.CAL,300000000,357954),record(v.READY,0x100000)]
         buffers=[]
         def records():
@@ -849,7 +859,11 @@ def check(image,capture,nasm):
             lines.append(line)
             if fault is not None and key==fault:
                 changed=bytearray(buf)
-                changed[fault_byte]^=1
+                if replacement is None:
+                    changed[fault_byte]^=1
+                else:
+                    assert len(replacement)==len(buf) and replacement!=buf
+                    changed[:]=replacement
                 buffers.append(bytes(changed))
                 lines.extend([record(v.STOP,key[0],1234),b"m0> "])
                 break
@@ -1042,6 +1056,19 @@ def check(image,capture,nasm):
                     if owner!=receiver:
                         protocol((case,length,113,receiver),fault_byte=owner*6144)
                         exchange_faults+=1
+    second_exchange_faults=0
+    stale_query_faults=0
+    if second_exchange:
+        for case in range(2):
+            for receiver in range(4):
+                key=(case,length+1,113,receiver)
+                for owner in range(4):
+                    protocol(key,fault_byte=owner*6144)
+                    second_exchange_faults+=1
+                previous=expected[case,length,113,receiver]
+                if previous!=expected[key]:
+                    protocol(key,replacement=previous)
+                    stale_query_faults+=1
     score_faults=0
     if compare_score:
         for case in range(2):
@@ -1133,7 +1160,8 @@ def check(image,capture,nasm):
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
     return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_chained_cache_faults=cache_faults,
-                rejected_chained_exchange_faults=exchange_faults,rejected_chained_score_faults=score_faults,
+                rejected_chained_exchange_faults=exchange_faults,
+                rejected_second_exchange_faults=second_exchange_faults,rejected_stale_query_rows=stale_query_faults,rejected_chained_score_faults=score_faults,
                 rejected_chained_combine_faults=combine_faults,rejected_chained_output_faults=output_faults,rejected_chained_residual_faults=residual_faults,rejected_chained_ffn_faults=ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)

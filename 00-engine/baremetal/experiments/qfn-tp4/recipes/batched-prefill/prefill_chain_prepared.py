@@ -73,10 +73,11 @@ def references(config,second=False):
         raise ValueError("Trailing chained preparation references")
 
 
-def exchange_references(config):
+def exchange_references(config,second=False):
     """Assemble a receiver row from the four independently observed stock producers."""
-    length=config["ffn_length"]
-    rows=final_references(config,"chain_prepared",FIELDS,"chained draft preparation",positions=(length,))
+    length=config["ffn_length"]+int(second)
+    key="second_prepared" if second else "chain_prepared"
+    rows=final_references(config,key,FIELDS,"chained draft preparation",positions=(length,))
     for case in range(2):
         slices=[]
         for owner in range(4):

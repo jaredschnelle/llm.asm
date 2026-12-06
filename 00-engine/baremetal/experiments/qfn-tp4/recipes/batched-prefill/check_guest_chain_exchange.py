@@ -19,7 +19,7 @@ global run
 run:
     mov [callback],rdi
     mov [vf_depth],esi
-    jmp cx_exchange
+    jmp TEST_ENTRY
 red_select:
     mov esi,edi
     xor edi,edi
@@ -35,7 +35,7 @@ vf_emit:
     jne .bad
     cmp r8d,113
     jne .bad
-    cmp r9d,PW_LENGTH
+    cmp r9d,TEST_POSITION
     jne .bad
     cmp r10d,1
     jne .bad
@@ -61,10 +61,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,second=False):
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    pos=length+int(second)
     fw=image/"firmware"
     asm=f"%define CP_HEADS {HEADS}\n%define PW_LENGTH {length}\n"
+    asm+=f"%define TEST_POSITION {pos}\n"
+    asm+=("%define S2_EXCHANGE 1\n%define TEST_ENTRY c2_exchange\n" if second else "%define TEST_ENTRY cx_exchange\n")
     asm+=macro(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc","zh_sample")+WRAPPER
     transfers=[]
     for owner in range(4):
@@ -77,11 +80,16 @@ def check(image,capture,nasm):
         lib.run.argtypes=[CALL,ct.c_uint32]
         for case in range(2):
             folder=capture/f"rank-{case}-prefill-chain-prepared"
-            slices=[(folder/f"r{r}-p{length}-prepared-q").read_bytes() for r in range(4)]
+            slices=[(folder/f"r{r}-p{pos}-prepared-q").read_bytes() for r in range(4)]
             assert all(len(row)==SLICE for row in slices)
             want=b"".join(slices)
+            previous = (b"".join((folder/f"r{owner}-p{length}-prepared-q").read_bytes()
+                                 for owner in range(4)) if second else None)
             def simulate(depth=49,fail=None):
                 banks=[bytearray([0x91+r])*(len(want)+4096) for r in range(4)]
+                if previous is not None:
+                    for bank in banks:
+                        bank[:len(want)]=previous
                 for owner,row in enumerate(slices):
                     banks[owner][owner*SLICE:(owner+1)*SLICE]=row
                 guards=[bank[len(want):] for bank in banks]
@@ -112,7 +120,7 @@ def check(image,capture,nasm):
                             assert (a,b,c)==(HEADS,len(want),rank) and rank==step-len(transfers)
                             assert banks[rank][:b]==want
                             if step==fail:return 0
-                            trace.append((length,113,rank))
+                            trace.append((pos,113,rank))
                             bounce=None
                         else:
                             raise ValueError(kind)
@@ -139,5 +147,6 @@ def check(image,capture,nasm):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("image","capture","nasm"):p.add_argument(name,type=Path)
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve(),a.second)[1]))

@@ -1,6 +1,7 @@
 ; Replicate one prepared FP32 query row. Each rank owns six consecutive heads.
 ; The CE staging buffer is shared by all ranks and by the verification readback.
-cx_exchange:
+%macro chained_exchange 2-3
+%1:
     push r12
     push r13
     push r15
@@ -40,12 +41,12 @@ cx_exchange:
 .check:
     mov edi,r15d
     call red_select
-    zh_sample CP_HEADS,24576,113,PW_LENGTH
+    zh_sample CP_HEADS,24576,113,%2
     inc r15d
     cmp r15d,4
     jb .check
-%ifdef CS_VERIFY_SCORE
-    call cs_score
+%if %0 == 3
+    call %3
 %else
     mov eax,1
 %endif
@@ -57,6 +58,16 @@ cx_exchange:
     pop r13
     pop r12
     ret
+%endmacro
+
+%ifdef CS_VERIFY_SCORE
+chained_exchange cx_exchange,PW_LENGTH,cs_score
+%else
+chained_exchange cx_exchange,PW_LENGTH
+%endif
+%ifdef S2_EXCHANGE
+chained_exchange c2_exchange,PW_LENGTH+1
+%endif
 
 %ifdef CS_VERIFY_SCORE
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_score.inc"

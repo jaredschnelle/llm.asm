@@ -73,7 +73,9 @@ chained_prepare cp_prepare,PW_LENGTH,0x435001,cx_exchange
 %else
 chained_prepare cp_prepare,PW_LENGTH,0x435001
 %endif
-%ifdef S2_VERIFY_PREPARED
+%ifdef S2_EXCHANGE
+chained_prepare c2_prepare,PW_LENGTH+1,0x435002,c2_exchange
+%elifdef S2_VERIFY_PREPARED
 chained_prepare c2_prepare,PW_LENGTH+1,0x435002
 %endif
 
