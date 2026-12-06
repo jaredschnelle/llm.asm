@@ -1,0 +1,792 @@
+{
+  "run": "pair-vfio-MNcQrm",
+  "invocation": "e0f80fab39ae4029b75bad6f4da69a4f",
+  "iso_sha256": "a0bc758622887ed1d9a21c514f7f167bdc0ea624d5a65c79f26d3cf1cf2d11ac",
+  "cases": [
+    {
+      "opening_acceptance": {
+        "accepted": 2,
+        "emitted": 3,
+        "next_position": 1097,
+        "emission_sha256": "8b5f7caadd555aac089c07f0661d9e8d08caa4b7e144efa040ef6e8b9837e543"
+      },
+      "boot": 1,
+      "case": "A",
+      "diagnostic_tensors": 1616,
+      "bit_identical_logit_shards": 8,
+      "metrics": {
+        "target_history": {
+          "dma_bytes": 197632,
+          "dma_submissions": 8,
+          "dma_s": 0.012624423024746492,
+          "compare_s": 0.00039753099999999996
+        },
+        "target_sparse_projection": {
+          "dma_bytes": 303104,
+          "dma_submissions": 8,
+          "dma_s": 0.0018750284031619528,
+          "compare_s": 0.000649984
+        },
+        "target_sparse_prepare": {
+          "dma_bytes": 2835712,
+          "dma_submissions": 12,
+          "dma_s": 0.004176706315685457,
+          "compare_s": 0.005815840000000001
+        },
+        "target_query_exchange": {
+          "dma_bytes": 458752,
+          "dma_submissions": 4,
+          "dma_s": 0.00029536404588398926,
+          "compare_s": 0.0009534939999999999
+        },
+        "target_causal_score": {
+          "dma_bytes": 396288,
+          "dma_submissions": 4,
+          "dma_s": 0.00026734272998878345,
+          "compare_s": 0.000817791
+        },
+        "target_attention_output": {
+          "dma_bytes": 212992,
+          "dma_submissions": 8,
+          "dma_s": 0.00020012904728436578,
+          "compare_s": 0.000457455
+        },
+        "target_layer3": {
+          "dma_bytes": 819840,
+          "dma_submissions": 12,
+          "dma_s": 0.002559180180399196,
+          "compare_s": 0.0017051
+        },
+        "trunk_history": {
+          "dma_bytes": 2173952,
+          "dma_submissions": 44,
+          "dma_s": 0.07545927448299296,
+          "compare_s": 0.004288763
+        },
+        "target_trunk_logits": {
+          "dma_bytes": 3973120,
+          "dma_submissions": 4,
+          "dma_s": 0.002366470779790815,
+          "compare_s": 0.008282920000000001
+        },
+        "target_trunk_ids": {
+          "dma_bytes": 64,
+          "dma_submissions": 4,
+          "dma_s": 5.466221608819724e-05,
+          "compare_s": 1.389e-05
+        },
+        "opening_accept": {
+          "dma_bytes": 192,
+          "dma_submissions": 4,
+          "dma_s": 3.6911557946884914e-05,
+          "compare_s": 1.4811000000000001e-05
+        },
+        "accepted_projection": {
+          "dma_bytes": 655360,
+          "dma_submissions": 4,
+          "dma_s": 0.00041850982887241354,
+          "compare_s": 0.001343208
+        }
+      },
+      "reference_records": [
+        {
+          "depth": 151,
+          "rank": 0,
+          "field": "target sparse history ring",
+          "sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 0,
+          "field": "target sparse history pool",
+          "sha256": "096172a901f246439e2fed3da6fbc4eb391f16783d422c5f52abb5d7de39818a"
+        },
+        {
+          "depth": 165,
+          "rank": 0,
+          "field": "target trunk index layer-7",
+          "sha256": "cf255906ecd0c381c928d7b50cb219d96228a294e3da97fa3c970f9dec3b7832"
+        },
+        {
+          "depth": 166,
+          "rank": 0,
+          "field": "target trunk index layer-11",
+          "sha256": "f5c0a5ee28b506d54802ace5b95f5733fd94d5e398e42f5b76e8410420025afc"
+        },
+        {
+          "depth": 167,
+          "rank": 0,
+          "field": "target trunk index layer-15",
+          "sha256": "f44024c7897bd08ef2046f483360fd001f43637eb59654949d7c3dbb57a3ca8e"
+        },
+        {
+          "depth": 168,
+          "rank": 0,
+          "field": "target trunk index layer-19",
+          "sha256": "b7ebf0f3dfbe55ef7088091b936e093ab364c99888a49fd42d18161cf28d7713"
+        },
+        {
+          "depth": 169,
+          "rank": 0,
+          "field": "target trunk index layer-23",
+          "sha256": "4fcd90e133268f585876db80c7f7d54d079de46cbf570802ec82e2e35d08ea4a"
+        },
+        {
+          "depth": 170,
+          "rank": 0,
+          "field": "target trunk index layer-27",
+          "sha256": "d13abb3a53c5d31981a9e7261a9cf66520ab88d3325e97f2dbcd027989159483"
+        },
+        {
+          "depth": 171,
+          "rank": 0,
+          "field": "target trunk index layer-31",
+          "sha256": "8470dabc248483970333f480106b1e6361d061d6fe610dc41390addb008ac817"
+        },
+        {
+          "depth": 172,
+          "rank": 0,
+          "field": "target trunk index layer-35",
+          "sha256": "f45c6cb565a4355a04b00ca68a8bd28b922fb1f948471539a61397c2a6c98efc"
+        },
+        {
+          "depth": 173,
+          "rank": 0,
+          "field": "target trunk index layer-39",
+          "sha256": "9654f020efe02c62db8b21576cc82aab50413757fff134cf6ef0f428504b17a7"
+        },
+        {
+          "depth": 174,
+          "rank": 0,
+          "field": "target trunk index layer-43",
+          "sha256": "ed4b9c3dc13f4a4ce0634fb2096aec413c58c3a08cb0b0612c1d4efc6b8298a4"
+        },
+        {
+          "depth": 175,
+          "rank": 0,
+          "field": "target trunk index layer-47",
+          "sha256": "a82fc037d22491895975e3749ed9d76313b06afa3d75cd364e4befa29bf2fdf1"
+        },
+        {
+          "depth": 151,
+          "rank": 1,
+          "field": "target sparse history ring",
+          "sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 1,
+          "field": "target sparse history pool",
+          "sha256": "709e4bd03e5a9b1067760823219d37e23a2936ac2b5eec18ec9fd2d4c54ca66e"
+        },
+        {
+          "depth": 165,
+          "rank": 1,
+          "field": "target trunk index layer-7",
+          "sha256": "396943e6fdaa04f512ce20b2ba410b0b4ad8e75b8c2c9d36d8a0dfb8c7d0f939"
+        },
+        {
+          "depth": 166,
+          "rank": 1,
+          "field": "target trunk index layer-11",
+          "sha256": "7c46f75d6a8988c8fab50c171f9a798b24602f00d1cae2fa19327ccf2884a9c9"
+        },
+        {
+          "depth": 167,
+          "rank": 1,
+          "field": "target trunk index layer-15",
+          "sha256": "ddf75af8a0acd6e40b31a93dc824f7d15c76b8c71d69efdf9ff2758c2cc9be84"
+        },
+        {
+          "depth": 168,
+          "rank": 1,
+          "field": "target trunk index layer-19",
+          "sha256": "e2f0d46214ed333283491b44b2b249b00d7bb01d6ab6dcede87a133a7f87f2c0"
+        },
+        {
+          "depth": 169,
+          "rank": 1,
+          "field": "target trunk index layer-23",
+          "sha256": "9d68420ef1a480697445c82677280cf35094e43d43729cc213c2b8cc18d18de4"
+        },
+        {
+          "depth": 170,
+          "rank": 1,
+          "field": "target trunk index layer-27",
+          "sha256": "1c4cd50221da37adc9dd326b77465ebf050be421e63f3c5029f3c0bc41ee734d"
+        },
+        {
+          "depth": 171,
+          "rank": 1,
+          "field": "target trunk index layer-31",
+          "sha256": "54bd846a23e2bd72f18789fe9ab5dc092ed187d9f041aa6fe22bd7de57870b9d"
+        },
+        {
+          "depth": 172,
+          "rank": 1,
+          "field": "target trunk index layer-35",
+          "sha256": "13015882a4fe1419723bd0f0af66eae668c27a6ea0138d038d576d8129d8f565"
+        },
+        {
+          "depth": 173,
+          "rank": 1,
+          "field": "target trunk index layer-39",
+          "sha256": "4e082ebd637162603bb08287048d293f0464f725df50d0092047ea826ca198ae"
+        },
+        {
+          "depth": 174,
+          "rank": 1,
+          "field": "target trunk index layer-43",
+          "sha256": "2ba55a9fc63cde62249c673de299ba21a102903cde24e9709ee36d83c317f015"
+        },
+        {
+          "depth": 175,
+          "rank": 1,
+          "field": "target trunk index layer-47",
+          "sha256": "57b954e358ea8a2186c382e9823c0d885b08e8fe47325fb6bd5f6b81d579b23e"
+        },
+        {
+          "depth": 151,
+          "rank": 2,
+          "field": "target sparse history ring",
+          "sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 2,
+          "field": "target sparse history pool",
+          "sha256": "78f626c70cd3381cf30000dc28fb67c3382e3181b80d75fcea7aa4692039f5eb"
+        },
+        {
+          "depth": 165,
+          "rank": 2,
+          "field": "target trunk index layer-7",
+          "sha256": "7ea2dde450383c3d7e4f3dc7d9567b442f6f0396a867d646033809cb4ec0f7f7"
+        },
+        {
+          "depth": 166,
+          "rank": 2,
+          "field": "target trunk index layer-11",
+          "sha256": "a6f9f13098735944b8ef22eacfc1239f04f94f1394c51e69ded8f3c8f65f45cd"
+        },
+        {
+          "depth": 167,
+          "rank": 2,
+          "field": "target trunk index layer-15",
+          "sha256": "95bc41465cef1a3391736372f6a1bbee9c8b3833f0a5451d601069af58f6b383"
+        },
+        {
+          "depth": 168,
+          "rank": 2,
+          "field": "target trunk index layer-19",
+          "sha256": "e68ecca3a24674e63252427272a23a1cba664ddc70c4f298cc598ccb7eae40d8"
+        },
+        {
+          "depth": 169,
+          "rank": 2,
+          "field": "target trunk index layer-23",
+          "sha256": "b1f239a10d6381e3a7c1d75ca5b74656ab02aaeb9b393a525646cfe83f59c9dd"
+        },
+        {
+          "depth": 170,
+          "rank": 2,
+          "field": "target trunk index layer-27",
+          "sha256": "7a5a512c916b7ac7a2005761bed714a749082c729cacefdd675675d296365bfb"
+        },
+        {
+          "depth": 171,
+          "rank": 2,
+          "field": "target trunk index layer-31",
+          "sha256": "7c67685b382b629254ae656a90290e5843f780647e18691ec6296805ad90fb57"
+        },
+        {
+          "depth": 172,
+          "rank": 2,
+          "field": "target trunk index layer-35",
+          "sha256": "eaeb92305d23cf521846f072466e97d7605496220498b064658f3e639b7f4d3e"
+        },
+        {
+          "depth": 173,
+          "rank": 2,
+          "field": "target trunk index layer-39",
+          "sha256": "e4e39ec1d765c6170aa76f2eedb83eab4d981cd4683e7768215c14a5531e4a31"
+        },
+        {
+          "depth": 174,
+          "rank": 2,
+          "field": "target trunk index layer-43",
+          "sha256": "80e6c3c5444bea90d4ad65b761d69677f08286d99737583decdc1f305568badb"
+        },
+        {
+          "depth": 175,
+          "rank": 2,
+          "field": "target trunk index layer-47",
+          "sha256": "5a050e47623337009bb3e0d7cc8763e6ec8041a89ae2678f8e53de54505a4e0b"
+        },
+        {
+          "depth": 151,
+          "rank": 3,
+          "field": "target sparse history ring",
+          "sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 3,
+          "field": "target sparse history pool",
+          "sha256": "26b0de9578a34d57d650620f74fde0f3e38db2e0677662c649df256048324a2a"
+        },
+        {
+          "depth": 165,
+          "rank": 3,
+          "field": "target trunk index layer-7",
+          "sha256": "17702dad1eab5de2892718cde3c4714fd207b49444c188bfc8f9c16f9a2ddbc8"
+        },
+        {
+          "depth": 166,
+          "rank": 3,
+          "field": "target trunk index layer-11",
+          "sha256": "d736ed03f8c9799a794757e5f4ed6ec5766d1892e6af92786d1821404aae6016"
+        },
+        {
+          "depth": 167,
+          "rank": 3,
+          "field": "target trunk index layer-15",
+          "sha256": "21867424f6cb3cd33362e493621d8b12bc27d975ad65977ad5b5c5c98f745595"
+        },
+        {
+          "depth": 168,
+          "rank": 3,
+          "field": "target trunk index layer-19",
+          "sha256": "29f7d074a655b12d748443c0d9ad618b67f15cd48a488988d34ee5097c56b9e3"
+        },
+        {
+          "depth": 169,
+          "rank": 3,
+          "field": "target trunk index layer-23",
+          "sha256": "f862ce3baaca11a87d70df2c2531cdfc04ec6bdc833941f0459dec1504b57b44"
+        },
+        {
+          "depth": 170,
+          "rank": 3,
+          "field": "target trunk index layer-27",
+          "sha256": "8d7ff5bc1acc2aa3e218ba1761edd70e3e8095b2d4844f40e7370684755e5621"
+        },
+        {
+          "depth": 171,
+          "rank": 3,
+          "field": "target trunk index layer-31",
+          "sha256": "d12268bece6d5b7ef626dd3152e20806ae57c822facaee530d139a2573f58476"
+        },
+        {
+          "depth": 172,
+          "rank": 3,
+          "field": "target trunk index layer-35",
+          "sha256": "3d691fbd129b3180e40dc28c293f80aab407027fb7e11229442dce0fd1ba16bb"
+        },
+        {
+          "depth": 173,
+          "rank": 3,
+          "field": "target trunk index layer-39",
+          "sha256": "2fa9e1315c07af0895d9f1e9b2ce11f3c20455173ba020fad455133690faa4a1"
+        },
+        {
+          "depth": 174,
+          "rank": 3,
+          "field": "target trunk index layer-43",
+          "sha256": "7f855c65c7264aee4345c5284d927905ce97b7d254bccae5bc2ea16252bf255a"
+        },
+        {
+          "depth": 175,
+          "rank": 3,
+          "field": "target trunk index layer-47",
+          "sha256": "088d6e54f4d7aecbb95e696cae8ea2d421503dc13c701199a652f380bcd8d287"
+        },
+        {
+          "depth": 153,
+          "rank": 0,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "682bce5afe63bbc302b00ecd8ee1be8811b8f059570c4879b9985e20c5aedad6"
+        },
+        {
+          "depth": 154,
+          "rank": 0,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 0,
+          "field": "target sparse owned heads",
+          "sha256": "ce66cf83473e5628f5d5a20410c382f18c86b29ecffbe9cd76b0bb8c0f2741da"
+        },
+        {
+          "depth": 156,
+          "rank": 0,
+          "field": "target sparse index query",
+          "sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 0,
+          "field": "target sparse private cache",
+          "sha256": "b00ce27c365ca8c61cf5be43ff38de3569abee6e3a2291749beac5b896893783"
+        },
+        {
+          "depth": 153,
+          "rank": 1,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "0958c0a856f829a3473726b602ad8c0b68b84b18209ac12404bbdb59e0cf2c33"
+        },
+        {
+          "depth": 154,
+          "rank": 1,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 1,
+          "field": "target sparse owned heads",
+          "sha256": "8e9e08d652c7906d3c14d571a8fccbafa94165b3ead2ff1a827d4784a97723e8"
+        },
+        {
+          "depth": 156,
+          "rank": 1,
+          "field": "target sparse index query",
+          "sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 1,
+          "field": "target sparse private cache",
+          "sha256": "e15348faa3c00fd6519d6f1bd3cc867327eb114ac96f0f685488bcae63b4c13d"
+        },
+        {
+          "depth": 153,
+          "rank": 2,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "c55e228d70158201c6165b09fdaf162decad70f9e31a90865d08f9206663495d"
+        },
+        {
+          "depth": 154,
+          "rank": 2,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 2,
+          "field": "target sparse owned heads",
+          "sha256": "efd6609df6e623989665d54211b70e3ad298aef946bab2a3cf1824f347078354"
+        },
+        {
+          "depth": 156,
+          "rank": 2,
+          "field": "target sparse index query",
+          "sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 2,
+          "field": "target sparse private cache",
+          "sha256": "3ac5150a0b3fe76f746cdb6701f9b39f63a50b33267438940db1322dcceb65b8"
+        },
+        {
+          "depth": 153,
+          "rank": 3,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "7c757d3747613072f9c1bb01b1fb15d8c0887442c6d42f97bf13f2eb17f4ddbc"
+        },
+        {
+          "depth": 154,
+          "rank": 3,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 3,
+          "field": "target sparse owned heads",
+          "sha256": "5ed5f76843bc2d8bf3f2459e2ae08817c9b13a442c9f39be73df4665a0941b76"
+        },
+        {
+          "depth": 156,
+          "rank": 3,
+          "field": "target sparse index query",
+          "sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 3,
+          "field": "target sparse private cache",
+          "sha256": "e3102239e674476f2a24f375af0a2efa1d44cc3c6101cd17a95598ce71ea95db"
+        },
+        {
+          "depth": 158,
+          "rank": 0,
+          "field": "target gathered heads",
+          "sha256": "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b"
+        },
+        {
+          "depth": 158,
+          "rank": 1,
+          "field": "target gathered heads",
+          "sha256": "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b"
+        },
+        {
+          "depth": 158,
+          "rank": 2,
+          "field": "target gathered heads",
+          "sha256": "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b"
+        },
+        {
+          "depth": 158,
+          "rank": 3,
+          "field": "target gathered heads",
+          "sha256": "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b"
+        },
+        {
+          "depth": 159,
+          "rank": 0,
+          "field": "target causal score partials",
+          "sha256": "e6c6c9cb0698ee7f86a4e7b89f970e4f97d54a17a0507844c07efffdfe24ade1"
+        },
+        {
+          "depth": 159,
+          "rank": 1,
+          "field": "target causal score partials",
+          "sha256": "bdbc2fb8705b70c55af73b590dfa1fdb79f71458c79645537c520daf015f1caa"
+        },
+        {
+          "depth": 159,
+          "rank": 2,
+          "field": "target causal score partials",
+          "sha256": "55c3ff4c4835fca181d108d18fc7cc7bb206dc4aec46ffa23f54e29d30f08b5d"
+        },
+        {
+          "depth": 159,
+          "rank": 3,
+          "field": "target causal score partials",
+          "sha256": "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        },
+        {
+          "depth": 160,
+          "rank": 0,
+          "field": "target attention-output",
+          "sha256": "0f92fac75f10656b3ef80bceca0dda40be62c82e0eb2809f0740dcf67e3a9e47"
+        },
+        {
+          "depth": 161,
+          "rank": 0,
+          "field": "target output-partial",
+          "sha256": "6feafb9ec7c3c6a3d282c4c7562c20e612ff6e3abdba7494f642ae713d4f1ba0"
+        },
+        {
+          "depth": 160,
+          "rank": 1,
+          "field": "target attention-output",
+          "sha256": "bd464bd7348dc0c3a584f32cc1cefea8a2e7d41e9a0880c986c8f62655fd596c"
+        },
+        {
+          "depth": 161,
+          "rank": 1,
+          "field": "target output-partial",
+          "sha256": "c34f6844be419064d4d2d97d1c973addb41d455fa098eef75a761145199fbea5"
+        },
+        {
+          "depth": 160,
+          "rank": 2,
+          "field": "target attention-output",
+          "sha256": "c00d1e7705d60c79739f27d79685335587a4ec0aebd20df888a36177fac668bd"
+        },
+        {
+          "depth": 161,
+          "rank": 2,
+          "field": "target output-partial",
+          "sha256": "8c5b64f0ff2398ed0d5aa01b182b5d6d14059f79a9db98afef1c310fa2422bdd"
+        },
+        {
+          "depth": 160,
+          "rank": 3,
+          "field": "target attention-output",
+          "sha256": "97bfabb8fc4247722bdad0075fc26c94da69a90201ac4b4b1d8323e15e90fd07"
+        },
+        {
+          "depth": 161,
+          "rank": 3,
+          "field": "target output-partial",
+          "sha256": "7130e4fab5513cfdb589c2fb263a945ae627b5b9aa0a4e266cdf76f9b9377f25"
+        },
+        {
+          "depth": 162,
+          "rank": 0,
+          "field": "target layer three exit",
+          "sha256": "8498892c72e6cd8c989860b2776fdd5976ab33e0b707feb04f9234a8d0fdd52f"
+        },
+        {
+          "depth": 163,
+          "rank": 0,
+          "field": "target layer three route",
+          "sha256": "77cb9efc71aca961490f60abdd617c37ba6f87534338f0f9418eea22429afa14"
+        },
+        {
+          "depth": 164,
+          "rank": 0,
+          "field": "target layer three partial",
+          "sha256": "4246b3076fd3a82c581b0fe2ba323c8174487e265cae5906495530b0cd01d6f4"
+        },
+        {
+          "depth": 162,
+          "rank": 1,
+          "field": "target layer three exit",
+          "sha256": "8498892c72e6cd8c989860b2776fdd5976ab33e0b707feb04f9234a8d0fdd52f"
+        },
+        {
+          "depth": 163,
+          "rank": 1,
+          "field": "target layer three route",
+          "sha256": "77cb9efc71aca961490f60abdd617c37ba6f87534338f0f9418eea22429afa14"
+        },
+        {
+          "depth": 164,
+          "rank": 1,
+          "field": "target layer three partial",
+          "sha256": "c77ec6e526d092fd24033b0272ec82d8243b27c2ef452af4c6c3e1b2e1e135ed"
+        },
+        {
+          "depth": 162,
+          "rank": 2,
+          "field": "target layer three exit",
+          "sha256": "8498892c72e6cd8c989860b2776fdd5976ab33e0b707feb04f9234a8d0fdd52f"
+        },
+        {
+          "depth": 163,
+          "rank": 2,
+          "field": "target layer three route",
+          "sha256": "77cb9efc71aca961490f60abdd617c37ba6f87534338f0f9418eea22429afa14"
+        },
+        {
+          "depth": 164,
+          "rank": 2,
+          "field": "target layer three partial",
+          "sha256": "a9c368b58391eeead445817df816050fb30c5245b8785ecfd32ff5aa4e74a485"
+        },
+        {
+          "depth": 162,
+          "rank": 3,
+          "field": "target layer three exit",
+          "sha256": "8498892c72e6cd8c989860b2776fdd5976ab33e0b707feb04f9234a8d0fdd52f"
+        },
+        {
+          "depth": 163,
+          "rank": 3,
+          "field": "target layer three route",
+          "sha256": "77cb9efc71aca961490f60abdd617c37ba6f87534338f0f9418eea22429afa14"
+        },
+        {
+          "depth": 164,
+          "rank": 3,
+          "field": "target layer three partial",
+          "sha256": "2282fde10f914058dd9a3915a502122372c9f5a047355db9fd20239a1c430e33"
+        },
+        {
+          "depth": 176,
+          "rank": 0,
+          "field": "target trunk vocabulary logits",
+          "sha256": "39ba2820e02ff65698edf190ecd3a556f6b5e9bfe426fbf10bf6effebc703f13"
+        },
+        {
+          "depth": 176,
+          "rank": 1,
+          "field": "target trunk vocabulary logits",
+          "sha256": "3a0d1e03977530fb453e6194fc8b1f51f8692ce2ae51a130c5d81fb465bf9979"
+        },
+        {
+          "depth": 176,
+          "rank": 2,
+          "field": "target trunk vocabulary logits",
+          "sha256": "58a91ea3d9e3612d13c06f2d97ee9a339cf09279f588e66bec3a63dd88a3fbb6"
+        },
+        {
+          "depth": 176,
+          "rank": 3,
+          "field": "target trunk vocabulary logits",
+          "sha256": "de30e9da3a66c037a257ca6e7af69916fbbc46fee71107b866a0a59aef851b83"
+        },
+        {
+          "depth": 177,
+          "rank": 0,
+          "field": "target trunk token IDs",
+          "sha256": "ebdafc717b1921962524ae070dedfe58879be41f0edfc2f71249f68ae2c4f20e"
+        },
+        {
+          "depth": 177,
+          "rank": 1,
+          "field": "target trunk token IDs",
+          "sha256": "ebdafc717b1921962524ae070dedfe58879be41f0edfc2f71249f68ae2c4f20e"
+        },
+        {
+          "depth": 177,
+          "rank": 2,
+          "field": "target trunk token IDs",
+          "sha256": "ebdafc717b1921962524ae070dedfe58879be41f0edfc2f71249f68ae2c4f20e"
+        },
+        {
+          "depth": 177,
+          "rank": 3,
+          "field": "target trunk token IDs",
+          "sha256": "ebdafc717b1921962524ae070dedfe58879be41f0edfc2f71249f68ae2c4f20e"
+        },
+        {
+          "depth": 178,
+          "rank": 0,
+          "field": "opening acceptance",
+          "sha256": "55c097b47f8c34be38156bc425012293eea46b10952f767f0cf3ada969cef86b"
+        },
+        {
+          "depth": 178,
+          "rank": 1,
+          "field": "opening acceptance",
+          "sha256": "55c097b47f8c34be38156bc425012293eea46b10952f767f0cf3ada969cef86b"
+        },
+        {
+          "depth": 178,
+          "rank": 2,
+          "field": "opening acceptance",
+          "sha256": "55c097b47f8c34be38156bc425012293eea46b10952f767f0cf3ada969cef86b"
+        },
+        {
+          "depth": 178,
+          "rank": 3,
+          "field": "opening acceptance",
+          "sha256": "55c097b47f8c34be38156bc425012293eea46b10952f767f0cf3ada969cef86b"
+        },
+        {
+          "depth": 179,
+          "rank": 0,
+          "field": "accepted draft projection",
+          "sha256": "f71388e7273474d4cb07d2eb148bb7799a0a4ca6e9062d21d4cabba00b805366"
+        },
+        {
+          "depth": 179,
+          "rank": 1,
+          "field": "accepted draft projection",
+          "sha256": "f71388e7273474d4cb07d2eb148bb7799a0a4ca6e9062d21d4cabba00b805366"
+        },
+        {
+          "depth": 179,
+          "rank": 2,
+          "field": "accepted draft projection",
+          "sha256": "f71388e7273474d4cb07d2eb148bb7799a0a4ca6e9062d21d4cabba00b805366"
+        },
+        {
+          "depth": 179,
+          "rank": 3,
+          "field": "accepted draft projection",
+          "sha256": "f71388e7273474d4cb07d2eb148bb7799a0a4ca6e9062d21d4cabba00b805366"
+        }
+      ],
+      "completed_serial_segment_sha256": "d3d44233813b394d773cab8b85a320e672fe68c55fec7556d5acbed3304a3dc0"
+    }
+  ]
+}
