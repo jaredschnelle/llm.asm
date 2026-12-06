@@ -1,0 +1,26 @@
+{
+  "run": "pair-vfio-f91Wnh",
+  "invocation": "3aa8c4c6dcad4a0bbda88dc109452382",
+  "iso_sha256": "9ba5abf34236ac0cd8d0490f70dc65a8888a8b75b94b3eccbbd8ea6a7891e5c6",
+  "configuration_sha256": "d443005db620f130c0727c1210d0366343580087d16649ea0205e965a05dece4",
+  "prompt_tokens": 1094,
+  "required_cases": 4,
+  "benchmark": false,
+  "completed_cases": [
+    {
+      "boot": 1,
+      "prompt": "A",
+      "matched_reply_tokens": 512,
+      "reply_ids_i32le_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+      "completed_serial_segment_sha256": "89302f4f0f08642fc915fa9e124b698f7559caa64a3c8adf6d274a4833aba395",
+      "ordinary_logit_positions": [
+        1093,
+        1094
+      ],
+      "bit_identical_logit_shards": 8,
+      "ordinary_logit_dma_bytes": 1986560,
+      "max_logit_abs_error": 0,
+      "verified_diagnostic_tensors": 2020
+    }
+  ]
+}
