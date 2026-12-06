@@ -59,12 +59,31 @@ def projection_schedule(folder, receipt, length):
 
 
 def validate(folder, projections, receipt, length, reducer, scratch):
+    tiles = projection_schedule(projections, receipt, length)
+
+    def check_partials(rank,pos,rows,partials,sample_index):
+        prefix = f"r{rank}-p{pos}-"
+        projection_matches = 0
+        covered = [tile for tile in tiles[rank] if pos <= tile[0] < pos+rows]
+        if not covered or covered[0][0] != pos or covered[-1][1] != pos+rows:
+            raise ValueError(f"Collective boundary splits a projection tile: {prefix}")
+        for start, stop, raw in covered:
+            for token, endpoint in ((start, raw[:HIDDEN*4]), (stop-1, raw[HIDDEN*4:])):
+                if token in sample_index:
+                    if partials[sample_index[token]] != endpoint:
+                        raise ValueError(f"Projection mismatch at rank {rank}, token {token}")
+                    projection_matches += 1
+        return projection_matches
+
+    return validate_collectives(folder,length,reducer,scratch,check_partials)
+
+
+def validate_collectives(folder,length,reducer,scratch,check_partials,check_input=None):
     if length <= 0:
         raise ValueError("Empty prompt")
     errors = sorted(folder.glob("r*-p*-error"))
     if errors:
         raise ValueError("; ".join(f"{p.name}: {p.read_text()}" for p in errors))
-    tiles = projection_schedule(projections, receipt, length)
     seen, units = {}, []
 
     def read(name):
@@ -101,21 +120,15 @@ def validate(folder, projections, receipt, length, reducer, scratch):
         for rank in RANKS:
             prefix = f"r{rank}-p{pos}-"
             partials = tensor(prefix, "partials", len(samples), HIDDEN)
-            covered = [tile for tile in tiles[rank] if pos <= tile[0] < pos+rows]
-            if not covered or covered[0][0] != pos or covered[-1][1] != pos+rows:
-                raise ValueError(f"Collective boundary splits a projection tile: {prefix}")
-            for start, stop, raw in covered:
-                for token, endpoint in ((start, raw[:HIDDEN*4]), (stop-1, raw[HIDDEN*4:])):
-                    if token in sample_index:
-                        if partials[sample_index[token]] != endpoint:
-                            raise ValueError(f"Projection mismatch at rank {rank}, token {token}")
-                        projection_matches += 1
+            projection_matches += check_partials(rank,pos,rows,partials,sample_index)
             path = scratch/f"partial-{rank}"
             path.write_bytes(b"".join(partials))
             partial_paths.append(path)
             fields = [tensor(prefix, key, len(by_rank[rank]), width) for key,width in
                       (("before",4*HIDDEN), ("inject",4), ("after",4*HIDDEN))]
             for token, data in zip(by_rank[rank], zip(*fields), strict=True):
+                if check_input is not None:
+                    check_input(rank,token,data[0],data[1])
                 if token in records and records[token] != data:
                     raise ValueError(f"Replicated residual or injection differs at token {token}")
                 records[token] = data

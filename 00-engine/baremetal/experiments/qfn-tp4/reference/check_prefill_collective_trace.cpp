@@ -143,7 +143,14 @@ void simulate_ffn(float* R,float* injection,uint16_t* x,uint16_t* xh,int rank,in
 #include "check_prefill_router_trace.inc"
 #endif
 
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+#include "check_expert_residual_trace.inc"
+#endif
 int main(int argc,char** argv) {
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (argc==5 && std::string(argv[1])=="--expert-residual")
+        return control_expert_residual(argv[2],std::stoi(argv[3]),argv[4]);
+#endif
     using namespace prefill_trace;
 #ifdef QFN_CAPTURE_FFN_MIXER
 #ifdef QFN_CAPTURE_ROUTER

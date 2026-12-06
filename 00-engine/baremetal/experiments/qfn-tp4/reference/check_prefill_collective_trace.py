@@ -147,6 +147,8 @@ def check(runtime, root, ffn_mixer=False, router=False, jobs=False, experts=Fals
     if experts:
         from check_prefill_expert_fixture import check as check_experts
         report["expert_partials"]=check_experts(driver,root,reducer)
+        from check_expert_residual_fixture import check as check_expert_residual
+        report["expert_residual"]=check_expert_residual(driver,root,reducer)
     return report
 
 

@@ -283,6 +283,7 @@ void write_file(const std::string& name, const void* data, size_t bytes) {
 #include "prefill_jobs_trace.inc"
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
 #include "prefill_expert_partials.inc"
+#include "prefill_expert_residual.inc"
 #endif
 #endif
 #endif
@@ -322,6 +323,7 @@ void begin(int pos, int rows, int rank) {
         start_jobs(std::getenv("QFN_PREFILL_JOBS"),rows);
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
         start_experts(std::getenv("QFN_PREFILL_EXPERT_PARTIALS"));
+        allocate_reduction_trace(expert_reduction,std::getenv("QFN_PREFILL_EXPERT_RESIDUAL"),pos,rows,rank);
 #endif
 #endif
 #endif
@@ -336,6 +338,7 @@ void end() {
 #ifdef QFN_CAPTURE_ROUTER
 #ifdef QFN_CAPTURE_JOBS
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    finish_reductions(expert_reduction);
     finish_experts();
 #endif
     finish_jobs();
@@ -791,8 +794,15 @@ bool allreduce_add_hc(float* residual,const float* injection,const float* partia
     if (!original) std::abort();
     const bool selected=prefill_trace::before_collective(residual,injection,partial,rows,width,comm.ngpu,
                                                          rank,stream,blocks,owned);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    const bool expert_selected=!selected && prefill_trace::before_expert_collective(residual,injection,partial,rows,width,
+                                                                                    comm.ngpu,rank,stream,blocks,owned);
+#endif
     const bool accepted=original(residual,injection,partial,rows,width,comm,rank,counters,stream,blocks,owned);
-    if (selected) prefill_trace::after_collective(accepted);
+    if (selected) prefill_trace::after_collective(prefill_trace::reduction,accepted);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (expert_selected) prefill_trace::after_collective(prefill_trace::expert_reduction,accepted);
+#endif
     return accepted;
 }
 #endif

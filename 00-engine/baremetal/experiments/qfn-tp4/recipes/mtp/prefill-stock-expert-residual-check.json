@@ -1,0 +1,37 @@
+{
+  "execution": "CPU fixture calling the matched stock allreduce_add_hc ABI through the collector",
+  "scope": "No hardware run. Neither GPU collectives nor peer DMA were measured.",
+  "stock_library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "lengths": {
+    "64": {
+      "rank_partial_rows": 40,
+      "residual_words": 102400
+    },
+    "1094": {
+      "rank_partial_rows": 40,
+      "residual_words": 102400
+    }
+  },
+  "observer_faults": [
+    "wrong-injection",
+    "wrong-partial",
+    "unfinished",
+    "declined",
+    "copy-error",
+    "unavailable-storage"
+  ],
+  "corrupt_receipts": 4,
+  "regression_suites": [
+    "execution",
+    "cases",
+    "rejected",
+    "disabled",
+    "ffn_mixer",
+    "router",
+    "jobs",
+    "expert_partials",
+    "expert_residual"
+  ],
+  "observed_ownership": "Per unit from the collective arguments, checked against the expert partial and FFN producer pointers",
+  "controls": "Each case consumes one partition across a replicated unit and an owned unit. Stream readbacks bracket the original call."
+}

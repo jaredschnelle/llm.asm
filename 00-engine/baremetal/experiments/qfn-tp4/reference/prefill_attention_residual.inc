@@ -26,7 +26,7 @@ struct ResidualTrace {
 };
 thread_local ResidualTrace reduction;
 
-void start_reductions(const char* folder,int pos,int rows,int rank) {
+void allocate_reduction_trace(ResidualTrace& reduction,const char* folder,int pos,int rows,int rank) {
     if (!folder || rows<=0) return;
     reduction.folder=folder;
     reduction.rank=rank;
@@ -38,13 +38,36 @@ void start_reductions(const char* folder,int pos,int rows,int rank) {
         reduction.error="could not allocate pinned readback storage";
 }
 
-void copy_row(float* dst,const float* base,int row,int width,cudaStream_t stream) {
+void start_reductions(const char* folder,int pos,int rows,int rank) {
+    allocate_reduction_trace(reduction,folder,pos,rows,rank);
+}
+
+void copy_row(ResidualTrace& reduction,float* dst,const float* base,int row,int width,cudaStream_t stream) {
     if (reduction.readback_failed) return;
     auto rc=cudaMemcpyAsync(dst,base+size_t(row)*width,width*sizeof(float),cudaMemcpyDeviceToHost,stream);
     if (rc!=cudaSuccess) {
         reduction.readback_failed=true;
         reduction.error="could not queue draft residual readback";
     }
+}
+
+void record_collective_inputs(ResidualTrace& t,float* residual,const float* injection,const float* partial,
+                              int rows,int width,cudaStream_t stream,int blocks,bool owned) {
+    const int first=owned?rows*t.rank/4:0, stop=owned?rows*(t.rank+1)/4:rows;
+    auto& dst=t.buffer[t.units.size()];
+    int count=0;
+    for (int owner=0; owner<(owned?4:1); ++owner) {
+        const int a=owned?rows*owner/4:0, b=owned?rows*(owner+1)/4:rows;
+        copy_row(t,dst.partials[count++],partial,a,width,stream);
+        copy_row(t,dst.partials[count++],partial,b-1,width,stream);
+    }
+    for (int i=0;i<2;++i) {
+        const int row=i?stop-1:first;
+        copy_row(t,dst.before[i],residual,row,flash::RW,stream);
+        copy_row(t,dst.inject[i],injection,row,flash::HC,stream);
+    }
+    t.units.push_back({t.cursor,rows,count,2,first,blocks,owned,false,stream,residual});
+    t.cursor+=rows;
 }
 
 bool before_collective(float* residual,const float* injection,const float* partial,int rows,int width,
@@ -77,36 +100,21 @@ bool before_collective(float* residual,const float* injection,const float* parti
     if (mix==t.mixers.end()) { t.error="collective inputs do not match the draft mixer"; return false; }
     t.mixers.erase(mix);
     t.projections.erase(t.projections.begin(),t.projections.begin()+used);
-    auto& dst=t.buffer[t.units.size()];
-    int count=0;
-    for (int owner=0; owner<(owned?4:1); ++owner) {
-        const int a=owned?rows*owner/4:0, b=owned?rows*(owner+1)/4:rows;
-        copy_row(dst.partials[count++],partial,a,width,stream);
-        copy_row(dst.partials[count++],partial,b-1,width,stream);
-    }
-    for (int i=0;i<2;++i) {
-        const int row=i?stop-1:first;
-        copy_row(dst.before[i],residual,row,flash::RW,stream);
-        copy_row(dst.inject[i],injection,row,flash::HC,stream);
-    }
-    t.units.push_back({t.cursor,rows,count,2,first,blocks,owned,false,stream,residual});
-    t.cursor+=rows;
+    record_collective_inputs(t,residual,injection,partial,rows,width,stream,blocks,owned);
     return true;
 }
 
-void after_collective(bool accepted) {
-    auto& t=reduction;
+void after_collective(ResidualTrace& t,bool accepted) {
     auto& unit=t.units.back();
     unit.accepted=accepted;
     if (!accepted) { t.error="stock declined the fused draft collective"; return; }
     auto& dst=t.buffer[t.units.size()-1];
     const int last=unit.owned?unit.rows*(t.rank+1)/4-1:unit.rows-1;
-    copy_row(dst.after[0],unit.residual,unit.local_first,flash::RW,unit.stream);
-    copy_row(dst.after[1],unit.residual,last,flash::RW,unit.stream);
+    copy_row(t,dst.after[0],unit.residual,unit.local_first,flash::RW,unit.stream);
+    copy_row(t,dst.after[1],unit.residual,last,flash::RW,unit.stream);
 }
 
-void finish_reductions() {
-    auto& t=reduction;
+void finish_reductions(ResidualTrace& t=reduction) {
     if (t.folder.empty()) return;
     std::vector<cudaStream_t> drained;
     for (const auto& u:t.units) {

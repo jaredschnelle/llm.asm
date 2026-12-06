@@ -489,6 +489,7 @@ def capture(args):
     router_errors = {}
     job_errors = {}
     expert_errors = {}
+    expert_residual_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -556,6 +557,10 @@ def capture(args):
                                                             experts=root/(case+"-prefill-expert-partials")
                                                             experts.mkdir()
                                                             capture_env["QFN_PREFILL_EXPERT_PARTIALS"]=str(experts)
+                                                            if args.prefill_expert_residual:
+                                                                expert_residual=root/(case+"-prefill-expert-residual")
+                                                                expert_residual.mkdir()
+                                                                capture_env["QFN_PREFILL_EXPERT_RESIDUAL"]=str(expert_residual)
         with log.open("x") as stream:
             subprocess.run([cli,"--model",args.model,"--dev","0,1,2,3","--ctx","262144",
                             "--ids","@"+str(prompt),"--k","3","--gen","9"],
@@ -666,12 +671,25 @@ def capture(args):
                                                                     state["prefill_router"],state["prefill_jobs"])
                                                             except (OSError,ValueError) as error:
                                                                 expert_errors[case]=str(error)
+                                                            if args.prefill_expert_residual and case not in expert_errors:
+                                                                from check_prefill_expert_residual import validate as verify_expert_residual
+                                                                try:
+                                                                    with TemporaryDirectory() as tmp:
+                                                                        scratch=Path(tmp)
+                                                                        state["prefill_expert_residual"]=verify_expert_residual(
+                                                                            expert_residual,experts,state["prefill_expert_partials"],
+                                                                            ffn_mixer,state["prefill_ffn_mixer"],PROMPT,
+                                                                            compile_reducer(scratch),scratch)
+                                                                except (OSError,ValueError) as error:
+                                                                    expert_residual_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if expert_residual_errors:
+        report["prefill_expert_residual_errors"]=expert_residual_errors
     if expert_errors:
         report["prefill_expert_partial_errors"]=expert_errors
     if job_errors:
@@ -727,6 +745,8 @@ def capture(args):
         raise ValueError(f"Draft FFN mixer capture failed: {ffn_mixer_errors}")
     if expert_errors:
         raise ValueError(f"Draft expert input or partial capture failed: {expert_errors}")
+    if expert_residual_errors:
+        raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if job_errors:
         raise ValueError(f"Draft prefill jobs failed: {job_errors}")
     if router_errors:
@@ -738,6 +758,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-expert-residual",action="store_true",help="observe and replay the fused collective after draft expert down")
         sub.add_argument("--prefill-expert-partials",action="store_true",help="capture packed expert inputs, in-place quantization and rank-local down outputs")
         sub.add_argument("--prefill-jobs",action="store_true",help="verify the draft expert jobs against every routed row and weight")
         sub.add_argument("--prefill-router",action="store_true",help="verify draft prefill router inputs, top-10 routes and gates")
@@ -763,6 +784,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_expert_partials |= a.prefill_expert_residual
     a.prefill_jobs |= a.prefill_expert_partials
     a.prefill_router |= a.prefill_jobs
     a.prefill_ffn_mixer |= a.prefill_router
