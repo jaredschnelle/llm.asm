@@ -327,5 +327,64 @@
         "stale-digest"
       ]
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 2216,
+      "verified_sample_bytes": 74466800,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64,
+      "rejected_followup_output_faults": 256,
+      "rejected_followup_ffn_faults": 176,
+      "rejected_followup_router_faults": 256,
+      "rejected_followup_expert_faults": 32,
+      "rejected_followup_expert_residual_faults": 80,
+      "rejected_followup_final_faults": 96,
+      "rejected_followup_head_faults": 104,
+      "rejected_last_proposal_faults": 112,
+      "rejected_next_window_faults": 224
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3764,
+      "verified_sample_bytes": 94837808,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64,
+      "rejected_followup_output_faults": 256,
+      "rejected_followup_ffn_faults": 176,
+      "rejected_followup_router_faults": 256,
+      "rejected_followup_expert_faults": 32,
+      "rejected_followup_expert_residual_faults": 80,
+      "rejected_followup_final_faults": 96,
+      "rejected_followup_head_faults": 104,
+      "rejected_last_proposal_faults": 112,
+      "rejected_next_window_faults": 224
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3840,
+      "verified_sample_bytes": 93108848,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80,
+      "rejected_followup_score_faults": 64,
+      "rejected_followup_output_faults": 256,
+      "rejected_followup_ffn_faults": 176,
+      "rejected_followup_router_faults": 256,
+      "rejected_followup_expert_faults": 32,
+      "rejected_followup_expert_residual_faults": 80,
+      "rejected_followup_final_faults": 96,
+      "rejected_followup_head_faults": 104,
+      "rejected_last_proposal_faults": 112,
+      "rejected_next_window_faults": 224
+    }
   }
 }
