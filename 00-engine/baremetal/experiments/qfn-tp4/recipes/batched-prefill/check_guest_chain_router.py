@@ -60,8 +60,11 @@ def check(image,nasm,*,second=False,accepted=False):
         slots=max(v[3] for v in struct.iter_unpack("<4i",(fw/"build/pp_layout.bin").read_bytes()))
         live=(("AA_INJ",64),("AA_X",20480),("AA_XH",20480),("AP_SUM",163840),("HT_CACHE",slots*1040))
         assert all(end<=addresses[name] or addresses[name]+size<=weights for name,size in live)
-        entry,=[line for line in (fw/"drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc").read_text().splitlines()
-                if line.startswith("chain_router_run s2_route_accepted_rows,")]
+        successor = "s2_accepted_experts" if "S2_ACCEPTED_EXPERTS" in flags else "0"
+        entry, = [line for line in (fw/"drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc").read_text().splitlines()
+                  if line.startswith("chain_router_run s2_route_accepted_rows,") and line.split(",")[3]==successor]
+        if successor != "0":
+            wrapper = wrapper.replace("fr_weights: incbin", "s2_accepted_experts:\n    mov eax,17\n    ret\nfr_weights: incbin")
         wrapper=f"%define AA_X {row}\n"+wrapper.replace("jmp ct_route","jmp s2_route_accepted_rows")
         wrapper=wrapper.replace("ZH_W 0x2100000000",f"ZH_W {weights}")
         wrapper=wrapper.replace("fr_weights: incbin",entry+"\nfr_weights: incbin")
@@ -101,7 +104,8 @@ def check(image,nasm,*,second=False,accepted=False):
         assert struct.unpack_from("<I",desc,0x1d8)[0]==641+(rank==0)
     if second:
         wrapper="%define S2_VERIFY_ROUTER 1\n"+wrapper.replace("jmp ct_route","jmp c2_router")
-    return exercise(image,nasm,wrapper,uploads,1,[{tag:(result,41748)}]*4,launch,second)
+    success = 17 if accepted and successor != "0" else 1
+    return exercise(image,nasm,wrapper,uploads,1,[{tag:(result,41748)}]*4,launch,second,success=success)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
