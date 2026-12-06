@@ -115,5 +115,31 @@
       "dma_calls": 528,
       "injected_failures": 740
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1608,
+      "verified_sample_bytes": 60500896,
+      "rejected_accepted_projection_faults": 32,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3156,
+      "verified_sample_bytes": 78729504,
+      "rejected_accepted_projection_faults": 32,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3232,
+      "verified_sample_bytes": 76999504,
+      "rejected_accepted_projection_faults": 32,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128
+    }
   }
 }
