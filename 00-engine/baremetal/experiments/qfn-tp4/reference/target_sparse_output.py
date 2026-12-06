@@ -50,25 +50,56 @@ def openings(trace, cases):
     return batches
 
 
+def check_projection_rows(shards, batches):
+    """Replay four gated BF16 rows against each rank's W8 output matrix on the CPU."""
+    import numpy as np
+    from verify_mtp_router import bf16, unpack_w8_tiles
+
+    width, outputs = 1536, 2560
+    coefficients = width * outputs
+    if len(shards) != 4 or len(batches) != 4 or any(len(ranks) != 4 for ranks in batches):
+        raise ValueError("Expected four target openings and four projection shards")
+    max_error = 0.0
+    for rank, shard in enumerate(shards):
+        quant, scales = unpack_w8_tiles(shard[:coefficients], shard[coefficients:], width)
+        matrix = (quant.astype(np.float64) * scales[:, :, None]).reshape(outputs, width)
+        for opening, ranks in enumerate(batches):
+            _, combined, partial = ranks[rank]
+            x = bf16(combined).reshape(4, width)
+            expected = np.frombuffer(partial, "<f4").reshape(4, outputs)
+            actual = x.astype(np.float64) @ matrix.T
+            close = np.isfinite(expected) & np.isfinite(actual) & np.isclose(actual, expected, atol=1e-5, rtol=1e-5)
+            if not close.all():
+                row, lane = np.argwhere(~close)[0]
+                raise ValueError(f"Target output projection differs at opening {opening}, rank {rank}, row {row}, lane {lane}")
+            max_error = max(max_error, float(np.max(np.abs(actual - expected))))
+    return dict(openings=len(batches), rank_rows=len(batches)*len(shards)*4,
+                fp32_values=len(batches)*len(shards)*4*outputs, max_absolute_error=max_error,
+                atol=1e-5, rtol=1e-5)
+
+
 def install(fw, descriptor, trace, cases):
     constants = (fw/"build/tr_constants.inc").read_text()
     for name,expected in (("TR_QS_OUT",PACKET_OFFSET),("TR_QS_REFS",PACKET_OFFSET+4*WEIGHT_BYTES)):
         match = re.search(r"^%define "+name+r" (\d+)$",constants,re.M)
         if not match or int(match[1])!=expected:
             raise ValueError("Unexpected projection offset in guest firmware")
-    weights(descriptor)
+    shards = weights(descriptor)
     binaries = {"qs_combine.sass":"db4d9e19c687e341009356498d57b4aff7924873504b6d40e317c2614ff0688d",
                 "qsa_w8.sass":"f3e01c3f6bdb2a66873f6c6c3cd8596c305026eb16ce5ef10bb30c79bd252e67"}
     if any(hashlib.sha256((fw/"build"/k).read_bytes()).hexdigest()!=v for k,v in binaries.items()):
         raise ValueError("Unexpected target combine or projection kernel")
     # OD_PART feeds the following layer's collective. Its check covers exactly
     # four output rows. MS_AB has a separately allocated trailing guard.
+    report = {}
     if trace is None:
         refs = bytes(16*(4*COMBINED+16+RESULT_BYTES))
     else:
-        refs = b"".join(combined+b"\xa5"*16+output for ranks in openings(trace,cases) for _,combined,output in ranks)
+        batches = openings(trace, cases)
+        report["cpu_projection_replay"] = check_projection_rows(shards, batches)
+        refs = b"".join(combined+b"\xa5"*16+output for ranks in batches for _,combined,output in ranks)
     (fw/"build/to_refs.bin").write_bytes(refs)
-    return dict(bytes=len(refs), reference="matched stock MTP3" if trace else "absent-device control")
+    return dict(bytes=len(refs), reference="matched stock MTP3" if trace else "absent-device control", **report)
 
 
 def replay_output(device, partials, ranks):

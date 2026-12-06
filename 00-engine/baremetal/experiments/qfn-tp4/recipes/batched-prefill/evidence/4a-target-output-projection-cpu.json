@@ -1,0 +1,45 @@
+{
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "packed_reference_sha256": "5868e045c72fe626b2edb9bc55c209ea73bcfe73d35cc5693249a9c24f5d4b40",
+  "rank_weight_sha256": [
+    "f1d287ca3dbe664de7df2d837ddf4539cd02929110e4ee73ab51dfdfe4d53030",
+    "ad590f4cdccc3cd15c7c7e689c2b375c2f5b1ae35bf0f243226ae748df96a528",
+    "2b5c59ffacf039b66e6681fa6143972b6af2bfae06a8d8158252ee9d784e6572",
+    "f387b1386de2040109056932b7e8daef884a55b3c03d1c9da3ccdb0b9566bb36"
+  ],
+  "validation": {
+    "bytes": 852224,
+    "reference": "matched stock MTP3",
+    "cpu_projection_replay": {
+      "openings": 4,
+      "rank_rows": 64,
+      "fp32_values": 163840,
+      "max_absolute_error": 1.0578378351056017e-07,
+      "atol": 1e-05,
+      "rtol": 1e-05
+    }
+  },
+  "absent_device_control": {
+    "bytes": 852224,
+    "reference": "absent-device control"
+  },
+  "rejected_controls": [
+    {
+      "change": "swapped rank 0 and rank 3 output matrices",
+      "first_error": "Target output projection differs at opening 0, rank 0, row 0, lane 0"
+    },
+    {
+      "change": "previous row used as the gated input",
+      "first_error": "Target output projection differs at opening 0, rank 1, row 0, lane 0"
+    },
+    {
+      "change": "second target opening output substituted for first",
+      "first_error": "Target output projection differs at opening 2, rank 0, row 0, lane 0"
+    },
+    {
+      "change": "nonfinite last lane on last rank",
+      "first_error": "Target output projection differs at opening 3, rank 3, row 3, lane 2559"
+    }
+  ],
+  "scope": "CPU replay of the layer-three target projection on both Chevron openings for both prompts. UEFI numerical validation is pending."
+}
