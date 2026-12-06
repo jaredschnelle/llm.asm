@@ -1,0 +1,214 @@
+{
+  "run": "pair-vfio-2OG9fe",
+  "invocation": "e142699cb9ba4aa8958052a04d94a6c1",
+  "iso_sha256": "56c361f56dc01c194785a764a6d080d4469de733f69071ad996e1a8f0fbccf2f",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "cases": [
+    {
+      "boot": 1,
+      "case": "A",
+      "diagnostic_tensors": 1528,
+      "verified_logit_shards": 8,
+      "layer3": {
+        "target_history": {
+          "readbacks": 8,
+          "bytes": 197632,
+          "dma_s": 0.002376627640540762,
+          "compare_s": 0.00046021699999999996
+        },
+        "target_sparse_projection": {
+          "readbacks": 8,
+          "bytes": 303104,
+          "dma_s": 0.0014185806398316575,
+          "compare_s": 0.000668175
+        },
+        "target_sparse_prepare": {
+          "readbacks": 12,
+          "bytes": 2835712,
+          "dma_s": 0.0034055381436868537,
+          "compare_s": 0.005973025
+        }
+      },
+      "matched_reference_records": [
+        {
+          "depth": 151,
+          "rank": 0,
+          "name": "target sparse history ring",
+          "reference_sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 0,
+          "name": "target sparse history pool",
+          "reference_sha256": "096172a901f246439e2fed3da6fbc4eb391f16783d422c5f52abb5d7de39818a"
+        },
+        {
+          "depth": 151,
+          "rank": 1,
+          "name": "target sparse history ring",
+          "reference_sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 1,
+          "name": "target sparse history pool",
+          "reference_sha256": "709e4bd03e5a9b1067760823219d37e23a2936ac2b5eec18ec9fd2d4c54ca66e"
+        },
+        {
+          "depth": 151,
+          "rank": 2,
+          "name": "target sparse history ring",
+          "reference_sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 2,
+          "name": "target sparse history pool",
+          "reference_sha256": "78f626c70cd3381cf30000dc28fb67c3382e3181b80d75fcea7aa4692039f5eb"
+        },
+        {
+          "depth": 151,
+          "rank": 3,
+          "name": "target sparse history ring",
+          "reference_sha256": "1e17ea6c4056242682c123af3869522d4dc5ef62a46e5714caa0ee00cef74590"
+        },
+        {
+          "depth": 152,
+          "rank": 3,
+          "name": "target sparse history pool",
+          "reference_sha256": "26b0de9578a34d57d650620f74fde0f3e38db2e0677662c649df256048324a2a"
+        },
+        {
+          "depth": 153,
+          "rank": 0,
+          "name": "target sparse projection p0-qkv-projection",
+          "reference_sha256": "682bce5afe63bbc302b00ecd8ee1be8811b8f059570c4879b9985e20c5aedad6"
+        },
+        {
+          "depth": 154,
+          "rank": 0,
+          "name": "target sparse projection p0-index-projection",
+          "reference_sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 0,
+          "name": "target sparse owned heads",
+          "reference_sha256": "ce66cf83473e5628f5d5a20410c382f18c86b29ecffbe9cd76b0bb8c0f2741da"
+        },
+        {
+          "depth": 156,
+          "rank": 0,
+          "name": "target sparse index query",
+          "reference_sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 0,
+          "name": "target sparse private cache",
+          "reference_sha256": "b00ce27c365ca8c61cf5be43ff38de3569abee6e3a2291749beac5b896893783"
+        },
+        {
+          "depth": 153,
+          "rank": 1,
+          "name": "target sparse projection p0-qkv-projection",
+          "reference_sha256": "0958c0a856f829a3473726b602ad8c0b68b84b18209ac12404bbdb59e0cf2c33"
+        },
+        {
+          "depth": 154,
+          "rank": 1,
+          "name": "target sparse projection p0-index-projection",
+          "reference_sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 1,
+          "name": "target sparse owned heads",
+          "reference_sha256": "8e9e08d652c7906d3c14d571a8fccbafa94165b3ead2ff1a827d4784a97723e8"
+        },
+        {
+          "depth": 156,
+          "rank": 1,
+          "name": "target sparse index query",
+          "reference_sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 1,
+          "name": "target sparse private cache",
+          "reference_sha256": "e15348faa3c00fd6519d6f1bd3cc867327eb114ac96f0f685488bcae63b4c13d"
+        },
+        {
+          "depth": 153,
+          "rank": 2,
+          "name": "target sparse projection p0-qkv-projection",
+          "reference_sha256": "c55e228d70158201c6165b09fdaf162decad70f9e31a90865d08f9206663495d"
+        },
+        {
+          "depth": 154,
+          "rank": 2,
+          "name": "target sparse projection p0-index-projection",
+          "reference_sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 2,
+          "name": "target sparse owned heads",
+          "reference_sha256": "efd6609df6e623989665d54211b70e3ad298aef946bab2a3cf1824f347078354"
+        },
+        {
+          "depth": 156,
+          "rank": 2,
+          "name": "target sparse index query",
+          "reference_sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 2,
+          "name": "target sparse private cache",
+          "reference_sha256": "3ac5150a0b3fe76f746cdb6701f9b39f63a50b33267438940db1322dcceb65b8"
+        },
+        {
+          "depth": 153,
+          "rank": 3,
+          "name": "target sparse projection p0-qkv-projection",
+          "reference_sha256": "7c757d3747613072f9c1bb01b1fb15d8c0887442c6d42f97bf13f2eb17f4ddbc"
+        },
+        {
+          "depth": 154,
+          "rank": 3,
+          "name": "target sparse projection p0-index-projection",
+          "reference_sha256": "d15ea33f51bb9cec555d45155a8f5aada37875108b4a8561f717899d2d08869e"
+        },
+        {
+          "depth": 155,
+          "rank": 3,
+          "name": "target sparse owned heads",
+          "reference_sha256": "5ed5f76843bc2d8bf3f2459e2ae08817c9b13a442c9f39be73df4665a0941b76"
+        },
+        {
+          "depth": 156,
+          "rank": 3,
+          "name": "target sparse index query",
+          "reference_sha256": "2bfde85d6fca6e0f54d15c86963795c64290645b81a5bff41a56c6408156911b"
+        },
+        {
+          "depth": 157,
+          "rank": 3,
+          "name": "target sparse private cache",
+          "reference_sha256": "e3102239e674476f2a24f375af0a2efa1d44cc3c6101cd17a95598ce71ea95db"
+        }
+      ],
+      "forward_seconds": 829.0555819294693,
+      "serial_segment_sha256": "178d9701296f9603586c7173c39d5bc1756af6bb50b769323c3b4e7b74080c43"
+    }
+  ],
+  "scope": "First prompt on the first hardware boot. Both target-logit positions matched bit for bit. Numerical checks cover the index ring and pool, projections, prepared heads and initialized KV spans. Shared guest RAM carries inter-GPU data.",
+  "serial_prefix_bytes": 283856,
+  "physical_rank_assignments": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ]
+}
