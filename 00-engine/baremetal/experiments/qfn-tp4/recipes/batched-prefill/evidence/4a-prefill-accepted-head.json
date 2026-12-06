@@ -1,0 +1,139 @@
+{
+  "scope": "Four-row balanced draft vocabulary, rank-major winner collection in guest RAM and GPU selection from the live accepted-row count. Validation uses the assembled guest with host callbacks.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "333d819384cf16939cf96689b397784b4ac1086254300571f7624eaf023aa05d",
+      "iso_sha256": "8eb7651b8fff7914af5e77d5a5f0d1c892366f8afc3b11662f120c6c86cd5ffb",
+      "previous_references": 61,
+      "previous_efi_sha256": "d6cf64bb69bcb27293421eeb61b7a18b50559fc29574d2ca547c2a421c32cabc",
+      "native": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 16,
+        "gathered_pairs": 16,
+        "checked_failures": 56,
+        "physical_execution": false
+      }
+    },
+    "smoke": {
+      "reference_sha256": "22bda94c64600f657b673157833460189cb4b6af4023fafe664e210c5c719d5b",
+      "iso_sha256": "9dc96ac16394bd719d280650a2a3006b2830bac45a596bae7878eadba69e24c1",
+      "previous_references": 61,
+      "previous_efi_sha256": "820c3378eb98a377a2e974124be4e978ac889285bb5c5c749eda095d9df7196f",
+      "native": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 16,
+        "gathered_pairs": 16,
+        "checked_failures": 56,
+        "physical_execution": false
+      }
+    },
+    "full": {
+      "reference_sha256": "35139692eb6bc8b12722011a817b0014a88f69db75ea86ddb5545b0fc51961a1",
+      "iso_sha256": "9691b7e7c7e6978d6deab6869f26c5af5d829b79c008fb276ca6f2110a12cd7b",
+      "previous_references": 61,
+      "previous_efi_sha256": "0f250984f3446f6861468f77ca99a690408b4885b05b2f54a556beb0a807543f",
+      "native": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 16,
+        "gathered_pairs": 16,
+        "checked_failures": 56,
+        "physical_execution": false
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "9dc96ac16394bd719d280650a2a3006b2830bac45a596bae7878eadba69e24c1",
+      "serial_sha256": "c4bd76f3e0c7fae53174d96158938097e5ea14a461f447a0fb8c2bd4921ea535"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "9691b7e7c7e6978d6deab6869f26c5af5d829b79c008fb276ca6f2110a12cd7b",
+      "serial_sha256": "7c65cb5397bcce5dc96924c29f6b37f429161c5148b45ef71982fb1e97117a0e"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "8eb7651b8fff7914af5e77d5a5f0d1c892366f8afc3b11662f120c6c86cd5ffb",
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "8eb7651b8fff7914af5e77d5a5f0d1c892366f8afc3b11662f120c6c86cd5ffb",
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4"
+    }
+  },
+  "matched_cpu_replay_sha256": "b6eaee4072421c1db5b58a596a309e89a0102439babeb5da37f1cdaf770ec82e",
+  "legacy_and_successor_checks": {
+    "new": {
+      "final_mixer": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 16,
+        "checked_endpoints": 12,
+        "checked_failures": 32,
+        "physical_execution": false
+      },
+      "opening": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 52,
+        "physical_execution": false
+      },
+      "second": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 52,
+        "physical_execution": false
+      },
+      "third": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 56,
+        "physical_execution": false
+      }
+    },
+    "prior": {
+      "final_mixer": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 16,
+        "checked_endpoints": 12,
+        "checked_failures": 32,
+        "physical_execution": false
+      },
+      "opening": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 52,
+        "physical_execution": false
+      },
+      "second": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 52,
+        "physical_execution": false
+      },
+      "third": {
+        "rank_disk_bytes": 42663936,
+        "disk_reads": 652,
+        "dispatches": 12,
+        "gathered_pairs": 4,
+        "checked_failures": 56,
+        "physical_execution": false
+      }
+    }
+  }
+}

@@ -186,3 +186,60 @@ def target_row_references(config):
         for rank in range(4):
             for depth,name,item,data in fields:
                 yield (case,config["ffn_length"],depth,rank,1,len(data)),name,item,data
+
+
+ACCEPTED_FIELDS = [(210, "local winners", 32, 4), (211, "gathered winners", 128, 4),
+                   (212, "merged IDs", 16, 4), (213, "selected proposal", 4, 4)]
+
+
+def accepted_outputs(capture, stock, case):
+    from verify_mtp_full_scores import source
+    from verify_mtp_head import global_ids
+
+    folder = capture/f"rank-{case}"
+    hashes = stock["cases"][folder.name]["file_sha256"]
+
+    def read(rank, field, size):
+        return source(folder, hashes, f"s0-r{rank}-{field}", size)
+
+    pairs = [read(rank, "p0-head-pair", 32) for rank in range(4)]
+    ids = global_ids(pairs)
+    table = b"".join(pairs)
+    for rank, pair in enumerate(pairs):
+        yield rank, 210, pair
+    for rank in range(4):
+        selected, = struct.unpack("<i", read(rank, "accepted", 4))
+        if selected not in range(4) or ids != read(rank, "p0-ids", 16):
+            raise ValueError("Invalid post-acceptance draft IDs or row selector")
+        choice = ids[4*selected:4*selected+4]
+        if choice != read(rank, "p1-tokens", 4):
+            raise ValueError("The next draft pass did not consume the selected proposal")
+        yield rank, 211, table
+        yield rank, 212, ids
+        yield rank, 213, choice
+
+
+def install_accepted(build, capture, stock, length):
+    data = bytearray()
+    for case in range(2):
+        for rank, depth, raw in accepted_outputs(capture, stock, case):
+            data.extend(HEADER.pack(case,length,depth,rank,1,len(raw)))
+            data.extend(raw)
+    path = build/"ad_head.ref"
+    path.write_bytes(data)
+    return str(path.resolve()), hashlib.sha256(data).hexdigest()
+
+
+def accepted_references(config):
+    pos = config["ffn_length"]
+    rows = final_references(config, "accepted_head", ACCEPTED_FIELDS, "post-acceptance draft head", positions=[pos])
+    for case in range(2):
+        for group in (ACCEPTED_FIELDS[:1], ACCEPTED_FIELDS[1:]):
+            for rank in range(4):
+                for depth, _, size, _ in group:
+                    item = next(rows, None)
+                    if item is None or item[0] != (case,pos,depth,rank,1,size):
+                        raise ValueError("Missing or out-of-order post-acceptance draft head record")
+                    yield item
+    if next(rows,None) is not None:
+        raise ValueError("Extra post-acceptance head record")

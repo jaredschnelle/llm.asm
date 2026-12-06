@@ -183,4 +183,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 
     uploads = [[(v["AA_MIX"],6894080,DRAFT_SHA)] for _ in range(4)]
     buffers = {207:(v["EC_CARRY"],40960),208:(v["AA_X"],20480),209:(v["AA_XH"],20480)}
-    return exercise(image,nasm,wrapper,uploads,4,[buffers]*4,launch)
+    success=1
+    if "S2_ACCEPTED_HEAD" in flags:
+        final=(image/"firmware/drivers/nvidia_ga10x/mtp_prefill_accepted_final.inc").read_text()
+        final=final.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"',
+                            "s2_accepted_draft_head:\n    mov eax,19\n    ret")
+        wrapper="%define S2_ACCEPTED_HEAD 1\n"+wrapper.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_final.inc"',final)
+        success=19
+    return exercise(image,nasm,wrapper,uploads,4,[buffers]*4,launch,success=success)

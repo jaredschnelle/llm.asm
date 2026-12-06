@@ -106,7 +106,7 @@ section .text
 """
 
 
-def check(image,nasm,chained=False,*,second=False):
+def check(image,nasm,chained=False,*,second=False,accepted=False):
     fw=image/"firmware"
     build=fw/"build"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -138,10 +138,51 @@ def check(image,nasm,chained=False,*,second=False):
               {0x160:logits,0x170:pair,0x178:mapping},{0x160:table,0x170:token}]
     ints=[{0x170:2560,0x180:2560,0x190:16384,0x194:1},{0x168:16384,0x16c:0},{0x168:4,0x16c:1}]
     pairs=[struct.pack("<fI",rank+.25,324-rank) for rank in range(4)]
+    local_fields = (field, field+1)
+    merged_fields = range(field+2,field+4+int(second))
+    wrapper=WRAPPER
+    if accepted:
+        import hashlib
+        from check_guest_target_dn import image_symbols
+        from prefill_draft_head import GEMV, ARGMAX
+
+        assert not chained and not second
+        flags=json.loads((build/"s2_target_flags.json").read_bytes())
+        assert "S2_ACCEPTED_HEAD" in flags
+        names="ZM_X ZM_XH ZH_W ZH_MAP ZH_ID AH_LOG AH_PAIR AH_ALL AH_IDS AH_NEXT AA_X EC_CARRY HT_CACHE AP_SUM S2_ACCEPT TR_QS_STATE M2_VA_SMOKE_VRAM PF_ARENA_MIB".split()
+        v=image_symbols(image,{n:n for n in names},flags)
+        weight,mapping,logits,pair,table,token=(v[n] for n in ("ZH_W","ZH_MAP","AH_LOG","AH_PAIR","AH_ALL","AH_IDS"))
+        assert (mapping,logits,pair,table,token)==(weight+42598400,v["ZH_ID"]+256,logits+4*65536,pair+256,table+256)
+        assert v["AH_NEXT"]==v["S2_ACCEPT"]+64 and v["AH_NEXT"]+12<=v["TR_QS_STATE"]
+        slots=max(row[3] for row in struct.iter_unpack("<4i",(build/"pp_layout.bin").read_bytes()))
+        active=[(weight,42598400+65536),(v["ZH_ID"],12),(logits,token+16-logits),(v["AA_X"],20480),
+                (v["HT_CACHE"],slots*1040),(v["EC_CARRY"],40960),(v["AP_SUM"],163840),(v["S2_ACCEPT"],76)]
+        for index,(start,size) in enumerate(active):
+            assert all(start+size<=other or other+length<=start for other,length in active[index+1:])
+        pos=length
+        local_fields=(210,)
+        merged_fields=(211,212,213)
+        buffers={210:(pair,32),211:(table,128),212:(token,16),213:(v["AH_NEXT"],4)}
+        programs.append((build/"ah_select.sass").read_bytes())
+        selector=json.loads((Path(__file__).resolve().parents[1]/"mtp/accept-check.json").read_bytes())["kernels"]["draft0"]
+        assert [hashlib.sha256(code).hexdigest() for code in programs]==[GEMV,ARGMAX["head_local.sass"],ARGMAX["head_final.sass"],selector["sha256"]]
+        shapes[1]=(1024,1,1,4,1,1)
+        shapes.append((32,1,1,1,1,1))
+        regs.append((10,0))
+        pointers=[{0x160:weight,0x168:weight+16384*2560,0x178:v["AA_X"],0x188:logits},
+                  {0x160:logits,0x170:pair,0x178:mapping},{0x160:table,0x170:token},
+                  {0x160:token,0x168:v["S2_ACCEPT"]+28,0x170:v["AH_NEXT"]}]
+        ints[0][0x194]=4
+        ints[2][0x16c]=4
+        ints.append({})
+        pairs=[b"".join(struct.pack("<fi",rank+row/4,1000+rank*4+row) for row in range(4)) for rank in range(4)]
+        wrapper=wrapper.replace("jmp zh_run","jmp s2_accepted_draft_head").replace("vf_buffer: resq 1","vf_buffer: resq 4")
+        for name in ("ZM_X","ZM_XH","M2_VA_SMOKE_VRAM","PF_ARENA_MIB"):
+            wrapper="\n".join(f"%define {name} {v[name]}" if line.startswith(f"%define {name} ") else line for line in wrapper.split("\n"))
+        wrapper+="".join(f"%define {n} {v[n]}\n" for n in ("AA_X","S2_ACCEPT","TR_QS_STATE"))
     sentinel=ct.create_string_buffer(8)
     source=macro(fw/"drivers/nvidia_ga10x/ga10x_dn_rec.inc","rec_ptr")
     source+=macro(fw/"drivers/nvidia_ga10x/ga10x_dn_rec.inc","rec_launch_shape")
-    wrapper=WRAPPER
     if chained:
         wrapper="%define CH_VERIFY_CHAIN_DRAFT_HEAD 1\n"+wrapper.replace("jmp zh_run","jmp ch_run")
     if resident:
@@ -156,6 +197,8 @@ def check(image,nasm,chained=False,*,second=False):
         guest=guest.replace('%include "drivers/nvidia_ga10x/mtp_prefill_target_window.inc"',
                             's2_bind_window:\n    mov eax,17\n    ret')
     source+=guest.replace("zh_pairs: times 4 dq 0","section .bss\nzh_pairs: resq 4\nsection .text")+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n"
+    if accepted:
+        source += '\nsection .text\n%define MS_CPU_SIMULATION 1\n%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"\n'
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"head",source,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
@@ -168,12 +211,13 @@ def check(image,nasm,chained=False,*,second=False):
                     size=min(w+m-off,262144)
                     plan.extend([(1,rank,sector+off//512,size),(2,rank,weight+off,size)])
                 plan.extend([(3,rank,0,0),(3,rank,1,0)])
-                if depth==49:plan.extend([(4,rank,d,0) for d in (field,field+1)])
+                if depth==49:plan.extend([(4,rank,d,0) for d in local_fields])
                 plan.append((5,rank,0,0))
             for rank in range(4):
-                plan.extend([(0,rank,0,0),(2,rank,table,32),(3,rank,2,0)])
+                plan.extend([(0,rank,0,0),(2,rank,table,4*len(pairs[0])),(3,rank,2,0)])
+                if accepted:plan.append((3,rank,3,0))
                 if depth==49:
-                    plan.extend((4,rank,d,0) for d in range(field+2,field+4+int(second)))
+                    plan.extend((4,rank,d,0) for d in merged_fields)
             @CALL
             def call(event,a,b,c):
                 try:
@@ -185,7 +229,7 @@ def check(image,nasm,chained=False,*,second=False):
                     elif kind==1: assert (a,b)==(target,size)
                     elif kind==2:
                         assert (a,c)==(target,size)
-                        if target==table: assert ct.string_at(b,32)==b"".join(pairs)
+                        if target==table: assert ct.string_at(b,size)==b"".join(pairs)
                         else: assert b==ct.addressof(sentinel)
                     elif kind==3:
                         desc=ct.string_at(a,0x200)
@@ -198,8 +242,8 @@ def check(image,nasm,chained=False,*,second=False):
                         assert (a,b)==buffers[target] and c==((rank<<32)|(target<<24)|(pos<<8)|1)
                         samples.append((pos,target,rank))
                     elif kind==5:
-                        assert (a,b)==(pair,8)
-                        ct.memmove(c,pairs[rank],8)
+                        assert (a,b)==(pair,len(pairs[rank]))
+                        ct.memmove(c,pairs[rank],b)
                     if index==failure:return 0
                     return ct.addressof(sentinel) if kind==1 else 1
                 except Exception as error:
@@ -219,8 +263,8 @@ def check(image,nasm,chained=False,*,second=False):
                 failed.extend(sorted({ix[0],ix[-1]}) if kind==1 else
                               sorted({ix[0],ix[-2],ix[-1]}) if kind==2 else ix)
         for i in failed:run(i)
-    return samples,dict(rank_disk_bytes=42663936,disk_reads=sum(p[0]==1 for p in plan),dispatches=12,
-                        gathered_pairs=4,checked_failures=len(failed),physical_execution=False)
+    return samples,dict(rank_disk_bytes=42663936,disk_reads=sum(p[0]==1 for p in plan),dispatches=4*len(programs),
+                        gathered_pairs=sum(map(len,pairs))//8,checked_failures=len(failed),physical_execution=False)
 
 
 if __name__=="__main__":

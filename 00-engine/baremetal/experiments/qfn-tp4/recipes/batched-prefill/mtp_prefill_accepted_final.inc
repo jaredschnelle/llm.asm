@@ -36,7 +36,11 @@ s2_final_accepted_rows:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_HEAD
+    call s2_accepted_draft_head
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -52,3 +56,7 @@ s2_final_accepted_rows:
 align 128,db 0
 ad_copy: incbin "build/mx_copy.sass"
 ad_copy_end:
+
+%ifdef S2_ACCEPTED_HEAD
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"
+%endif

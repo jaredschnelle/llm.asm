@@ -31,19 +31,8 @@
 %define ZH_RESULT(position) ZH_ID
 %endif
 
-; Entry point, first sample field, token position, launch tag, optional successor.
-%macro balanced_head 4-5
-%1:
-    push rbx
-    push rbp
-    push r12
-    push r13
-    push r14
-    push r15
-    xor r15d,r15d
-.rank:
-    mov edi,r15d
-    call red_select
+; Load this rank’s balanced vocabulary shard and token map from the guest disk.
+%macro zh_load_weights 0
     mov eax,r15d
     shl eax,4
     lea rbp,[zh_extents]
@@ -52,7 +41,7 @@
     mov r13d,[rbp+4]
     add r13d,[rbp+12]
     mov r14,ZH_W
-.chunk:
+%%chunk:
     mov ebx,262144
     cmp r13d,ebx
     cmovb ebx,r13d
@@ -72,7 +61,23 @@
     shr eax,9
     add r12d,eax
     sub r13d,ebx
-    jnz .chunk
+    jnz %%chunk
+%endmacro
+
+; Entry point, first sample field, token position, launch tag, optional successor.
+%macro balanced_head 4-5
+%1:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    xor r15d,r15d
+.rank:
+    mov edi,r15d
+    call red_select
+    zh_load_weights
 
     hc_launch zh_gemv,zh_gemv_end,40,4096,1024,1,64,%4+1
     rec_ptr 0x160,ZH_W
