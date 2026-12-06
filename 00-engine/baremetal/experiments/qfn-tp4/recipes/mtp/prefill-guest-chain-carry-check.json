@@ -1,0 +1,43 @@
+{
+  "evidence": "Software controls using synthetic four-rank carry data and the assembled guest copy. Physical chained carry parity awaits the matched stock and guest runs.",
+  "physical_execution": false,
+  "stock_observer_sha256": "8905dd3cea08afcba6b1dc2a140b552cb3e3f1240e5bc2f144e0ae92b1760c6a",
+  "cases": {
+    "smoke": {
+      "efi_sha256": "b10483236a35ff1fbb8d3d33206702c3580432ba6e7678d4ece5f9e96ba9d27f",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "535bd9399172b978afc20036571bc722fefc62b1cf994cc64bb46f545fe49fbe",
+      "dispatch": {
+        "local_copies": 4,
+        "checked_bytes": 163840,
+        "sample_readbacks": 4,
+        "checked_failure_exits": 8,
+        "physical_execution": false
+      },
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 888,
+      "rejected_chained_carry_faults": 40,
+      "rejected_stage_faults": 78,
+      "rejected_protocol_faults": 358
+    },
+    "full": {
+      "efi_sha256": "69b07783cff7f4f53e58fa7874eb2705bea42e240cefcd5c05cc27bfd628df03",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "4cda133551d13d9ae794508d812f47ff4e17512c845875f8a0d7dba848e048db",
+      "dispatch": {
+        "local_copies": 4,
+        "checked_bytes": 163840,
+        "sample_readbacks": 4,
+        "checked_failure_exits": 8,
+        "physical_execution": false
+      },
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 2436,
+      "rejected_chained_carry_faults": 40,
+      "rejected_stage_faults": 78,
+      "rejected_protocol_faults": 359
+    }
+  }
+}
