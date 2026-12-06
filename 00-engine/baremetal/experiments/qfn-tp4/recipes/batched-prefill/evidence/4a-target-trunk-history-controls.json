@@ -1,0 +1,83 @@
+{
+  "scope": "Native dispatch checks, recorded Chevron inputs, and guest boots without assigned GPUs. Physical numerical parity for the later layers is pending.",
+  "bindings": {
+    "layout": {
+      "smoke": {
+        "input_sha256": "5fb91b556537d73b7570489700727d429dc83bddd9262c0f818034237400d3c0",
+        "input_bytes": 4347904,
+        "records": 88,
+        "unchanged_reference_files": 47,
+        "opt_out_reproduced_efi_sha256": "ae680a1b78028b2e2a3f0919ec00b1f2fbb6af5196bead745facd14f3171e7f8",
+        "reference_faults_rejected": 3
+      },
+      "full": {
+        "input_sha256": "676f174e96f1d6337b52baa20a21f45ebd464b6cc6383758a9eac9e66b5e444e",
+        "input_bytes": 4347904,
+        "records": 88,
+        "unchanged_reference_files": 47,
+        "opt_out_reproduced_efi_sha256": "057259e4414fca1205781bd5596c8f4c39a32bccd0df50e03926966c41c293fb",
+        "reference_faults_rejected": 3
+      },
+      "matched": {
+        "input_sha256": "a29ece2b95bfbce232ad7077ab3e4d915d76e89349eacf15ee6bab05750c572c",
+        "input_bytes": 4347904,
+        "records": 88,
+        "unchanged_reference_files": 47,
+        "opt_out_reproduced_efi_sha256": "443da34f318561c10d8243f2a3b93d7f8aa39f62b0b0affe84462f1115c25f73",
+        "reference_faults_rejected": 3
+      }
+    },
+    "same_model_disk_extents": 204,
+    "matched_iso_sha256": "80699be5e66eea64fcf3f6b8d8389a7b95082c34a6ad02ce3c82877dd77d8a5b"
+  },
+  "native": {
+    "smoke": {
+      "prompt_length": 64,
+      "kernel_submissions": 96,
+      "uploads": 192,
+      "injected_failures": 288,
+      "kernel_literals_sha256": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+      "scopes": [
+        "first sparse caller transition",
+        "native assembled launch ABI",
+        "private GPU scratch ranges"
+      ],
+      "physical_execution": false
+    },
+    "matched": {
+      "prompt_length": 1094,
+      "kernel_submissions": 288,
+      "uploads": 480,
+      "injected_failures": 768,
+      "kernel_literals_sha256": "2543b2e4d76a897dcd6c49c85efcecac9c1e7912013b0c7c91722516b5dc7ded",
+      "scopes": [
+        "first sparse caller transition",
+        "native assembled launch ABI",
+        "private GPU scratch ranges"
+      ],
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "completed_boots": 2,
+      "serial_sha256": "bbfafcf7828a795acf29b81884ad36ee7b6d251e0ddb73c88f9768605fdcf9de",
+      "iso_sha256": "badb22a36324da1bbd74d345396b8a881d48b8fa015f5161bb186eb65fbdeb5b"
+    },
+    "full": {
+      "completed_boots": 2,
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4",
+      "iso_sha256": "0b96a63ee3fd0c0446ed483610b03da918aa71582a3c910d2d0b4005f391c23c"
+    },
+    "matched": {
+      "completed_boots": 2,
+      "serial_sha256": "bcf7a37d0c1d2b47fb85ee2273c7142b75d88d57ab83b53531c57cd5ca99f72a",
+      "iso_sha256": "80699be5e66eea64fcf3f6b8d8389a7b95082c34a6ad02ce3c82877dd77d8a5b"
+    },
+    "assigned": {
+      "completed_boots": 2,
+      "serial_sha256": "bcf7a37d0c1d2b47fb85ee2273c7142b75d88d57ab83b53531c57cd5ca99f72a",
+      "iso_sha256": "80699be5e66eea64fcf3f6b8d8389a7b95082c34a6ad02ce3c82877dd77d8a5b"
+    }
+  }
+}

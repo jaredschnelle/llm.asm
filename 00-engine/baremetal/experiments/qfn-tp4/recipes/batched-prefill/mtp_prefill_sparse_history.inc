@@ -12,13 +12,31 @@
 %error "Sparse index query or normalization scratch exceeds its prefill workspace"
 %endif
 s2_retain_index:
+%ifdef S2_TRUNK_HISTORY
+    mov eax,[bl_layer]
+    cmp eax,47
+    ja .ready
+    and eax,3
+    cmp eax,3
+    jne .ready
+%else
     cmp dword [bl_layer],3
     jne .ready
+%endif
     push rbx
     push r12
     cmp dword [bp_position],0
     jne .norms
+%ifdef S2_TRUNK_HISTORY
+    mov eax,[bl_layer]
+    shr eax,2
+    shl eax,20
+    mov rcx,S2_IDX_RING
+    add rax,rcx
+    qs_upload rax,[bp_zeros],S2_IDX_BYTES
+%else
     qs_upload S2_IDX_RING,[bp_zeros],S2_IDX_BYTES
+%endif
 .norms:
     ; BT_W is reloaded by bqh_prepare immediately after these launches.
     qs_upload BT_W,[tr_slab+TR_QS_NORM+1024],512
@@ -65,8 +83,13 @@ s2_retain_index:
     rec_ptr 0x178,BT_W+256
     rec_ptr 0x180,BT_W+512
     rec_ptr 0x188,BR_WORK
+%ifdef S2_TRUNK_HISTORY
+    bqh_cache_ptr 0x190,CT_TAIL
+    bqh_cache_ptr 0x198,CT_POOL
+%else
     rec_ptr 0x190,S2_IDX_RING
     rec_ptr 0x198,S2_IDX_POOL
+%endif
     bsa_plan 0x1a0
     ; The optional kvb0 pointer at 0x208 is zeroed by hc_launch.
     qs_submit
@@ -75,7 +98,11 @@ s2_retain_index:
     rec_ptr 0x160,BD_PART
     mov dword [rdi+0x168],640
     rec_ptr 0x170,BT_W+512
+%ifdef S2_TRUNK_HISTORY
+    bqh_cache_ptr 0x178,CT_TAIL
+%else
     rec_ptr 0x178,S2_IDX_RING
+%endif
     bp_select dword [rdi+0x180],512,VF_TAIL
     qs_submit
     mov eax,1

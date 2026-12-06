@@ -34,7 +34,7 @@ def install_kernels(cubin, build):
             (build / name).write_bytes(raw)
 
 
-def install_reference(build, capture, stock, length):
+def install_reference(build, capture, stock, length, *, trunk=False):
     from verify_mtp_full_scores import source
     import struct
 
@@ -42,25 +42,25 @@ def install_reference(build, capture, stock, length):
     for case in ("rank-0", "rank-1"):
         folder = capture / case
         hashes = stock["cases"][case]["file_sha256"]
-        shared_ring = None
+        rings = {}
         for rank in range(4):
-            prefix = f"s0-r{rank}-qsa3-"
-            layout = struct.unpack("<4i", source(folder, hashes, prefix + "layout", 16))
-            if layout[:3] != (2048, rank * 512, 512):
-                raise ValueError("Unexpected layer-three prefill ownership")
-            rows = length // 2048 * 512 + min(512, max(0, length % 2048 - rank * 512))
-            pool_bytes = (rows // 4) * 256
-            if pool_bytes > POOL_BYTES:
-                raise ValueError("Sparse prefill history exceeds the GPU allocation")
-            ring = source(folder, hashes, prefix + "p0-tail-in", RING_BYTES)
-            if shared_ring is not None and ring != shared_ring:
-                raise ValueError("Layer-three prefill index rings differ between ranks")
-            shared_ring = ring
-            pool = source(folder, hashes, prefix + "prefix-pool", pool_bytes)
-            if pool != source(folder, hashes, prefix + "pool-in", pool_bytes):
-                raise ValueError("Sparse prefill pool differs from the target opening")
-            packed.extend(ring)
-            packed.extend(pool.ljust(POOL_BYTES, bytes(1)))
-    path = build / "s2_target_history.ref"
+            for layer in (range(7,48,4) if trunk else (3,)):
+                prefix = f"s0-r{rank}-qsa{layer}-"
+                layout = struct.unpack("<4i", source(folder, hashes, prefix + "layout", 16))
+                if layout[:3] != (2048, rank * 512, 512) or (trunk and layout[3] not in (0,1)):
+                    raise ValueError(f"Unexpected sparse prefill ownership for layer {layer}")
+                rows = length // 2048 * 512 + min(512, max(0, length % 2048 - rank * 512))
+                pool_bytes = (rows // 4) * 256
+                if pool_bytes > POOL_BYTES:
+                    raise ValueError("Sparse prefill history exceeds the GPU allocation")
+                ring = source(folder, hashes, prefix + "p0-tail-in", RING_BYTES)
+                if rings.setdefault(layer,ring) != ring:
+                    raise ValueError(f"Sparse prefill index rings differ between ranks for layer {layer}")
+                pool = source(folder, hashes, prefix + "prefix-pool", pool_bytes)
+                if layer == 3 and pool != source(folder, hashes, prefix + "pool-in", pool_bytes):
+                    raise ValueError("Sparse prefill pool differs from the target opening")
+                packed.extend(ring)
+                packed.extend(pool.ljust(POOL_BYTES, bytes(1)))
+    path = build / ("s2_trunk_history.ref" if trunk else "s2_target_history.ref")
     path.write_bytes(packed)
     return str(path.resolve()), hashlib.sha256(packed).hexdigest()

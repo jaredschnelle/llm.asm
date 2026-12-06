@@ -110,6 +110,13 @@ s2_target_dn:
 %ifdef S2_TARGET_HISTORY
     zh_sample BQH_CACHE_BASE+CT_TAIL,16384,151,PW_LENGTH
     zh_sample BQH_CACHE_BASE+CT_POOL,129*256,152,PW_LENGTH
+%ifdef S2_TRUNK_HISTORY
+%assign s2_slot 1
+%rep 11
+    zh_sample BQH_CACHE_BASE+s2_slot*0x100000+CT_TAIL,16384+129*256,164+s2_slot,PW_LENGTH
+%assign s2_slot s2_slot+1
+%endrep
+%endif
 %endif
     inc r15d
     cmp r15d,4

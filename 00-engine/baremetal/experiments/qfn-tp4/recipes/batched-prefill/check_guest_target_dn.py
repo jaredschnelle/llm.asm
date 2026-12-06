@@ -62,7 +62,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     with_ple="S2_TARGET_PLE" in flags
     with_prefix="S2_TARGET_PREFIX" in flags
     with_history="S2_TARGET_HISTORY" in flags
-    names.difference_update(("S2_TARGET_HISTORY","S2_TARGET_SPARSE_PROJECTION"))
+    with_trunk="S2_TRUNK_HISTORY" in flags
+    names.difference_update(("S2_TARGET_HISTORY","S2_TRUNK_HISTORY","S2_TARGET_SPARSE_PROJECTION"))
+    if with_trunk:
+        code="%define S2_TRUNK_HISTORY 1\n"+code
     if with_history:
         names.update(("BQH_CACHE_BASE","CT_TAIL","CT_POOL"))
         code="%define S2_TARGET_HISTORY 1\n"+code
@@ -109,6 +112,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         if with_history:
             readbacks.update({151:(v["BQH_CACHE_BASE"]+v["CT_TAIL"],16384),
                               152:(v["BQH_CACHE_BASE"]+v["CT_POOL"],129*256)})
+        if with_trunk:
+            for slot in range(1,12):
+                readbacks[164+slot]=(v["BQH_CACHE_BASE"]+slot*0x100000+v["CT_TAIL"],16384+129*256)
         trace=[];events=[];errors=[];moves=[];zeros=[];phases=[];failure=None
         samples_enabled=True
 
@@ -174,7 +180,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             if fail is not None:assert len(events)==fail+1
         run()
         expected=[(length,field,rank) for rank in range(4) for field in range(138,143)]
-        if with_prefix:expected.extend((length,depth,r) for r in range(4) for depth in range(150,153 if with_history else 151))
+        prefix_fields=list(range(150,153 if with_history else 151))
+        if with_trunk:prefix_fields.extend(range(165,176))
+        if with_prefix:expected.extend((length,depth,r) for r in range(4) for depth in prefix_fields)
         assert trace==expected
         expected_phases=[(4,0)]
         if with_experts:expected_phases.append((9,0))
@@ -191,6 +199,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             expected_tags=[3,3,2,2,3,138,139]+forward+[140,141,142]
             if with_prefix:expected_tags+=2*([3,3,2,2]+forward)+[150]
             if with_history:expected_tags.extend((151,152))
+            if with_trunk:expected_tags.extend(range(165,176))
             assert tags==expected_tags,(rank,tags)
             descriptor=ct.addressof(ct.c_uint8.in_dll(lib,"od_desc"))+rank*v["OD_DESC_BYTES"]
             assert ct.c_uint64.from_address(descriptor+24).value==retained+0x200000*layers[-1]
