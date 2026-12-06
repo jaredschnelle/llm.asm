@@ -1,0 +1,49 @@
+{
+  "evidence": "Pinned fused router on synthetic chained FFN rows and four rank-local job lists.",
+  "physical_execution": false,
+  "stock_observer_sha256": "e0d7b5adb2346ead798b737755ebad2b62e279f61123166e7cd2c3c3c0243b20",
+  "stock_control": {
+    "verified_rank_rows": 8,
+    "verified_jobs": 110,
+    "rejected_launch_faults": 19,
+    "rejected_fields": 10
+  },
+  "cases": {
+    "smoke": {
+      "efi_sha256": "04f001d3057ce85201f0728ceaa23e706e6db05844a8a2641aa6264c2ef650f0",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "a8a65056025c95247748dc45653af4cb59c99893db25ad6e18f83b4b9b942c01",
+      "dispatch": {
+        "rank_weight_uploads": 16,
+        "kernel_dispatches": 4,
+        "checked_endpoints": 4,
+        "checked_failures": 24,
+        "physical_execution": false
+      },
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 848,
+      "rejected_chained_router_faults": 72,
+      "rejected_stage_faults": 73,
+      "rejected_protocol_faults": 328
+    },
+    "full": {
+      "efi_sha256": "ceb5aae9cf3eec8c72cac76386172c49f4aa32656552652d471012605d82f500",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "0f407fb9be2fcd3eb43b683a8e54cb0b1a563d056cf5c5d5c619275e99cbe8cb",
+      "dispatch": {
+        "rank_weight_uploads": 16,
+        "kernel_dispatches": 4,
+        "checked_endpoints": 4,
+        "checked_failures": 24,
+        "physical_execution": false
+      },
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 2396,
+      "rejected_chained_router_faults": 72,
+      "rejected_stage_faults": 73,
+      "rejected_protocol_faults": 329
+    }
+  }
+}

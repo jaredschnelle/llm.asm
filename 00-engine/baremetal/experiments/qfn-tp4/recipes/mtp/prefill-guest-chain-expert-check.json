@@ -1,0 +1,50 @@
+{
+  "evidence": "Pinned W4 expert weights on synthetic chained FFN and router rows. Guest samples cover the first selected gate row and the full DN32 partial per rank.",
+  "physical_execution": false,
+  "stock_observer_sha256": "dd0ffa1f7044587592dc38bd6e0f8441a2bae94cd524ff643d5ce84924b3e900",
+  "stock_control": {
+    "verified_rows": 8,
+    "selected_jobs": 110,
+    "rejected_launch_faults": 20,
+    "rejected_payload_faults": 5,
+    "physical_execution": false
+  },
+  "cases": {
+    "smoke": {
+      "efi_sha256": "7d32b0722c2eb8c02e62177318aaa60182f6237b2201f18bf7132c166cad12bc",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "04f001d3057ce85201f0728ceaa23e706e6db05844a8a2641aa6264c2ef650f0",
+      "dispatch": {
+        "kernel_dispatches": 8,
+        "checked_endpoints": 8,
+        "checked_failures": 20,
+        "physical_execution": false,
+        "output_poison_uploads": 4
+      },
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 864,
+      "rejected_chained_expert_faults": 32,
+      "rejected_stage_faults": 75,
+      "rejected_protocol_faults": 340
+    },
+    "full": {
+      "efi_sha256": "f29c9d5266174522b16512ffc679f0a116b1a48f635872ed7f62005419e21814",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "ceb5aae9cf3eec8c72cac76386172c49f4aa32656552652d471012605d82f500",
+      "dispatch": {
+        "kernel_dispatches": 8,
+        "checked_endpoints": 8,
+        "checked_failures": 20,
+        "physical_execution": false,
+        "output_poison_uploads": 4
+      },
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 2412,
+      "rejected_chained_expert_faults": 32,
+      "rejected_stage_faults": 75,
+      "rejected_protocol_faults": 341
+    }
+  }
+}

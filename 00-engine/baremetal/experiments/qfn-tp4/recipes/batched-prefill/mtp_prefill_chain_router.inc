@@ -72,7 +72,11 @@ ct_route:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CE_VERIFY_EXPERTS
+    call ce_run
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -81,6 +85,9 @@ ct_route:
     pop rbx
     ret
 
+%ifdef CE_VERIFY_EXPERTS
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_experts.inc"
+%endif
 align 128,db 0
 ct_kernel: incbin "build/expert_router.sass"
 ct_kernel_end:
