@@ -9,25 +9,41 @@ from check_guest_draft_head import CALL, HOST_CALLS
 from check_guest_target_dn import image_symbols
 from check_prefill_gather import assemble
 from check_projection_replay import macro
-from prefill_target_score import PARTIAL_BYTES, references
+from prefill_target_score import PARTIAL_BYTES, draft_score_references, references
 
 
-def check(image, nasm):
+def check(image, nasm, *, draft=False):
     fw = image/"firmware"
     driver = fw/"drivers/nvidia_ga10x"
     cfg = json.loads((image/"reload/verification.json").read_bytes())
     flags = json.loads((fw/"build/s2_target_flags.json").read_bytes())
     fields = ("MD_BOUNDS MD_WARP S2_SCORE_SPLIT S2_SCORE_PART S2_ALL_PARTS S2_GATED ZH_MAP HC_W "
               "QSA_QY OD_PART QS_OUT_BYTES TR_QS_OUT TR_QS_REFS QS_COMBINE_REGS QS_COMBINE_SHARED").split()
+    if draft:
+        fields.extend("AA_QY AP_SUM HC_ROW HT_CACHE PO_QBYTES PO_WEIGHT".split())
     a = image_symbols(image, {n:n for n in fields}, flags)
     size = a["QS_OUT_BYTES"] * 65 // 64
     assert a["S2_GATED"] == a["MD_WARP"]+4*PARTIAL_BYTES and a["S2_GATED"]+12288 <= a["S2_SCORE_SPLIT"]
+    if draft:
+        writes=((a["S2_ALL_PARTS"],4*PARTIAL_BYTES), (a["S2_GATED"],12288), (a["HC_W"],size), (a["OD_PART"],40960))
+        slots=max(r[3] for r in struct.iter_unpack("<4i",(fw/"build/pp_layout.bin").read_bytes()))
+        live=((a["AA_QY"],65536),(a["AP_SUM"],4*a["HC_ROW"]),(a["HT_CACHE"],slots*1040))
+        for i,(x,n) in enumerate(writes):
+            assert all(x+n<=y or y+m<=x for y,m in (*live,*writes[i+1:]))
+        assert size==a["PO_WEIGHT"]
+    score_tag = 194 if draft else 159
+    combined_tag = score_tag+1
+    output_tag = score_tag+2
+    query = a["AA_QY" if draft else "QSA_QY"]
+    read_scores = draft_score_references if draft else references
     pos = cfg["length"]
-    rows = {(t[0],t[3]):bytes(raw) for t,_,_,raw in references(cfg["projection_samples"])}
+    rows = {(t[0],t[3]):bytes(raw) for t,_,_,raw in read_scores(cfg["projection_samples"])}
     defs = "".join(f"%define {n} {v}\n" for n,v in a.items() if not n.startswith("S2_"))
     source = defs + f"%define PW_LENGTH {pos}\n%define MS_CPU_SIMULATION 1\n%define S2_TARGET_ATTENTION_OUTPUT 1\n"
-    layer3="S2_TARGET_LAYER3" in flags
-    trunk="S2_TARGET_TRUNK" in flags
+    if draft:
+        source+="%define S2_ACCEPTED_OUTPUT 1\n"
+    layer3=not draft and "S2_TARGET_LAYER3" in flags
+    trunk=not draft and "S2_TARGET_TRUNK" in flags
     if trunk:source+="%define S2_TARGET_TRUNK 1\n"
     if layer3:
         source+="%define S2_TARGET_LAYER3 1\n"
@@ -40,7 +56,12 @@ global run
 run:
     mov [callback],rdi
     mov [vf_depth],esi
+%ifdef S2_ACCEPTED_OUTPUT
+    mov [bp_prompt_no],edx
+    jmp s2_score_accepted_rows
+%else
     jmp s2_score_target_rows
+%endif
 ; Score kernel descriptors have their own check. Supply their captured outputs.
 %macro md_score_dispatch 6
     mov eax,1
@@ -49,6 +70,17 @@ run:
 """ + HOST_CALLS + """
 %include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"
 %include "drivers/nvidia_ga10x/mtp_prefill_target_output.inc"
+%ifdef S2_ACCEPTED_OUTPUT
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_score.inc"
+section .data
+bp_prompt_no: dd 0
+pp_layout: incbin "build/pp_layout.bin"
+section .rodata
+global draft_weights
+draft_weights:
+po_weights: incbin "build/po_weights.bin"
+section .text
+%endif
 %ifdef S2_TARGET_LAYER3
 tm_layer:
     lea rax,[fm_desc]
@@ -84,9 +116,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
     with TemporaryDirectory() as tmp:
         lib = assemble(fw,Path(tmp)/"guest",source,nasm)
-        lib.run.argtypes = [CALL,ct.c_int]
+        lib.run.argtypes = [CALL,ct.c_int,ct.c_int]
         buf = ct.addressof(ct.c_char.in_dll(lib,"vf_buffer"))
         weights = ct.addressof(ct.c_char.in_dll(lib,"rank_weights"))
+        if draft:
+            weights = ct.addressof(ct.c_char.in_dll(lib,"draft_weights"))
         kernels = [(fw/"build"/n).read_bytes() for n in ("qs_combine.sass","qsa_w8.sass")]
 
         def trial(case, depth, fail=None, layer=3):
@@ -106,12 +140,12 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     elif kind == 2 and x == a["MD_BOUNDS"]:
                         assert z == 512
                         label = "bounds"
-                    elif kind == 5 or (kind == 4 and (z>>24)&255 == 159):
+                    elif kind == 5 or (kind == 4 and (z>>24)&255 == score_tag):
                         assert (x,y) == (a["S2_SCORE_PART"],PARTIAL_BYTES)
                         if kind == 5:
                             assert (depth != 49 or (trunk and layer!=3)) and z == buf
                         else:
-                            assert depth == 49 and z == (selected<<32|159<<24|pos<<8|1)
+                            assert depth == 49 and z == (selected<<32|score_tag<<24|pos<<8|1)
                         ct.memmove(buf,rows[case,selected],PARTIAL_BYTES)
                         label = "read scores"
                     elif kind == 2:
@@ -131,7 +165,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                         ptr,n,regs,shared = struct.unpack_from("<QIII",pkt,0x30)
                         if shape == (256,1,1,6,4,1):
                             assert (regs,shared)==(a["QS_COMBINE_REGS"],a["QS_COMBINE_SHARED"])
-                            assert struct.unpack_from("<3QI",pkt,0x160)==(a["S2_ALL_PARTS"],a["QSA_QY"],a["S2_GATED"],selected)
+                            assert struct.unpack_from("<3QI",pkt,0x160)==(a["S2_ALL_PARTS"],query,a["S2_GATED"],selected)
                             kernel, label = kernels[0], "combine"
                         else:
                             assert shape==(160,1,1,160,1,1) and (regs,shared)==(40,4096)
@@ -142,7 +176,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                         assert kind == 4 and depth == 49
                         tag = (z>>24)&255
                         assert z == (selected<<32|tag<<24|pos<<8|1)
-                        assert (x,y)=={160:(a["S2_GATED"],12288),161:(a["OD_PART"],40960)}[tag]
+                        assert (x,y)=={combined_tag:(a["S2_GATED"],12288),output_tag:(a["OD_PART"],40960)}[tag]
                         samples.append((pos,tag,selected))
                         label = str(tag)
                     events.append((selected,label))
@@ -150,10 +184,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 except Exception as exc:
                     errors.append((kind,selected,repr(exc)))
                     return 0
-            value=lib.run(event,depth)
+            value=lib.run(event,depth,case)
             assert not errors,errors
             plan=[(r,k) for r in range(4) for k in ("select","bounds","read scores")]
-            kinds=("select","gather","combine","160","weights","project","161") if depth==49 and (not trunk or layer==3) else ("select","gather","combine","weights","project")
+            kinds=("select","gather","combine",str(combined_tag),"weights","project",str(output_tag)) if depth==49 and (not trunk or layer==3) else ("select","gather","combine","weights","project")
             plan.extend((r,k) for r in range(4) for k in kinds)
             valid_layer=layer==3 or (trunk and 3<=layer<=47 and layer%4==3)
             if layer3 and valid_layer:

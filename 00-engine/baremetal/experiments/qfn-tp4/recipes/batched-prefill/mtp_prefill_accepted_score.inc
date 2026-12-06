@@ -37,10 +37,19 @@ s2_score_accepted_rows:
     test eax,eax
     jz .done
     zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,194,PW_LENGTH
+%ifdef S2_ACCEPTED_OUTPUT
+    call s2_publish_verified_score
+    test eax,eax
+    jz .done
+%endif
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_OUTPUT
+    call s2_project_accepted_attention
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop r14
@@ -59,3 +68,7 @@ ad_dispatch_score:
 align 4, db 0
 ad_score_splits: incbin "build/ad_score_splits.bin"
 times -(($-ad_score_splits)!=8*4) db 0
+
+%ifdef S2_ACCEPTED_OUTPUT
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_output.inc"
+%endif

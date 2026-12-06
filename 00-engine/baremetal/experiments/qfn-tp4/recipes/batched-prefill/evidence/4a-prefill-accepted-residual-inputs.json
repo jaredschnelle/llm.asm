@@ -1,0 +1,31 @@
+{
+  "implementation": "rank-ordered CPU BF16 reduction and FP32 fused residual write",
+  "backend": "CPU",
+  "source_buffers": [
+    "AP_SUM",
+    "AA_INJ",
+    "OD_PART"
+  ],
+  "cases": {
+    "rank-0": {
+      "attention-sum": {
+        "bytes_per_rank": 40960,
+        "sha256": "f56093109951abf16732d3969da785b149c6b788df31b80e2f61feefc4bed619"
+      },
+      "ffn-residual": {
+        "bytes_per_rank": 163840,
+        "sha256": "1214e5e06b2c32b2f9594b514d85f1c6e9406eeed056963865eeba3dd1597381"
+      }
+    },
+    "rank-1": {
+      "attention-sum": {
+        "bytes_per_rank": 40960,
+        "sha256": "93db2600d1e827790273b4860bd2b69ccf601d38c00af9c2b9e2c709673064ab"
+      },
+      "ffn-residual": {
+        "bytes_per_rank": 163840,
+        "sha256": "11acb31940e579cdea13603bec84775ee28745c26c8711965a1b44774022792b"
+      }
+    }
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "scope": "Four-row gated attention combine and W8 projection after acceptance. Native host checks drive the assembled guest using rank-specific test buffers. Physical UEFI execution of this stage is pending.",
+  "synthetic_fixture": "The 64-token and full software-protocol fixtures use finite, rank- and row-specific partials at the scoring boundary. Their previous stress fixtures contain FP16-overflowing cache markers. The matched run reads all tensors from the original Chevron capture.",
+  "physical_uefi_execution": false,
+  "binding": {
+    "smoke": {
+      "iso_sha256": "47e9956c0869c68889524ab5e473044c6d10f8538e2a11e2126d5a08d4d806c8",
+      "previous_references": 54,
+      "changed_synthetic_references": [
+        "ad_score.ref"
+      ],
+      "reference_sha256": "9d810141ec0c513972623120ab73e65534158554d6a421823f254f55eca1d7ae",
+      "score_sha256": "53bced70c1463e063b4d4c2ce90fe97c69431cabbb365a38a0efda39506aef23",
+      "prior_efi_sha256": "a262b773b28548a8579b3f92250060179a90ce57c9b4706c22ea9325345834e0",
+      "prepared_sha256": "8e4c0924d62aa604b9e886225f2b10100f4bab9c9b4733436665346919912723",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "draft": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 112,
+        "physical_execution": false
+      },
+      "checked_reference_bytes": 425984,
+      "rejected_output_faults": 128
+    },
+    "full": {
+      "iso_sha256": "56543779ab1c92161d0949bab8f30292696cdd297b67ed04c092d2de1940b9fc",
+      "previous_references": 54,
+      "changed_synthetic_references": [
+        "ad_score.ref"
+      ],
+      "reference_sha256": "267af000de6dda895db5be0617785f26eac32bf513987aa50d317e900dbc742d",
+      "score_sha256": "9a926eb8043660f47d72749c71a61e2c9402f0ce6c2148550f01c108a891c505",
+      "prior_efi_sha256": "f55d03703c8392ab8ef8d4bad900256222b9ff3845303bca3eb439a954b89e18",
+      "prepared_sha256": "ae59c110bf07a80013e1c45a076715a049dfe60f6028552d21fc8f21f9bff01f",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "draft": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 112,
+        "physical_execution": false
+      },
+      "checked_reference_bytes": 425984,
+      "rejected_output_faults": 128
+    },
+    "matched": {
+      "iso_sha256": "2eb1dd232620a7490e3172e900b312fb47ba0121281f12ac786e1a24367336cc",
+      "previous_references": 54,
+      "changed_synthetic_references": [],
+      "reference_sha256": "7a115c42bf3d32bd8b2af160c76b7959a6300c18b389a19a35c6fbba8db18348",
+      "score_sha256": "20d065ce6cdf706bf58e198ca6b7361834f1c24a88a48dd77a93f7986650f056",
+      "prior_efi_sha256": "409665a8185f3f378305c5b3fef5bb0b91275f84f6dfbb9cbc9ea91588cf16d3",
+      "prepared_sha256": "aaf9dc3cad3b09380686f693a76b0a5c2e03b9915bbb5c4c9232c3fbeef38f00",
+      "attention_sha256": "7128ce2709e2917a60cd09744dc21ef8ad86c04e28f4c0af27b3bfb56f0c9e24",
+      "projection_sha256": "97e9031989900979cb8a1c9caf80227f3fee23ee72e8d6b2eba7a55cd220654b",
+      "draft": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 112,
+        "physical_execution": false
+      },
+      "checked_reference_bytes": 425984,
+      "rejected_output_faults": 128
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "47e9956c0869c68889524ab5e473044c6d10f8538e2a11e2126d5a08d4d806c8",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "56543779ab1c92161d0949bab8f30292696cdd297b67ed04c092d2de1940b9fc",
+      "serial_sha256": "67ea97000e16a6e14833eaaaeb78021952c4cc2132fd2eb6889d6d95ffd66659"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "2eb1dd232620a7490e3172e900b312fb47ba0121281f12ac786e1a24367336cc",
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "2eb1dd232620a7490e3172e900b312fb47ba0121281f12ac786e1a24367336cc",
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099"
+    }
+  },
+  "legacy_target": {
+    "producer_reads": 4,
+    "receiver_uploads": 4,
+    "gather_bytes": 396288,
+    "kernel_dispatches": 8,
+    "checked_failures": 116,
+    "physical_execution": false
+  },
+  "matched_cpu_replay": [
+    {
+      "case": 0,
+      "rank": 0,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 0,
+      "projection_values": 10240,
+      "max_abs_error": 1.7632919480092824e-07,
+      "max_scaled_error": 1.7632919480092824e-07
+    },
+    {
+      "case": 0,
+      "rank": 1,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 0,
+      "projection_values": 10240,
+      "max_abs_error": 2.7867099561262876e-07,
+      "max_scaled_error": 2.6803559761370944e-07
+    },
+    {
+      "case": 0,
+      "rank": 2,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 0,
+      "projection_values": 10240,
+      "max_abs_error": 1.2008240446448326e-07,
+      "max_scaled_error": 1.2008240446448326e-07
+    },
+    {
+      "case": 0,
+      "rank": 3,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 0,
+      "projection_values": 10240,
+      "max_abs_error": 2.2602034732699394e-07,
+      "max_scaled_error": 2.2602034732699394e-07
+    },
+    {
+      "case": 1,
+      "rank": 0,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 0,
+      "projection_values": 10240,
+      "max_abs_error": 2.1217419998720288e-07,
+      "max_scaled_error": 2.1217419998720288e-07
+    },
+    {
+      "case": 1,
+      "rank": 1,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 1,
+      "projection_values": 10240,
+      "max_abs_error": 2.3165193852037191e-07,
+      "max_scaled_error": 2.3165193852037191e-07
+    },
+    {
+      "case": 1,
+      "rank": 2,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 0,
+      "projection_values": 10240,
+      "max_abs_error": 2.130473149009049e-07,
+      "max_scaled_error": 1.7033700542703237e-07
+    },
+    {
+      "case": 1,
+      "rank": 3,
+      "attention_bf16_words": 6144,
+      "adjacent_words": 1,
+      "projection_values": 10240,
+      "max_abs_error": 2.1211417333688587e-07,
+      "max_scaled_error": 2.1211417333688587e-07
+    }
+  ]
+}

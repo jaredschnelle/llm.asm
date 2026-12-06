@@ -10,10 +10,10 @@ to_collect:
     mov eax,1
     ret
 
-%macro to_combine_heads 2
+%macro to_combine_heads 2-3 QSA_QY
     hc_launch qs_comb_code,qs_comb_end,QS_COMBINE_REGS,QS_COMBINE_SHARED,6,4,256,0x51530a
     rec_ptr 0x160,%1
-    rec_ptr 0x168,QSA_QY
+    rec_ptr 0x168,%3
     rec_ptr 0x170,%2
     mov [rdi+0x178],r15d
     qs_submit

@@ -9,8 +9,9 @@ s2_publish_target_score:
     ; A successful tag 159 already placed all four rows in vf_buffer.
 %ifdef S2_TARGET_TRUNK
     cmp dword [fm_desc],3
-    jne .read
+    jne s2_publish_verified_score.read
 %endif
+s2_publish_verified_score:
     cmp dword [vf_depth],49
     je .publish
 .read:
