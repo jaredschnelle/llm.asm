@@ -18,6 +18,10 @@ void chain_projection_input(int rank,int rows,bool inject,const int* tokens,cons
 }
 #endif
 namespace prefill_trace {
+#if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
+void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,cudaStream_t stream);
+void end_chain_receive();
+#endif
 void begin(int pos, int rows, int rank);
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
 void before_draft_experts();

@@ -152,12 +152,18 @@ void Worker::forward_mtp(const int* tokens, int pos, int m, bool chain, int* out
         CUDA_CHECK(cudaSetDevice(dev_));
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
         start_chain_row(p_.rank,pos,source,st_);
+#ifdef QFN_PREFILL_QKV
+        prefill_trace::begin_chain_receive(p_.rank,pos,qbuf_,xqseq_,st_);
+#endif
 #endif
         save_carry(filename(p_.rank,pos,"chain-input"), Rmin_, st_);
     }
     run(this, tokens, pos, m, chain, out);
     if (observe) {
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
+#ifdef QFN_PREFILL_QKV
+        prefill_trace::end_chain_receive();
+#endif
         finish_chain_row();
 #endif
         int ids[] = {source, out[0]};

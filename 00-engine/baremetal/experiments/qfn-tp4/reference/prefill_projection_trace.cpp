@@ -90,6 +90,10 @@ thread_local PreparedHeads heads;
 constexpr char prep_kernel[]="_ZN5flash10k_qsa_prepEPKfiPK13__nv_bfloat16S4_PKiPfPhS8_S7_S7_NS_4PlanEiiS6_S6_S6_NS_5KvMapE";
 
 #include "prefill_query_receive.inc"
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+void write_file(const std::string&,const void*,size_t);
+#include "prefill_chain_receive.inc"
+#endif
 #include "prefill_attention_partials.inc"
 #include "prefill_attention_output.inc"
 
@@ -198,6 +202,9 @@ void router_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
 void record_ffn_launch(const char*,std::array<unsigned,7>,void**,cudaStream_t);
 #endif
 void launch(const char* name, std::array<unsigned,7> geometry, void** args, cudaStream_t stream) {
+#if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
+    chained_receiver.launch(name,geometry,args,stream);
+#endif
     if (!batch || !name) return;
 #ifdef QFN_CAPTURE_FFN_MIXER
     record_ffn_launch(name,geometry,args,stream);
@@ -261,7 +268,12 @@ template<class Params> void extended(const CUpti_CallbackData* call) {
 }
 void CUPTIAPI callback(void*, CUpti_CallbackDomain, CUpti_CallbackId id, const void* raw) {
     const auto* call = static_cast<const CUpti_CallbackData*>(raw);
-    if (!batch || call->callbackSite != CUPTI_API_ENTER) return;
+    if (call->callbackSite != CUPTI_API_ENTER) return;
+    if (!batch
+#if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
+        && chained_receiver.prefix.empty()
+#endif
+    ) return;
     switch (id) {
         case CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel: simple<cuLaunchKernel_params>(call); break;
         case CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel_ptsz: simple<cuLaunchKernel_ptsz_params>(call); break;
@@ -301,6 +313,22 @@ void snapshot(const std::string& path, const void* src, size_t width, int rows, 
     write_file(path,host.data(),host.size());
 }
 }
+#if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
+void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,cudaStream_t stream) {
+    const char* dir=std::getenv("QFN_PREFILL_CHAIN_RECEIVE");
+    if (!dir) return;
+    auto& r=chained_receiver;
+    if (!r.prefix.empty()) std::abort();
+    r.prefix=std::string(dir)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+    r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
+    r.valid=rank>=0 && rank<4 && queries && seq && stream;
+    if (r.valid) {
+        CUDA_CHECK(cudaStreamSynchronize(stream));
+        CUDA_CHECK(cudaMemcpy(&r.before,seq,sizeof(r.before),cudaMemcpyDefault));
+    }
+}
+void end_chain_receive() { chained_receiver.finish(); }
+#endif
 void begin(int pos, int rows, int rank) {
     if (!std::getenv("QFN_PREFILL_PROJECTIONS")) return;
     static const bool subscribed = [] {

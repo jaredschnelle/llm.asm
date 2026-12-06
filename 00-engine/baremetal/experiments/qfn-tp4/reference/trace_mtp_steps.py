@@ -501,6 +501,7 @@ def capture(args):
     chain_mixer_errors = {}
     chain_heads_errors = {}
     chain_prepared_errors = {}
+    chain_receive_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -588,6 +589,10 @@ def capture(args):
             heads_folder=root/(case+"-prefill-chain-heads")
             heads_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_HEADS"]=str(heads_folder)
+        if args.prefill_chain_receive:
+            cx_folder=root/(case+"-prefill-chain-receive")
+            cx_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_RECEIVE"]=str(cx_folder)
         if args.prefill_chain_prepared:
             cp_folder=root/(case+"-prefill-chain-prepared")
             cp_folder.mkdir()
@@ -756,12 +761,20 @@ def capture(args):
                                 state["prefill_chain_heads"],state["layouts"])
                         except (ValueError,OSError) as error:
                             chain_prepared_errors[case]=str(error)
+                        if args.prefill_chain_receive and case not in chain_prepared_errors:
+                            from check_prefill_chain_receive import validate as verify_receive
+                            try:
+                                state["prefill_chain_receive"]=verify_receive(cx_folder,cp_folder,state["prefill_chain_prepared"])
+                            except (ValueError,OSError) as error:
+                                chain_receive_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_receive_errors:
+        report["prefill_chain_receive_errors"]=chain_receive_errors
     if chain_prepared_errors:
         report["prefill_chain_prepared_errors"]=chain_prepared_errors
     if chain_heads_errors:
@@ -835,6 +848,8 @@ def capture(args):
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if chain_projection_errors:
         raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
+    if chain_receive_errors:
+        raise ValueError(f"Stock chained query receive validation failed: {chain_receive_errors}")
     if chain_prepared_errors:
         raise ValueError(f"Stock chained query or cache validation failed: {chain_prepared_errors}")
     if chain_heads_errors:
@@ -856,6 +871,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-receive",action="store_true",help="compare all receiver slots from the two chained rows with the originating stock heads")
         sub.add_argument("--prefill-chain-prepared",action="store_true",help="capture prepared Q/K/V and the newly written owner cache slot on both chains")
         sub.add_argument("--prefill-chain-heads",action="store_true",help="capture QKV and index outputs from both completed post-prefill draft attention calls")
         sub.add_argument("--prefill-chain-mixer",action="store_true",help="capture the mixed activations at both post-prefill draft attention calls")
@@ -887,6 +903,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_chain_prepared |= a.prefill_chain_receive
     a.prefill_chain_heads |= a.prefill_chain_prepared
     a.prefill_chain_mixer |= a.prefill_chain_heads
     a.prefill_chain_projection |= a.prefill_chain_mixer
