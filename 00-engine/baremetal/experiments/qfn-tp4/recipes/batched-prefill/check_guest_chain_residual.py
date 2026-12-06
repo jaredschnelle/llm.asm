@@ -56,15 +56,20 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm,expert=False):
+def check(image,capture,nasm,expert=False,*,second=False):
     recipe=Path(__file__).resolve().parents[1]/"mtp"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    pos=length+int(second)
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     asm=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
     wrapper=WRAPPER
     source_addr,gate_addr,first=PART,INJ,117
     suffix,field="output","output"
+    if second:
+        if expert:
+            raise ValueError("Second-row expert reduction is not staged")
+        wrapper="%define S2_VERIFY_RESIDUAL 1\n"+wrapper.replace("jmp cr_reduce","jmp c2_residual")
     if expert:
         suffix,field="experts","partial"
         first,gate_addr=125,INJ+256
@@ -90,7 +95,7 @@ red_dispatch_at:""")
         lib.run.argtypes=[CALL,ct.c_int]
         for case in range(2):
             folder=capture/f"rank-{case}-prefill-chain-{suffix}"
-            rows=[(folder/f"r{rank}-p{length}-{field}").read_bytes() for rank in range(4)]
+            rows=[(folder/f"r{rank}-p{pos}-{field}").read_bytes() for rank in range(4)]
             assert all(len(row)==ROW for row in rows)
             def run(depth=49,fail=None):
                 banks=[[None]*4 for _ in range(4)]
@@ -130,8 +135,8 @@ red_dispatch_at:""")
                             assert struct.unpack_from("<3Q",desc,0x160)==(RES,gate_addr,SUM)
                         else:
                             _,_,level,src,sz=op
-                            assert (a,b,c)==(src,sz,(rank<<32)|(level<<24)|(length<<8)|1)
-                            trace.append((length,level,rank))
+                            assert (a,b,c)==(src,sz,(rank<<32)|(level<<24)|(pos<<8)|1)
+                            trace.append((pos,level,rank))
                         return int(fail!=calls-1)
                     except Exception as e:
                         errors.append(repr(e));return 0
@@ -150,6 +155,8 @@ if __name__=="__main__":
     import argparse
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("image",type=Path);p.add_argument("capture",type=Path);p.add_argument("nasm",type=Path)
-    p.add_argument("--expert",action="store_true")
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--expert",action="store_true")
+    mode.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image,a.capture,a.nasm,a.expert)[1]))
+    print(json.dumps(check(a.image,a.capture,a.nasm,a.expert,second=a.second)[1]))

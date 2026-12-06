@@ -54,7 +54,9 @@ chained_output co_project,PW_LENGTH,cr_reduce
 %else
 chained_output co_project,PW_LENGTH
 %endif
-%ifdef S2_VERIFY_OUTPUT
+%ifdef S2_VERIFY_RESIDUAL
+chained_output c2_output,PW_LENGTH+1,c2_residual
+%elifdef S2_VERIFY_OUTPUT
 chained_output c2_output,PW_LENGTH+1
 %endif
 

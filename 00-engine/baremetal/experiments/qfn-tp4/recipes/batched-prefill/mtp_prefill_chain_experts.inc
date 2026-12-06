@@ -58,10 +58,10 @@ ce_run:
 %error "Chained expert collective overlaps a live producer"
 %endif
 %ifdef CK_VERIFY_CHAIN_CARRY
-chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802,ck_copy
+chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802,PW_LENGTH,ck_copy
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_carry.inc"
 %else
-chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802
+chain_reduce cx_reduce,CE_OUT,CF_INJ,125,0x435802,PW_LENGTH
 %endif
 %endif
 

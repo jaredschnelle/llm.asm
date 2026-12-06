@@ -91,18 +91,18 @@ def final_references(config,key,layout,label,positions=None):
 
 
 def chained_rank_references(config,key,layout,label,second):
-    """Require one complete rank-local output per position for both prompts."""
+    """Require every requested field from each rank and position for both prompts."""
     length=config["ffn_length"]
     positions=range(length,length+1+int(second))
-    (depth,_,size,_),=layout
     rows=final_references(config,key,layout,label,positions=positions)
     for case in range(2):
         for pos in positions:
             for rank in range(4):
-                item=next(rows,None)
-                if item is None or item[0]!=(case,pos,depth,rank,1,size):
-                    raise ValueError(f"Missing or out-of-order {label} result")
-                yield item
+                for depth,_,size,_ in layout:
+                    item=next(rows,None)
+                    if item is None or item[0]!=(case,pos,depth,rank,1,size):
+                        raise ValueError(f"Missing or out-of-order {label} result")
+                    yield item
     if next(rows,None) is not None:
         raise ValueError(f"Unexpected trailing {label} result")
 

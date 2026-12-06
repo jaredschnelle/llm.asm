@@ -1,0 +1,91 @@
+{
+  "fixture64": {
+    "prompt_tokens": 64,
+    "verified_sample_descriptors": 1120,
+    "rejected_second_residual_faults": 48,
+    "rejected_stale_residual_rows": 16,
+    "gpu_absent_boots": 2
+  },
+  "fixture1094": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2668,
+    "rejected_second_residual_faults": 48,
+    "rejected_stale_residual_rows": 16,
+    "gpu_absent_boots": 2
+  },
+  "matched_stock": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2744,
+    "rejected_second_residual_faults": 48,
+    "rejected_stale_residual_rows": 16,
+    "gpu_absent_boots": 2
+  },
+  "assembled_second_row": {
+    "prompts": 2,
+    "source_reads_per_prompt": 4,
+    "receiver_writes_per_prompt": 16,
+    "reductions_per_prompt": 4,
+    "residual_updates_per_prompt": 4,
+    "checked_failure_exits": 80,
+    "transport": "shared guest RAM",
+    "physical_execution": false
+  },
+  "matched_stock_cpu_replay": {
+    "capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "position": 1095,
+    "per_prompt": {
+      "rank-0": {
+        "current": {
+          "sum": 0,
+          "after": 0
+        },
+        "previous residual": {
+          "sum": 0,
+          "after": 10240
+        },
+        "previous injection": {
+          "sum": 0,
+          "after": 10232
+        },
+        "previous rank 2 partial": {
+          "sum": 2538,
+          "after": 10152
+        }
+      },
+      "rank-1": {
+        "current": {
+          "sum": 0,
+          "after": 0
+        },
+        "previous residual": {
+          "sum": 0,
+          "after": 10240
+        },
+        "previous injection": {
+          "sum": 0,
+          "after": 10232
+        },
+        "previous rank 2 partial": {
+          "sum": 2550,
+          "after": 10200
+        }
+      }
+    },
+    "matched_bytes_all_rank_copies": 409600
+  },
+  "negative_controls": {
+    "rejected_reference_variants": {
+      "missing second position": "Missing or out-of-order chained attention reduction result",
+      "missing second field": "Missing or out-of-order chained attention reduction result",
+      "reordered fields": "Missing or out-of-order chained attention reduction result",
+      "duplicate last rank": "Unexpected trailing chained attention reduction result"
+    },
+    "rejected_missing_prerequisites": 3
+  },
+  "unchanged_references_with_feature_disabled": {
+    "smoke": 36,
+    "full": 36
+  },
+  "matched_stock_iso_sha256": "f9b01f6c8b1fa46af4de2f82ac0410d7883e4ee3763de7a882d5753f23a06acf",
+  "scope": "The CPU replay compares the second-row reduced sum and updated residual to each of four Chevron rank copies on both prompts. Guest dispatch and error propagation were checked in software. Physical second-row residual verification is pending."
+}

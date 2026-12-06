@@ -6,8 +6,8 @@
 %if CR_BANK < CO_Y+CR_ROW || CR_SUM+CR_ROW > ZH_MAP
 %error "Chained reduction overlaps the projected row or live draft data"
 %endif
-; label, source partial, injection, first sample, launch tag, optional successor.
-%macro chain_reduce 5-6
+; label, source partial, injection, first sample, launch tag, token position, optional successor.
+%macro chain_reduce 6-7
 %1:
     push rbx
     push r12
@@ -59,18 +59,18 @@
     call red_dispatch_at
     test eax,eax
     jz .failed
-    zh_sample CR_SUM,CR_ROW,%4,PW_LENGTH
+    zh_sample CR_SUM,CR_ROW,%4,%6
     hc_launch exit_write,exit_write_end,22,0,1,1,512,%5
     rec_ptr 0x160,ZC_SUM
     rec_ptr 0x168,%3
     rec_ptr 0x170,CR_SUM
     qs_submit
-    zh_sample ZC_SUM,40960,(%4+1),PW_LENGTH
+    zh_sample ZC_SUM,40960,(%4+1),%6
     inc r15d
     cmp r15d,4
     jb .rank
-%if %0==6
-    call %6
+%if %0==7
+    call %7
 %else
     mov eax,1
 %endif
@@ -86,9 +86,12 @@
 %endmacro
 
 %ifdef CF_VERIFY_FFN
-chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201,cf_run
+chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201,PW_LENGTH,cf_run
 %else
-chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201
+chain_reduce cr_reduce,CO_Y,CM_INJ,117,0x435201,PW_LENGTH
+%endif
+%ifdef S2_VERIFY_RESIDUAL
+chain_reduce c2_residual,CO_Y,CM_INJ,117,0x435202,PW_LENGTH+1
 %endif
 
 %ifdef CF_VERIFY_FFN
