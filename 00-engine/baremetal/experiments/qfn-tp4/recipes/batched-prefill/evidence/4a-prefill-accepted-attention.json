@@ -295,5 +295,34 @@
         ]
       }
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1640,
+      "verified_sample_bytes": 61271456,
+      "rejected_accepted_attention_faults": 128,
+      "rejected_accepted_projection_faults": 32,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3188,
+      "verified_sample_bytes": 79500064,
+      "rejected_accepted_attention_faults": 128,
+      "rejected_accepted_projection_faults": 32,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3264,
+      "verified_sample_bytes": 77770064,
+      "rejected_accepted_attention_faults": 128,
+      "rejected_accepted_projection_faults": 32,
+      "rejected_opening_accept_faults": 96,
+      "rejected_trunk_result_faults": 128
+    }
   }
 }
