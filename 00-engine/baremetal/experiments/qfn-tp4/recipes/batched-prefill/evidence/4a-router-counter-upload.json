@@ -1,0 +1,47 @@
+{
+  "physical_score_run": "pair-vfio-YX7vaa",
+  "invocation": "7ebe27df7041460f839d529d2c95b922",
+  "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "physical_first_target_output": {
+    "case": 0,
+    "pos": 1093,
+    "prompt_bit_identical_shards": 4
+  },
+  "first_draft_mismatch": {
+    "prompt": 0,
+    "position": 1094,
+    "rank": 0,
+    "workspace_byte": 16,
+    "field": "low byte of fused-router completion counter",
+    "expected": 0,
+    "observed": 210
+  },
+  "serial_sha256": "f8021f61530c194b6135fa5bed09ad2de0c7973a74ba82af5f47adbde85363d6",
+  "verification_sha256": "048b7a9ae740169a9385c226779144ad3ca436bae840117c7b6c6cafa2cc8431",
+  "linux_restoration": "All five expected UUIDs, 225 W, persistence enabled, GDM active, 6369 boot VGA.",
+  "reproduction": "Previous pm_upload staged zero bytes for a four-byte transfer, then dispatched the copy engine for the requested four bytes.",
+  "corrected_software_checks": {
+    "lengths": [
+      4,
+      41748,
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      8,
+      9,
+      15,
+      16,
+      2621439,
+      2621440,
+      2621441,
+      2621444,
+      2621447
+    ],
+    "stock_ref_files_unchanged": 36,
+    "gpu_absent_boots": 2,
+    "iso_sha256": "811ffe18476f3943450901d97ea78f59b8d353fe4d430b0df8af0d44274f173e"
+  }
+}

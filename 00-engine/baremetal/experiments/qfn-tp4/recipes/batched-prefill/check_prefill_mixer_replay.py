@@ -49,6 +49,10 @@ default rel
     jz .failed
 %endmacro
 section .text
+global upload
+upload:
+    mov [on_copy],rcx
+    jmp pm_upload
 global run
 run:
     push r15
@@ -188,6 +192,28 @@ def check(image,capture,nasm,ffn=False):
         lib.run.argtypes=[ct.c_uint32]*3+[copy_cb,kernel_cb]
         def address(sym):
             return ct.addressof(ct.c_char.in_dll(lib,sym))
+        # Exercise byte tails with the actual staging copy. A four-byte router
+        # counter follows a poisoned workspace upload on the physical path.
+        lib.upload.argtypes=[ct.c_uint64,ct.c_void_p,ct.c_uint32,copy_cb]
+        staging=address("vf_buffer")
+        def check_upload(source,size):
+            base=0x2100000000
+            parts=[]
+            @copy_cb
+            def capture(dst,src,count):
+                parts.append((dst-base,src,ct.string_at(staging,count)))
+                return 1
+            assert lib.upload(base,source,size,capture)==1
+            assert [(off,len(buf)) for off,_,buf in parts]==[(i,min(DMA,size-i)) for i in range(0,size,DMA)]
+            for offset,src,actual in parts:
+                assert src==0x1100000000 and actual==ct.string_at(source+offset,len(actual)), \
+                    f"Staged upload differs at offset {offset}, transfer size {size}"
+        pattern=ct.create_string_buffer(bytes(range(251))*((DMA+8)//251+1))
+        for size in (4,41748,1,2,3,5,6,7,8,9,15,16,DMA-1,DMA,DMA+1,DMA+4,DMA+7):
+            ct.memset(staging,0xa5,DMA)
+            check_upload(ct.addressof(pattern),size)
+            if size<DMA:
+                assert ct.string_at(staging+size,1)==b"\xa5"
         meta={"down":(84,41472),"fx":(16,0),"mid":(20,0),"up":(198,43008)}
         counts=Counter()
         failures={}

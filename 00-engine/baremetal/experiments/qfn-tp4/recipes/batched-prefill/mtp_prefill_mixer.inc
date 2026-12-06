@@ -5,7 +5,7 @@
 %error "Draft mixer overlaps active storage"
 %endif
 
-; Copy aligned model or zero bytes via the existing fenced DMA staging buffer.
+; Copy model or zero bytes via the existing fenced DMA staging buffer.
 ; rdi = rank-local destination, rsi = host source, edx = positive byte count.
 pm_upload:
     push rbx
@@ -24,6 +24,9 @@ pm_upload:
     mov ecx,ebx
     shr ecx,3
     rep movsq
+    mov ecx,ebx
+    and ecx,7
+    rep movsb
     sfence
     mov rdi,r12
     mov rsi,0x1100000000
