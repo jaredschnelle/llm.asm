@@ -64,3 +64,23 @@ def references(config):
             yield (case,length,112,rank,1,len(cache)),item[1],layout._replace(length=length+1),memoryview(cache)
     if next(rows,None) is not None:
         raise ValueError("Trailing chained preparation references")
+
+
+def exchange_references(config):
+    """Assemble a receiver row from the four independently observed stock producers."""
+    length=config["ffn_length"]
+    rows=final_references(config,"chain_prepared",FIELDS,"chained draft preparation",positions=(length,))
+    for case in range(2):
+        slices=[]
+        for owner in range(4):
+            for depth,_,size,_ in FIELDS:
+                item=next(rows,None)
+                if item is None or item[0]!=(case,length,depth,owner,1,size):
+                    raise ValueError("Missing or out-of-order chained query producer")
+                if depth==110:
+                    slices.append(item[3])
+        query=b"".join(slices)
+        for rank in range(4):
+            yield (case,length,113,rank,1,len(query)),"chained query exchange",4,query
+    if next(rows,None) is not None:
+        raise ValueError("Trailing chained query producer")

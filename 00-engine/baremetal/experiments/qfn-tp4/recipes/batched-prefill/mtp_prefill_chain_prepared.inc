@@ -49,7 +49,11 @@ cp_prepare:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CX_EXCHANGE
+    call cx_exchange
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -61,3 +65,7 @@ cp_prepare:
     pop rbp
     pop rbx
     ret
+
+%ifdef CX_EXCHANGE
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_exchange.inc"
+%endif

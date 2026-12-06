@@ -1,0 +1,48 @@
+{
+  "evidence": "Synthetic four-bank exchange, GPU-absent QEMU boots and host protocol tests. Expected receiver bytes come from the four prepared producer queries.",
+  "physical_execution": false,
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "67a4811924c3ce9b485c2d6269a761406fbb83a92f6bc81b36b75dc79edc1f05",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "6a649deb0de842e54952cad376539dec1e85f85dc92545db58e30ae1005474f4",
+      "dispatch": {
+        "prompts": 2,
+        "owner_reads_per_prompt": 4,
+        "receiver_writes_per_prompt": 12,
+        "verified_receivers_per_prompt": 4,
+        "checked_failure_exits": 40,
+        "query_bytes_per_receiver": 24576,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 776,
+      "rejected_chained_exchange_faults": 24,
+      "rejected_stage_faults": 64,
+      "rejected_protocol_faults": 274
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "d07b6ec0be071bdd0df0afbe3da70a9cb7025351e31d81c2a47e6b3f437155d6",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "fb36dfa75d23bcab91544b26a88d36ba0049193bdf250d7bb13dfa5abbd1f7ef",
+      "dispatch": {
+        "prompts": 2,
+        "owner_reads_per_prompt": 4,
+        "receiver_writes_per_prompt": 12,
+        "verified_receivers_per_prompt": 4,
+        "checked_failure_exits": 40,
+        "query_bytes_per_receiver": 24576,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 2324,
+      "rejected_chained_exchange_faults": 24,
+      "rejected_stage_faults": 64,
+      "rejected_protocol_faults": 275
+    }
+  }
+}
