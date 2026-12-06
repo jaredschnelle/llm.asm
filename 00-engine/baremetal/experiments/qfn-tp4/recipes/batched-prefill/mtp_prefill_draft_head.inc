@@ -173,3 +173,6 @@ zh_gemv_end:
 %ifdef ZC_VERIFY_CHAIN
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_projection.inc"
 %endif
+%ifdef S2_TARGET_ROWS
+%include "drivers/nvidia_ga10x/mtp_prefill_target_rows.inc"
+%endif

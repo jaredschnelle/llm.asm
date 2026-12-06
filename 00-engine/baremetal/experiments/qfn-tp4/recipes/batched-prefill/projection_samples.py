@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -246,6 +246,14 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                     if target_window:
                         from prefill_draft_head import target_windows
                         extra["opening_windows"]=target_windows(capture,stock,logits,tokens,length)
+                        if target_rows:
+                            sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"mtp"))
+                            from target_input_references import input_rows
+                            tensors=input_rows(extra["opening_windows"],chain_projection,target_rows)
+                            data=b"".join(field for rows in tensors for field in rows)
+                            path=build/"s2_target_rows.ref"
+                            path.write_bytes(data)
+                            extra.update(target_rows_file=str(path.resolve()),target_rows_sha256=hashlib.sha256(data).hexdigest())
                 if chain_final_mixer:
                     from prefill_chain_final_mixer import install as install_chain_final
                     extra["chain_final_mixer_file"],extra["chain_final_mixer_sha256"]=install_chain_final(build,capture,stock,length,second=second_chain_final_mixer)
@@ -352,6 +360,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "target_rows_file" in config and "opening_windows" not in config:
+        raise ValueError("Target input rows require the live target window")
     if "opening_windows" in config and not config.get("second_chain_draft_head"):
         raise ValueError("The target window requires the three-proposal head")
     if config.get("second_chain_draft_head") and not (config.get("second_chain_final_mixer") and "chain_draft_head_file" in config):
@@ -455,8 +465,8 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
-        if depth==135:
-            return (case,config["ffn_length"],2,0,rank,pos,depth)
+        if 135<=depth<=137:
+            return (case,config["ffn_length"],2,int(depth>135),rank,pos,depth)
         if depth>=73:
             return (case,config["ffn_length"],depth>=96 and pos>config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115)+(depth>=116)+(depth>=117)+(depth>=119)+(depth>=122)+(depth>=123)+(depth>=125)+(depth>=127)+(depth>=128)+(depth>=130)+(depth>=132),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
@@ -567,6 +577,9 @@ def references(config):
     if "opening_windows" in config:
         from prefill_draft_head import window_references
         streams.append(window_references(config))
+    if "target_rows_file" in config:
+        from prefill_draft_head import target_row_references
+        streams.append(target_row_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

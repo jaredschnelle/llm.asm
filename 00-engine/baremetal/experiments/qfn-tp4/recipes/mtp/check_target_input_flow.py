@@ -1,6 +1,7 @@
 """Run the guest's target window, embedding lookup and disk n-gram gather on a CPU."""
 import argparse
 import ctypes as ct
+from contextlib import contextmanager
 import json
 import mmap
 import os
@@ -124,10 +125,17 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def build_lib(fw, tmp):
+def input_source(fw):
     embedding = (fw / "qfn_embedding.inc").read_text()
     gather = (fw / "qfn_opening_ple.inc").read_text()
     disk = (fw / "drivers/nvidia_ga10x/ga10x_feedback.inc").read_text()
+    code = embedding.split("qfn_load_embeddings:")[0] + embedding[embedding.index("qfn_text_embedding:"):]
+    code += gather[gather.index("ple_token:"):gather.index("qfn_ple_test:")]
+    code += disk[disk.index("dc_row:"):disk.index("dc_input_check:")]
+    return code
+
+
+def build_lib(fw, tmp):
     feedback = (fw / "full_feedback_guest.inc").read_text()
     window = (fw / "target_input_guest.inc").read_text().replace("align 8,db 0", "section .data\nalign 8,db 0")
     harness = HARNESS.replace('%include "target_input_guest.inc"',window + "\nsection .text")
@@ -136,9 +144,7 @@ def build_lib(fw, tmp):
     pair = (fw/"drivers/nvidia_ga10x/ga10x_pair.inc").read_text()
     if "%define MD_STREAM_TARGET_INPUTS 1" in pair:
         harness = "%define MD_STREAM_TARGET_INPUTS 1\n%define HD_ROWS 62080\n%define AS_CAPACITY 512\n" + harness
-    code = harness + embedding.split("qfn_load_embeddings:")[0] + embedding[embedding.index("qfn_text_embedding:"):]
-    code += gather[gather.index("ple_token:"):gather.index("qfn_ple_test:")]
-    code += disk[disk.index("dc_row:"):disk.index("dc_input_check:")]
+    code = harness + input_source(fw)
     code += feedback[feedback.index("mb_refs_at:"):feedback.index("mb_begin:")] + DATA
     asm = tmp / "probe.asm"
     asm.write_text(code)
@@ -197,28 +203,35 @@ def check_spans(lib, fw, model, runtime, gather, scratch, snapshot):
     ct.memmove(destination,reference[stride:2*stride],stride)
 
 
-def check(guest, model, descriptor, runtime, gather):
-    fw = guest / "firmware"
-    fields = (fw / "build/md_feedback.bin").read_bytes()
-    with TemporaryDirectory() as tmp, (model / "base.safetensors").open("rb") as base, descriptor.with_name("ngram.safetensors").open("rb") as ng:
-        lib = build_lib(fw, Path(tmp))
-        lib.snapshot.argtypes = [ct.c_int]
-        lib.tw_prepare.argtypes = []
-        def word(name): return ct.c_int.in_dll(lib, name)
-        def addr(name): return ct.addressof(ct.c_ubyte.in_dll(lib, name))
+@contextmanager
+def mapped_input_media(lib,model,descriptor):
+    with (model/"base.safetensors").open("rb") as base, descriptor.with_name("ngram.safetensors").open("rb") as ng:
         header_bytes, = struct.unpack("<Q", base.read(8))
         field = json.loads(base.read(header_bytes))["model.language_model.embed_tokens.weight"]
         assert field["dtype"] == "BF16" and field["shape"] == [248320,2560]
         extents = [line.split() for line in descriptor.read_text().splitlines() if line.startswith("RW ")]
         matched = [i for i,e in enumerate(extents) if e[3:] == ['"ngram.safetensors"', '0']]
         assert len(matched) == 1
-        word("first_sector").value = sum(int(x[1]) for x in extents[:matched[0]])
+        ct.c_uint32.in_dll(lib,"first_sector").value = sum(int(x[1]) for x in extents[:matched[0]])
         with mmap.mmap(base.fileno(),0,access=mmap.ACCESS_COPY) as emb, mmap.mmap(ng.fileno(),0,access=mmap.ACCESS_COPY) as disk:
             start = ct.addressof(ct.c_char.from_buffer(emb)) + 8 + header_bytes + field["data_offsets"][0]
             chunks = (ct.c_uint64 * 243).in_dll(lib,"ck_emb_chunks")
             chunks[:] = [start + i * 1024 * 5120 for i in range(243)]
             ct.c_uint64.in_dll(lib,"disk_ptr").value = ct.addressof(ct.c_char.from_buffer(disk))
             ct.c_uint64.in_dll(lib,"disk_bytes").value = len(disk)
+            yield start,len(disk)
+
+
+def check(guest, model, descriptor, runtime, gather):
+    fw = guest / "firmware"
+    fields = (fw / "build/md_feedback.bin").read_bytes()
+    with TemporaryDirectory() as tmp:
+        lib = build_lib(fw, Path(tmp))
+        lib.snapshot.argtypes = [ct.c_int]
+        lib.tw_prepare.argtypes = []
+        def word(name): return ct.c_int.in_dll(lib, name)
+        def addr(name): return ct.addressof(ct.c_ubyte.in_dll(lib, name))
+        with mapped_input_media(lib,model,descriptor) as (start,_):
             if "live_target_inputs" in json.loads((guest/"projection-build.json").read_text()):
                 from check_live_target_inputs import check_windows
                 return check_windows(lib, fw, model, runtime, gather, Path(tmp), start)

@@ -171,3 +171,18 @@ def window_references(config):
         data=struct.pack("<6i",*words)
         for rank in range(4):
             yield (case,config["ffn_length"],135,rank,1,len(data)),"target window IDs",4,data
+
+
+def target_row_references(config):
+    raw=Path(config["target_rows_file"]).read_bytes()
+    stride=4*(40960+5120)
+    if len(raw)!=2*stride or hashlib.sha256(raw).hexdigest()!=config["target_rows_sha256"]:
+        raise ValueError("Invalid target input row references")
+    for case in range(2):
+        start=case*stride
+        split=start+4*40960
+        fields=((136,"target embedding rows",4,raw[start:split]),
+                (137,"target n-gram rows",2,raw[split:start+stride]))
+        for rank in range(4):
+            for depth,name,item,data in fields:
+                yield (case,config["ffn_length"],depth,rank,1,len(data)),name,item,data

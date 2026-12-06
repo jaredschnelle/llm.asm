@@ -1,0 +1,186 @@
+{
+  "execution": "Native guest x86 input routines with mapped checkpoint and model disk, simulated rank transfers, verification protocol replay and GPU-absent QEMU boots",
+  "physical_target_row_execution": false,
+  "target_trunk_execution": false,
+  "windows": {
+    "64-token fixture": {
+      "history_seed_proposals": [
+        [
+          460,
+          17294,
+          248046,
+          846,
+          1023,
+          901
+        ],
+        [
+          460,
+          17294,
+          248046,
+          198,
+          1024,
+          902
+        ]
+      ],
+      "verification_descriptors": 1272,
+      "corrupt_target_rows_rejected": 64,
+      "target_reference_bytes": 368640,
+      "target_reference_sha256": "ad37fe6869f74c2369b459d45c8fa64809703febb8b6cda32ecb51b192458fcb",
+      "absent_device_boots": 2
+    },
+    "1094-token fixture": {
+      "history_seed_proposals": [
+        [
+          248069,
+          271,
+          71093,
+          2523,
+          1023,
+          901
+        ],
+        [
+          248069,
+          271,
+          2,
+          248046,
+          1024,
+          902
+        ]
+      ],
+      "verification_descriptors": 2820,
+      "corrupt_target_rows_rejected": 64,
+      "target_reference_bytes": 368640,
+      "target_reference_sha256": "1286c0dda745c608468d8ace94d16120effb6ee0ae79747dd427c4560e2879bf",
+      "absent_device_boots": 2
+    },
+    "1094-token matched Chevron capture": {
+      "history_seed_proposals": [
+        [
+          248069,
+          271,
+          71093,
+          12305,
+          198,
+          464
+        ],
+        [
+          248069,
+          271,
+          2,
+          417,
+          12705,
+          1577
+        ]
+      ],
+      "verification_descriptors": 2896,
+      "corrupt_target_rows_rejected": 64,
+      "target_reference_bytes": 368640,
+      "target_reference_sha256": "9f82fa125dde6fc42f39ec5f8dc51acea0cdf5ff6bec7a5013bc5c606d65fbf5",
+      "absent_device_boots": 2
+    }
+  },
+  "stock_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "stock_gather_sha256": "5e50bb6aeef5bd31c4ee4537844fafa56fdff9c98b8773cf8873a2e914025207",
+  "matched_iso_sha256": "c8c2d6a77131c7385f40acff07bba94d15e582d9e3753faa5dfa5a72c569bead",
+  "native_controls": {
+    "ranks": 4,
+    "rows_per_case": 4,
+    "ngram_block_reads_per_case": 64,
+    "embedding_bytes_per_case": 163840,
+    "ngram_bytes_per_case": 20480,
+    "upload_or_sample_failures_rejected": 16,
+    "unreadable_ngram_rejected": true,
+    "rank_disagreement_rejected": true,
+    "healthy_retry": true
+  },
+  "controls": {
+    "smoke_disabled": {
+      "identical_reference_files": 36,
+      "efi_sha256": "050347851c0092affd782d86dae694dcad5fc6f77b3dd29f9e8d6bafbbbbe0fa"
+    },
+    "full_disabled": {
+      "identical_reference_files": 36,
+      "efi_sha256": "a0fce6cdc0aca39e3ce7045fd5b5adb8faf85822be32171d683bae781570e47d"
+    },
+    "missing_prerequisites_rejected": 2,
+    "reference_integrity_faults_rejected": 2,
+    "guest_mutations_rejected": [
+      "previous token used as current",
+      "embedding row overwritten",
+      "ngram row overwritten",
+      "last rank missing",
+      "stale success after bad window",
+      "row stage skipped"
+    ],
+    "independent_matched_reference_bytes": 368640,
+    "matched_reference_sha256": "9f82fa125dde6fc42f39ec5f8dc51acea0cdf5ff6bec7a5013bc5c606d65fbf5",
+    "matched_windows": [
+      [
+        248069,
+        271,
+        71093,
+        12305,
+        198,
+        464
+      ],
+      [
+        248069,
+        271,
+        2,
+        417,
+        12705,
+        1577
+      ]
+    ]
+  },
+  "previous_target_input_harness": {
+    "execution": "native guest x86 with mapped checkpoint and disk extent",
+    "windows": [
+      {
+        "position": 1094,
+        "commit": 0,
+        "step": 1
+      },
+      {
+        "position": 1096,
+        "commit": 2,
+        "step": 2
+      },
+      {
+        "position": 1094,
+        "commit": 0,
+        "step": 1
+      },
+      {
+        "position": 1096,
+        "commit": 2,
+        "step": 2
+      }
+    ],
+    "target_rows": 16,
+    "ngram_rows": 256,
+    "stock_commit_spans": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "checked_bytes": 737280,
+    "invalid_cases_rejected": 9
+  },
+  "previous_target_input_reference": {
+    "openings": 4,
+    "rows": 16,
+    "bytes": 737280,
+    "reference_sha256": "efadb2e71ecda056337aebb2e52b2b7b7ce77f5016fe87d17846b7feb80ba05e",
+    "source": "live verification IDs and committed two-token history",
+    "oracle": "checkpoint embedding and stock CPU n-gram gather"
+  },
+  "next_layer0_reference": {
+    "source": "archived prefill state extent and matched stock four-row target trace",
+    "checked_seed_fields": 16,
+    "seed_bytes": 6537216,
+    "checked_output_fields": 24,
+    "output_bytes": 1051648
+  }
+}

@@ -8,6 +8,9 @@
 s2_bind_window:
     push r15
     mov dword [s2_window_valid],0
+%ifdef S2_TARGET_ROWS
+    mov dword [s2_rows_valid],0
+%endif
     mov eax,[bp_prompt_no]
     cmp eax,1
     ja .failed
@@ -60,7 +63,11 @@ s2_bind_window:
     cmp r15d,4
     jb .rank
     mov dword [s2_window_valid],1
+%ifdef S2_TARGET_ROWS
+    call s2_prepare_target_rows
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
