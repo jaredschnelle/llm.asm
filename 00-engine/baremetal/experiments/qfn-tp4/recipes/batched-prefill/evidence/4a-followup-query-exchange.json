@@ -233,5 +233,34 @@
       "total_records": 3524,
       "unchanged_existing_bytes": true
     }
+  },
+  "protocol": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "verified_sample_descriptors": 1976,
+      "verified_sample_bytes": 69974928,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3524,
+      "verified_sample_bytes": 90345936,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "verified_sample_descriptors": 3600,
+      "verified_sample_bytes": 88616976,
+      "rejected_accepted_head_faults": 400,
+      "rejected_followup_faults": 128,
+      "rejected_followup_prepared_faults": 48,
+      "rejected_followup_exchange_faults": 80
+    }
   }
 }
