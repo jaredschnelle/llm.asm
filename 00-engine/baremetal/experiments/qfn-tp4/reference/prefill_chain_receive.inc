@@ -4,7 +4,9 @@
 #include "prefill_chain_combine.inc"
 #include "prefill_chain_output.inc"
 #include "prefill_chain_residual.inc"
+#include "prefill_chain_ffn.inc"
 struct ChainReceive {
+    ChainFFN ffn;
     ChainResidual reduction;
     ChainOutput projection;
     ChainCombine combine;
@@ -18,6 +20,7 @@ struct ChainReceive {
     bool sent=false,valid=true;
 
     void launch(const char* name,std::array<unsigned,7> grid,void** args,cudaStream_t st) {
+        if (reduction.reading) ffn.launch(name,grid,args,valid && st==stream);
         reduction.launch(name,grid,args,st);
         projection.launch(name,grid,args,st);
         if (prefix.empty() || !name) return;
@@ -92,6 +95,7 @@ struct ChainReceive {
         combine.finish();
         projection.finish();
         reduction.finish();
+        ffn.finish();
         *this=ChainReceive{};
     }
 };

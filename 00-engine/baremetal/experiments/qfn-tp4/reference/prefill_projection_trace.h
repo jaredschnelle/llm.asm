@@ -24,6 +24,8 @@ void collect_chain_score(int rank,int rows,bool deferred,const float* bank,unsig
 bool begin_chain_residual_read(int rank,int rows,bool inject,bool pending,const float* y,const float* residual,
                                const float* gate,cudaStream_t stream);
 void end_chain_residual_read(bool pending,const float* residual);
+void chained_ffn_row(bool consumer,int rank,int rows,const void* res,const void* inj,const void* x,const void* xh,
+                     const void* q,const void* scales,const void* norm,cudaStream_t stream);
 void end_chain_receive();
 #endif
 void begin(int pos, int rows, int rank);

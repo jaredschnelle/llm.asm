@@ -355,6 +355,10 @@ void Worker::qsa(Layer& layer,int li,int pos,int m) {
 }
 
 void Worker::moe(Layer& layer,int m) {
+#if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
+    if (!pf_ && &layer==&mtp_)
+        prefill_trace::chained_ffn_row(true,p_.rank,m,R_,inj_,x_,xh_,mtp_.hcm.uq,mtp_.hcm.us,mtp_.hcm.norm,st_);
+#endif
 #ifdef QFN_CAPTURE_ATTENTION_RESIDUAL
     if (&layer==&mtp_) prefill_trace::before_draft_experts();
 #endif
@@ -442,7 +446,10 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
 #endif
     stock(this,weights,m,inject);
 #if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
-    if (chain_ffn) prefill_trace::end_chain_residual_read(ypend_,R_);
+    if (chain_ffn) {
+        prefill_trace::end_chain_residual_read(ypend_,R_);
+        prefill_trace::chained_ffn_row(false,p_.rank,m,R_,inj_,x_,xh_,weights.uq,weights.us,weights.norm,st_);
+    }
 #endif
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
     if (pf_ && &weights==&mtp_mixer_) final_mixer_output();

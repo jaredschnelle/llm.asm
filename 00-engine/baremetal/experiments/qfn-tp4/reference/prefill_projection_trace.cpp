@@ -331,6 +331,8 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
         r.projection.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     if (const char* out=std::getenv("QFN_PREFILL_CHAIN_RESIDUAL"))
         r.reduction.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+    if (const char* out=std::getenv("QFN_PREFILL_CHAIN_FFN"))
+        r.ffn.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
@@ -355,6 +357,13 @@ bool begin_chain_residual_read(int rank,int m,bool inject,bool pending,const flo
 }
 void end_chain_residual_read(bool pending,const float* residual) {
     chained_receiver.reduction.end_read(!pending,residual);
+}
+void chained_ffn_row(bool consumer,int rank,int m,const void* res,const void* inj,const void* x,const void* xh,
+                     const void* q,const void* scales,const void* norm,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    r.ffn.capture(consumer,r.valid && r.reduction.valid && r.reduction.done && r.reduction.updated==res &&
+                  r.rank==rank && m==1 && r.stream==stream && r.ffn.q==q && r.ffn.scale==scales && r.ffn.norm==norm,
+                  res,inj,x,xh,stream);
 }
 void end_chain_receive() { chained_receiver.finish(); }
 #endif
