@@ -96,6 +96,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         assert "S2_NEXT_DN" in flags and persistent
         routine = (driver/"mtp_prefill_next_dn.inc").read_text().replace("align 4,db 0","section .data\nalign 4,db 0")
         code = "%define S2_NEXT_DN 1\n" + code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_next_dn.inc"',routine+"\nsection .text")
+        if "S2_NEXT_LAYER0" in flags:
+            code="%define S2_NEXT_LAYER0 1\n"+code
+        if "S2_NEXT_PLE" in flags:
+            code="%define S2_NEXT_PLE 1\n"+code+"\nsection .text\ns2_apply_next_ple:\n    mov r9d,12\n    jmp event\nsection .data\n"
         entry = "s2_next_dn"
     stub=STUB.replace("call td_run","call "+entry)+SAMPLE_STUB
     macros=""
@@ -107,7 +111,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"target-dn",source,nasm)
         if next_opening:
-            return check_next_opening(lib, v, length)
+            return check_next_opening(lib, v, length, flags)
         word=lambda name:ct.c_int.in_dll(lib,name)
         op=ct.CFUNCTYPE(ct.c_uint64,ct.c_int,ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint64)
         retained=v["TR_DN_STATE"]; work=v["S2_DN_STATE"]
@@ -235,7 +239,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         return trace.copy()
 
 
-def check_next_opening(lib, layout, length):
+def check_next_opening(lib, layout, length, flags):
     import struct
 
     def word(name):
@@ -272,6 +276,11 @@ def check_next_opening(lib, layout, length):
                 else:
                     i = (a-layout["OD_GATE"])//96
                     assert 0 <= i < 4 and (a,b,size) == (layout["OD_GATE"]+96*i, layout["OD_RAW"]+128*i,96)
+            elif tag==9:
+                assert "S2_NEXT_LAYER0" in flags and len(trace)==12
+                assert a==ct.addressof(word("fm_desc")) and rank==3
+            elif tag==12:
+                assert "S2_NEXT_PLE" in flags and events[-2]==(9,3)
             elif tag in fields:
                 assert (a,size) == fields[tag] and b == length
                 trace.append((length,tag,rank))
@@ -308,6 +317,8 @@ def check_next_opening(lib, layout, length):
         for rank in range(4):
             calls = [tag for tag,r in events if r==rank]
             assert [x for x in calls if 0x444e11<=x<=0x444e15] == list(range(0x444e11,0x444e16))
+        handoffs=[t for t,r in events if t in (9,12)]
+        assert handoffs==[t for opt,t in (("S2_NEXT_LAYER0",9),("S2_NEXT_PLE",12)) if opt in flags]
         count = len(events)
         assert lib.run()==0 and len(events)==count
     for stop in range(1,count+1):

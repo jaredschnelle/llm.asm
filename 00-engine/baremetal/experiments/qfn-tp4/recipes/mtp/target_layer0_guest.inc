@@ -116,6 +116,15 @@ tm_verify:
 %ifdef S2_TARGET_LAYER0
     push r15
     mov r15d,r12d
+%ifdef S2_NEXT_LAYER0
+    cmp dword [s2_dn_step],2
+    jne .opening
+    zh_sample HC_R,4*HC_ROW,262,PW_LENGTH
+    zh_sample RT_IDS,4*10*4,263,PW_LENGTH
+    zh_sample XP_Y,SUM_STRIDE,264,PW_LENGTH
+    jmp .samples_done
+.opening:
+%endif
     zh_sample HC_R,4*HC_ROW,143,PW_LENGTH
     zh_sample RT_IDS,4*10*4,144,PW_LENGTH
     zh_sample XP_Y,SUM_STRIDE,145,PW_LENGTH
@@ -129,6 +138,7 @@ tm_verify:
     zh_sample XP_Y,SUM_STRIDE,164,PW_LENGTH
 .passed:
 %endif
+.samples_done:
     mov eax,1
     jmp .done
 .failed:

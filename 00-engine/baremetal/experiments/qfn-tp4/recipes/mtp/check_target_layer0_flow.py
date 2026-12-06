@@ -29,6 +29,7 @@ def compile_probe(guest, root, live=False):
         flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
     values = image_symbols(guest, {k:k for k in tokens},flags)
     header = "".join(f"%define {k} {v}\n" for k,v in values.items())
+    if live and "S2_NEXT_LAYER0" in flags:header+="%define S2_NEXT_LAYER0 1\n"
     if live and "S2_TARGET_PREFIX" in flags:header+="%define S2_TARGET_PREFIX 1\n"
     if live and "S2_TARGET_LAYER3" in flags:header+="%define S2_TARGET_LAYER3 1\n"
     if (fw/"target_prefix_guest.inc").is_file():header+="%define MD_TARGET_PREFIX 1\n"
@@ -117,6 +118,7 @@ rec_zeros: resb 205*32*4
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
     if live:
+        data += "\nsection .data\nglobal s2_dn_step\ns2_dn_step: dd 1,0\n"
         source=(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc").read_text()
         sample=source[source.index("%macro zh_sample "):]
         header+="%define S2_TARGET_LAYER0 1\n"+sample[:sample.index("%endmacro")+9]+"\n"
@@ -144,7 +146,7 @@ vf_emit:
     return ct.CDLL(str(lib)),values
 
 
-def check(guest,live=False,*,live_layer=0):
+def check(guest,live=False,*,live_layer=0,next_opening=False):
     with TemporaryDirectory() as tmp:
         lib,v = compile_probe(guest,Path(tmp),live)
     def addr(name):return ct.addressof(ct.c_ubyte.in_dll(lib,name))
@@ -157,6 +159,10 @@ def check(guest,live=False,*,live_layer=0):
     if (guest/"firmware/build/t3_refs.bin").is_file():
         tables[3]="t3_reference"
     tags=(143,144,145)
+    if next_opening:
+        assert live and live_layer==0 and "S2_NEXT_LAYER0" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
+        word("s2_dn_step").value=2
+        tags=(262,263,264)
     if live and live_layer==3:
         assert "S2_TARGET_LAYER3" in json.loads((guest/"firmware/build/s2_target_flags.json").read_bytes())
         tables={3:None}
@@ -263,7 +269,7 @@ def check(guest,live=False,*,live_layer=0):
             assert sum(t==7 for t,r,b,n in events)==208
             if batched_prefix:
                 assert [b for t,r,b,n in events if t==1]==[v["OD_PART"],v["XP_Y"]]
-                assert not any(t in (143,144,145,162,163,164) for t,r,b,n in events)
+                assert not any(t in (143,144,145,162,163,164,262,263,264) for t,r,b,n in events)
                 for rank in range(4):
                     assert [t for t,r,b,n in events if r==rank and t in (router,gu,down,4)]==[router,gu,down,4]
         word("fm_desc").value=0

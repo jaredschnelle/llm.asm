@@ -35,7 +35,17 @@ s2_next_dn:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_NEXT_LAYER0
+    lea rdi,[fm_desc]
+    call tm_layer
+%ifdef S2_NEXT_PLE
+    test eax,eax
+    jz .failed
+    call s2_apply_next_ple
+%endif
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax

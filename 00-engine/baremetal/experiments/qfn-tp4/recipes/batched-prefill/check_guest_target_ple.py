@@ -11,7 +11,7 @@ from check_prefill_gather import assemble
 from check_projection_replay import macro
 
 
-def check(image,nasm):
+def check(image,nasm,*,next_opening=False):
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
@@ -21,9 +21,15 @@ def check(image,nasm):
         ("ga10x_live_ple.inc","lp_projection"),("ga10x_batch_deltanet.inc","bd_copy"),
         ("ga10x_open_sparse.inc","qs_upload"),("mtp_prefill_draft_head.inc","zh_sample")))
     names=set(re.findall(r"\b(?:HC|LP|BL|S2|PW)_[A-Z0-9_]+\b",guest+macros))
+    names.discard("S2_NEXT_PLE")
     v=image_symbols(image,{name:name for name in sorted(names)},flags)
     definitions="".join(f"%define {key} {val}\n" for key,val in v.items())
-    stub=STUB.replace("call td_run","call s2_apply_target_ple")
+    routine = "s2_apply_target_ple"
+    if next_opening:
+        assert "S2_NEXT_PLE" in flags
+        definitions+="%define S2_NEXT_PLE 1\n"
+        routine = "s2_apply_next_ple"
+    stub=STUB.replace("call td_run","call "+routine)
     stub=stub.replace("    lea rdi,[packet]\n%endmacro", """    lea rdi,[packet]
     mov dword [rdi],%3
     mov dword [rdi+4],%4
@@ -33,7 +39,8 @@ def check(image,nasm):
 %endmacro""")
     data="""
 section .data
-global callback,vf_depth
+global callback,vf_depth,s2_dn_step
+s2_dn_step: dd 2,1
 callback: dq 0
 vf_depth: dd 49
 rank: dd 0
@@ -55,6 +62,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     samples={146:(v["LP_HIST"],9*row),147:(v["HC_R"],4*row),
              148:(v["LP_PEND"],4*row),149:(v["LP_HIST"],9*row)}
     expected=[3,3,2,2,2,146,pack,key,val,gate,conv,147,148,149]
+    if next_opening:
+        samples={k+118:v for k,v in samples.items() if k!=146}
+        expected=[3,2,2,pack,key,val,gate,conv,265,266,267]
+    controls=(ct.c_uint32*2).in_dll(lib,"s2_dn_step")
     events=[];errors=[];fail=None
     callback_type=ct.CFUNCTYPE(ct.c_uint64,ct.c_int,ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint64)
 
@@ -65,9 +76,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             if tag==3:
                 which=sum(r==rank and t==3 for r,t in events)-1
                 copies=[(v["LP_HIST"],v["BL_HISTORY"],9*row),(v["HC_X"],v["S2_PLE"],4*v["LP_H"]*2)]
-                assert (a,b,n)==copies[which]
+                assert (a,b,n)==copies[which+int(next_opening)]
             elif tag==2:
                 if a==v["LP_KQ"]:assert n==weights_size
+                elif next_opening:
+                    assert (a,n)==(v["LP_COMMIT"],4) and ct.string_at(b,4)==struct.pack("<I",controls[1])
                 else:
                     assert (a,n) in ((v["LP_PEND"],4*row),(v["LP_COMMIT"],4))
                     assert ct.string_at(b,n)==bytes(n)
@@ -93,6 +106,16 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 
     ct.c_void_p.in_dll(lib,"callback").value=ct.cast(callback,ct.c_void_p).value
     want=[(r,t) for r in range(4) for t in expected]
+    if next_opening:
+        for width in range(1,5):
+            controls[:]=[2,width]
+            events.clear()
+            assert lib.run()==1 and not errors and events==want
+        for step,width in ((1,2),(3,2),(2,0),(2,5)):
+            controls[:]=[step,width]
+            events.clear()
+            assert lib.run()==0 and not events
+        controls[:]=[2,3]
     for fail in range(1,len(want)+1):
         events.clear()
         assert lib.run()==0 and not errors and events==want[:fail],(errors,events)
