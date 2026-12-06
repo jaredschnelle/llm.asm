@@ -83,3 +83,34 @@ def install(build,capture,stock,source,gemv,length):
 
 def references(config):
     yield from final_references(config,"draft_head",FIELDS,"balanced draft head")
+
+
+CHAIN_FIELDS=[(depth+38,field,size,item) for depth,field,size,item in FIELDS]
+
+
+def install_chained(build,capture,stock,media,length):
+    from check_prefill_chain_draft_head import validate
+    from check_prefill_expert_residual import checked_file
+    if stock.get("prefill_chain_draft_head_errors"):
+        raise ValueError("Failed stock chained draft head observation")
+    packed=bytearray()
+    for case in range(2):
+        name=f"rank-{case}"
+        state=stock["cases"][name]
+        folder=capture/(name+"-prefill-chain-draft-head")
+        report=validate(folder,capture/(name+"-prefill-chain-final-mixer"),state["prefill_chain_final_mixer"],
+                        capture/(name+"-prefill"),state["prefill_handoff"],media)
+        if report!=state.get("prefill_chain_draft_head") or report["rows"][0]["position"]!=length:
+            raise ValueError(f"Changed chained draft head receipt for {name}")
+        for group in (CHAIN_FIELDS[:2],CHAIN_FIELDS[2:]):
+            for rank in range(4):
+                for depth,field,size,_ in group:
+                    raw=checked_file(folder,report,f"r{rank}-p{length}-{field}")
+                    packed.extend(HEADER.pack(case,length,depth,rank,1,size)+raw)
+    path=build/"ch_samples.ref"
+    path.write_bytes(packed)
+    return str(path.resolve()),hashlib.sha256(packed).hexdigest()
+
+
+def chained_references(config):
+    yield from final_references(config,"chain_draft_head",CHAIN_FIELDS,"chained balanced draft head",positions=(config["ffn_length"],))

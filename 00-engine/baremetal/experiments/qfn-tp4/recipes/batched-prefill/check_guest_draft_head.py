@@ -106,7 +106,7 @@ section .text
 """
 
 
-def check(image,nasm):
+def check(image,nasm,chained=False):
     fw=image/"firmware"
     build=fw/"build"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
@@ -119,7 +119,9 @@ def check(image,nasm):
     pair=logits+65536
     table=pair+256
     token=table+256
-    buffers={92:(logits,65536),93:(pair,8),94:(table,32),95:(token,4)}
+    field=130 if chained else 92
+    pos=length if chained else length-1
+    buffers={field:(logits,65536),field+1:(pair,8),field+2:(table,32),field+3:(token,4)}
     programs=[(build/n).read_bytes() for n in ("zh_gemv.sass","head_local.sass","head_final.sass")]
     shapes=[(64,1,1,1024,1,1),(1024,1,1,1,1,1),(32,1,1,1,1,1)]
     regs=[(40,4096),(13,256),(30,0)]
@@ -130,7 +132,10 @@ def check(image,nasm):
     sentinel=ct.create_string_buffer(8)
     source=macro(fw/"drivers/nvidia_ga10x/ga10x_dn_rec.inc","rec_ptr")
     source+=macro(fw/"drivers/nvidia_ga10x/ga10x_dn_rec.inc","rec_launch_shape")
-    source+=f"%define PW_LENGTH {length}\n"+WRAPPER
+    wrapper=WRAPPER
+    if chained:
+        wrapper="%define CH_VERIFY_CHAIN_DRAFT_HEAD 1\n"+wrapper.replace("jmp zh_run","jmp ch_run")
+    source+=f"%define PW_LENGTH {length}\n"+wrapper
     guest=(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc").read_text()
     source+=guest.replace("zh_pairs: times 4 dq 0","section .bss\nzh_pairs: resq 4\nsection .text")+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n"
     with TemporaryDirectory() as tmp:
@@ -145,11 +150,11 @@ def check(image,nasm):
                     size=min(w+m-off,262144)
                     plan.extend([(1,rank,sector+off//512,size),(2,rank,weight+off,size)])
                 plan.extend([(3,rank,0,0),(3,rank,1,0)])
-                if depth==49:plan.extend([(4,rank,d,0) for d in (92,93)])
+                if depth==49:plan.extend([(4,rank,d,0) for d in (field,field+1)])
                 plan.append((5,rank,0,0))
             for rank in range(4):
                 plan.extend([(0,rank,0,0),(2,rank,table,32),(3,rank,2,0)])
-                if depth==49:plan.extend([(4,rank,d,0) for d in (94,95)])
+                if depth==49:plan.extend([(4,rank,d,0) for d in (field+2,field+3)])
             @CALL
             def call(event,a,b,c):
                 try:
@@ -171,8 +176,8 @@ def check(image,nasm):
                         assert all(struct.unpack_from("<Q",desc,k)[0]==v for k,v in pointers[target].items())
                         assert all(struct.unpack_from("<I",desc,k)[0]==v for k,v in ints[target].items())
                     elif kind==4:
-                        assert (a,b)==buffers[target] and c==((rank<<32)|(target<<24)|((length-1)<<8)|1)
-                        samples.append((length-1,target,rank))
+                        assert (a,b)==buffers[target] and c==((rank<<32)|(target<<24)|(pos<<8)|1)
+                        samples.append((pos,target,rank))
                     elif kind==5:
                         assert (a,b)==(pair,8)
                         ct.memmove(c,pairs[rank],8)
@@ -201,5 +206,6 @@ def check(image,nasm):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
+    p.add_argument("--chained",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.nasm.resolve(),a.chained)[1]))

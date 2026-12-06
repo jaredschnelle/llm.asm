@@ -114,7 +114,9 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False):
+    if chain_draft_head and not chain_final_mixer:
+        raise ValueError("--mtp-prefill-chain-draft-head requires --mtp-prefill-chain-final-mixer")
     if chain_final_mixer and not chain_carry:
         raise ValueError("--mtp-prefill-chain-final-mixer requires --mtp-prefill-chain-carry")
     if chain_carry and not chain_expert_residual:
@@ -379,7 +381,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     sample_config=None
     if projection_capture:
         from projection_samples import pack
-        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache,query_kernels,partial_kernels,combine_programs,verify_attention_projection,verify_attention_residual,ffn_weights,router_weights,expert_quant,expert_jobs,expert_gate,expert_down,expert_residual,draft_carry,final_mixer,draft_head,chain_projection,chain_mixer,chain_heads,chain_prepared,chain_exchange,chain_score,chain_combine,chain_output,chain_residual,chain_ffn,chain_router,chain_experts,chain_expert_residual,chain_carry,chain_final_mixer)
+        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache,query_kernels,partial_kernels,combine_programs,verify_attention_projection,verify_attention_residual,ffn_weights,router_weights,expert_quant,expert_jobs,expert_gate,expert_down,expert_residual,draft_carry,final_mixer,draft_head,chain_projection,chain_mixer,chain_heads,chain_prepared,chain_exchange,chain_score,chain_combine,chain_output,chain_residual,chain_ffn,chain_router,chain_experts,chain_expert_residual,chain_carry,chain_final_mixer,chain_draft_head)
         shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
@@ -393,6 +395,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if gather:
         opts.append("PG_GATHER_XH")
         shutil.copyfile(HERE/"mtp_prefill_gather.inc",driver/"mtp_prefill_gather.inc")
+    if chain_draft_head:
+        opts.append("CH_VERIFY_CHAIN_DRAFT_HEAD")
     if chain_final_mixer:
         opts.append("CZ_VERIFY_CHAIN_FINAL_MIXER")
     if chain_carry:
@@ -634,6 +638,7 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-chain-prepared",action="store_true",help="verify prepared chained query and KV heads and the persistent cache after one append")
     p.add_argument("--mtp-prefill-chain-exchange",action="store_true",help="replicate the first chained FP32 query row across all four ranks and compare each receiver")
     p.add_argument("--mtp-prefill-chain-score",type=Path,metavar="KERNEL_DIR",help="verify the first chained dense attention score on all ranks")
+    p.add_argument("--mtp-prefill-chain-draft-head",action="store_true",help="compute and verify the balanced head for the first chained proposal")
     p.add_argument("--mtp-prefill-chain-final-mixer",action="store_true",help="verify the first chained final mixer before the balanced draft head")
     p.add_argument("--mtp-prefill-chain-carry",action="store_true",help="copy the post-expert residual into the next draft carry")
     p.add_argument("--mtp-prefill-chain-expert-residual",action="store_true",help="reduce the four live DN32 partials and apply the chained FFN injection")
@@ -667,4 +672,4 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     p.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache,a.mtp_verify_query_receive,a.mtp_verify_attention_partials,a.mtp_verify_attention_combine,a.mtp_verify_attention_projection,a.mtp_verify_attention_residual,a.mtp_prefill_ffn_mixer,a.mtp_prefill_router,a.mtp_prefill_expert_quant,a.mtp_prefill_expert_jobs,a.mtp_prefill_expert_weights,a.mtp_prefill_expert_gate,a.mtp_prefill_expert_down,a.mtp_prefill_expert_residual,a.mtp_prefill_draft_carry,a.mtp_prefill_final_mixer,a.mtp_prefill_draft_head,a.mtp_prefill_chain_projection,a.mtp_prefill_chain_mixer,a.mtp_prefill_chain_heads,a.mtp_prefill_chain_prepared,a.mtp_prefill_chain_exchange,a.mtp_prefill_chain_score,a.mtp_prefill_chain_combine,a.mtp_prefill_chain_output,a.mtp_prefill_chain_residual,a.mtp_prefill_chain_ffn,a.mtp_prefill_chain_router,a.mtp_prefill_chain_experts,a.mtp_prefill_chain_expert_residual,a.mtp_prefill_chain_carry,a.mtp_prefill_chain_final_mixer)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache,a.mtp_verify_query_receive,a.mtp_verify_attention_partials,a.mtp_verify_attention_combine,a.mtp_verify_attention_projection,a.mtp_verify_attention_residual,a.mtp_prefill_ffn_mixer,a.mtp_prefill_router,a.mtp_prefill_expert_quant,a.mtp_prefill_expert_jobs,a.mtp_prefill_expert_weights,a.mtp_prefill_expert_gate,a.mtp_prefill_expert_down,a.mtp_prefill_expert_residual,a.mtp_prefill_draft_carry,a.mtp_prefill_final_mixer,a.mtp_prefill_draft_head,a.mtp_prefill_chain_projection,a.mtp_prefill_chain_mixer,a.mtp_prefill_chain_heads,a.mtp_prefill_chain_prepared,a.mtp_prefill_chain_exchange,a.mtp_prefill_chain_score,a.mtp_prefill_chain_combine,a.mtp_prefill_chain_output,a.mtp_prefill_chain_residual,a.mtp_prefill_chain_ffn,a.mtp_prefill_chain_router,a.mtp_prefill_chain_experts,a.mtp_prefill_chain_expert_residual,a.mtp_prefill_chain_carry,a.mtp_prefill_chain_final_mixer,a.mtp_prefill_chain_draft_head)

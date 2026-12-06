@@ -24,7 +24,9 @@
 %%skip:
 %endmacro
 
-zh_run:
+; Entry point, first sample field, token position, launch tag, optional successor.
+%macro balanced_head 4-5
+%1:
     push rbx
     push rbp
     push r12
@@ -65,7 +67,7 @@ zh_run:
     sub r13d,ebx
     jnz .chunk
 
-    hc_launch zh_gemv,zh_gemv_end,40,4096,1024,1,64,0x5a4801
+    hc_launch zh_gemv,zh_gemv_end,40,4096,1024,1,64,%4+1
     rec_ptr 0x160,ZH_W
     rec_ptr 0x168,ZH_W+16384*2560
     mov dword [rdi+0x170],2560
@@ -75,14 +77,14 @@ zh_run:
     mov dword [rdi+0x190],16384
     mov dword [rdi+0x194],1
     qs_submit
-    hc_launch hd_local,hd_local_end,13,256,1,1,1024,0x5a4802
+    hc_launch hd_local,hd_local_end,13,256,1,1,1024,%4+2
     rec_ptr 0x160,ZH_LOG
     mov dword [rdi+0x168],16384
     rec_ptr 0x170,ZH_PAIR
     rec_ptr 0x178,ZH_MAP
     qs_submit
-    zh_sample ZH_LOG,65536,92
-    zh_sample ZH_PAIR,8,93
+    zh_sample ZH_LOG,65536,%2+0,%3
+    zh_sample ZH_PAIR,8,%2+1,%3
     mov rdi,0x1100000000
     mov rsi,ZH_PAIR
     mov edx,8
@@ -106,19 +108,19 @@ zh_run:
     call pm_upload
     test eax,eax
     jz .failed
-    hc_launch hd_final,hd_final_end,30,0,1,1,32,0x5a4803
+    hc_launch hd_final,hd_final_end,30,0,1,1,32,%4+3
     rec_ptr 0x160,ZH_ALL
     mov dword [rdi+0x168],4
     mov dword [rdi+0x16c],1
     rec_ptr 0x170,ZH_ID
     qs_submit
-    zh_sample ZH_ALL,32,94
-    zh_sample ZH_ID,4,95
+    zh_sample ZH_ALL,32,%2+2,%3
+    zh_sample ZH_ID,4,%2+3,%3
     inc r15d
     cmp r15d,4
     jb .merge
-%ifdef ZC_VERIFY_CHAIN
-    call zc_project
+%if %0 == 5
+    call %5
 %else
     mov eax,1
 %endif
@@ -133,6 +135,16 @@ zh_run:
     pop rbp
     pop rbx
     ret
+%endmacro
+
+%ifdef ZC_VERIFY_CHAIN
+balanced_head zh_run,92,PW_LENGTH-1,0x5a4800,zc_project
+%else
+balanced_head zh_run,92,PW_LENGTH-1,0x5a4800
+%endif
+%ifdef CH_VERIFY_CHAIN_DRAFT_HEAD
+balanced_head ch_run,130,PW_LENGTH,0x434800
+%endif
 align 8,db 0
 zh_pairs: times 4 dq 0
 zh_extents: incbin "build/zh_extents.bin"
