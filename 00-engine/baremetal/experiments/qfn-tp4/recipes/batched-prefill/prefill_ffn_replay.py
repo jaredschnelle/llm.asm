@@ -67,11 +67,13 @@ def install(build, capture, stock, length, weights):
     return str(path.resolve()), hashlib.sha256(refs).hexdigest()
 
 
-def final_references(config,key,layout,label):
+def final_references(config,key,layout,label,positions=None):
     data = Path(config[key+"_file"]).read_bytes()
     if not data or hashlib.sha256(data).hexdigest()!=config[key+"_sha256"]:
         raise ValueError(f"Corrupt staged {label} references")
     offset = 0
+    if positions is None:
+        positions=range(config["ffn_length"])
     fields = {d:(name,n,item) for d,name,n,item in layout}
     view = memoryview(data)
     while offset < len(data):
@@ -79,7 +81,7 @@ def final_references(config,key,layout,label):
             raise ValueError(f"Incomplete staged {label} header")
         header = HEADER.unpack_from(data,offset)
         case,token,depth,rank,rows,size = header
-        if (case>=2 or token>=config["ffn_length"] or rank>=4 or rows!=1 or
+        if (case>=2 or token not in positions or rank>=4 or rows!=1 or
                 depth not in fields or fields[depth][1]!=size or offset+HEADER.size+size>len(data)):
             raise ValueError(f"Invalid staged {label} endpoint")
         offset += HEADER.size

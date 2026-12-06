@@ -9,14 +9,14 @@
 %error "Draft head exceeds rank-local VRAM"
 %endif
 
-%macro zh_sample 3
+%macro zh_sample 3-4 PW_LENGTH-1
     cmp dword [vf_depth],49
     jne %%skip
     mov rsi,%1
     mov edx,%2
     mov ecx,r15d
     mov r8d,%3
-    mov r9d,PW_LENGTH-1
+    mov r9d,%4
     mov r10d,1
     call vf_emit
     test eax,eax
@@ -117,7 +117,11 @@ zh_run:
     inc r15d
     cmp r15d,4
     jb .merge
+%ifdef ZC_VERIFY_CHAIN
+    call zc_project
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -134,3 +138,6 @@ zh_pairs: times 4 dq 0
 zh_extents: incbin "build/zh_extents.bin"
 zh_gemv: incbin "build/zh_gemv.sass"
 zh_gemv_end:
+%ifdef ZC_VERIFY_CHAIN
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_projection.inc"
+%endif

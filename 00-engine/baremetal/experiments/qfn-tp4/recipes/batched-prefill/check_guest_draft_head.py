@@ -12,18 +12,7 @@ from check_projection_replay import macro
 CALL = ct.CFUNCTYPE(ct.c_uint64,ct.c_uint64,ct.c_uint64,ct.c_uint64,ct.c_uint64)
 BASE = 0x2100000000
 RAM = 0x1100000000
-WRAPPER = """
-default rel
-section .text
-%define ZM_X 0x2100000000
-%define ZM_XH (ZM_X+5120)
-%define M2_VA_SMOKE_VRAM ZM_X
-%define PF_ARENA_MIB 48
-global run
-run:
-    mov [callback],rdi
-    mov [vf_depth],esi
-    jmp zh_run
+HOST_CALLS = """
 red_select:
     mov esi,edi
     xor edi,edi
@@ -90,6 +79,20 @@ dispatch:
     test eax,eax
     jz .failed
 %endmacro
+"""
+WRAPPER = """
+default rel
+section .text
+%define ZM_X 0x2100000000
+%define ZM_XH (ZM_X+5120)
+%define M2_VA_SMOKE_VRAM ZM_X
+%define PF_ARENA_MIB 48
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp zh_run
+""" + HOST_CALLS + """
 hd_local: incbin "build/head_local.sass"
 hd_local_end:
 hd_final: incbin "build/head_final.sass"

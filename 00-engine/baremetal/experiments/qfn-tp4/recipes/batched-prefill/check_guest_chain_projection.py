@@ -1,0 +1,165 @@
+"""Check the assembled first chained projection against the stock one-row ABI."""
+import argparse
+import ctypes as ct
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+
+from check_guest_draft_head import CALL, HOST_CALLS
+from check_prefill_gather import assemble
+from check_projection_replay import macro
+
+BASE=0x2100000000
+CARRY=0x2000000000
+WRAPPER="""
+default rel
+section .text
+%define ZH_ID 0x2100000000
+%define EC_CARRY 0x2000000000
+%define M2_VA_SMOKE_VRAM ZH_ID
+%define PF_ARENA_MIB 16
+%define PC_QBYTES (2560*2560)
+%define PC_WEIGHT (PC_QBYTES+PC_QBYTES/64)
+global run
+run:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp zc_project
+qfn_text_embedding:
+    mov esi,edi
+    mov edi,6
+    jmp dispatch
+""" + HOST_CALLS + """
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_projection.inc"
+pw_config: incbin "build/pw_norms.bin"
+    dd 0,1
+pc_weights: incbin "build/pw_fc_weights.bin"
+pw_code: incbin "build/pw_prep.sass"
+pw_code_end:
+zh_gemv: incbin "build/zh_gemv.sass"
+zh_gemv_end:
+mp_combine: incbin "build/pw_fc_combine.sass"
+mp_combine_end:
+section .bss
+descriptor: resb 0x300
+callback: resq 1
+vf_depth: resd 1
+vf_buffer: resq 1
+section .note.GNU-stack noalloc noexec nowrite progbits
+"""
+
+
+def check(image,capture,nasm):
+    fw=image/"firmware"
+    build=fw/"build"
+    length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    receipt=json.loads((capture/"manifest.json").read_bytes())
+    driver=fw/"drivers/nvidia_ga10x"
+    source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
+    source+=macro(driver/"projection_ops.inc","mp_merge")+macro(driver/"mtp_prefill_draft_head.inc","zh_sample")
+    source+=f"%define PW_LENGTH {length}\n"+WRAPPER
+    em=BASE+256
+    we=em+5120
+    wh=we+5120
+    ids=wh+20480
+    pos=ids+8
+    ew=(pos+8+255)&~255
+    q=2560*2560
+    hw=ew+q+q//64
+    en=hw+q+q//64
+    hn=en+5120
+    fe=hn+20480
+    fh=fe+10240
+    combined=fh+40960
+    fields=[(BASE,4),(pos,4),(em,5120),(CARRY,40960),(en,5120),(hn,20480),
+            (fe,10240),(fh,40960),(combined,40960)]
+    shapes=[(256,1,1,1,5,1),(160,1,1,160,1,1),(160,1,1,160,1,1),(512,1,1,1,1,1)]
+    regs=[(32,128),(40,4096),(40,4096),(22,0)]
+    programs=[(build/k).read_bytes() for k in ("pw_prep.sass","zh_gemv.sass","zh_gemv.sass","pw_fc_combine.sass")]
+    ptrs=[{0x160:em,0x168:ids,0x170:CARRY,0x178:we,0x180:wh,0x188:en,0x190:hn},
+          {0x160:ew,0x168:ew+q,0x178:en,0x188:fe},
+          {0x160:hw,0x168:hw+q,0x178:hn,0x188:fh},
+          {0x160:fe,0x168:fh,0x170:combined}]
+    norms=(build/"pw_norms.bin").read_bytes()+struct.pack("<2I",0,1)
+    weights=(build/"pw_fc_weights.bin").read_bytes()
+    failure_count=0
+    with TemporaryDirectory() as tmp:
+        lib=assemble(fw,Path(tmp)/"chain",source,nasm)
+        lib.run.argtypes=[CALL,ct.c_int]
+        def run(case,depth=49,fail=None,wrong_rank=None,invalid=False):
+            name=f"rank-{case}"
+            token=receipt["cases"][name]["prefill_chain_projection"]["tokens"][0]
+            emb=(capture/(name+"-prefill-chain-projection")/f"r0-p{length}-embedding").read_bytes()
+            buf=ct.create_string_buffer(emb)
+            expected=[]
+            for rank in range(4):
+                expected.extend((rank,event,slot) for event,slot in [(0,0),(5,0),(6,0)]+
+                                [(2,i) for i in range(4)]+[(3,i) for i in range(4)])
+                if depth==49:
+                    expected.extend((rank,4,d) for d in range(96,105))
+            seen=[];samples=[];errors=[]
+            @CALL
+            def call(kind,a,b,c):
+                try:
+                    index=len(seen);rank,event,slot=expected[index];seen.append(kind)
+                    assert kind==event
+                    if kind==0: assert a==rank
+                    elif kind==5:
+                        assert (a,b)==(BASE,4)
+                        raw=struct.pack("<I",248320 if invalid else token+(rank==wrong_rank))
+                        ct.memmove(c,raw,4)
+                    elif kind==6: assert a==(248320 if invalid else token)
+                    elif kind==2:
+                        target,size=((em,5120),(we,25608),(pos,8),(ew,len(weights)))[slot]
+                        assert (a,c)==(target,size)
+                        if fail is None and not invalid and wrong_rank is None:
+                            if slot==0:assert b==ct.addressof(buf) and ct.string_at(b,c)==emb
+                            elif slot==1:assert ct.string_at(b,c)==norms
+                            elif slot==2:assert ct.string_at(b,c)==struct.pack("<2I",length,0)
+                            elif rank==0:assert ct.string_at(b,c)==weights
+                    elif kind==3:
+                        d=ct.string_at(a,0x200)
+                        ptr,n,reg,shared=struct.unpack_from("<QIII",d,0x30)
+                        assert (reg,shared)==regs[slot] and struct.unpack_from("<6I",d)==shapes[slot]
+                        assert n==len(programs[slot]) and ct.string_at(ptr,n)==programs[slot]
+                        assert all(struct.unpack_from("<Q",d,off)[0]==value for off,value in ptrs[slot].items())
+                        if slot in (1,2):
+                            assert all(struct.unpack_from("<I",d,off)[0]==2560 for off in (0x170,0x180,0x190))
+                            assert struct.unpack_from("<I",d,0x194)[0]==(1 if slot==1 else 4)
+                    elif kind==4:
+                        assert (a,b)==fields[slot-96] and c==(rank<<32|slot<<24|length<<8|1)
+                        samples.append((length,slot,rank))
+                    if fail==index or (kind==6 and invalid):return 0
+                    return ct.addressof(buf) if kind==6 else 1
+                except Exception as error:
+                    errors.append((index,kind,repr(error)));return 0
+            status=lib.run(call,depth)
+            assert not errors,errors
+            if wrong_rank is not None:
+                limit=expected.index((wrong_rank,5,0))+1
+            elif invalid:
+                limit=3
+            elif fail is not None:
+                limit=fail+1
+            else:limit=len(expected)
+            assert len(seen)==limit and status==int(not invalid and wrong_rank is None and fail is None)
+            return expected,samples
+        traces=[]
+        for case in range(2):
+            plan,samples=run(case);traces.append(samples)
+            assert not run(case,depth=24)[1]
+        for i,(_,kind,_) in enumerate(plan):
+            if kind:
+                run(0,fail=i);failure_count+=1
+        for rank in (1,2,3):run(1,wrong_rank=rank)
+        run(1,invalid=True)
+    return traces,dict(rank_seed_reads=4,rank_embeddings=4,kernel_dispatches=16,samples_per_case=36,
+                       failure_cases=failure_count,rank_disagreements=3,invalid_id_cases=1,physical_execution=False)
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    for name in ("image","capture","nasm"):p.add_argument(name,type=Path)
+    a=p.parse_args()
+    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve())[1]))

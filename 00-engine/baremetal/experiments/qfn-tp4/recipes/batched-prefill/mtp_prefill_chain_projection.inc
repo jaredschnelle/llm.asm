@@ -1,0 +1,123 @@
+; First one-row chained projection. ZH_ID and EC_CARRY are live guest results.
+%define ZC_EM ((ZH_ID+4+255)&~255)
+%define ZC_WE (ZC_EM+5120)
+%define ZC_WH (ZC_WE+5120)
+%define ZC_IDS (ZC_WH+20480)
+%define ZC_POS (ZC_IDS+8)
+%define ZC_EW ((ZC_POS+8+255)&~255)
+%define ZC_HW (ZC_EW+PC_WEIGHT)
+%define ZC_EN (ZC_HW+PC_WEIGHT)
+%define ZC_HN (ZC_EN+5120)
+%define ZC_FE (ZC_HN+20480)
+%define ZC_FH (ZC_FE+10240)
+%define ZC_SUM (ZC_FH+40960)
+%if ZC_SUM+40960 > M2_VA_SMOKE_VRAM+PF_ARENA_MIB*1024*1024
+%error "Chained draft projection exceeds rank-local VRAM"
+%endif
+
+%macro zc_gemv 5
+    hc_launch zh_gemv,zh_gemv_end,40,4096,160,1,160,%5
+    rec_ptr 0x160,%1
+    rec_ptr 0x168,%1+PC_QBYTES
+    mov dword [rdi+0x170],2560
+    rec_ptr 0x178,%2
+    mov dword [rdi+0x180],2560
+    rec_ptr 0x188,%3
+    mov dword [rdi+0x190],2560
+    mov dword [rdi+0x194],%4
+    qs_submit
+%endmacro
+
+zc_project:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    xor r15d,r15d
+.rank:
+    mov edi,r15d
+    call red_select
+    mov rdi,0x1100000000
+    mov rsi,ZH_ID
+    mov edx,4
+    call m2_dma_copy
+    test eax,eax
+    jz .failed
+    lfence
+    mov edi,[vf_buffer]
+    test r15d,r15d
+    jnz .compare_id
+    mov r14d,edi
+.compare_id:
+    cmp edi,r14d
+    jne .failed
+    call qfn_text_embedding
+    test rax,rax
+    jz .failed
+    mov rsi,rax
+    mov rdi,ZC_EM
+    mov edx,5120
+    call pm_upload
+    test eax,eax
+    jz .failed
+    ; The packed normalization parameters end immediately before the local
+    ; identity token table. The first entry selects row zero of ZC_EM.
+    mov rdi,ZC_WE
+    lea rsi,[pw_config]
+    mov edx,25600+8
+    call pm_upload
+    test eax,eax
+    jz .failed
+    mov rdi,ZC_POS
+    lea rsi,[zc_position]
+    mov edx,8
+    call pm_upload
+    test eax,eax
+    jz .failed
+    mov rdi,ZC_EW
+    lea rsi,[pc_weights]
+    mov edx,2*PC_WEIGHT
+    call pm_upload
+    test eax,eax
+    jz .failed
+    hc_launch pw_code,pw_code_end,32,128,1,5,256,0x5a4301
+    rec_ptr 0x160,ZC_EM
+    rec_ptr 0x168,ZC_IDS
+    rec_ptr 0x170,EC_CARRY
+    rec_ptr 0x178,ZC_WE
+    rec_ptr 0x180,ZC_WH
+    rec_ptr 0x188,ZC_EN
+    rec_ptr 0x190,ZC_HN
+    qs_submit
+    zc_gemv ZC_EW,ZC_EN,ZC_FE,1,0x5a4302
+    zc_gemv ZC_HW,ZC_HN,ZC_FH,4,0x5a4303
+    mp_merge ZC_FE,ZC_FH,ZC_SUM,1,0x5a4304
+    zh_sample ZH_ID,4,96,PW_LENGTH
+    zh_sample ZC_POS,4,97,PW_LENGTH
+    zh_sample ZC_EM,5120,98,PW_LENGTH
+    zh_sample EC_CARRY,40960,99,PW_LENGTH
+    zh_sample ZC_EN,5120,100,PW_LENGTH
+    zh_sample ZC_HN,20480,101,PW_LENGTH
+    zh_sample ZC_FE,10240,102,PW_LENGTH
+    zh_sample ZC_FH,40960,103,PW_LENGTH
+    zh_sample ZC_SUM,40960,104,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .rank
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+align 8, db 0
+zc_position: dd PW_LENGTH,0

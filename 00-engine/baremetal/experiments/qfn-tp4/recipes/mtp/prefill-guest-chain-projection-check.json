@@ -1,0 +1,46 @@
+{
+  "execution": "Assembled guest with mocked GPU dispatch, synthetic host transcript and two GPU-absent QEMU boots per length",
+  "physical_first_chain_parity": false,
+  "chain_input": "Rank-local balanced head ID, resident checkpoint embedding and retained post-expert carry",
+  "fixtures": "CPU-normalized model inputs and five-warp W8 replay. The later proposal and the second carry are synthetic.",
+  "cases": {
+    "smoke": {
+      "efi_sha256": "aeb47c581df6894d4e3ce280fa476dc36fd0730b07b953f32f6fb1102715c70d",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "fe98ed0db070956afc60e9ee668b6bbe49cb01d0ec97a00b271f6efc8be31721",
+      "dispatch": {
+        "rank_seed_reads": 4,
+        "rank_embeddings": 4,
+        "kernel_dispatches": 16,
+        "samples_per_case": 36,
+        "failure_cases": 76,
+        "rank_disagreements": 3,
+        "invalid_id_cases": 1,
+        "physical_execution": false
+      },
+      "all_protocol_endpoints": 704,
+      "rejected_protocol_faults": 220,
+      "rejected_stage_faults": 55
+    },
+    "full": {
+      "efi_sha256": "4b2cc22788f5e612c619434b35a2da4d89cac98804cc72ac03241a34282e19cf",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "e288b6324cac38fbdf0a0ad248b940174300f2235482e409bbd6dba3812deb8f",
+      "dispatch": {
+        "rank_seed_reads": 4,
+        "rank_embeddings": 4,
+        "kernel_dispatches": 16,
+        "samples_per_case": 36,
+        "failure_cases": 76,
+        "rank_disagreements": 3,
+        "invalid_id_cases": 1,
+        "physical_execution": false
+      },
+      "all_protocol_endpoints": 2252,
+      "rejected_protocol_faults": 221,
+      "rejected_stage_faults": 55
+    }
+  }
+}
