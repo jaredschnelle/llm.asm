@@ -1,6 +1,7 @@
 ts_publish:
     ; Save the six local query heads and this producer's private KV tail.
     mov rsi,QS_QB
+ts_publish_buffer:
     mov edx,4*MS_QROW
     call md_read_live
     test eax,eax
@@ -32,6 +33,11 @@ ts_publish:
     ret
 
 ts_upload_queries:
+%ifdef S2_ACCEPTED_EXCHANGE
+    mov r11,QS_QB
+; r11 carries the selected destination across the four KV-tail copies.
+ts_upload_queries_to:
+%endif
     imul eax,r15d,4*(MS_QROW-4*MS_OWN)
     lea rsi,[ts_rank_kv]
     add rsi,rax
@@ -44,7 +50,11 @@ ts_upload_queries:
     add r8,MS_QROW
     dec r9d
     jnz .row
+%ifdef S2_ACCEPTED_EXCHANGE
+    mov rdi,r11
+%else
     mov rdi,QS_QB
+%endif
     lea rsi,[ms_queries_cpu]
     mov edx,4*MS_QROW
     jmp red_upload

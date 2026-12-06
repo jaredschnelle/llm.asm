@@ -38,6 +38,14 @@ vf_depth: resd 1
 vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
+    success = 1
+    if "S2_ACCEPTED_EXCHANGE" in flags:
+        body = (image/"firmware/drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc").read_text()
+        body = body.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_exchange.inc"',
+                            "s2_exchange_accepted_queries:\n    mov eax,23\n    ret")
+        wrapper = "%define S2_ACCEPTED_EXCHANGE 1\n" + wrapper.replace(
+            '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc"',body)
+        success = 23
     recipe = Path(__file__).resolve().parent.parent / "mtp"
     pin = json.loads((recipe / "prefill-prepare-kernel.json").read_bytes())["kernels"]["mtp_prefill_prepare"]
     norm = json.loads((recipe / "cache-prep-check.json").read_bytes())["norm_sha256"]
@@ -63,7 +71,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 fields[185+2*row] = (start+24*1024,4096)
             fields[192] = (addr["HT_CACHE"],layouts[case*4+rank][-1]*1040)
             outputs.append(fields)
-        trace, counts = exercise(image,nasm,f"%define TEST_CASE {case}\n"+wrapper,uploads,1,outputs,launch)
+        trace, counts = exercise(image,nasm,f"%define TEST_CASE {case}\n"+wrapper,uploads,1,outputs,launch,success=success)
         traces.append(trace)
         stats.append(counts)
     return traces, stats

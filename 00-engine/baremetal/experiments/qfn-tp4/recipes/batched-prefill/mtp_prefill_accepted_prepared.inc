@@ -56,7 +56,11 @@ s2_prepare_accepted_rows:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_EXCHANGE
+    call s2_exchange_accepted_queries
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop r14
@@ -68,3 +72,7 @@ s2_prepare_accepted_rows:
 .failed:
     xor eax,eax
     jmp .done
+
+%ifdef S2_ACCEPTED_EXCHANGE
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_exchange.inc"
+%endif

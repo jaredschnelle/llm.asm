@@ -1,0 +1,142 @@
+{
+  "scope": "Assembled four-row guest exchange replayed with captured owner queries and private KV. Both target and draft entry points use the same shared guest RAM transfer routines.",
+  "physical_uefi_execution": false,
+  "binding": {
+    "smoke": {
+      "iso_sha256": "87e630b7e91d8ea1585d93d23085733c320180ca023c23cd01a4c2d640e2bc35",
+      "reference_sha256": "8e4c0924d62aa604b9e886225f2b10100f4bab9c9b4733436665346919912723",
+      "previous_references": 53,
+      "prior_efi_sha256": "bec5981c01e500bf2a3816657303843c5526a7f8a781eab08392e7712ac19b3a",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "exchange": {
+        "prompts": 2,
+        "rows_per_prompt": 4,
+        "ranks": 4,
+        "verified_receiver_bytes": 917504,
+        "owner_reads_per_prompt": 4,
+        "receiver_uploads_per_prompt": 4,
+        "checked_failure_exits_per_entry": 24,
+        "legacy_target_entry_checked": true,
+        "distinct_receiver_kv_checked": true,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "upstream": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        }
+      ],
+      "gathered_sha256": "38d5c19e58d2bdba9db89ca0cf0267d29b03ea49cb57a30d64147846c9c4ad24"
+    },
+    "full": {
+      "iso_sha256": "7aac14fef492a1f3323232cc70019cdc87e08d0a83865df287893f305d1c084d",
+      "reference_sha256": "ae59c110bf07a80013e1c45a076715a049dfe60f6028552d21fc8f21f9bff01f",
+      "previous_references": 53,
+      "prior_efi_sha256": "12c6ce0d33d7e2b66aa22707f14fa477a214229768ac995e8fe8bad8a949c64d",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "exchange": {
+        "prompts": 2,
+        "rows_per_prompt": 4,
+        "ranks": 4,
+        "verified_receiver_bytes": 917504,
+        "owner_reads_per_prompt": 4,
+        "receiver_uploads_per_prompt": 4,
+        "checked_failure_exits_per_entry": 24,
+        "legacy_target_entry_checked": true,
+        "distinct_receiver_kv_checked": true,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "upstream": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        }
+      ],
+      "gathered_sha256": "c931cbdfab6d8f034947c5837dd20b6f791f6ea5d29ca677c314150ab1fee9b4"
+    },
+    "matched": {
+      "iso_sha256": "e76ca6f1a0d369f546103bd5427b9c9991f3f43a0a86ca6e28585cc3ad25652d",
+      "reference_sha256": "aaf9dc3cad3b09380686f693a76b0a5c2e03b9915bbb5c4c9232c3fbeef38f00",
+      "previous_references": 53,
+      "prior_efi_sha256": "b1311774a00a82596eb22d3a4efad761eac51d269d59a76674c8360ff96271da",
+      "attention_sha256": "7128ce2709e2917a60cd09744dc21ef8ad86c04e28f4c0af27b3bfb56f0c9e24",
+      "projection_sha256": "97e9031989900979cb8a1c9caf80227f3fee23ee72e8d6b2eba7a55cd220654b",
+      "exchange": {
+        "prompts": 2,
+        "rows_per_prompt": 4,
+        "ranks": 4,
+        "verified_receiver_bytes": 917504,
+        "owner_reads_per_prompt": 4,
+        "receiver_uploads_per_prompt": 4,
+        "checked_failure_exits_per_entry": 24,
+        "legacy_target_entry_checked": true,
+        "distinct_receiver_kv_checked": true,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "upstream": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        }
+      ],
+      "gathered_sha256": "579f5b7528a73ac12077a5128b08e2a095c24944ca2998ed61f96c726c6fa481"
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "87e630b7e91d8ea1585d93d23085733c320180ca023c23cd01a4c2d640e2bc35",
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "7aac14fef492a1f3323232cc70019cdc87e08d0a83865df287893f305d1c084d",
+      "serial_sha256": "67ea97000e16a6e14833eaaaeb78021952c4cc2132fd2eb6889d6d95ffd66659"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "e76ca6f1a0d369f546103bd5427b9c9991f3f43a0a86ca6e28585cc3ad25652d",
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "e76ca6f1a0d369f546103bd5427b9c9991f3f43a0a86ca6e28585cc3ad25652d",
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099"
+    }
+  }
+}

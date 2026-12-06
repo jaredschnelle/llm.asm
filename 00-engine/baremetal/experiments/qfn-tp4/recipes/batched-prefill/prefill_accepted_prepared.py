@@ -65,3 +65,23 @@ def references(config):
             offset = end
     if offset != len(raw):
         raise ValueError("Trailing four-row draft preparation data")
+
+
+def gathered_references(config):
+    """Join the six owner queries in rank order and retain each receiver's KV."""
+    prepared = iter(references(config))
+    for case in range(2):
+        queries = [bytearray() for _ in range(4)]
+        private_kv = []
+        for rank in range(4):
+            tails = []
+            for row in range(4):
+                _, _, _, q = next(prepared)
+                _, _, _, kv = next(prepared)
+                queries[row].extend(q)
+                tails.append(kv)
+            next(prepared)  # Complete owner cache, already checked during preparation.
+            private_kv.append(tails)
+        for rank, tails in enumerate(private_kv):
+            data = b"".join(q + kv for q, kv in zip(queries, tails))
+            yield (case,config["ffn_length"],193,rank,1,len(data)), "four-row gathered draft heads", 4, data
