@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -202,6 +202,10 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                                 from prefill_expert_reduce import install as install_expert_residual
                                 extra["expert_residual_file"],extra["expert_residual_sha256"]=install_expert_residual(
                                     fw/"build",capture,stock,length)
+                                if draft_carry:
+                                    from prefill_draft_carry import install as install_carry
+                                    extra["draft_carry_file"],extra["draft_carry_sha256"]=install_carry(
+                                        fw/"build",capture,stock,length)
             if verify_attention_projection:
                 from prefill_attention_combine import install_projection
                 extra["attention_projection_file"],extra["attention_projection_sha256"] = install_projection(fw/"build",qkv_weights,capture,stock)
@@ -262,6 +266,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "draft_carry_file" in config and "expert_residual_file" not in config:
+        raise ValueError("Draft carry requires the post-expert residual")
     if "expert_residual_file" in config and not config.get("expert_down"):
         raise ValueError("Expert residual replay requires all rank partials")
     if config.get("expert_down") and ("expert_jobs_file" not in config or not config.get("expert_gate")):
@@ -302,7 +308,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88),rank,pos,depth)
+            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
@@ -347,6 +353,9 @@ def references(config):
     if "expert_residual_file" in config:
         from prefill_expert_reduce import references as expert_residual_references
         streams.append(expert_residual_references(config))
+    if "draft_carry_file" in config:
+        from prefill_draft_carry import references as carry_references
+        streams.append(carry_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

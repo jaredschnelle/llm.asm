@@ -490,6 +490,7 @@ def capture(args):
     job_errors = {}
     expert_errors = {}
     expert_residual_errors = {}
+    carry_errors = {}
     ffn_mixer_errors = {}
     for case in ("rank-0","rank-1"):
         idle()
@@ -682,12 +683,22 @@ def capture(args):
                                                                             compile_reducer(scratch),scratch)
                                                                 except (OSError,ValueError) as error:
                                                                     expert_residual_errors[case]=str(error)
+                                                                if case not in expert_residual_errors:
+                                                                    from check_prefill_draft_carry import validate as verify_carry
+                                                                    try:
+                                                                        state["prefill_draft_carry"]=verify_carry(
+                                                                            expert_residual,state["prefill_expert_residual"],
+                                                                            handoff,state["prefill_handoff"],PROMPT)
+                                                                    except (OSError,ValueError) as error:
+                                                                        carry_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if carry_errors:
+        report["prefill_draft_carry_errors"]=carry_errors
     if expert_residual_errors:
         report["prefill_expert_residual_errors"]=expert_residual_errors
     if expert_errors:
@@ -747,6 +758,8 @@ def capture(args):
         raise ValueError(f"Draft expert input or partial capture failed: {expert_errors}")
     if expert_residual_errors:
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
+    if carry_errors:
+        raise ValueError(f"Draft prefill carry check failed: {carry_errors}")
     if job_errors:
         raise ValueError(f"Draft prefill jobs failed: {job_errors}")
     if router_errors:

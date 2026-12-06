@@ -24,6 +24,11 @@ er_window:
     jmp .span
 .samples:
     call er_read_final
+%ifdef EC_VERIFY_CARRY
+    test eax,eax
+    jz .failed
+    call ec_replicate
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -39,3 +44,6 @@ align 4,db 0
 er_plan: incbin "build/er_plan.bin"
 er_plan_end:
 final_reads er_read_final,"build/er_reads.inc"
+%ifdef EC_VERIFY_CARRY
+%include "drivers/nvidia_ga10x/mtp_prefill_draft_carry.inc"
+%endif

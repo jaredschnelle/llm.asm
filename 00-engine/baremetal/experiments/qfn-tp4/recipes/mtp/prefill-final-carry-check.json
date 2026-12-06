@@ -1,0 +1,33 @@
+{
+  "execution": "assembled guest on CPU with synthetic producer and handoff rows",
+  "physical_parity": false,
+  "transport": "coherent guest RAM when the final row has one owner; four local copies for a replicated row",
+  "cases": {
+    "smoke": {
+      "efi_sha256": "20febb474cef2f4580fcd601caf8e54a9d5f18100f71bfde91478531e627c5fb",
+      "disabled_matches_previous": "8e3864e2f63e0767b48a3d23a866a9d039ac8a28c8ec9aa08fa08e6a7dce3e8d",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "dispatch": {
+        "image_requests": 2,
+        "additional_owner_controls": 6,
+        "failed_copy_cases": 48
+      },
+      "protocol_endpoints": 592,
+      "rejected_protocol_faults": 136
+    },
+    "full": {
+      "efi_sha256": "8948b25051737274e73d64379b59955e7d3d0dbcfa08fe46e2d84ce26eef1078",
+      "disabled_matches_previous": "5cfe5e2807dd0ddcaecbbf70b4e428fee6485297ac4a2f00812198eb01f66995",
+      "identical_builds": 2,
+      "absent_gpu_boots": 2,
+      "dispatch": {
+        "image_requests": 2,
+        "additional_owner_controls": 6,
+        "failed_copy_cases": 48
+      },
+      "protocol_endpoints": 2140,
+      "rejected_protocol_faults": 137
+    }
+  }
+}

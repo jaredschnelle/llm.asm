@@ -114,7 +114,9 @@ def install_mtp_inputs(fw, driver, sources, length, fc):
     write(path, source+f'\n{source_define}%define PW_LENGTH {length}\n%include "drivers/nvidia_ga10x/mtp_prefill_inputs.inc"\n')
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False):
+    if draft_carry and not expert_residual:
+        raise ValueError("--mtp-prefill-draft-carry requires --mtp-prefill-expert-residual")
     if expert_residual and not expert_down:
         raise ValueError("--mtp-prefill-expert-residual requires --mtp-prefill-expert-down")
     if expert_down and not expert_gate:
@@ -338,7 +340,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     sample_config=None
     if projection_capture:
         from projection_samples import pack
-        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache,query_kernels,partial_kernels,combine_programs,verify_attention_projection,verify_attention_residual,ffn_weights,router_weights,expert_quant,expert_jobs,expert_gate,expert_down,expert_residual)
+        sample_config=pack(projection_capture,fw,refs,length,replay_library,mixer_weights,gather,verify_qsa,qkv_weights,replay_index,prepared,outputs,verify_cache,query_kernels,partial_kernels,combine_programs,verify_attention_projection,verify_attention_residual,ffn_weights,router_weights,expert_quant,expert_jobs,expert_gate,expert_down,expert_residual,draft_carry)
         shutil.copyfile(HERE/"mtp_prefill_samples.inc",driver/"mtp_prefill_samples.inc")
     if mtp_prefill:
         install_mtp_inputs(fw, driver, mtp_prefill, length, mtp_fc)
@@ -352,6 +354,9 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if gather:
         opts.append("PG_GATHER_XH")
         shutil.copyfile(HERE/"mtp_prefill_gather.inc",driver/"mtp_prefill_gather.inc")
+    if draft_carry:
+        opts.append("EC_VERIFY_CARRY")
+        shutil.copyfile(HERE/"mtp_prefill_draft_carry.inc",driver/"mtp_prefill_draft_carry.inc")
     if expert_residual:
         opts.append("ER_VERIFY_RESIDUAL")
         shutil.copyfile(HERE/"mtp_prefill_expert_reduce.inc",driver/"mtp_prefill_expert_reduce.inc")
@@ -527,6 +532,7 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-expert-jobs",action="store_true",help="verify the draft expert descriptors and token/weight lists after quantization")
     p.add_argument("--mtp-prefill-expert-weights",action="store_true",help="load the draft expert groups and check both ends of each rank in VRAM")
     p.add_argument("--mtp-prefill-expert-gate",action="store_true",help="execute the draft gate/up projection and check the last activation row and its guard")
+    p.add_argument("--mtp-prefill-draft-carry",action="store_true",help="replicate the final expert row and preserve the draft chain input")
     p.add_argument("--mtp-prefill-expert-residual",action="store_true",help="reduce the four expert partials and verify the updated residual rows")
     p.add_argument("--mtp-prefill-expert-down",type=Path,metavar="FLASH_CUBIN",help="execute the observed down path and compare individual rank partials")
     p.add_argument("--mtp-prefill-router",type=Path,metavar="WEIGHTS",help="verify draft router inputs, logits, expert choices and gates")
@@ -545,4 +551,4 @@ if __name__=="__main__":
     p.add_argument("--mtp-prefill-mixer",type=Path,metavar="ATTN_WEIGHTS",help="run the observed draft attention mixer after replaying the stock FC tiles")
     p.add_argument("--mtp-replay-library",type=Path,help="replay the recorded per-rank FC kernels from the archived Chevron library")
     a=p.parse_args()
-    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache,a.mtp_verify_query_receive,a.mtp_verify_attention_partials,a.mtp_verify_attention_combine,a.mtp_verify_attention_projection,a.mtp_verify_attention_residual,a.mtp_prefill_ffn_mixer,a.mtp_prefill_router,a.mtp_prefill_expert_quant,a.mtp_prefill_expert_jobs,a.mtp_prefill_expert_weights,a.mtp_prefill_expert_gate,a.mtp_prefill_expert_down,a.mtp_prefill_expert_residual)
+    build(a.parent,a.output,a.reference,a.length,a.outputs if a.outputs is not None else (1 if a.length==64 else 2),a.atol,a.rtol,a.mtp_prefill_inputs,a.mtp_prefill_fc,a.mtp_projection_reference,a.mtp_replay_library,a.mtp_prefill_mixer,a.mtp_gather_xh,a.mtp_verify_qsa_inputs,a.mtp_prefill_qkv,a.mtp_prefill_index,a.mtp_prefill_prepare,a.mtp_verify_prefill_cache,a.mtp_verify_query_receive,a.mtp_verify_attention_partials,a.mtp_verify_attention_combine,a.mtp_verify_attention_projection,a.mtp_verify_attention_residual,a.mtp_prefill_ffn_mixer,a.mtp_prefill_router,a.mtp_prefill_expert_quant,a.mtp_prefill_expert_jobs,a.mtp_prefill_expert_weights,a.mtp_prefill_expert_gate,a.mtp_prefill_expert_down,a.mtp_prefill_expert_residual,a.mtp_prefill_draft_carry)
