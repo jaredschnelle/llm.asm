@@ -24,7 +24,11 @@ s2_mix_accepted_ffn:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_ROUTER
+    call s2_route_accepted_rows
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop r14
@@ -36,3 +40,7 @@ s2_mix_accepted_ffn:
 .failed:
     xor eax,eax
     jmp .done
+
+%ifdef S2_ACCEPTED_ROUTER
+chain_router_run s2_route_accepted_rows,PW_LENGTH,0x415401,0,4,AA_X,202
+%endif

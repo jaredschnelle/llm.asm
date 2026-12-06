@@ -53,3 +53,45 @@ def install(build,capture,stock,length,*,second=False):
 def references(config):
     yield from chained_rank_references(config,"chain_router",FIELDS,"chained fused router",
                                        config.get("second_chain_router",False))
+
+
+ACCEPTED_FIELDS=((202,"four-row draft router",41748,1),)
+
+
+def accepted_payload(folder, hashes, rank, length):
+    from router_references import encode_route, router_layout, GROUP_BYTES, SUBFIELDS
+    from verify_mtp_full_scores import source
+
+    offsets,size=router_layout()
+    if size!=ACCEPTED_FIELDS[0][2]:
+        raise ValueError("Four-row router sample size disagrees with its guarded layout")
+    def read(field,n):
+        return source(folder,hashes,f"s0-r{rank}-p0-{field}",n)
+    if struct.unpack("<i",read("pos",4))[0]!=length:
+        raise ValueError(f"Wrong four-row routing position for {folder.name} rank {rank}")
+    fields=[read("route-"+field,n) for field,n in (("logits",8448),("ids",160),("weights",160),("shared",16))]
+    count,=struct.unpack("<i",read("job-count",4))
+    if not 1<=count<=82:
+        raise ValueError(f"Invalid four-row rank-local job count {count}")
+    payload,_,local=encode_route(offsets,size,4,rank,fields,count,read("job-weights",count*16))
+    for job,slot in enumerate(local):
+        base=GROUP_BASE+slot*GROUP_BYTES
+        struct.pack_into("<4Q",payload,offsets["jobs"]+32*job,*(base+off for off in SUBFIELDS))
+    return payload
+
+
+def install_accepted(build, capture, stock, length):
+    data=bytearray()
+    for case in range(2):
+        name=f"rank-{case}"
+        hashes=stock["cases"][name]["file_sha256"]
+        for rank in range(4):
+            payload=accepted_payload(capture/name,hashes,rank,length)
+            data.extend(HEADER.pack(case,length,202,rank,1,len(payload))+payload)
+    path=build/"ad_route.ref"
+    path.write_bytes(data)
+    return str(path.resolve()),hashlib.sha256(data).hexdigest()
+
+
+def accepted_references(config):
+    yield from chained_rank_references(config,"accepted_router",ACCEPTED_FIELDS,"four-row draft router",False)

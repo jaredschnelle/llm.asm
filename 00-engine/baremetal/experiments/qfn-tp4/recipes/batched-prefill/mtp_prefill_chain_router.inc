@@ -8,8 +8,8 @@
 %if CT_RESULT+CT_BYTES > ZH_MAP || BJ_GROUPS != 0x2028000000
 %error "Chained router exceeds the retired head workspace or uses the wrong expert group base"
 %endif
-; Entry, token position, launch tag and optional expert successor.
-%macro chain_router_run 3-4
+; Entry, token position, launch tag, successor, row count, input and sample tag.
+%macro chain_router_run 3-7 0,1,CF_X,122
 %1:
     push rbx
     push r15
@@ -51,8 +51,8 @@
     or dword [rbx+20*4],17<<17
     rec_ptr 0x160,CT_Q
     rec_ptr 0x168,CT_S
-    rec_ptr 0x170,CF_X
-    mov dword [rdi+0x178],1
+    rec_ptr 0x170,%6
+    mov dword [rdi+0x178],%5
     rec_ptr 0x180,CT_PART
     rec_ptr 0x188,CT_COUNTER
     rec_ptr 0x190,CT_LOG
@@ -70,11 +70,11 @@
     rec_ptr 0x1e8,CT_JW
     rec_ptr 0x1f0,CT_NJ
     qs_submit
-    zh_sample CT_RESULT,CT_BYTES,122,%2
+    zh_sample CT_RESULT,CT_BYTES,%7,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%if %0 == 4
+%ifnidni %4,0
     call %4
 %else
     mov eax,1

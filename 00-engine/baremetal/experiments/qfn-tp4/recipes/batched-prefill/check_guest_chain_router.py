@@ -40,9 +40,32 @@ vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
-def check(image,nasm,*,second=False):
+def check(image,nasm,*,second=False,accepted=False):
     weights=0x2100000000
     row=0x2200000000
+    wrapper=WRAPPER
+    rows,tag=1,122
+    if accepted:
+        if second:
+            raise ValueError("The four FFN rows belong to the opening")
+        from check_guest_target_dn import image_symbols
+        fw=image/"firmware"
+        flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
+        assert "S2_ACCEPTED_ROUTER" in flags
+        names="CT_Q CT_RESULT CT_BYTES ZH_MAP AA_INJ AA_X AA_XH AP_SUM HT_CACHE".split()
+        addresses=image_symbols(image,{name:name for name in names},flags)
+        weights,row=addresses["CT_Q"],addresses["AA_X"]
+        end=addresses["CT_RESULT"]+addresses["CT_BYTES"]
+        assert end<=addresses["ZH_MAP"]
+        slots=max(v[3] for v in struct.iter_unpack("<4i",(fw/"build/pp_layout.bin").read_bytes()))
+        live=(("AA_INJ",64),("AA_X",20480),("AA_XH",20480),("AP_SUM",163840),("HT_CACHE",slots*1040))
+        assert all(end<=addresses[name] or addresses[name]+size<=weights for name,size in live)
+        entry,=[line for line in (fw/"drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc").read_text().splitlines()
+                if line.startswith("chain_router_run s2_route_accepted_rows,")]
+        wrapper=f"%define AA_X {row}\n"+wrapper.replace("jmp ct_route","jmp s2_route_accepted_rows")
+        wrapper=wrapper.replace("ZH_W 0x2100000000",f"ZH_W {weights}")
+        wrapper=wrapper.replace("fr_weights: incbin",entry+"\nfr_weights: incbin")
+        rows,tag=4,202
     group=0x2028000000
     group_map=(weights+1372800+255)&~255
     partial=(group_map+10264+255)&~255
@@ -74,12 +97,11 @@ def check(image,nasm,*,second=False):
         for offset,expected in ptrs.items():
             actual,=struct.unpack_from("<Q",desc,offset)
             assert actual==expected,(rank,hex(offset),hex(actual),hex(expected))
-        assert struct.unpack_from("<I",desc,0x178)[0]==1
+        assert struct.unpack_from("<I",desc,0x178)[0]==rows
         assert struct.unpack_from("<I",desc,0x1d8)[0]==641+(rank==0)
-    wrapper=WRAPPER
     if second:
         wrapper="%define S2_VERIFY_ROUTER 1\n"+wrapper.replace("jmp ct_route","jmp c2_router")
-    return exercise(image,nasm,wrapper,uploads,1,[{122:(result,41748)}]*4,launch,second)
+    return exercise(image,nasm,wrapper,uploads,1,[{tag:(result,41748)}]*4,launch,second)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
