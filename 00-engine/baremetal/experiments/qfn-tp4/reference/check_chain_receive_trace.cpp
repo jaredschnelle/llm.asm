@@ -35,7 +35,9 @@ int main(int argc,char** argv) {
     const fs::path root=argv[1];const std::string mode=argv[2];
     const size_t stride=flash::PFM*1536;
     std::vector<float> slots(8*stride,-1);
-    const bool combine=mode.starts_with("combine-");
+    const bool projection=mode.starts_with("projection-");
+    const bool combine=projection || mode.starts_with("combine-");
+    if (projection) fs::create_directory(root/"output");
     const bool score=combine || mode.starts_with("score-");
     std::vector<float> inbox(combine ? 8*flash::PFM*6*258 : 0,-7.f);
     if (combine) fs::create_directory(root/"combine");
@@ -135,6 +137,30 @@ int main(int argc,char** argv) {
                 constexpr char comb[]="_ZN5flash11k_qsa_comb2EPKfiS1_iP13__nv_bfloat16iNS_4XchgENS_4PlanEi";
                 r.launch(comb,{6,1,1,256,1,1,0},consumer,mode=="combine-wrong-stream"?nullptr:&q);
                 if (mode=="combine-duplicate") r.launch(comb,{6,1,1,256,1,1,0},consumer,&q);
+                if (projection) {
+                    r.projection.prefix=(root/"output"/fs::path(r.prefix).filename()).string();
+                    std::array<float,2560> result{};
+                    const void *qaddr=&plan,*saddr=&ld,*input=out.data(),*dest=result.data();
+                    int width=1536,outwidth=2560;
+                    void* arguments[]={&qaddr,&saddr,&width,&input,&ldo,&dest,&outwidth,&rows};
+                    std::array<unsigned,7> geom{160,1,1,160,1,1,0};
+                    r.projection.begin(r.combine.valid && r.combine.output==input && mode!="projection-unmatched",
+                                       qaddr,saddr,input,dest,&q);
+                    if (mode=="projection-grid") ++geom[0];
+                    if (mode=="projection-weight") qaddr=saddr;
+                    if (mode=="projection-scale") saddr=qaddr;
+                    if (mode=="projection-input") input=qaddr;
+                    if (mode=="projection-output") dest=qaddr;
+                    if (mode=="projection-k") --width;
+                    if (mode=="projection-ldy") --outwidth;
+                    if (mode=="projection-null") arguments[7]=nullptr;
+                    if (mode!="projection-missing")
+                        r.launch(mode=="projection-kernel" ? "unknown" : ChainOutput::kernel,geom,arguments,
+                                 mode=="projection-stream" ? nullptr : &q);
+                    if (mode=="projection-duplicate") r.launch(ChainOutput::kernel,geom,arguments,&q);
+                    for (size_t i=0;i<result.size();i++) result[i]=float(i+pos+rank);
+                    r.projection.capture();
+                }
                 part_seq=mode=="combine-no-advance"?sequence:next;
                 if (mode=="combine-stale") --ready[(rank+1)%4];
                 r.score.capture(parts[0].data(),rank%2,&q,true);

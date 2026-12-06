@@ -2,7 +2,9 @@
 // redirection. Record the ring generation on both sides of the one-row QSA.
 #include "prefill_chain_score.inc"
 #include "prefill_chain_combine.inc"
+#include "prefill_chain_output.inc"
 struct ChainReceive {
+    ChainOutput projection;
     ChainCombine combine;
     ChainScore score;
     int rank=0;
@@ -14,6 +16,7 @@ struct ChainReceive {
     bool sent=false,valid=true;
 
     void launch(const char* name,std::array<unsigned,7> grid,void** args,cudaStream_t st) {
+        projection.launch(name,grid,args,st);
         if (prefix.empty() || !name) return;
         if (!std::strcmp(name,"_ZN5flash12k_attn_mergeENS_7AttnDstEi")) {
             score.merge(grid,args,st==stream);
@@ -84,6 +87,7 @@ struct ChainReceive {
         write_file(prefix+"layout",data,sizeof(data));
         score.finish();
         combine.finish();
+        projection.finish();
         *this=ChainReceive{};
     }
 };

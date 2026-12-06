@@ -327,6 +327,8 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
         r.combine.sequence=part_seq;
         r.combine.valid=part_seq!=nullptr && !r.score.prefix.empty();
     }
+    if (const char* out=std::getenv("QFN_PREFILL_CHAIN_OUTPUT"))
+        r.projection.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
@@ -877,7 +879,20 @@ void Worker::rows8(const W8& w,const bf16* x,int ldx,float* y,int ldy,int m,cuda
     const bool route=pf_ && &w==&mtp_.router8 && w.k==H && w.n==528 && ldx==H && ldy==528 &&
                      x==x_ && y==rlog_ && stream==st_ && prefill_trace::router_projection(x,y,w.q,w.s,m,stream);
 #endif
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    auto& receiver=prefill_trace::chained_receiver;
+    const bool chained=!pf_ && &w==&mtp_.o && !receiver.projection.prefix.empty();
+    if (chained) {
+        const bool matched=receiver.valid && p_.rank==receiver.rank && receiver.stream==st_ && stream==st_ &&
+                           receiver.combine.valid && receiver.combine.combined && receiver.combine.output==(const void*)x &&
+                           w.k==1536 && w.n==H && m==1 && ldx==1536 && ldy==H && x==ab_ && y==part_;
+        receiver.projection.begin(matched,w.q,w.s,x,y,stream);
+    }
+#endif
     run(this,w,x,ldx,y,ldy,m,stream);
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+    if (chained) receiver.projection.capture();
+#endif
 #ifdef QFN_CAPTURE_ROUTER
     if (route) prefill_trace::end_router_projection();
 #endif
