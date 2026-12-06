@@ -1,0 +1,119 @@
+{
+  "scope": "First four-row draft FC block following target acceptance. Native assembly checks inspect data movement, five stock-kernel dispatches per rank, and failure handling. Captured Chevron results are references. UEFI GPU execution is pending.",
+  "binding": {
+    "smoke": {
+      "previous_references": 50,
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "earlier_efi_sha256": "b72b7a6ce80ab59ed04d5c7fc8e8f32f6fafad9dd1de4e025f2e08071639cba0",
+      "iso_sha256": "864df8b815ec96d27ea2205fd9c99be5433c39f78e96f4aa41209567f57a0100",
+      "reserved_mib_per_rank": 1072
+    },
+    "full": {
+      "previous_references": 50,
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "earlier_efi_sha256": "8ff4b5fd45356cb78d30ff448d389c4576f5533b562eacbbe7ec589962317c48",
+      "iso_sha256": "b6a45854e39021b6984fd1f2651bb7612b4ec8ed44581561027a860fc38177b5",
+      "reserved_mib_per_rank": 1136
+    },
+    "matched": {
+      "previous_references": 50,
+      "projection_sha256": "97e9031989900979cb8a1c9caf80227f3fee23ee72e8d6b2eba7a55cd220654b",
+      "earlier_efi_sha256": "9d0364e73c611d7a1cbec0fbdf33c0955c20618db0bbeb1870d9e8d3d41b71f0",
+      "iso_sha256": "a0bc758622887ed1d9a21c514f7f167bdc0ea624d5a65c79f26d3cf1cf2d11ac",
+      "reserved_mib_per_rank": 1136
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4",
+      "iso_sha256": "864df8b815ec96d27ea2205fd9c99be5433c39f78e96f4aa41209567f57a0100"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "4ba5e652b84d06c1b94687f3a7d30471854663e73bc129a00ab09f57475bae4b",
+      "iso_sha256": "b6a45854e39021b6984fd1f2651bb7612b4ec8ed44581561027a860fc38177b5"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "f4bdb04949bc15419e7b40f57ed16a64c7fd46663e44bd7dd123a28cc7eb546e",
+      "iso_sha256": "a0bc758622887ed1d9a21c514f7f167bdc0ea624d5a65c79f26d3cf1cf2d11ac"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "f4bdb04949bc15419e7b40f57ed16a64c7fd46663e44bd7dd123a28cc7eb546e",
+      "iso_sha256": "a0bc758622887ed1d9a21c514f7f167bdc0ea624d5a65c79f26d3cf1cf2d11ac"
+    }
+  },
+  "native": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "ranks": 4,
+      "rows": 4,
+      "kernel_dispatches_per_case": 20,
+      "diagnostic_bytes_per_rank": 163840,
+      "rejected_failures": 160,
+      "samples": [
+        [
+          64,
+          179,
+          0
+        ],
+        [
+          64,
+          179,
+          1
+        ],
+        [
+          64,
+          179,
+          2
+        ],
+        [
+          64,
+          179,
+          3
+        ]
+      ]
+    },
+    "matched": {
+      "prompt_tokens": 1094,
+      "ranks": 4,
+      "rows": 4,
+      "kernel_dispatches_per_case": 20,
+      "diagnostic_bytes_per_rank": 163840,
+      "rejected_failures": 160,
+      "samples": [
+        [
+          1094,
+          179,
+          0
+        ],
+        [
+          1094,
+          179,
+          1
+        ],
+        [
+          1094,
+          179,
+          2
+        ],
+        [
+          1094,
+          179,
+          3
+        ]
+      ]
+    },
+    "trunk": {
+      "deltanet_layers": 33,
+      "rank_forwards": 132,
+      "sparse_layers": 11,
+      "expert_calls_outside_sparse": 33,
+      "head_calls": 1,
+      "dma_calls": 528,
+      "injected_failures": 740
+    }
+  }
+}

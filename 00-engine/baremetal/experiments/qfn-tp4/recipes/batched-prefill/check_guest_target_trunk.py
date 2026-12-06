@@ -72,6 +72,11 @@ def check(image,nasm):
         source+="%define S2_TARGET_ACCEPT 1\n"
         code=code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_opening_accept.inc"',
                           's2_accept_opening:\n    mov ecx,8\n    jmp event')
+    with_projection="S2_ACCEPTED_PROJECTION" in flags
+    if with_projection:
+        source+="%define S2_ACCEPTED_PROJECTION 1\n"
+        code=code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_projection.inc"',
+                          's2_project_accepted_rows:\n    mov ecx,9\n    jmp event')
     source+=WRAPPER+descriptors+code
     source+="\nsection .data\nglobal od_desc\n"+table+"""
 section .bss
@@ -118,6 +123,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             expected.append((5,layer,3,address("fm_desc")))
         expected.append((7,48,3))
         if with_accept:expected.append((8,48,3))
+        if with_projection:expected.append((9,48,3))
         seen=[]
         @op
         def record(a,b,size,tag,rank,layer):

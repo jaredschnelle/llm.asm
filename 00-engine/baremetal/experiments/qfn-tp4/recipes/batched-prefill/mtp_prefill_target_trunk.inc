@@ -86,6 +86,11 @@ s2_run_target_trunk:
     test eax,eax
     jz .failed
     call s2_accept_opening
+%ifdef S2_ACCEPTED_PROJECTION
+    test eax,eax
+    jz .failed
+    call s2_project_accepted_rows
+%endif
 %endif
     jmp .done
 .failed:
@@ -98,4 +103,8 @@ s2_run_target_trunk:
 
 %ifdef S2_TARGET_ACCEPT
 %include "drivers/nvidia_ga10x/mtp_prefill_opening_accept.inc"
+%endif
+
+%ifdef S2_ACCEPTED_PROJECTION
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_projection.inc"
 %endif

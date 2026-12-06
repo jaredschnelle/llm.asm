@@ -112,3 +112,32 @@ def accept_references(config):
         for rank in range(4):
             offset = (4*case+rank)*48
             yield (case,config["ffn_length"],178,rank,1,48), "opening acceptance", 4, raw[offset:offset+48]
+
+
+DRAFT_PROJECTION_BYTES = 4 * 40960
+
+
+def install_draft_projection(build, capture, stock):
+    from verify_mtp_full_scores import source
+
+    outputs = bytearray()
+    for case in ("rank-0", "rank-1"):
+        hashes = stock["cases"][case]["file_sha256"]
+        for rank in range(4):
+            field = f"s0-r{rank}-p0-combined"
+            outputs.extend(source(capture / case, hashes, field, DRAFT_PROJECTION_BYTES))
+    path = build / "ap_combined.ref"
+    path.write_bytes(outputs)
+    return str(path.resolve()), hashlib.sha256(outputs).hexdigest()
+
+
+def draft_projection_references(config):
+    raw = Path(config["accepted_projection_file"]).read_bytes()
+    size = DRAFT_PROJECTION_BYTES
+    if len(raw) != 8 * size or hashlib.sha256(raw).hexdigest() != config["accepted_projection_sha256"]:
+        raise ValueError("Invalid accepted draft projection reference")
+    for case in range(2):
+        for rank in range(4):
+            start = (case * 4 + rank) * size
+            coord = (case, config["ffn_length"], 179, rank, 1, size)
+            yield coord, "accepted draft projection", 4, memoryview(raw)[start:start+size]
