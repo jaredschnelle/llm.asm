@@ -75,9 +75,14 @@
     mov edi,[vf_buffer+%%token-(S2_ACCEPT+16)]
     ; The current target window contains four candidate rows. A bad position
     ; must fail before any following kernel can use it to address the cache.
+%ifdef S2_ACCEPT_STREAM
+    cmp eax,[as_position]
+    jne .failed
+%else
     lea edx,[rax-(PW_LENGTH+1)]
     cmp edx,3
     ja .failed
+%endif
 %if %3 != 0
     add eax,%3
 %endif

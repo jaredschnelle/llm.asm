@@ -50,7 +50,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm,second=False,*,followup=False,last=False):
+def check(image,capture,nasm,second=False,*,followup=False,last=False,rolling=False):
     fw=image/"firmware"
     build=fw/"build"
     config=json.loads((image/"reload/verification.json").read_bytes())
@@ -108,6 +108,10 @@ qfn_text_embedding:""")
         wrapper=wrapper.replace('pw_config: incbin', '%ifdef S2_FOLLOWUP_PROJECTION'+instantiation+'\npw_config: incbin')
     input_id=v["AH_NEXT"]+4*int(last) if followup else base+4*int(second and resident)
     token_pos=length+int(second)
+    if rolling:
+        assert followup and read_position and "S2_ACCEPT_STREAM" in flags
+        source="%define S2_ACCEPT_STREAM 1\n"+source
+        wrapper+="\nsection .data\nglobal as_position\nas_position: dd 0\n"
     source+=f"%define PW_LENGTH {length}\n"+wrapper
     em=(base+12+255)&~255
     we=em+5120
@@ -150,7 +154,9 @@ qfn_text_embedding:""")
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"chain",source,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
-        def run(case,depth=49,fail=None,wrong_rank=None,invalid=False,bad_position=None):
+        def run(case,depth=49,fail=None,wrong_rank=None,invalid=False,bad_position=None,offset=0):
+            if rolling:
+                ct.c_uint32.in_dll(lib,"as_position").value=positions[case]+offset
             name=f"rank-{case}"
             if followup:
                 token,emb=tokens[case],embeddings[case]
@@ -176,7 +182,7 @@ qfn_text_embedding:""")
                         assert (a,b)==((v["S2_ACCEPT"]+16,52+4*int(last)) if read_position else (input_id,4))
                         raw=struct.pack("<I",248320 if invalid else token+(rank==wrong_rank))
                         if read_position:
-                            value=bad_position[1] if bad_position and rank==bad_position[0] else positions[case]
+                            value=bad_position[1] if bad_position and rank==bad_position[0] else positions[case]+offset
                             raw=struct.pack("<I",value)+bytes([0xa5])*(44+4*int(last))+raw
                         ct.memmove(c,raw,len(raw))
                     elif kind==6: assert a==(248320 if invalid else token)
@@ -213,7 +219,7 @@ qfn_text_embedding:""")
                 assert status==0 and len(seen)==limit
                 return expected,samples
             if read_position and status:
-                assert ct.c_uint32.in_dll(lib,"s2_followup_position").value==positions[case]+int(last)
+                assert ct.c_uint32.in_dll(lib,"s2_followup_position").value==positions[case]+offset+int(last)
             if wrong_rank is not None:
                 limit=expected.index((wrong_rank,5,0))+1
             elif invalid:
@@ -232,6 +238,10 @@ qfn_text_embedding:""")
                 run(0,fail=i);failure_count+=1
         for rank in (1,2,3):run(1,wrong_rank=rank)
         run(1,invalid=True)
+        if rolling:
+            run(0,offset=237)
+            run(1,offset=502)
+            run(1,offset=237,bad_position=(0,positions[1]))
         if read_position:
             alternate=length+1 if positions[1]!=length+1 else length+2
             for rank in (1,2,3):run(1,bad_position=(rank,alternate))

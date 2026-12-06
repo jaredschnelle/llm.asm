@@ -30,7 +30,7 @@ vf_emit:
 """
 
 
-def check(image,nasm,*,next_opening=False):
+def check(image,nasm,*,next_opening=False,rolling=False):
     fw=image/"firmware";driver=fw/"drivers/nvidia_ga10x"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     code=(driver/"mtp_prefill_target_dn.inc").read_text()
@@ -96,6 +96,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         assert "S2_NEXT_DN" in flags and persistent
         routine = (driver/"mtp_prefill_next_dn.inc").read_text().replace("align 4,db 0","section .data\nalign 4,db 0")
         code = "%define S2_NEXT_DN 1\n" + code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_next_dn.inc"',routine+"\nsection .text")
+        if rolling:
+            assert "S2_ACCEPT_STREAM" in flags
+            code="%define S2_ACCEPT_STREAM 1\n"+code
+            data+="\nsection .data\nglobal as_committed\nas_committed: times 12 dd 0\n"
         if "S2_NEXT_LAYER0" in flags:
             code="%define S2_NEXT_LAYER0 1\n"+code
         if "S2_NEXT_PLE" in flags:
@@ -117,7 +121,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"target-dn",source,nasm)
         if next_opening:
-            return check_next_opening(lib, v, length, flags)
+            return check_next_opening(lib, v, length, flags, rolling)
         word=lambda name:ct.c_int.in_dll(lib,name)
         op=ct.CFUNCTYPE(ct.c_uint64,ct.c_int,ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint64)
         retained=v["TR_DN_STATE"]; work=v["S2_DN_STATE"]
@@ -245,7 +249,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         return trace.copy()
 
 
-def check_next_opening(lib, layout, length, flags):
+def check_next_opening(lib, layout, length, flags, rolling):
     import struct
 
     def word(name):
@@ -328,7 +332,9 @@ def check_next_opening(lib, layout, length, flags):
         phases.clear()
         word("s2_next_dn_armed").value = armed
         word("s2_rows_valid").value = ready
-        word("s2_next_position").value = length+width
+        if rolling:
+            (ct.c_uint32*12).in_dll(lib,"as_committed")[2]=length+237
+        word("s2_next_position").value = length+(237 if rolling else 0)+width
         result = lib.run()
         assert not errors, errors
         assert list(controls)==[1,0] and word("fm_desc").value==919 and word("s2_next_dn_armed").value==0

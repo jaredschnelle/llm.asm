@@ -147,6 +147,16 @@ as_offer:
     inc dword [as_rank]
     cmp edi,3
     jne .ok
+%ifdef S2_ACCEPT_STREAM
+    ; A rejected later rank may overwrite the scratch replica. Retain the
+    ; accepted record separately for subsequent window and cache operations.
+    lea rdi,[as_committed]
+    mov rsi,r10
+    mov eax,ecx
+    mov ecx,6
+    rep movsq
+    mov ecx,eax
+%endif
     mov [as_position],r8d
     inc dword [as_steps]
     mov edx,[as_length]
@@ -181,6 +191,7 @@ align 4,db 0
 as_rank: dd 0
 %ifdef S2_ACCEPT_STREAM
 as_replica: times 6 dq 0
+as_committed: times 6 dq 0
 %else
 as_pending_count: dd 0
 as_pending: times 4 dd 0

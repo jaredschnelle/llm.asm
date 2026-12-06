@@ -10,7 +10,11 @@ s2_next_dn:
     cmp dword [s2_rows_valid],1
     jne .failed
     mov ecx,[s2_next_position]
+%ifdef S2_ACCEPT_STREAM
+    sub ecx,[as_committed+8]      ; accepted width of the preceding target window
+%else
     sub ecx,PW_LENGTH
+%endif
     lea eax,[rcx-1]
     cmp eax,3
     ja .failed
