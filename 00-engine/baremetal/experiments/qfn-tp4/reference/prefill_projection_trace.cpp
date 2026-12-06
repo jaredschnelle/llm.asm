@@ -314,7 +314,7 @@ void snapshot(const std::string& path, const void* src, size_t width, int rows, 
 }
 }
 #if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
-void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,const unsigned* part_seq,cudaStream_t stream) {
+void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,const unsigned* part_seq,const int* draft_output,cudaStream_t stream) {
     const char* dir=std::getenv("QFN_PREFILL_CHAIN_RECEIVE");
     if (!dir) return;
     auto& r=chained_receiver;
@@ -345,6 +345,10 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
     }
     if (const char* out=std::getenv("QFN_PREFILL_CHAIN_CARRY"))
         r.carry.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+    if (const char* out=std::getenv("QFN_PREFILL_CHAIN_FINAL_MIXER")) {
+        r.final_mixer.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+        r.final_mixer.draft_output=draft_output;
+    }
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
@@ -406,6 +410,20 @@ void capture_chain_carry(int rank,int m,bool inject,bool pending,const void* res
     auto& r=chained_receiver;
     r.carry.capture(r.valid && r.expert_sum.valid && r.expert_sum.done && !pending && !inject &&
                     rank==r.rank && m==1 && stream==r.stream,residual,carry,stream);
+}
+void begin_chain_final_mixer(const FinalMixerBuffers& buffers,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    r.final_mixer.begin(buffers,r.valid && r.carry.done && r.carry.valid && r.carry.src==buffers.residual &&
+                       stream==r.stream);
+}
+void end_chain_final_mixer(int rank,bool pending,const void* residual,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    r.final_mixer.output(r.valid && !pending && rank==r.rank && stream==r.stream &&
+                         residual==r.final_mixer.buffers.residual,stream);
+}
+void consume_chain_final_mixer(int rank,int rows,const void* x,const int* dst,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    r.final_mixer.consume(x,dst,r.valid && rank==r.rank && rows==1 && stream==r.stream,stream);
 }
 void end_chain_receive() { chained_receiver.finish(); }
 #endif

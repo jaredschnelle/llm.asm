@@ -1,6 +1,7 @@
 #pragma once
 #include <cuda_runtime.h>
 #include "prefill_chain_router_args.h"
+#include "prefill_chain_final_mixer.h"
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
 namespace flash {
 void final_mixer_input(const void* residual,const void* carry,const void* x,int rows,bool inject,cudaStream_t stream);
@@ -20,7 +21,7 @@ void chain_projection_input(int rank,int rows,bool inject,const int* tokens,cons
 #endif
 namespace prefill_trace {
 #if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
-void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,const unsigned* part_seq,cudaStream_t stream);
+void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,const unsigned* part_seq,const int* draft_output,cudaStream_t stream);
 void collect_chain_score(int rank,int rows,bool deferred,const float* bank,unsigned bank_id,const float* qkv,const void* gated,cudaStream_t stream);
 bool begin_chain_residual_read(int rank,int rows,bool inject,bool pending,const float* y,const float* residual,
                                const float* gate,cudaStream_t stream);
@@ -33,6 +34,9 @@ void chained_ffn_row(bool consumer,int rank,int rows,const void* res,const void*
 bool begin_chain_router(const ChainRouterArgs& buffers,const void* xh,const void* act,const void* part,const int* pos,int rank,int rows,int capacity,cudaStream_t stream);
 void end_chain_router(cudaStream_t stream);
 void capture_chain_carry(int rank,int rows,bool inject,bool pending,const void* residual,const void* carry,cudaStream_t stream);
+void begin_chain_final_mixer(const FinalMixerBuffers& buffers,cudaStream_t stream);
+void end_chain_final_mixer(int rank,bool pending,const void* residual,cudaStream_t stream);
+void consume_chain_final_mixer(int rank,int rows,const void* x,const int* dst,cudaStream_t stream);
 void end_chain_receive();
 #endif
 void begin(int pos, int rows, int rank);

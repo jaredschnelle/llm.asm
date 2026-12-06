@@ -59,6 +59,10 @@ void final_mixer_output() {
 void Worker::head(int rows,int* dst,bool draft) {
     using Fn=void(*)(Worker*,int,int*,bool);
     static auto run=stock<Fn>("_ZN5flash6Worker4headEiPib");
+#ifdef QFN_PREFILL_QKV
+    if (!pf_ && draft && dlm_.q && dmap_ && dlm_.n==16384 && dlm_.k==H)
+        prefill_trace::consume_chain_final_mixer(p_.rank,rows,x_,dst,st_);
+#endif
     auto& t=final_head;
     const bool watch=pf_ && draft && !t.prefix.empty() && t.error.empty();
     if (watch) {
@@ -153,7 +157,7 @@ void Worker::forward_mtp(const int* tokens, int pos, int m, bool chain, int* out
 #ifdef QFN_CAPTURE_EXPERT_PARTIALS
         start_chain_row(p_.rank,pos,source,st_);
 #ifdef QFN_PREFILL_QKV
-        prefill_trace::begin_chain_receive(p_.rank,pos,qbuf_,xqseq_,xseq_,st_);
+        prefill_trace::begin_chain_receive(p_.rank,pos,qbuf_,xqseq_,xseq_,motok_,st_);
 #endif
 #endif
         save_carry(filename(p_.rank,pos,"chain-input"), Rmin_, st_);

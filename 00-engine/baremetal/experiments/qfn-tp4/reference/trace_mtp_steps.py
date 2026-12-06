@@ -507,6 +507,7 @@ def capture(args):
     chain_prepared_errors = {}
     chain_receive_errors = {}
     chain_score_errors = {}
+    chain_final_mixer_errors = {}
     chain_carry_errors = {}
     chain_expert_residual_errors = {}
     chain_expert_errors = {}
@@ -602,6 +603,10 @@ def capture(args):
             heads_folder=root/(case+"-prefill-chain-heads")
             heads_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_HEADS"]=str(heads_folder)
+        if args.prefill_chain_final_mixer:
+            chain_final_folder=root/(case+"-prefill-chain-final-mixer")
+            chain_final_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_FINAL_MIXER"]=str(chain_final_folder)
         if args.prefill_chain_carry:
             ck_folder=root/(case+"-prefill-chain-carry")
             ck_folder.mkdir()
@@ -879,12 +884,21 @@ def capture(args):
                                                                         state["prefill_chain_expert_residual"],handoff,state["prefill_handoff"])
                                                                 except (ValueError,OSError) as error:
                                                                     chain_carry_errors[case]=str(error)
+                                                                if args.prefill_chain_final_mixer and case not in chain_carry_errors:
+                                                                    from check_prefill_chain_final_mixer import validate as check_mixer
+                                                                    try:
+                                                                        state["prefill_chain_final_mixer"]=check_mixer(
+                                                                            chain_final_folder,ck_folder,state["prefill_chain_carry"])
+                                                                    except (OSError,ValueError) as error:
+                                                                        chain_final_mixer_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_final_mixer_errors:
+        report["prefill_chain_final_mixer_errors"]=chain_final_mixer_errors
     if chain_carry_errors:
         report["prefill_chain_carry_errors"]=chain_carry_errors
     if chain_expert_residual_errors:
@@ -978,6 +992,8 @@ def capture(args):
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if chain_projection_errors:
         raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
+    if chain_final_mixer_errors:
+        raise ValueError(f"Stock chained final mixer failed: {chain_final_mixer_errors}")
     if chain_carry_errors:
         raise ValueError(f"Stock chained carry failed: {chain_carry_errors}")
     if chain_expert_residual_errors:
@@ -1019,6 +1035,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-final-mixer",action="store_true",help="trace the mixer from the copied carry through the chained draft-head input")
         sub.add_argument("--prefill-chain-carry",action="store_true",help="bind the explicit carry copy to the expert residual and next draft input")
         sub.add_argument("--prefill-chain-expert-residual",action="store_true",
                          help="verify the next LL16 collective and explicit draft expert residual update")
@@ -1062,6 +1079,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_chain_carry |= a.prefill_chain_final_mixer
     a.prefill_chain_expert_residual |= a.prefill_chain_carry
     if a.prefill_chain_expert_residual and not a.prefill_chain_experts:
         p.error("--prefill-chain-expert-residual requires --prefill-chain-experts with its matched expert extent")

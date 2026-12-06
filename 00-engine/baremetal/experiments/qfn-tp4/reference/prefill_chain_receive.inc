@@ -8,7 +8,9 @@
 #include "prefill_chain_router.inc"
 #include "prefill_chain_experts.inc"
 #include "prefill_chain_carry.inc"
+#include "prefill_chain_final_mixer.inc"
 struct ChainReceive {
+    ChainFinalMixer final_mixer;
     ChainRouter router;
     ChainExperts experts;
     ChainCarry carry;
@@ -26,6 +28,7 @@ struct ChainReceive {
     bool sent=false,valid=true;
 
     void launch(const char* name,std::array<unsigned,7> grid,void** args,cudaStream_t st) {
+        final_mixer.launch(name,grid,args,valid && st==stream);
         router.launch(name,grid,args,valid && st==stream);
         experts.launch(name,grid,args,valid && st==stream,router);
         if (reduction.reading) ffn.launch(name,grid,args,valid && st==stream);
@@ -111,6 +114,7 @@ struct ChainReceive {
         experts.finish();
         expert_sum.finish();
         carry.finish();
+        final_mixer.finish();
         *this=ChainReceive{};
     }
 };

@@ -460,13 +460,18 @@ void Worker::hc_read(const HcW& weights,int m,bool inject) {
     if (pf_ && &weights==&mtp_mixer_) final_mixer_input(R_,Rmin_,x_,m,inject,st_);
 #endif
 #if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
-    if (!pf_ && &weights==&mtp_mixer_)
+    const bool chain_final=!pf_ && &weights==&mtp_mixer_;
+    if (chain_final) {
         prefill_trace::capture_chain_carry(p_.rank,m,inject,ypend_,R_,Rmin_,st_);
+        prefill_trace::begin_chain_final_mixer({weights.fd.q,weights.fd.s,weights.uq,weights.us,weights.norm,
+                                               R_,hcp_,hh_pf_,rinv_pf_,hu_,hss_,inj_,x_,xh_},st_);
+    }
     const bool chain_ffn=!pf_ && &weights==&mtp_.hcm &&
         prefill_trace::begin_chain_residual_read(p_.rank,m,inject,ypend_,y_,R_,inj_,st_);
 #endif
     stock(this,weights,m,inject);
 #if defined(QFN_CAPTURE_EXPERT_PARTIALS) && defined(QFN_PREFILL_QKV)
+    if (chain_final) prefill_trace::end_chain_final_mixer(p_.rank,ypend_,R_,st_);
     if (chain_ffn) {
         prefill_trace::end_chain_residual_read(ypend_,R_);
         prefill_trace::chained_ffn_row(false,p_.rank,m,R_,inj_,x_,xh_,weights.uq,weights.us,weights.norm,st_);

@@ -37,6 +37,9 @@ struct Comm {int ngpu,ll_hidden; bool p2p;};
 struct CommCounters {unsigned* epoch;};
 struct SteerArg {int li;};
 #include "prefill_chain_router_args.h"
+#include "prefill_chain_final_mixer.h"
+using prefill_trace::FinalMixerBuffers;
+namespace flash { using ::SteerArg; }
 #include "prefill_chain_receive.inc"
 
 int main(int argc,char** argv) {
