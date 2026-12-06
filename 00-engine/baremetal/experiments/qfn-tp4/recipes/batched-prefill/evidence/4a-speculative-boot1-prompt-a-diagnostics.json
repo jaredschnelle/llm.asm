@@ -1,0 +1,29 @@
+{
+  "run": "pair-vfio-f91Wnh",
+  "invocation": "3aa8c4c6dcad4a0bbda88dc109452382",
+  "iso_sha256": "9ba5abf34236ac0cd8d0490f70dc65a8888a8b75b94b3eccbbd8ea6a7891e5c6",
+  "boot": 1,
+  "prompt": "rank-0",
+  "completed_prompt": false,
+  "benchmark": false,
+  "assigned_verifier_sha256": "a3f2c14f2a01659562fa216292fca24b9629b20eae1a214edf1fcf7bcd87ed02",
+  "assigned_configuration_sha256": "d443005db620f130c0727c1210d0366343580087d16649ea0205e965a05dece4",
+  "serial_prefix_bytes": 377682,
+  "serial_prefix_sha256": "f2e7504a705296204c45a57b34aa4a65b9143b29d77eb1fc94e7105481b19978",
+  "verified_reply_prefix": 128,
+  "reference_reply_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+  "verified_diagnostic_tensors": 2020,
+  "diagnostic_bytes": 62457392,
+  "ordered_reference_manifest_sha256": "82f2825a5f2f8cf291167a1bf0794873aedd6fb2fe7a736214c975c84e6a77ee",
+  "first_ordinary_logit_position": 1093,
+  "bit_identical_ordinary_logit_shards": 4,
+  "second_target_head_and_acceptance": {
+    "transfers": 12,
+    "bytes": 3973376
+  },
+  "second_acceptance": {
+    "transfers": 4,
+    "bytes": 192
+  },
+  "evidence": "The physical guest advanced past all 2,020 acknowledged tensor comparisons and published the first 128 correct token IDs. The serial headers match the complete ordered reference list for prompt A."
+}

@@ -53,5 +53,21 @@
     "physical_execution": false
   },
   "verifier_tests": 11,
-  "scope": "The host ran the assembled continuation and publisher using archived emissions and constructed target predictions after two captured openings. Physical 512-token speculative parity and timing are pending."
+  "scope": "The host ran the assembled continuation and publisher using archived emissions and constructed target predictions after two captured openings. Physical 512-token speculative parity and timing are pending.",
+  "completed_host_protocol": {
+    "scope": "Host replay of the original physical image using the corrected host verifier.",
+    "iso_sha256": "9ba5abf34236ac0cd8d0490f70dc65a8888a8b75b94b3eccbbd8ea6a7891e5c6",
+    "verifier_sha256": "bb7877c3df2f56d6d3aad44190875d064875b5e903c21e0b90a6bdf2450c9934",
+    "harness_sha256": "4a4513662d112cc3b7f053da5cda68116b78306a62cb655d6d18d6ed2be61163",
+    "reports": 49,
+    "samples_sha256": "81256dd8c9e5fb0d9ffbd793df2209423dc7b600350e68f07f0b8afb3ffb5ba7",
+    "artifact_manifest_sha256": "4e3825cab5212840e003451d1ddfb723bc4e06fbc708a3cca960d892434dd4ad",
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 4040,
+    "verified_sample_bytes": 124916464,
+    "rejected_protocol_faults": 395,
+    "rejected_second_acceptance_faults": 96,
+    "regression": "A deliberately omitted final rank acceptance sample is reported as a missing sample before reply comparison.",
+    "physical_execution": false
+  }
 }
