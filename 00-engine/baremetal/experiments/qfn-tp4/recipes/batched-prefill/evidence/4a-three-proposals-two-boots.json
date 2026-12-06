@@ -1,0 +1,120 @@
+{
+  "invocation": "de56e146b9b34792a7600c614d9fc1bd",
+  "run": "pair-vfio-K6Qefo",
+  "iso_sha256": "e85a68bf8cef9211a0534b4e75b67b3ded410dc2adcc98fd3d6e5386df296024",
+  "prompt_tokens": 1094,
+  "boots": [
+    {
+      "boot": 1,
+      "prompts": [
+        {
+          "case": 0,
+          "bit_identical_target_shards": 8,
+          "verified_diagnostic_tensors": 1436,
+          "matching_ranks": 4,
+          "resident_proposals": [
+            12305,
+            198,
+            464
+          ]
+        },
+        {
+          "case": 1,
+          "bit_identical_target_shards": 8,
+          "verified_diagnostic_tensors": 1436,
+          "matching_ranks": 4,
+          "resident_proposals": [
+            417,
+            12705,
+            1577
+          ]
+        }
+      ]
+    },
+    {
+      "boot": 2,
+      "prompts": [
+        {
+          "case": 0,
+          "bit_identical_target_shards": 8,
+          "verified_diagnostic_tensors": 1436,
+          "matching_ranks": 4,
+          "resident_proposals": [
+            12305,
+            198,
+            464
+          ]
+        },
+        {
+          "case": 1,
+          "bit_identical_target_shards": 8,
+          "verified_diagnostic_tensors": 1436,
+          "matching_ranks": 4,
+          "resident_proposals": [
+            417,
+            12705,
+            1577
+          ]
+        }
+      ]
+    }
+  ],
+  "verification_sha256": "a7654a24266a6c02bb72e908efe61bfce6c5c040b45f96bb67ad3309743cbbe7",
+  "serial_sha256": "9acfe66302475ce73c3a4478c37c095db3feebe74912f4d519fbdd14ccaa1c53",
+  "stock_capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "guest_ranks": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "linux_restoration": {
+    "cards": {
+      "8c4c": {
+        "uuid": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+        "bdf": "0000:81:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "d09c": {
+        "uuid": "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c",
+        "bdf": "0000:82:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "c77d": {
+        "uuid": "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+        "bdf": "0000:83:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      },
+      "6369": {
+        "uuid": "GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369",
+        "bdf": "0000:c1:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 1
+      },
+      "8bb7": {
+        "uuid": "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+        "bdf": "0000:c2:00.0",
+        "driver": "nvidia",
+        "persistence": "Enabled",
+        "power_limit_w": 225.0,
+        "boot_vga": 0
+      }
+    },
+    "gdm": "active",
+    "compute_clients": 0,
+    "observed_at": "2026-12-06T07:02:49.043570+00:00"
+  },
+  "inter_gpu_transport": "shared guest RAM",
+  "scope": "Hardware comparison of three resident draft IDs per rank on both prompts and both boots. Four-row target acceptance and matched UEFI throughput are pending."
+}
