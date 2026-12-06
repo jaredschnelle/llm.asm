@@ -7,6 +7,17 @@
 s2_accept_opening:
     push r15
     ; s2_bind_window already matched the live opening on all four ranks.
+%ifdef S2_NEXT_ACCEPT
+    mov eax,PW_LENGTH
+    xor ecx,ecx
+    cmp dword [s2_dn_step],2
+    jne .position_ready
+    mov eax,[s2_next_position]
+    mov ecx,[s2_dn_step+4]
+.position_ready:
+    mov [s2_accept_input+16],eax
+    mov [s2_accept_input+20],ecx
+%endif
     mov rax,[s2_tokens+8]
     mov [s2_accept_input],rax
     mov rax,[s2_tokens+16]
@@ -28,7 +39,17 @@ s2_accept_opening:
     rec_ptr 0x190,S2_ACCEPT+32
     rec_ptr 0x198,S2_ACCEPT+40
     qs_submit
+%ifdef S2_NEXT_ACCEPT
+    cmp dword [s2_dn_step],2
+    jne .first_result
+    zh_sample S2_ACCEPT+16,48,283,PW_LENGTH
+    jmp .next_rank
+.first_result:
+%endif
     zh_sample S2_ACCEPT+16,48,178,PW_LENGTH
+%ifdef S2_NEXT_ACCEPT
+.next_rank:
+%endif
     inc r15d
     cmp r15d,4
     jb .rank

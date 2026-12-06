@@ -1,0 +1,1112 @@
+{
+  "scope": "Second acceptance after the full four-row target head. The GPU kernel is pinned and the stock outputs are validated for every rank. Host tests execute staged x86 with instrumented GPU calls.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "previous_fields": 2408,
+      "new_fields": [
+        [
+          0,
+          64,
+          283,
+          0,
+          48,
+          "0d10b5b0a2259c3e1bfdc9938d05f0ba888c32bad9a9272ebb280f3bc1d72cd5",
+          [
+            69,
+            4,
+            65,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          64,
+          283,
+          1,
+          48,
+          "0d10b5b0a2259c3e1bfdc9938d05f0ba888c32bad9a9272ebb280f3bc1d72cd5",
+          [
+            69,
+            4,
+            65,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          64,
+          283,
+          2,
+          48,
+          "0d10b5b0a2259c3e1bfdc9938d05f0ba888c32bad9a9272ebb280f3bc1d72cd5",
+          [
+            69,
+            4,
+            65,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          64,
+          283,
+          3,
+          48,
+          "0d10b5b0a2259c3e1bfdc9938d05f0ba888c32bad9a9272ebb280f3bc1d72cd5",
+          [
+            69,
+            4,
+            65,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          64,
+          283,
+          0,
+          48,
+          "67c66837e77f4b73cf2596ca4339e44fe2f38822a39bcd77fd997278915efe36",
+          [
+            66,
+            1,
+            65,
+            0,
+            248046,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          64,
+          283,
+          1,
+          48,
+          "67c66837e77f4b73cf2596ca4339e44fe2f38822a39bcd77fd997278915efe36",
+          [
+            66,
+            1,
+            65,
+            0,
+            248046,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          64,
+          283,
+          2,
+          48,
+          "67c66837e77f4b73cf2596ca4339e44fe2f38822a39bcd77fd997278915efe36",
+          [
+            66,
+            1,
+            65,
+            0,
+            248046,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          64,
+          283,
+          3,
+          48,
+          "67c66837e77f4b73cf2596ca4339e44fe2f38822a39bcd77fd997278915efe36",
+          [
+            66,
+            1,
+            65,
+            0,
+            248046,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ]
+      ],
+      "walks": {
+        "first": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 528,
+            "accepted_widths": [
+              0
+            ],
+            "injected_failures": 740
+          },
+          "acceptance": {
+            "samples": [
+              [
+                64,
+                178,
+                0
+              ],
+              [
+                64,
+                178,
+                1
+              ],
+              [
+                64,
+                178,
+                2
+              ],
+              [
+                64,
+                178,
+                3
+              ]
+            ],
+            "peak_bytes": 64,
+            "result_bytes": 48,
+            "rejected_operations": 40,
+            "kernel_bytes": 3840
+          }
+        },
+        "second": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 0,
+            "accepted_widths": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "injected_failures": 211
+          },
+          "acceptance": {
+            "samples": [
+              [
+                64,
+                283,
+                0
+              ],
+              [
+                64,
+                283,
+                1
+              ],
+              [
+                64,
+                283,
+                2
+              ],
+              [
+                64,
+                283,
+                3
+              ]
+            ],
+            "peak_bytes": 64,
+            "result_bytes": 48,
+            "rejected_operations": 40,
+            "kernel_bytes": 3840
+          }
+        }
+      },
+      "reference_sha256": "43889fc69e4d0560261436ec8849c44a777eaf3c5217fe782598a19077f18bd7",
+      "previous_efi_sha256": "3b4c14dd08a25c3253db4b4d55c733465e1c8430eda2859f36c5fd9394816b1e",
+      "unchanged_reference_files": 83,
+      "iso_sha256": "af25e1b398581dc45d3c426312288824dfb58cc25b59183b53a1b21d8f04424a",
+      "physical_execution": false
+    },
+    "full": {
+      "previous_fields": 3956,
+      "new_fields": [
+        [
+          0,
+          1094,
+          283,
+          0,
+          48,
+          "f1a0a3abab88f142391db30ca77487e685aabeeedbd5436ab76041125df1a292",
+          [
+            1099,
+            4,
+            1095,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          1094,
+          283,
+          1,
+          48,
+          "f1a0a3abab88f142391db30ca77487e685aabeeedbd5436ab76041125df1a292",
+          [
+            1099,
+            4,
+            1095,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          1094,
+          283,
+          2,
+          48,
+          "f1a0a3abab88f142391db30ca77487e685aabeeedbd5436ab76041125df1a292",
+          [
+            1099,
+            4,
+            1095,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          1094,
+          283,
+          3,
+          48,
+          "f1a0a3abab88f142391db30ca77487e685aabeeedbd5436ab76041125df1a292",
+          [
+            1099,
+            4,
+            1095,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          0,
+          48,
+          "86fe9ce779753b6fc2d0c00f1edbda51f5363c4b63273fcebbb07fd24256e93f",
+          [
+            1096,
+            1,
+            1095,
+            0,
+            2,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          1,
+          48,
+          "86fe9ce779753b6fc2d0c00f1edbda51f5363c4b63273fcebbb07fd24256e93f",
+          [
+            1096,
+            1,
+            1095,
+            0,
+            2,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          2,
+          48,
+          "86fe9ce779753b6fc2d0c00f1edbda51f5363c4b63273fcebbb07fd24256e93f",
+          [
+            1096,
+            1,
+            1095,
+            0,
+            2,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          3,
+          48,
+          "86fe9ce779753b6fc2d0c00f1edbda51f5363c4b63273fcebbb07fd24256e93f",
+          [
+            1096,
+            1,
+            1095,
+            0,
+            2,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ]
+      ],
+      "walks": {
+        "first": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 528,
+            "accepted_widths": [
+              0
+            ],
+            "injected_failures": 740
+          },
+          "acceptance": {
+            "samples": [
+              [
+                1094,
+                178,
+                0
+              ],
+              [
+                1094,
+                178,
+                1
+              ],
+              [
+                1094,
+                178,
+                2
+              ],
+              [
+                1094,
+                178,
+                3
+              ]
+            ],
+            "peak_bytes": 64,
+            "result_bytes": 48,
+            "rejected_operations": 40,
+            "kernel_bytes": 3840
+          }
+        },
+        "second": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 0,
+            "accepted_widths": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "injected_failures": 211
+          },
+          "acceptance": {
+            "samples": [
+              [
+                1094,
+                283,
+                0
+              ],
+              [
+                1094,
+                283,
+                1
+              ],
+              [
+                1094,
+                283,
+                2
+              ],
+              [
+                1094,
+                283,
+                3
+              ]
+            ],
+            "peak_bytes": 64,
+            "result_bytes": 48,
+            "rejected_operations": 40,
+            "kernel_bytes": 3840
+          }
+        }
+      },
+      "reference_sha256": "8766bc9532523b66770a63f2b02e4136f398dfde718037e271ed8cbd5c341dc9",
+      "previous_efi_sha256": "51ab275fd3e96903aacf24eba812bf6c6ba26c988f214d035542a7311395619d",
+      "unchanged_reference_files": 83,
+      "iso_sha256": "1a1fb527bd850c6f8cc5694517530b51979eaf62ac77f8aa7724445bd8cd6282",
+      "physical_execution": false
+    },
+    "matched": {
+      "previous_fields": 4032,
+      "new_fields": [
+        [
+          0,
+          1094,
+          283,
+          0,
+          48,
+          "48866d290be4d228d766270cf1873d70668e036b8e39da89f264f3dcee2b9d0d",
+          [
+            1101,
+            4,
+            1097,
+            3,
+            33,
+            12705,
+            4,
+            198,
+            33,
+            12705,
+            1577,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          1094,
+          283,
+          1,
+          48,
+          "48866d290be4d228d766270cf1873d70668e036b8e39da89f264f3dcee2b9d0d",
+          [
+            1101,
+            4,
+            1097,
+            3,
+            33,
+            12705,
+            4,
+            198,
+            33,
+            12705,
+            1577,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          1094,
+          283,
+          2,
+          48,
+          "48866d290be4d228d766270cf1873d70668e036b8e39da89f264f3dcee2b9d0d",
+          [
+            1101,
+            4,
+            1097,
+            3,
+            33,
+            12705,
+            4,
+            198,
+            33,
+            12705,
+            1577,
+            2059468782
+          ]
+        ],
+        [
+          0,
+          1094,
+          283,
+          3,
+          48,
+          "48866d290be4d228d766270cf1873d70668e036b8e39da89f264f3dcee2b9d0d",
+          [
+            1101,
+            4,
+            1097,
+            3,
+            33,
+            12705,
+            4,
+            198,
+            33,
+            12705,
+            1577,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          0,
+          48,
+          "f04f13a5c6940b7611fe1e8d278c0aa6d2325b82324e652c747d2020717d6266",
+          [
+            1099,
+            1,
+            1098,
+            0,
+            1577,
+            26930,
+            1,
+            11669,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          1,
+          48,
+          "f04f13a5c6940b7611fe1e8d278c0aa6d2325b82324e652c747d2020717d6266",
+          [
+            1099,
+            1,
+            1098,
+            0,
+            1577,
+            26930,
+            1,
+            11669,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          2,
+          48,
+          "f04f13a5c6940b7611fe1e8d278c0aa6d2325b82324e652c747d2020717d6266",
+          [
+            1099,
+            1,
+            1098,
+            0,
+            1577,
+            26930,
+            1,
+            11669,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ],
+        [
+          1,
+          1094,
+          283,
+          3,
+          48,
+          "f04f13a5c6940b7611fe1e8d278c0aa6d2325b82324e652c747d2020717d6266",
+          [
+            1099,
+            1,
+            1098,
+            0,
+            1577,
+            26930,
+            1,
+            11669,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ]
+      ],
+      "walks": {
+        "first": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 528,
+            "accepted_widths": [
+              0
+            ],
+            "injected_failures": 740
+          },
+          "acceptance": {
+            "samples": [
+              [
+                1094,
+                178,
+                0
+              ],
+              [
+                1094,
+                178,
+                1
+              ],
+              [
+                1094,
+                178,
+                2
+              ],
+              [
+                1094,
+                178,
+                3
+              ]
+            ],
+            "peak_bytes": 64,
+            "result_bytes": 48,
+            "rejected_operations": 40,
+            "kernel_bytes": 3840
+          }
+        },
+        "second": {
+          "walk": {
+            "deltanet_layers": 33,
+            "rank_forwards": 132,
+            "sparse_layers": 11,
+            "expert_calls_outside_sparse": 33,
+            "head_calls": 1,
+            "dma_calls": 0,
+            "accepted_widths": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "injected_failures": 211
+          },
+          "acceptance": {
+            "samples": [
+              [
+                1094,
+                283,
+                0
+              ],
+              [
+                1094,
+                283,
+                1
+              ],
+              [
+                1094,
+                283,
+                2
+              ],
+              [
+                1094,
+                283,
+                3
+              ]
+            ],
+            "peak_bytes": 64,
+            "result_bytes": 48,
+            "rejected_operations": 40,
+            "kernel_bytes": 3840
+          }
+        }
+      },
+      "reference_sha256": "af5097b3e52794c47077778eeb8c25ec8de9bd298f96355173df6b587a0ae4d3",
+      "previous_efi_sha256": "3e6ba58f0d9f1017c9f8938d1857e1d7e7013ae0da8c10947ebe4e4442a0bdcd",
+      "unchanged_reference_files": 83,
+      "iso_sha256": "3b96d14e5b1cebed6f2294baece73f927c9208b691eda8d18657a2b6eaa62cba",
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4dd30df51a81c8130d6043ad84b526cb1ef8787a3151c8358c9ce632393c613d",
+      "iso_sha256": "af25e1b398581dc45d3c426312288824dfb58cc25b59183b53a1b21d8f04424a"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "e57ad7c2258a3f45ae5c7e843c095f0f2e589cb6ba0389ecedddabee5326369e",
+      "iso_sha256": "1a1fb527bd850c6f8cc5694517530b51979eaf62ac77f8aa7724445bd8cd6282"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "3b96d14e5b1cebed6f2294baece73f927c9208b691eda8d18657a2b6eaa62cba"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "3b96d14e5b1cebed6f2294baece73f927c9208b691eda8d18657a2b6eaa62cba"
+    }
+  },
+  "reference_validation": {
+    "fixtures": {
+      "smoke": {
+        "reference_sha256": "43889fc69e4d0560261436ec8849c44a777eaf3c5217fe782598a19077f18bd7",
+        "bytes": 384,
+        "cases": [
+          [
+            69,
+            4,
+            65,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ],
+          [
+            66,
+            1,
+            65,
+            0,
+            248046,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ]
+      },
+      "full": {
+        "reference_sha256": "8766bc9532523b66770a63f2b02e4136f398dfde718037e271ed8cbd5c341dc9",
+        "bytes": 384,
+        "cases": [
+          [
+            1099,
+            4,
+            1095,
+            3,
+            33,
+            12705,
+            4,
+            3000,
+            33,
+            12705,
+            143,
+            2059468782
+          ],
+          [
+            1096,
+            1,
+            1095,
+            0,
+            2,
+            94734,
+            1,
+            4321,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ]
+      },
+      "matched": {
+        "reference_sha256": "af5097b3e52794c47077778eeb8c25ec8de9bd298f96355173df6b587a0ae4d3",
+        "bytes": 384,
+        "cases": [
+          [
+            1101,
+            4,
+            1097,
+            3,
+            33,
+            12705,
+            4,
+            198,
+            33,
+            12705,
+            1577,
+            2059468782
+          ],
+          [
+            1099,
+            1,
+            1098,
+            0,
+            1577,
+            26930,
+            1,
+            11669,
+            -1,
+            -1,
+            -1,
+            2059468782
+          ]
+        ]
+      }
+    },
+    "rejected": [
+      {
+        "case": 0,
+        "mutation": "s1-r0-pre-pos",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "s1-r1-pre-history",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "s1-r2-pre-v",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "s1-r3-accepted",
+        "error": "Opening acceptance differs from Chevron on rank-0, rank 3"
+      },
+      {
+        "case": 0,
+        "mutation": "s1-r0-emitted",
+        "error": "Opening acceptance differs from Chevron on rank-0, rank 0"
+      },
+      {
+        "case": 0,
+        "mutation": "s1-r1-post-history",
+        "error": "Opening acceptance differs from Chevron on rank-0, rank 1"
+      },
+      {
+        "case": 0,
+        "mutation": "s1-r2-post-pos",
+        "error": "Opening acceptance differs from Chevron on rank-0, rank 2"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 0",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 1",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 2",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 3",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 4",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 5",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 6",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 0,
+        "mutation": "previous rank 3 word 9",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "s1-r0-pre-pos",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "s1-r1-pre-history",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "s1-r2-pre-v",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "s1-r3-accepted",
+        "error": "Opening acceptance differs from Chevron on rank-1, rank 3"
+      },
+      {
+        "case": 1,
+        "mutation": "s1-r0-emitted",
+        "error": "Opening acceptance differs from Chevron on rank-1, rank 0"
+      },
+      {
+        "case": 1,
+        "mutation": "s1-r1-post-history",
+        "error": "Opening acceptance differs from Chevron on rank-1, rank 1"
+      },
+      {
+        "case": 1,
+        "mutation": "s1-r2-post-pos",
+        "error": "Opening acceptance differs from Chevron on rank-1, rank 2"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 0",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 1",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 2",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 3",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 4",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 5",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 6",
+        "error": "Second acceptance input differs from its bound target window"
+      },
+      {
+        "case": 1,
+        "mutation": "previous rank 3 word 10",
+        "error": "Second acceptance input differs from its bound target window"
+      }
+    ],
+    "physical_guest_execution": false
+  }
+}

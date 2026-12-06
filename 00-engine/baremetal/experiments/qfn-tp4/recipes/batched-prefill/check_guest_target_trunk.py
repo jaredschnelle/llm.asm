@@ -71,6 +71,9 @@ def check(image,nasm,*,second=False):
         assert "S2_NEXT_TRUNK" in flags
     if "S2_NEXT_TRUNK" in flags:
         source+="%define S2_NEXT_TRUNK 1\n"
+    second_accept="S2_NEXT_ACCEPT" in flags
+    if second_accept:
+        source+="%define S2_NEXT_ACCEPT 1\n"
     with_accept="S2_TARGET_ACCEPT" in flags
     if with_accept:
         source+="%define S2_TARGET_ACCEPT 1\n"
@@ -131,7 +134,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             previous_rank=3
             expected.append((5,layer,3,address("fm_desc")))
         expected.append((7,48,3))
-        if with_accept and not second:expected.append((8,48,3))
+        if with_accept and (not second or second_accept):expected.append((8,48,3))
         if with_projection and not second:expected.append((9,48,3))
         controls=(ct.c_uint32*2).in_dll(lib,"s2_dn_step")
         seen=[]

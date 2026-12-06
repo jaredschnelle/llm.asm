@@ -115,45 +115,57 @@ def install_accept_kernel(cubin, build, *, carry=False, draft_head=False, follow
         (build/"zc_setpos.sass").write_bytes(code)
 
 
-def install_accept_reference(build, capture, stock, length, windows, trunk_config):
+def install_accept_reference(build, capture, stock, length, windows, trunk_config, *, second=False):
     import struct
     from verify_mtp_full_scores import source
     from verify_mtp_accept import EOS
 
     records = bytearray()
-    for (case, _, depth, rank, _, _), _, _, raw in references(trunk_config):
-        if depth != 177:
+    prior={}
+    if second:
+        prior={(k[0],k[3]):struct.unpack("<12i",buf) for k,_,_,buf in accept_references(trunk_config)}
+    for (case, _, depth, rank, _, _), _, _, raw in references(trunk_config,second=second):
+        if depth != (282 if second else 177):
             continue
         name = f"rank-{case}"
         hashes = stock["cases"][name]["file_sha256"]
         def words(field, count):
-            buf = source(capture / name, hashes, f"s0-r{rank}-{field}", 4*count)
+            buf = source(capture / name, hashes, f"s{int(second)}-r{rank}-{field}", 4*count)
             return list(struct.unpack(f"<{count}i", buf))
         window = windows[case]
+        start=length
+        if second:
+            start,advance=words("pre-pos",2)
+            first=prior[case,rank]
+            if (not 1<=advance<=4 or start!=length+advance or first[:4]!=(start,advance,length,advance-1)
+                    or first[4:6]!=tuple(window[:2]) or first[6]!=advance or first[6+advance]!=window[2] or
+                    tuple(window)!=tuple(words("pre-history",2)+words("pre-v",4))):
+                raise ValueError("Second acceptance input differs from its bound target window")
         targets = list(struct.unpack("<4i", raw))
         accepted = next((i for i, (v,t) in enumerate(zip(window[3:], targets))
                          if v != t or t in (EOS, EOS+2)), 3)
         width = accepted + 1
         emitted = [width, *targets[:width]]
-        history = window[:2+width][-2:]
+        history = list(window[width:width+2])
         if (words("accepted",1) != [accepted] or words("emitted",width+1) != emitted
-                or words("post-history",2) != history or words("post-pos",2) != [length+width,width]):
+                or words("post-history",2) != history or words("post-pos",2) != [start+width,width]):
             raise ValueError(f"Opening acceptance differs from Chevron on {name}, rank {rank}")
-        records.extend(struct.pack("<12i", length+width,width,length,accepted,*history,
+        records.extend(struct.pack("<12i", start+width,width,start,accepted,*history,
                                    *emitted,*([-1]*(4-width)),0x7ac0ffee))
-    path = build / "s2_opening_accept.ref"
+    path = build / ("s2_next_accept.ref" if second else "s2_opening_accept.ref")
     path.write_bytes(records)
     return str(path.resolve()), hashlib.sha256(records).hexdigest()
 
 
-def accept_references(config):
-    raw = Path(config["opening_accept_file"]).read_bytes()
-    if len(raw) != 8*48 or hashlib.sha256(raw).hexdigest() != config["opening_accept_sha256"]:
+def accept_references(config, *, second=False):
+    key="next_accept" if second else "opening_accept"
+    raw = Path(config[key+"_file"]).read_bytes()
+    if len(raw) != 8*48 or hashlib.sha256(raw).hexdigest() != config[key+"_sha256"]:
         raise ValueError("Invalid opening acceptance references")
     for case in range(2):
         for rank in range(4):
             offset = (4*case+rank)*48
-            yield (case,config["ffn_length"],178,rank,1,48), "opening acceptance", 4, raw[offset:offset+48]
+            yield (case,config["ffn_length"],283 if second else 178,rank,1,48), ("second opening acceptance" if second else "opening acceptance"), 4, raw[offset:offset+48]
 
 
 DRAFT_PROJECTION_BYTES = 4 * 40960

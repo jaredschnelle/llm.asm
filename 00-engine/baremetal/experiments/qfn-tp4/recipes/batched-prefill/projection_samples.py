@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=False, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=False, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False, next_accept=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -375,6 +375,8 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
     packed=b"".join(struct.pack("<III",*key)+samples[key][1] for key in ordered)
     path=fw/"build/pc_samples.ref"
     path.write_bytes(packed)
+    if next_accept and not next_trunk:
+        raise ValueError("Second acceptance requires the second target head")
     if next_layer3:
         if not next_output:
             raise ValueError("Second-opening layer three requires its attention projection")
@@ -419,6 +421,12 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
             raise ValueError("Missing three proposals for the next target window")
         from prefill_target_trunk import install_next_window
         extra["next_window_file"],extra["next_window_sha256"]=install_next_window(build,capture,stock,length,chain_projection,target_rows)
+    if next_accept:
+        from prefill_target_trunk import install_accept_reference, next_window_references
+        cfg=dict(extra,ffn_length=length)
+        windows=[struct.unpack("<6i",raw) for key,_,_,raw in next_window_references(cfg) if key[2:4]==(256,0)]
+        extra["next_accept_file"],extra["next_accept_sha256"]=install_accept_reference(
+            build,capture,stock,length,windows,cfg,second=True)
     if last_proposal:
         if not followup_head:
             raise ValueError("Missing second proposal for the last draft call")
@@ -559,7 +567,7 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
-    for key,prior in (("next_trunk_file","next_layer3_file"),("next_layer3_file","next_output_file"),("next_output_file","next_score_file"),("next_score_file","next_sparse_file"),("next_sparse_file","next_prefix_file"),("next_prefix_file","next_ple_file"),("next_ple_file","next_layer0_file"),("next_layer0_file","next_dn_file")):
+    for key,prior in (("next_accept_file","next_trunk_file"),("next_trunk_file","next_layer3_file"),("next_layer3_file","next_output_file"),("next_output_file","next_score_file"),("next_score_file","next_sparse_file"),("next_sparse_file","next_prefix_file"),("next_prefix_file","next_ple_file"),("next_ple_file","next_layer0_file"),("next_layer0_file","next_dn_file")):
         if key in config and prior not in config:
             raise ValueError(f"{key} requires {prior}")
     if "next_dn_file" in config and "next_window_file" not in config:
@@ -749,6 +757,8 @@ def references(config):
 
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
+        if depth==283:
+            return (case,config["ffn_length"],2,58,rank,pos,depth)
         if depth in (281,282):
             return (case,config["ffn_length"],2,56+(depth==282),rank,pos,depth)
         if 278 <= depth <= 280:
@@ -1073,6 +1083,8 @@ def references(config):
         streams.append(dn_references(config,stage="next_layer3"))
     if "next_trunk_file" in config:
         streams.append(trunk_references(config,second=True))
+    if "next_accept_file" in config:
+        streams.append(accept_references(config,second=True))
     yield from heapq.merge(*streams,key=order)
 
 

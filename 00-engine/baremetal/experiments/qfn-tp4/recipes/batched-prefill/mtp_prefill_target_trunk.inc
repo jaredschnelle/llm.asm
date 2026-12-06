@@ -92,7 +92,16 @@ s2_run_target_trunk:
 %ifdef S2_NEXT_TRUNK
     ; The nested opening returns its own head status to the outer dispatch.
     cmp dword [s2_dn_step],2
+%ifdef S2_NEXT_ACCEPT
+    jne .first_accept
+    test eax,eax
+    jz .failed
+    call s2_accept_opening
+    jmp .done
+.first_accept:
+%else
     je .done
+%endif
 %endif
 %ifdef S2_TARGET_ACCEPT
     test eax,eax

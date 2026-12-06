@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from check_guest_target_dn import image_symbols
 from check_prefill_gather import assemble
 from check_projection_replay import macro
-from prefill_target_trunk import accept_references, references
+from prefill_target_trunk import accept_references, next_window_references, references
 
 
 ASM = """
@@ -43,7 +43,7 @@ red_submit_prepared:
 vf_emit:
     cmp ecx,[selected]
     jne .bad
-    cmp r8d,178
+    cmp r8d,[result_tag]
     jne .bad
     cmp r10d,1
     jne .bad
@@ -64,8 +64,11 @@ event:
     ret
 %include "drivers/nvidia_ga10x/mtp_prefill_opening_accept.inc"
 section .bss
-global s2_tokens
+global s2_tokens,result_tag,s2_dn_step,s2_next_position,s2_accept_input
 s2_tokens: resd 6
+result_tag: resd 1
+s2_dn_step: resd 2
+s2_next_position: resd 1
 vf_depth: resd 1
 selected: resd 1
 callback: resq 1
@@ -74,7 +77,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,nasm):
+def check(image,nasm,*,second=False):
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
@@ -89,14 +92,28 @@ def check(image,nasm):
                        ("mtp_prefill_draft_head.inc",("zh_sample",))):
         for name in names:
             prefix+=macro(driver/file,name)
-    gold={(t[0],t[3]):buf for t,_,_,buf in accept_references(cfg)}
-    ids={(t[0],t[3]):struct.unpack("<4i",buf) for t,_,_,buf in references(cfg) if t[2]==177}
+    if "S2_NEXT_ACCEPT" in flags:
+        prefix+="%define S2_NEXT_ACCEPT 1\n"
+    tag=283 if second else 178
+    gold={(t[0],t[3]):buf for t,_,_,buf in accept_references(cfg,second=second)}
+    starts=[length,length]
+    windows=cfg["opening_windows"]
+    if second:
+        assert "S2_NEXT_ACCEPT" in flags
+        windows=[struct.unpack("<6i",row) for k,_,_,row in next_window_references(cfg) if k[2:4]==(256,0)]
+        starts=[struct.unpack_from("<i",row)[0] for k,_,_,row in accept_references(cfg) if k[3]==0]
+    ids={(t[0],t[3]):struct.unpack("<4i",buf) for t,_,_,buf in references(cfg,second=second) if t[2]==(282 if second else 177)}
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"accept",prefix+ASM,nasm)
         callback=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint32,ct.c_int,ct.c_int)
         lib.run.argtypes=[ct.c_int,callback]
         faults=0
-        for case,window in enumerate(cfg["opening_windows"]):
+        ct.c_uint32.in_dll(lib,"result_tag").value=tag
+        controls=(ct.c_uint32*2).in_dll(lib,"s2_dn_step")
+        for case,window in enumerate(windows):
+            start=starts[case]
+            controls[:]=[2 if second else 1,start-length]
+            ct.c_uint32.in_dll(lib,"s2_next_position").value=start
             token_buf=(ct.c_int*6).in_dll(lib,"s2_tokens")
             token_buf[:]=window
             def run(depth,stop=None):
@@ -111,7 +128,7 @@ def check(image,nasm):
                         if op==1:
                             assert dst==base and n==64
                             ranks[rank]=list(struct.unpack("<16i",ct.string_at(src,64)))
-                            assert ranks[rank]==[*window[2:],length,0,-1,-1,*window[:2],*([-1]*5),0x7ac0ffee]
+                            assert ranks[rank]==[*window[2:],start,start-length,-1,-1,*window[:2],*([-1]*5),0x7ac0ffee]
                         elif op==2:
                             packet=ct.string_at(dst,0x1a0)
                             assert struct.unpack_from("<7I",packet)==(40,0,1,1,32,0x4d5601,3840)
@@ -120,7 +137,7 @@ def check(image,nasm):
                             state=ranks[rank];target=ids[case,rank]
                             count=next((i for i,(v,t) in enumerate(zip(state[1:4],target)) if v!=t or t in (248044,248046)),3)
                             width=count+1
-                            state[4:8]=[length+width,width,length,count]
+                            state[4:8]=[start+width,width,start,count]
                             state[8:10]=(state[8:10]+state[:width])[-2:]
                             state[10:11+width]=[width,*target[:width]]
                             assert struct.pack("<12i",*state[4:])==gold[case,rank]
@@ -130,6 +147,10 @@ def check(image,nasm):
                         blocked.append(err)
                         return 0
                     return 1
+                if "S2_NEXT_ACCEPT" in flags:
+                    # Earlier attempts or openings may have left other position values here.
+                    params=(ct.c_int*16).in_dll(lib,"s2_accept_input")
+                    params[4:6]=[-37,99]
                 result=lib.run(depth,device)
                 if blocked:raise blocked[0]
                 assert result==int(stop is None)
@@ -141,5 +162,5 @@ def check(image,nasm):
                 for stop in range(1,count+1):
                     run(depth,stop)
                     faults+=1
-    return dict(samples=[(length,178,r) for r in range(4)],peak_bytes=64,result_bytes=48,
+    return dict(samples=[(length,tag,r) for r in range(4)],peak_bytes=64,result_bytes=48,
                 rejected_operations=faults,kernel_bytes=3840)
