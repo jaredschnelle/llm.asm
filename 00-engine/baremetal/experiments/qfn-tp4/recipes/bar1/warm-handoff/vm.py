@@ -38,6 +38,8 @@ def run(args):
         elif args.reset_reopen:
             cmd[-1] += " warm.reopen=reset"
         elif args.port:
+            if args.peer_payload:
+                cmd[-1] += " warm.peer_payload=1"
             cmd[-1] += f" warm.port={args.port} warm.reopen=1"
             for chassis, (_, slot, _) in enumerate(TARGETS[:max(count, 1)], 1):
                 cmd += ["-device", f"pcie-root-port,id=warm{slot},bus=pcie.0,addr={slot},chassis={chassis},slot={slot},pref64-reserve=64G"]
@@ -59,7 +61,7 @@ def run(args):
                             "-device", f"vfio-pci,host={audio.name},bus=warm{slot},addr=0.1,rombar=0"]
                 else:
                     cmd += ["-device", f"vfio-pci,host={bdf},bus=pcie.0,addr={slot},rombar=0"]
-        proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=240)
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=240)
     validate_result(args,proc.returncode)
 
 
@@ -135,8 +137,34 @@ def validate_result(args,returncode):
                     directions = re.findall(r"^WARM CUDA peer from=(\S+) to=(\S+) available=([01])$", serial, re.M)
                     if verified != buses or [(a, b) for a, b, _ in directions] != list(zip(buses, reversed(buses))):
                         raise RuntimeError("incomplete CUDA compute or directional peer query")
+                    if args.peer_payload:
+                        validate_peer_payload(serial, directions)
             elif args.require_compute:
                 raise RuntimeError("both receiver GPU opens are required for compute qualification")
+
+
+def validate_peer_payload(serial, directions):
+    """A successful peer API copy records its bytes. The driver chooses the transport."""
+    rows = (line for line in serial.splitlines() if line.startswith("WARM CUDA peer"))
+    challenges = set()
+    for src, dst, available in directions:
+        pair = f"from={src} to={dst}"
+        if next(rows, None) != f"WARM CUDA peer {pair} available={available}":
+            raise RuntimeError(f"missing or out-of-order peer capability for {pair}")
+        if available == "0":
+            if next(rows, None) != f"WARM CUDA peer-payload {pair} skipped=unavailable":
+                raise RuntimeError(f"missing explicit unsupported peer disposition for {pair}")
+            continue
+        prefix = f"WARM CUDA peer-sm {pair} read_words=256 write_words=256 guard_words=16 challenge="
+        sm = re.fullmatch(re.escape(prefix) + r"([0-9a-f]{16})", next(rows, ""))
+        if not sm or sm[1] in challenges:
+            raise RuntimeError(f"missing fresh, verified peer load/store for {pair}")
+        challenges.add(sm[1])
+        if next(rows, None) != f"WARM CUDA peer-api-copy {pair} bytes=1024 guard_words=16":
+            raise RuntimeError(f"missing verified CUDA peer copy for {pair}")
+    if next(rows, None) is not None:
+        raise RuntimeError("unexpected additional peer observations")
+    print(f"Peer SM and CUDA API copy verified on {len(challenges)} of {len(directions)} directed paths")
 
 
 if __name__ == "__main__":
@@ -149,10 +177,12 @@ if __name__ == "__main__":
     mode.add_argument("--reopen", action="store_true", help="probe clean stock driver initialization after verifying local VRAM")
     mode.add_argument("--reset-reopen", action="store_true", help="probe stock reopen after an advertised function-level reset")
     mode.add_argument("--port", choices=("control", "reset", "flr", "bus"), help="give each GPU and its audio function a dedicated guest root port")
+    parser.add_argument("--peer-payload", action="store_true", help="test fresh guarded buffers only on directions advertised by the receiving CUDA driver")
     parser.add_argument("--require-compute", action="store_true", help="require two post-handoff CUDA kernels and both directional capability reports")
     parser.add_argument("--log", required=True, type=Path)
     parser.add_argument("--ovmf", required=True, type=Path)
     args = parser.parse_args()
+    args.require_compute |= args.peer_payload
     if args.require_compute and (args.port != "flr" or args.cards != 2 or args.missing):
         parser.error("--require-compute requires a physical two-card FLR run")
     run(args)

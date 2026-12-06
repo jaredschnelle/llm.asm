@@ -129,7 +129,7 @@ if [ "$stage" = send ]; then
             /bin/kexec -e || fail native-enter
             fail unexpected-return;;
     esac
-    /enter "console=ttyS0,115200n8 rdinit=/init panic=-1 loglevel=4 warm.stage=receive warm.cards=$cards warm.prev=$boot warm.port=$port warm.reopen=$(get warm.reopen)$args"
+    /enter "console=ttyS0,115200n8 rdinit=/init panic=-1 loglevel=4 warm.stage=receive warm.cards=$cards warm.prev=$boot warm.port=$port warm.reopen=$(get warm.reopen) warm.peer_payload=$(get warm.peer_payload)$args"
     fail enter
 fi
 reopen=$(get warm.reopen)
@@ -200,7 +200,11 @@ if { [ "$reopen" = 1 ] || [ "$reopen" = reset ]; } && [ "$cards" -gt 0 ]; then
     if [ "$cards" = 2 ] && [ "$reopened" = yes ]; then
         echo "WARM receiver RM capability"
         /owner --peer-report "$(guest_bdf 06)" "$(guest_bdf 08)" || fail receiver-peer-query
-        if [ -x /gpu-probe ]; then /run-gpu-probe || fail CUDA-qualification; fi
+        if [ "$(get warm.peer_payload)" = 1 ]; then
+            /run-gpu-probe --peer-payload || fail CUDA-peer-payload
+        elif [ -x /gpu-probe ]; then
+            /run-gpu-probe || fail CUDA-qualification
+        fi
     fi
 fi
 echo "WARM receiver complete"

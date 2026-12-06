@@ -17,3 +17,18 @@
     st.global.u32 [address], value;
     ret;
 }
+
+.visible .entry copy_words(.param .u64 source, .param .u64 destination)
+{
+    .reg .u32 lane, value;
+    .reg .u64 src, dst, offset;
+    ld.param.u64 src, [source];
+    ld.param.u64 dst, [destination];
+    mov.u32 lane, %tid.x;
+    mul.wide.u32 offset, lane, 4;
+    add.u64 src, src, offset;
+    add.u64 dst, dst, offset;
+    ld.global.u32 value, [src];
+    st.global.u32 [dst], value;
+    ret;
+}

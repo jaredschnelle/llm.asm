@@ -16,7 +16,7 @@ class PortReceiptTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             log=Path(tmp)/"pair.serial"
             args=SimpleNamespace(cards=2,log=log,native=False,bad_manifest=False,missing=False,
-                                 port="flr",require_compute=True)
+                                 port="flr",require_compute=True,peer_payload=False)
             def check(text):
                 log.write_text(text)
                 with contextlib.redirect_stdout(io.StringIO()):
