@@ -60,6 +60,11 @@ def run(args):
                 else:
                     cmd += ["-device", f"vfio-pci,host={bdf},bus=pcie.0,addr={slot},rombar=0"]
         proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=240)
+    validate_result(args,proc.returncode)
+
+
+def validate_result(args,returncode):
+    count=args.cards
     serial = args.log.read_bytes().decode(errors="replace").replace("\r", "")
     serial = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", serial)
     if args.native or args.bad_manifest:
@@ -67,10 +72,10 @@ def run(args):
                 or "WARM FAIL" in serial or "Kernel panic" in serial):
             raise RuntimeError(f"incomplete standalone handoff: {args.log}")
         if args.bad_manifest:
-            if proc.returncode != 35 or "WARM native FAIL trailing manifest data\n" not in serial or "WARM native complete" in serial:
+            if returncode != 35 or "WARM native FAIL trailing manifest data\n" not in serial or "WARM native complete" in serial:
                 raise RuntimeError("invalid manifest control did not reject")
             return
-        if proc.returncode != 33 or serial.count("WARM native complete\n") != 1 or "WARM native FAIL" in serial:
+        if returncode != 33 or serial.count("WARM native complete\n") != 1 or "WARM native FAIL" in serial:
             raise RuntimeError(f"standalone receiver did not complete: {args.log}")
         sends = re.findall(r"^WARM sender GPU-([0-9a-f-]+) bytes=8192 range=\S+ sha256=([0-9a-f]{64})$", serial, re.M)
         reads = re.findall(r"^WARM native slot=(\d\d) sha256=([0-9a-f]{64}) bus_master=([01])$", serial, re.M)
@@ -80,8 +85,8 @@ def run(args):
             if not uuid.endswith(suffix) or int(actual_slot) != slot or before != after:
                 raise RuntimeError(f"standalone digest mismatch on {suffix}")
         return
-    if proc.returncode:
-        raise RuntimeError(f"QEMU exited with status {proc.returncode}")
+    if returncode:
+        raise RuntimeError(f"QEMU exited with status {returncode}")
     if args.missing:
         if f"WARM FAIL PCI count=0 expected={count}\n" not in serial or "WARM guest kexec loaded" in serial:
             raise RuntimeError("missing-device control did not reject")
@@ -91,6 +96,7 @@ def run(args):
             or stages[0][2] == stages[1][2] or serial.count("WARM guest kexec loaded\n") != 1
             or serial.count("WARM receiver complete\n") != 1 or "WARM FAIL" in serial or "Kernel panic" in serial):
         raise RuntimeError(f"incomplete handoff: {args.log}")
+    challenges = set()
     for _, _, suffix in TARGETS[:count]:
         prefix = r"^WARM (sender|receiver) (GPU-[0-9a-f-]+" + suffix + r") bytes=8192 range=([0-9a-f-]+) sha256=([a-f0-9]{64}|none)"
         rows = re.findall(prefix + r"(?: result=(MATCH|CHANGED|MMIO_DISABLED))?$", serial, re.M)
@@ -100,14 +106,17 @@ def run(args):
         expected = "MMIO_DISABLED" if b[3] == "none" else "MATCH" if a[3] == b[3] else "CHANGED"
         if a[2] != b[2] or b[4] != expected or a[3] == "none":
             raise RuntimeError(f"inconsistent retention verdict for {suffix}")
+        if args.port and expected != "MATCH":
+            raise RuntimeError(f"input failed before the port experiment on {suffix}: {expected}")
+        if a[3] in challenges:
+            raise RuntimeError(f"duplicate sender challenge on {suffix}")
+        challenges.add(a[3])
         print(suffix, expected)
     if args.port:
         for stage in ("send", "receive"):
             if serial.count(f"WARM port stage={stage} scope_cards={count}\n") != 1:
                 raise RuntimeError("missing verified guest port inventory")
         if count:
-            if expected != "MATCH":
-                raise RuntimeError("input failed before the port experiment")
             reset = re.findall(r"^WARM isolated port reset (completed|unavailable|rejected)$", serial, re.M)
             if len(reset) != count * int(args.port != "control"):
                 raise RuntimeError("missing or unexpected reset disposition")
