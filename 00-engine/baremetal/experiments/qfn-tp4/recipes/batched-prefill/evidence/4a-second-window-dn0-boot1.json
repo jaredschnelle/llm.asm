@@ -1,0 +1,2948 @@
+{
+  "run": "pair-vfio-wWcS6U",
+  "invocation": "79fdd776c3cf4b8785b81784329ccb1c",
+  "iso_sha256": "2f38422e0809a2727a6bd3b920331d36b9f8e4b10fc9fb5545abc72ba0176058",
+  "cases": [
+    {
+      "opening_acceptance": {
+        "accepted": 3,
+        "emitted": 4,
+        "next_position": 1098,
+        "emission_sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+      },
+      "boot": 1,
+      "case": "B",
+      "diagnostic_tensors": 1932,
+      "bit_identical_logit_shards": 8,
+      "metrics": {
+        "target_history": {
+          "dma_bytes": 197632,
+          "dma_submissions": 8,
+          "dma_s": 0.01291340409340867,
+          "compare_s": 0.0005208880000000001
+        },
+        "target_sparse_projection": {
+          "dma_bytes": 303104,
+          "dma_submissions": 8,
+          "dma_s": 0.0016417508088563833,
+          "compare_s": 0.000813269
+        },
+        "target_sparse_prepare": {
+          "dma_bytes": 2835712,
+          "dma_submissions": 12,
+          "dma_s": 0.0043471011495019,
+          "compare_s": 0.005817607
+        },
+        "target_query_exchange": {
+          "dma_bytes": 458752,
+          "dma_submissions": 4,
+          "dma_s": 0.00029537598701978856,
+          "compare_s": 0.001126751
+        },
+        "target_causal_score": {
+          "dma_bytes": 396288,
+          "dma_submissions": 4,
+          "dma_s": 0.00026729513556037767,
+          "compare_s": 0.0009587439999999999
+        },
+        "target_attention_output": {
+          "dma_bytes": 212992,
+          "dma_submissions": 8,
+          "dma_s": 0.00020086163641568763,
+          "compare_s": 0.0006152150000000001
+        },
+        "target_layer3": {
+          "dma_bytes": 819840,
+          "dma_submissions": 12,
+          "dma_s": 0.003231598395953961,
+          "compare_s": 0.001828735
+        },
+        "trunk_history": {
+          "dma_bytes": 2173952,
+          "dma_submissions": 44,
+          "dma_s": 0.07529165402104425,
+          "compare_s": 0.005486667000000001
+        },
+        "target_trunk_logits": {
+          "dma_bytes": 3973120,
+          "dma_submissions": 4,
+          "dma_s": 0.002363470728776145,
+          "compare_s": 0.008855278
+        },
+        "target_trunk_ids": {
+          "dma_bytes": 64,
+          "dma_submissions": 4,
+          "dma_s": 5.416334677130289e-05,
+          "compare_s": 4.4103999999999997e-05
+        },
+        "opening_accept": {
+          "dma_bytes": 192,
+          "dma_submissions": 4,
+          "dma_s": 3.772173559515819e-05,
+          "compare_s": 5.098200000000001e-05
+        },
+        "accepted_projection": {
+          "dma_bytes": 655360,
+          "dma_submissions": 4,
+          "dma_s": 0.00041957303207073205,
+          "compare_s": 0.001265465
+        },
+        "accepted_attention": {
+          "dma_bytes": 385280,
+          "dma_submissions": 16,
+          "dma_s": 0.0044674071021349624,
+          "compare_s": 0.0009107340000000002
+        },
+        "accepted_prepared": {
+          "dma_bytes": 1308880,
+          "dma_submissions": 36,
+          "dma_s": 0.009502434723419145,
+          "compare_s": 0.0031668199999999994
+        },
+        "accepted_exchange": {
+          "dma_bytes": 458752,
+          "dma_submissions": 4,
+          "dma_s": 0.00029597637110554884,
+          "compare_s": 0.001209474
+        },
+        "accepted_score": {
+          "dma_bytes": 396288,
+          "dma_submissions": 4,
+          "dma_s": 0.0002674449684093663,
+          "compare_s": 0.0009947559999999999
+        },
+        "accepted_output": {
+          "dma_bytes": 49152,
+          "dma_submissions": 4,
+          "dma_s": 6.400354017689932e-05,
+          "compare_s": 0.00016429499999999998
+        },
+        "accepted_projection_partial": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.0001367777409169653,
+          "compare_s": 0.00043782500000000003
+        },
+        "accepted_attention_sum": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.0001311869053597365,
+          "compare_s": 0.00046175700000000003
+        },
+        "accepted_residual": {
+          "dma_bytes": 655360,
+          "dma_submissions": 4,
+          "dma_s": 0.0004255038864351507,
+          "compare_s": 0.001643178
+        },
+        "accepted_ffn": {
+          "dma_bytes": 164096,
+          "dma_submissions": 12,
+          "dma_s": 0.0018797344985746727,
+          "compare_s": 0.000518129
+        },
+        "accepted_router": {
+          "dma_bytes": 166992,
+          "dma_submissions": 4,
+          "dma_s": 0.00014011792566994726,
+          "compare_s": 0.000442364
+        },
+        "accepted_expert_gate": {
+          "dma_bytes": 4096,
+          "dma_submissions": 4,
+          "dma_s": 4.225181072500342e-05,
+          "compare_s": 5.9842e-05
+        },
+        "accepted_expert_down": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.0021064466876484314,
+          "compare_s": 0.000435556
+        },
+        "accepted_expert_sum": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.000130777409025381,
+          "compare_s": 0.00045952800000000006
+        },
+        "accepted_expert_residual": {
+          "dma_bytes": 655360,
+          "dma_submissions": 4,
+          "dma_s": 0.00042466348907372703,
+          "compare_s": 0.001589308
+        },
+        "accepted_carry": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.00014733797414955187,
+          "compare_s": 0.000454627
+        },
+        "accepted_final_mixer": {
+          "dma_bytes": 163840,
+          "dma_submissions": 8,
+          "dma_s": 0.0025897628946174927,
+          "compare_s": 0.000483678
+        },
+        "accepted_head_local": {
+          "dma_bytes": 128,
+          "dma_submissions": 4,
+          "dma_s": 3.7891920447054005e-05,
+          "compare_s": 3.9793e-05
+        },
+        "accepted_head_gather": {
+          "dma_bytes": 512,
+          "dma_submissions": 4,
+          "dma_s": 3.8662138488108246e-05,
+          "compare_s": 3.9520999999999997e-05
+        },
+        "accepted_head_ids": {
+          "dma_bytes": 64,
+          "dma_submissions": 4,
+          "dma_s": 0.0016274601938495612,
+          "compare_s": 3.9922e-05
+        },
+        "accepted_proposal": {
+          "dma_bytes": 16,
+          "dma_submissions": 4,
+          "dma_s": 0.001024786507762231,
+          "compare_s": 3.808e-05
+        },
+        "followup_projection": {
+          "dma_bytes": 327712,
+          "dma_submissions": 16,
+          "dma_s": 0.0041564390246121,
+          "compare_s": 0.0008012879999999999
+        },
+        "followup_attention": {
+          "dma_bytes": 96320,
+          "dma_submissions": 16,
+          "dma_s": 0.003263631044943373,
+          "compare_s": 0.000347824
+        },
+        "followup_prepared": {
+          "dma_bytes": 42000,
+          "dma_submissions": 12,
+          "dma_s": 0.0029699646261677837,
+          "compare_s": 0.00020070799999999996
+        },
+        "followup_exchange": {
+          "dma_bytes": 114688,
+          "dma_submissions": 4,
+          "dma_s": 0.0012641902760281952,
+          "compare_s": 0.00031749
+        },
+        "followup_score": {
+          "dma_bytes": 99072,
+          "dma_submissions": 4,
+          "dma_s": 9.382518967807335e-05,
+          "compare_s": 0.000278541
+        },
+        "followup_gated_output": {
+          "dma_bytes": 12288,
+          "dma_submissions": 4,
+          "dma_s": 4.256235421763805e-05,
+          "compare_s": 7.178300000000001e-05
+        },
+        "followup_output_projection": {
+          "dma_bytes": 40960,
+          "dma_submissions": 4,
+          "dma_s": 6.936418756331649e-05,
+          "compare_s": 0.000138656
+        },
+        "followup_attention_sum": {
+          "dma_bytes": 40960,
+          "dma_submissions": 4,
+          "dma_s": 5.909344402725376e-05,
+          "compare_s": 0.00014318500000000002
+        },
+        "followup_residual": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.00013616788262295516,
+          "compare_s": 0.000439756
+        },
+        "followup_ffn": {
+          "dma_bytes": 41024,
+          "dma_submissions": 12,
+          "dma_s": 0.0025630407148004336,
+          "compare_s": 0.00021276
+        },
+        "followup_router": {
+          "dma_bytes": 166992,
+          "dma_submissions": 4,
+          "dma_s": 0.00014152747731956678,
+          "compare_s": 0.000442165
+        },
+        "followup_expert_gate": {
+          "dma_bytes": 1024,
+          "dma_submissions": 4,
+          "dma_s": 3.849195363621243e-05,
+          "compare_s": 4.2671e-05
+        },
+        "followup_expert_down": {
+          "dma_bytes": 40960,
+          "dma_submissions": 4,
+          "dma_s": 0.0020397029959077087,
+          "compare_s": 0.000135515
+        },
+        "followup_expert_sum": {
+          "dma_bytes": 40960,
+          "dma_submissions": 4,
+          "dma_s": 5.875342522006398e-05,
+          "compare_s": 0.000137975
+        },
+        "followup_expert_residual": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.00013697810287661999,
+          "compare_s": 0.000437446
+        },
+        "followup_carry": {
+          "dma_bytes": 163840,
+          "dma_submissions": 4,
+          "dma_s": 0.0001220965779922872,
+          "compare_s": 0.000422836
+        },
+        "followup_final_mixer": {
+          "dma_bytes": 40960,
+          "dma_submissions": 8,
+          "dma_s": 0.0015030238373161578,
+          "compare_s": 0.00017531599999999999
+        },
+        "followup_head": {
+          "dma_bytes": 208,
+          "dma_submissions": 16,
+          "dma_s": 0.003031717866437038,
+          "compare_s": 0.000150555
+        },
+        "last_proposal": {
+          "dma_bytes": 491632,
+          "dma_submissions": 28,
+          "dma_s": 0.00883468901700229,
+          "compare_s": 0.001316705
+        },
+        "next_window": {
+          "dma_bytes": 96,
+          "dma_submissions": 4,
+          "dma_s": 3.5851807603915335e-05,
+          "compare_s": 3.835e-05
+        },
+        "next_target_inputs": {
+          "dma_bytes": 737280,
+          "dma_submissions": 8,
+          "dma_s": 0.0024121839495275595,
+          "compare_s": 0.0019404589999999998
+        },
+        "next_target_dn": {
+          "dma_bytes": 525824,
+          "dma_submissions": 12,
+          "dma_s": 0.00405457444288911,
+          "compare_s": 0.0014351440000000002
+        }
+      },
+      "reference_records": [
+        {
+          "depth": 151,
+          "rank": 0,
+          "field": "target sparse history ring",
+          "sha256": "7440ca0e46b3136fdc67b2ae3545ddf4053ee2972e16e4989e2f4af4b20b9c99"
+        },
+        {
+          "depth": 152,
+          "rank": 0,
+          "field": "target sparse history pool",
+          "sha256": "a0a2f87d9ad00c4802ab878ca2ec89922aa7bf6adcdd001825b0106e62f7ccfe"
+        },
+        {
+          "depth": 165,
+          "rank": 0,
+          "field": "target trunk index layer-7",
+          "sha256": "35991cf279877e5a34fa7be07dd84c59010c6832a58586be020eaf35d0cbea4e"
+        },
+        {
+          "depth": 166,
+          "rank": 0,
+          "field": "target trunk index layer-11",
+          "sha256": "a305f0d353a4a63c943a077d42205740dbacba8d14b6f16134a3b2179776fc84"
+        },
+        {
+          "depth": 167,
+          "rank": 0,
+          "field": "target trunk index layer-15",
+          "sha256": "f299e1aed0d53d4531917251fc875a4a9f937606b04fb16f849834ee7c75e1c4"
+        },
+        {
+          "depth": 168,
+          "rank": 0,
+          "field": "target trunk index layer-19",
+          "sha256": "20a15d4fb5aaea942c98d2136c5ccf929435a552d23e7654e58eff6a7655c50d"
+        },
+        {
+          "depth": 169,
+          "rank": 0,
+          "field": "target trunk index layer-23",
+          "sha256": "e8f058a49d2a5737d400ce930d96da712fd2feae12e18f195df71a7045adf71a"
+        },
+        {
+          "depth": 170,
+          "rank": 0,
+          "field": "target trunk index layer-27",
+          "sha256": "d582413223738e24f06f0170919535bc1f90093c3b1928fc5e9571630a27c6ef"
+        },
+        {
+          "depth": 171,
+          "rank": 0,
+          "field": "target trunk index layer-31",
+          "sha256": "8cf660f2779e725ef1c5463b6398bbd303d450067a1038a6fc1f456508d449c9"
+        },
+        {
+          "depth": 172,
+          "rank": 0,
+          "field": "target trunk index layer-35",
+          "sha256": "3f3448e07246dcc42813ccc1faca1f4d0b2c4b984b8083665f7df00b7a73c4be"
+        },
+        {
+          "depth": 173,
+          "rank": 0,
+          "field": "target trunk index layer-39",
+          "sha256": "a3af7eef4e610b79cdc34bc59ac5ef85dfdc841fb1fab67978d56a52c2285de8"
+        },
+        {
+          "depth": 174,
+          "rank": 0,
+          "field": "target trunk index layer-43",
+          "sha256": "cde8a6da41c6d216cd6643651f002b43aa8d3b7bafb3826506c455a9b24df345"
+        },
+        {
+          "depth": 175,
+          "rank": 0,
+          "field": "target trunk index layer-47",
+          "sha256": "44a8131e4afdb853dfdbc0405a8fdf64617139fbfa9718fe504818d4fdd9200b"
+        },
+        {
+          "depth": 151,
+          "rank": 1,
+          "field": "target sparse history ring",
+          "sha256": "7440ca0e46b3136fdc67b2ae3545ddf4053ee2972e16e4989e2f4af4b20b9c99"
+        },
+        {
+          "depth": 152,
+          "rank": 1,
+          "field": "target sparse history pool",
+          "sha256": "dbe052d44729bad2ccd835df3cd0bc1fe84b50ecd206f094501b24388071bdc2"
+        },
+        {
+          "depth": 165,
+          "rank": 1,
+          "field": "target trunk index layer-7",
+          "sha256": "279f8c4ea6a2232751822688889cbeca00e6c662c6505a0d69fdc56dfc5fb9b3"
+        },
+        {
+          "depth": 166,
+          "rank": 1,
+          "field": "target trunk index layer-11",
+          "sha256": "7909beb251629293daa42d1150855dd102311f7cb43f7bf56d0ce8d9aa1d7bc4"
+        },
+        {
+          "depth": 167,
+          "rank": 1,
+          "field": "target trunk index layer-15",
+          "sha256": "2104115fd139d0ca44291129223b829139c5ddde4ca0ed936bc8545f848aef08"
+        },
+        {
+          "depth": 168,
+          "rank": 1,
+          "field": "target trunk index layer-19",
+          "sha256": "107b2fe8711af2e1af9a2ca7e7445ec2198b7bf1f17b983196cf5f093d744d5b"
+        },
+        {
+          "depth": 169,
+          "rank": 1,
+          "field": "target trunk index layer-23",
+          "sha256": "a05d95004f0a3be1622e534a4637b9c84b24fc766fa6d88acce00c36f9c96d14"
+        },
+        {
+          "depth": 170,
+          "rank": 1,
+          "field": "target trunk index layer-27",
+          "sha256": "0a744a10c888531ae1813f219ca623582ad4f98ba1a4080081b7fd8ad08a30e4"
+        },
+        {
+          "depth": 171,
+          "rank": 1,
+          "field": "target trunk index layer-31",
+          "sha256": "8d09d62552b09ae4a00cbcae3ed560dee4566ce75052d8b34bda9a8b4bb43401"
+        },
+        {
+          "depth": 172,
+          "rank": 1,
+          "field": "target trunk index layer-35",
+          "sha256": "14e94f64660c417ae8a4f23066b03b4866a9b361711419d9092d5b4f10144ec2"
+        },
+        {
+          "depth": 173,
+          "rank": 1,
+          "field": "target trunk index layer-39",
+          "sha256": "cb82cb06efe147b5ef84b8c5ac747c5951f196147047ef0b1c19a579d9686fd7"
+        },
+        {
+          "depth": 174,
+          "rank": 1,
+          "field": "target trunk index layer-43",
+          "sha256": "52ef9b28c5709b317a94c7ecc95ea8abc8578cb6ee48b59a87e4f706651f005d"
+        },
+        {
+          "depth": 175,
+          "rank": 1,
+          "field": "target trunk index layer-47",
+          "sha256": "4ad96ee930eed48b28a52093010182b817b9eedffd090c9af67e738aceeaa632"
+        },
+        {
+          "depth": 151,
+          "rank": 2,
+          "field": "target sparse history ring",
+          "sha256": "7440ca0e46b3136fdc67b2ae3545ddf4053ee2972e16e4989e2f4af4b20b9c99"
+        },
+        {
+          "depth": 152,
+          "rank": 2,
+          "field": "target sparse history pool",
+          "sha256": "27bbe722e255db92b9778042318f91758ba19451baf7b8916e0e63a71ad8e929"
+        },
+        {
+          "depth": 165,
+          "rank": 2,
+          "field": "target trunk index layer-7",
+          "sha256": "b53b0d997f296479cb96e6829b1eba00b4799c23b088ef411cc8a16d772f45b7"
+        },
+        {
+          "depth": 166,
+          "rank": 2,
+          "field": "target trunk index layer-11",
+          "sha256": "e8e93d532ee5c2798679e03513a5ec5c11074f0a4214f7a7359bd62de63ce594"
+        },
+        {
+          "depth": 167,
+          "rank": 2,
+          "field": "target trunk index layer-15",
+          "sha256": "aceefcc6b04619a5e36172267a14896e356d41f533ad4b71c433e965f572f640"
+        },
+        {
+          "depth": 168,
+          "rank": 2,
+          "field": "target trunk index layer-19",
+          "sha256": "ecb6ea3eccacee358e0aefa0951b561e9121b15f7f8c08d9c594f928e79b5c06"
+        },
+        {
+          "depth": 169,
+          "rank": 2,
+          "field": "target trunk index layer-23",
+          "sha256": "927ea73abde15319d4e73876a8431cb2c262df702a71bb3ab594573236a01e7d"
+        },
+        {
+          "depth": 170,
+          "rank": 2,
+          "field": "target trunk index layer-27",
+          "sha256": "4ba43fd63660605d8e2512c96eae8649a4a27e746f17cfa79c9103dfeaaa94cd"
+        },
+        {
+          "depth": 171,
+          "rank": 2,
+          "field": "target trunk index layer-31",
+          "sha256": "9c1298f120e4c4348f2ea92dfda91e098833f97bccd31823c97ae571ef438126"
+        },
+        {
+          "depth": 172,
+          "rank": 2,
+          "field": "target trunk index layer-35",
+          "sha256": "0b00df479a231dd81b41af51aa0e74e08eae84d1543404fc8a4a85bd13b6dac3"
+        },
+        {
+          "depth": 173,
+          "rank": 2,
+          "field": "target trunk index layer-39",
+          "sha256": "e43dc417b195a817c30645c12225c66a534f261377b3c0f22aed2443a7a25b38"
+        },
+        {
+          "depth": 174,
+          "rank": 2,
+          "field": "target trunk index layer-43",
+          "sha256": "55d82e711d399770b86d4c34a18722ca87e224d60cbeac88738a28f66e93c16d"
+        },
+        {
+          "depth": 175,
+          "rank": 2,
+          "field": "target trunk index layer-47",
+          "sha256": "0877d78fd2b9914d42231858c68c4a7abe6df50dae27a0db9b3778751bdfc76f"
+        },
+        {
+          "depth": 151,
+          "rank": 3,
+          "field": "target sparse history ring",
+          "sha256": "7440ca0e46b3136fdc67b2ae3545ddf4053ee2972e16e4989e2f4af4b20b9c99"
+        },
+        {
+          "depth": 152,
+          "rank": 3,
+          "field": "target sparse history pool",
+          "sha256": "26b0de9578a34d57d650620f74fde0f3e38db2e0677662c649df256048324a2a"
+        },
+        {
+          "depth": 165,
+          "rank": 3,
+          "field": "target trunk index layer-7",
+          "sha256": "abe1d5c4b6138681487c87069a957f60c2a4614cbe699286fc95f622bd20e644"
+        },
+        {
+          "depth": 166,
+          "rank": 3,
+          "field": "target trunk index layer-11",
+          "sha256": "5a53a676185663d3ccc40c00f14e6c6a174ac7966a1d52bcc1914e599716bdeb"
+        },
+        {
+          "depth": 167,
+          "rank": 3,
+          "field": "target trunk index layer-15",
+          "sha256": "7feef092a8ebd7a7f1a099e3d043fad2b630464a90ed4fc9063e16b1c46951f2"
+        },
+        {
+          "depth": 168,
+          "rank": 3,
+          "field": "target trunk index layer-19",
+          "sha256": "c29bce6b78f6d3dffc256fa085b850d2821431a9a7f9741321ee956be6a047e6"
+        },
+        {
+          "depth": 169,
+          "rank": 3,
+          "field": "target trunk index layer-23",
+          "sha256": "cfa8c29cdd9344659f4e7b587fb4cad1dbf9cfb665eb948157763d30f20681b7"
+        },
+        {
+          "depth": 170,
+          "rank": 3,
+          "field": "target trunk index layer-27",
+          "sha256": "d8f7fbc78e5a00ed3fda3d0aa5ff8ddd1e914f37e5e820005862133157b940ba"
+        },
+        {
+          "depth": 171,
+          "rank": 3,
+          "field": "target trunk index layer-31",
+          "sha256": "7daf3ff856f340e66157cc1b1bb0992d80428eafbb3655475acc6ade3e2c354c"
+        },
+        {
+          "depth": 172,
+          "rank": 3,
+          "field": "target trunk index layer-35",
+          "sha256": "2ba3279d2ac18e302be3f2129397405a31e4af9f52e80143a7fa5d2b76247d5d"
+        },
+        {
+          "depth": 173,
+          "rank": 3,
+          "field": "target trunk index layer-39",
+          "sha256": "f604742ad97d071027333f8b9c9cc56cd0b3a90d7de58d1040a85bb0abcd148f"
+        },
+        {
+          "depth": 174,
+          "rank": 3,
+          "field": "target trunk index layer-43",
+          "sha256": "65e7edc724aed2ea088c0d013d2d053a155f863b8186cbd04cc45efedfcf6c38"
+        },
+        {
+          "depth": 175,
+          "rank": 3,
+          "field": "target trunk index layer-47",
+          "sha256": "95611f411cba8253b5b4ba40b6ce3523298003163661813c5d0ab7d8ee98c03b"
+        },
+        {
+          "depth": 153,
+          "rank": 0,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "ca931fd4cafedcb83af91db78571358de784be37224b1435f5aced503a48d016"
+        },
+        {
+          "depth": 154,
+          "rank": 0,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "66567b0521a195881dd9066e502239800bd75d66b58e80bc0683ba55ec7f7a83"
+        },
+        {
+          "depth": 155,
+          "rank": 0,
+          "field": "target sparse owned heads",
+          "sha256": "d8187b065764d7eebff5a1477e1b6c00d284353d6f9ea3a945be42f4d84769ac"
+        },
+        {
+          "depth": 156,
+          "rank": 0,
+          "field": "target sparse index query",
+          "sha256": "ac8544bfae093cd28081c1a20333c3b34be106baece635a9ab190ba8eed5881d"
+        },
+        {
+          "depth": 157,
+          "rank": 0,
+          "field": "target sparse private cache",
+          "sha256": "f5de87795d1adc6851ce58412e219806609db10fbb2f1bc808d0bee626a7f3ea"
+        },
+        {
+          "depth": 153,
+          "rank": 1,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "f17194708ce6a0874deac206d6c6be0a507f1281e3c02d2353a560f0e8548779"
+        },
+        {
+          "depth": 154,
+          "rank": 1,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "66567b0521a195881dd9066e502239800bd75d66b58e80bc0683ba55ec7f7a83"
+        },
+        {
+          "depth": 155,
+          "rank": 1,
+          "field": "target sparse owned heads",
+          "sha256": "2a7ef238a16d59ee75696b3ef9204ca343dcaefad19f6f0a33b26956e0ba4f92"
+        },
+        {
+          "depth": 156,
+          "rank": 1,
+          "field": "target sparse index query",
+          "sha256": "ac8544bfae093cd28081c1a20333c3b34be106baece635a9ab190ba8eed5881d"
+        },
+        {
+          "depth": 157,
+          "rank": 1,
+          "field": "target sparse private cache",
+          "sha256": "edf67eae6fd3d72d63051352ed6beb5f27c219c6652696f34cbd558296580a0b"
+        },
+        {
+          "depth": 153,
+          "rank": 2,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "4178f46d0a27213d9774d8c6c8443342bb5a96960c74183d4a1e2a7ad35b301f"
+        },
+        {
+          "depth": 154,
+          "rank": 2,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "66567b0521a195881dd9066e502239800bd75d66b58e80bc0683ba55ec7f7a83"
+        },
+        {
+          "depth": 155,
+          "rank": 2,
+          "field": "target sparse owned heads",
+          "sha256": "aa7b1bc9e7f1bbfe05876b36eb506725f902ef4aa85de059e96e08f3145118ab"
+        },
+        {
+          "depth": 156,
+          "rank": 2,
+          "field": "target sparse index query",
+          "sha256": "ac8544bfae093cd28081c1a20333c3b34be106baece635a9ab190ba8eed5881d"
+        },
+        {
+          "depth": 157,
+          "rank": 2,
+          "field": "target sparse private cache",
+          "sha256": "07cf142a1c98ebd20817a1980529353dfd858a652b02d4bade9745d52100dd3a"
+        },
+        {
+          "depth": 153,
+          "rank": 3,
+          "field": "target sparse projection p0-qkv-projection",
+          "sha256": "4689b201c628ee9288ef0b48d6b0b24dab2a09782b9de5cf686f3752b96440c6"
+        },
+        {
+          "depth": 154,
+          "rank": 3,
+          "field": "target sparse projection p0-index-projection",
+          "sha256": "66567b0521a195881dd9066e502239800bd75d66b58e80bc0683ba55ec7f7a83"
+        },
+        {
+          "depth": 155,
+          "rank": 3,
+          "field": "target sparse owned heads",
+          "sha256": "8724998573335a3d521869c257c3d994182f25beb6b84463c8f3ae8b66111e7a"
+        },
+        {
+          "depth": 156,
+          "rank": 3,
+          "field": "target sparse index query",
+          "sha256": "ac8544bfae093cd28081c1a20333c3b34be106baece635a9ab190ba8eed5881d"
+        },
+        {
+          "depth": 157,
+          "rank": 3,
+          "field": "target sparse private cache",
+          "sha256": "e82f59579760a05bf297ddf89d4f339da2b6dc7ea5625c566d8f6445b0ead220"
+        },
+        {
+          "depth": 158,
+          "rank": 0,
+          "field": "target gathered heads",
+          "sha256": "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7"
+        },
+        {
+          "depth": 158,
+          "rank": 1,
+          "field": "target gathered heads",
+          "sha256": "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7"
+        },
+        {
+          "depth": 158,
+          "rank": 2,
+          "field": "target gathered heads",
+          "sha256": "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7"
+        },
+        {
+          "depth": 158,
+          "rank": 3,
+          "field": "target gathered heads",
+          "sha256": "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7"
+        },
+        {
+          "depth": 159,
+          "rank": 0,
+          "field": "target causal score partials",
+          "sha256": "5c90b5a3fb1e76e99ae896efc11483487a88ca1300977f63828a4039ea41380a"
+        },
+        {
+          "depth": 159,
+          "rank": 1,
+          "field": "target causal score partials",
+          "sha256": "cf224c22d61a4c31324b896f311dd6a0f7acf63dd17e155e8e9511506ce1181c"
+        },
+        {
+          "depth": 159,
+          "rank": 2,
+          "field": "target causal score partials",
+          "sha256": "e57c31ba7d1521a9458dca0e88bfbd280e547cf3315661def35817501fbe0a5d"
+        },
+        {
+          "depth": 159,
+          "rank": 3,
+          "field": "target causal score partials",
+          "sha256": "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        },
+        {
+          "depth": 160,
+          "rank": 0,
+          "field": "target attention-output",
+          "sha256": "da581e8b041c5720e77468e77bac19b2d335de8ccfa4272f704de19dfd69c375"
+        },
+        {
+          "depth": 161,
+          "rank": 0,
+          "field": "target output-partial",
+          "sha256": "8b78fec48c519789d71eab7aa09518a4ffc09194360f4ed9dfff6d2e7aea596c"
+        },
+        {
+          "depth": 160,
+          "rank": 1,
+          "field": "target attention-output",
+          "sha256": "78fc8173dc996ada0da1cf415eef18907fc17b6cf71e89ca1d0c84aea330d8f5"
+        },
+        {
+          "depth": 161,
+          "rank": 1,
+          "field": "target output-partial",
+          "sha256": "67129590503a668ff925624e279847f0e4e48ec48175446a454f934d60e33993"
+        },
+        {
+          "depth": 160,
+          "rank": 2,
+          "field": "target attention-output",
+          "sha256": "2e58acf8d0e8b07e46651a6433062432da42aab6fba6e09f145d01c7c1f668d0"
+        },
+        {
+          "depth": 161,
+          "rank": 2,
+          "field": "target output-partial",
+          "sha256": "faf25f948b92a0e6bcfe87b274ec37126e59b704ec7517c57bf4e75fc1fcbe64"
+        },
+        {
+          "depth": 160,
+          "rank": 3,
+          "field": "target attention-output",
+          "sha256": "e8708af68d38279ef17735bb0d186c28cc14d4f66f1dde28b428eab76b0a477d"
+        },
+        {
+          "depth": 161,
+          "rank": 3,
+          "field": "target output-partial",
+          "sha256": "0b8ed499a337b8bd16cefded6ca5aea948675038e7521272972b8c28f15903f1"
+        },
+        {
+          "depth": 162,
+          "rank": 0,
+          "field": "target layer three exit",
+          "sha256": "932e304802fb1e60c1fae210d4ad6ba86d65117ee9d048e4317df3dca65c4c70"
+        },
+        {
+          "depth": 163,
+          "rank": 0,
+          "field": "target layer three route",
+          "sha256": "1355ecbda2f8e0e88f220cd609e79895dc1eb235cdb0b2ae10e7fd51c1b66c15"
+        },
+        {
+          "depth": 164,
+          "rank": 0,
+          "field": "target layer three partial",
+          "sha256": "793b9ad4f6e03b7b6bdb621a9a67fc5014ed9b378b75794a96f1d2f89d935952"
+        },
+        {
+          "depth": 162,
+          "rank": 1,
+          "field": "target layer three exit",
+          "sha256": "932e304802fb1e60c1fae210d4ad6ba86d65117ee9d048e4317df3dca65c4c70"
+        },
+        {
+          "depth": 163,
+          "rank": 1,
+          "field": "target layer three route",
+          "sha256": "1355ecbda2f8e0e88f220cd609e79895dc1eb235cdb0b2ae10e7fd51c1b66c15"
+        },
+        {
+          "depth": 164,
+          "rank": 1,
+          "field": "target layer three partial",
+          "sha256": "c8e2f8c2e38ada12efaa5dd3db06f9ef7ed9923562545962022f7eecb32d5aad"
+        },
+        {
+          "depth": 162,
+          "rank": 2,
+          "field": "target layer three exit",
+          "sha256": "932e304802fb1e60c1fae210d4ad6ba86d65117ee9d048e4317df3dca65c4c70"
+        },
+        {
+          "depth": 163,
+          "rank": 2,
+          "field": "target layer three route",
+          "sha256": "1355ecbda2f8e0e88f220cd609e79895dc1eb235cdb0b2ae10e7fd51c1b66c15"
+        },
+        {
+          "depth": 164,
+          "rank": 2,
+          "field": "target layer three partial",
+          "sha256": "a367ebdf0c7025ffa76c25fbd0d9af62397274915e3d5fd4275a7a98ba2cf54d"
+        },
+        {
+          "depth": 162,
+          "rank": 3,
+          "field": "target layer three exit",
+          "sha256": "932e304802fb1e60c1fae210d4ad6ba86d65117ee9d048e4317df3dca65c4c70"
+        },
+        {
+          "depth": 163,
+          "rank": 3,
+          "field": "target layer three route",
+          "sha256": "1355ecbda2f8e0e88f220cd609e79895dc1eb235cdb0b2ae10e7fd51c1b66c15"
+        },
+        {
+          "depth": 164,
+          "rank": 3,
+          "field": "target layer three partial",
+          "sha256": "4ecff77e693e274d5afe7db4633e1f530bc7393160522c1eb8314274595d1f2f"
+        },
+        {
+          "depth": 176,
+          "rank": 0,
+          "field": "target trunk vocabulary logits",
+          "sha256": "c7bbbd859e48e70594bc03427f58ecc236b1bf6eb53e4952acfc773628dbda6c"
+        },
+        {
+          "depth": 176,
+          "rank": 1,
+          "field": "target trunk vocabulary logits",
+          "sha256": "7e4eaa643e3a0ccb0ad70664ef5fedd1157857ccbab3f14e66f720f440f55201"
+        },
+        {
+          "depth": 176,
+          "rank": 2,
+          "field": "target trunk vocabulary logits",
+          "sha256": "057f5c3db3e1bba7f27310d6e52040bcd8b356cc401c4013380b7811a8bbf432"
+        },
+        {
+          "depth": 176,
+          "rank": 3,
+          "field": "target trunk vocabulary logits",
+          "sha256": "855bbcff56ca0548af2f9484c63dd85c2fce1ccd204b4a52a8ce2efb760210eb"
+        },
+        {
+          "depth": 177,
+          "rank": 0,
+          "field": "target trunk token IDs",
+          "sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+        },
+        {
+          "depth": 177,
+          "rank": 1,
+          "field": "target trunk token IDs",
+          "sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+        },
+        {
+          "depth": 177,
+          "rank": 2,
+          "field": "target trunk token IDs",
+          "sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+        },
+        {
+          "depth": 177,
+          "rank": 3,
+          "field": "target trunk token IDs",
+          "sha256": "a218be1e0926019b90da176a78304ba04aee6bb447f460992609889de16fabbf"
+        },
+        {
+          "depth": 178,
+          "rank": 0,
+          "field": "opening acceptance",
+          "sha256": "a1e6f96e3da07ff6b29ee4bccb0cdddc8d5bd6d189fd0815be13643f95dc5970"
+        },
+        {
+          "depth": 178,
+          "rank": 1,
+          "field": "opening acceptance",
+          "sha256": "a1e6f96e3da07ff6b29ee4bccb0cdddc8d5bd6d189fd0815be13643f95dc5970"
+        },
+        {
+          "depth": 178,
+          "rank": 2,
+          "field": "opening acceptance",
+          "sha256": "a1e6f96e3da07ff6b29ee4bccb0cdddc8d5bd6d189fd0815be13643f95dc5970"
+        },
+        {
+          "depth": 178,
+          "rank": 3,
+          "field": "opening acceptance",
+          "sha256": "a1e6f96e3da07ff6b29ee4bccb0cdddc8d5bd6d189fd0815be13643f95dc5970"
+        },
+        {
+          "depth": 179,
+          "rank": 0,
+          "field": "accepted draft projection",
+          "sha256": "4e583db312a7fb319dfa585a6acb28bd7470a1651fedd89aaf824d08a6e566fe"
+        },
+        {
+          "depth": 179,
+          "rank": 1,
+          "field": "accepted draft projection",
+          "sha256": "4e583db312a7fb319dfa585a6acb28bd7470a1651fedd89aaf824d08a6e566fe"
+        },
+        {
+          "depth": 179,
+          "rank": 2,
+          "field": "accepted draft projection",
+          "sha256": "4e583db312a7fb319dfa585a6acb28bd7470a1651fedd89aaf824d08a6e566fe"
+        },
+        {
+          "depth": 179,
+          "rank": 3,
+          "field": "accepted draft projection",
+          "sha256": "4e583db312a7fb319dfa585a6acb28bd7470a1651fedd89aaf824d08a6e566fe"
+        },
+        {
+          "depth": 180,
+          "rank": 0,
+          "field": "four-row draft attention-inject",
+          "sha256": "a4045e42e35d88b86a7631aeb1d628ca78ce48b08f93211cd5cd8470207ca494"
+        },
+        {
+          "depth": 181,
+          "rank": 0,
+          "field": "four-row draft attention-input",
+          "sha256": "aeeaf2744947db7cda21b0e20a4661439fc5afdc0c1a68283eaf42e3fe182db2"
+        },
+        {
+          "depth": 182,
+          "rank": 0,
+          "field": "four-row draft qkv-projection",
+          "sha256": "0249e9345ea57dd2d74f542f3f3060a34d5706134a11febbafc25513d17b5966"
+        },
+        {
+          "depth": 183,
+          "rank": 0,
+          "field": "four-row draft index-projection",
+          "sha256": "1a5283a65e92e1880ab3a514ee17bc2041a064e40e65dcbd9563c4d1fffbdb4c"
+        },
+        {
+          "depth": 180,
+          "rank": 1,
+          "field": "four-row draft attention-inject",
+          "sha256": "a4045e42e35d88b86a7631aeb1d628ca78ce48b08f93211cd5cd8470207ca494"
+        },
+        {
+          "depth": 181,
+          "rank": 1,
+          "field": "four-row draft attention-input",
+          "sha256": "aeeaf2744947db7cda21b0e20a4661439fc5afdc0c1a68283eaf42e3fe182db2"
+        },
+        {
+          "depth": 182,
+          "rank": 1,
+          "field": "four-row draft qkv-projection",
+          "sha256": "c00f678eab2162abba5da9bd3baec47b4c2ad39a487bec33b7e0dee083d71db5"
+        },
+        {
+          "depth": 183,
+          "rank": 1,
+          "field": "four-row draft index-projection",
+          "sha256": "1a5283a65e92e1880ab3a514ee17bc2041a064e40e65dcbd9563c4d1fffbdb4c"
+        },
+        {
+          "depth": 180,
+          "rank": 2,
+          "field": "four-row draft attention-inject",
+          "sha256": "a4045e42e35d88b86a7631aeb1d628ca78ce48b08f93211cd5cd8470207ca494"
+        },
+        {
+          "depth": 181,
+          "rank": 2,
+          "field": "four-row draft attention-input",
+          "sha256": "aeeaf2744947db7cda21b0e20a4661439fc5afdc0c1a68283eaf42e3fe182db2"
+        },
+        {
+          "depth": 182,
+          "rank": 2,
+          "field": "four-row draft qkv-projection",
+          "sha256": "caff7143b7f88757d855a4f6852ff410edf2435bc1ca1d8a7ab1bf5170c69017"
+        },
+        {
+          "depth": 183,
+          "rank": 2,
+          "field": "four-row draft index-projection",
+          "sha256": "1a5283a65e92e1880ab3a514ee17bc2041a064e40e65dcbd9563c4d1fffbdb4c"
+        },
+        {
+          "depth": 180,
+          "rank": 3,
+          "field": "four-row draft attention-inject",
+          "sha256": "a4045e42e35d88b86a7631aeb1d628ca78ce48b08f93211cd5cd8470207ca494"
+        },
+        {
+          "depth": 181,
+          "rank": 3,
+          "field": "four-row draft attention-input",
+          "sha256": "aeeaf2744947db7cda21b0e20a4661439fc5afdc0c1a68283eaf42e3fe182db2"
+        },
+        {
+          "depth": 182,
+          "rank": 3,
+          "field": "four-row draft qkv-projection",
+          "sha256": "c1aee7c7ad05c5d52ab80ca251ad6d5977d39e337d92cde39e6cf4e313c5eab9"
+        },
+        {
+          "depth": 183,
+          "rank": 3,
+          "field": "four-row draft index-projection",
+          "sha256": "1a5283a65e92e1880ab3a514ee17bc2041a064e40e65dcbd9563c4d1fffbdb4c"
+        },
+        {
+          "depth": 184,
+          "rank": 0,
+          "field": "four-row prepared query",
+          "sha256": "129651aa22788e5efae4a4adfa03055a5ce046aae3650a058e5138f5a7f53614"
+        },
+        {
+          "depth": 185,
+          "rank": 0,
+          "field": "four-row prepared KV",
+          "sha256": "e5a85257a74366c8e1b5f311122696fdc54efc9edacaa6d1054b74bb3252a03c"
+        },
+        {
+          "depth": 186,
+          "rank": 0,
+          "field": "four-row prepared query",
+          "sha256": "8db6e2da371e96e500f258dc693704eb261174fe048cf91401acfc94777db741"
+        },
+        {
+          "depth": 187,
+          "rank": 0,
+          "field": "four-row prepared KV",
+          "sha256": "14d8d539d7749a561dea5bfcab59fd1becc87cad826af278adc9f41d47992a77"
+        },
+        {
+          "depth": 188,
+          "rank": 0,
+          "field": "four-row prepared query",
+          "sha256": "dec8105eba5cad65880a5f90a94c6d185d9a52b5bc38546b5c5b1952ab1456f0"
+        },
+        {
+          "depth": 189,
+          "rank": 0,
+          "field": "four-row prepared KV",
+          "sha256": "0a727cf44c1fd41e63b9e66247995802dc4386d389c16ec3e5c3ac2a6b7c512a"
+        },
+        {
+          "depth": 190,
+          "rank": 0,
+          "field": "four-row prepared query",
+          "sha256": "9f738524908ff819f01407347f1c19f1753454238081cfc82614321751b73f59"
+        },
+        {
+          "depth": 191,
+          "rank": 0,
+          "field": "four-row prepared KV",
+          "sha256": "d0e1b0724106ff4c59e3c1719517bdfcc18b7a6727b69caa6690bff85d7ebf42"
+        },
+        {
+          "depth": 192,
+          "rank": 0,
+          "field": "four-row prepared cache",
+          "sha256": "f80b487783aaa356a1d167a580f05ff33cc2b4464a0e62d4612ca620cf82a46e"
+        },
+        {
+          "depth": 184,
+          "rank": 1,
+          "field": "four-row prepared query",
+          "sha256": "4cc0f44704480f47b5dfaf2aa14a1a2210f750e2f2d2700516fc067a80f7284d"
+        },
+        {
+          "depth": 185,
+          "rank": 1,
+          "field": "four-row prepared KV",
+          "sha256": "e5a85257a74366c8e1b5f311122696fdc54efc9edacaa6d1054b74bb3252a03c"
+        },
+        {
+          "depth": 186,
+          "rank": 1,
+          "field": "four-row prepared query",
+          "sha256": "dbb8eecb07b1d2769d946cf2885f6b89894f9b283b0cb76e317b920632507a84"
+        },
+        {
+          "depth": 187,
+          "rank": 1,
+          "field": "four-row prepared KV",
+          "sha256": "14d8d539d7749a561dea5bfcab59fd1becc87cad826af278adc9f41d47992a77"
+        },
+        {
+          "depth": 188,
+          "rank": 1,
+          "field": "four-row prepared query",
+          "sha256": "0bae4f6be8f2c77d71ab37920c169bc48a47a627207402bf6715a38655ba77a0"
+        },
+        {
+          "depth": 189,
+          "rank": 1,
+          "field": "four-row prepared KV",
+          "sha256": "0a727cf44c1fd41e63b9e66247995802dc4386d389c16ec3e5c3ac2a6b7c512a"
+        },
+        {
+          "depth": 190,
+          "rank": 1,
+          "field": "four-row prepared query",
+          "sha256": "7c2f088eaad992b28c9a1009feaa5050596f8d01e1c52496b9340fe7756a7549"
+        },
+        {
+          "depth": 191,
+          "rank": 1,
+          "field": "four-row prepared KV",
+          "sha256": "d0e1b0724106ff4c59e3c1719517bdfcc18b7a6727b69caa6690bff85d7ebf42"
+        },
+        {
+          "depth": 192,
+          "rank": 1,
+          "field": "four-row prepared cache",
+          "sha256": "6a88ea2e7df3212ebc32afdfe232cbc052d2d4d8216bdc272401ca971e341864"
+        },
+        {
+          "depth": 184,
+          "rank": 2,
+          "field": "four-row prepared query",
+          "sha256": "f2bb7414fc2350002606194f14b87fad7b4f43dd41c699967ad3167771d33acb"
+        },
+        {
+          "depth": 185,
+          "rank": 2,
+          "field": "four-row prepared KV",
+          "sha256": "e5a85257a74366c8e1b5f311122696fdc54efc9edacaa6d1054b74bb3252a03c"
+        },
+        {
+          "depth": 186,
+          "rank": 2,
+          "field": "four-row prepared query",
+          "sha256": "655aa504376074d94eface6cf0adda1bf125c2d892583f68e14d7d57d10ce5d3"
+        },
+        {
+          "depth": 187,
+          "rank": 2,
+          "field": "four-row prepared KV",
+          "sha256": "14d8d539d7749a561dea5bfcab59fd1becc87cad826af278adc9f41d47992a77"
+        },
+        {
+          "depth": 188,
+          "rank": 2,
+          "field": "four-row prepared query",
+          "sha256": "133f8778f115b80966b4b981d0b7880b0a143b4477f611e006885652fe951f92"
+        },
+        {
+          "depth": 189,
+          "rank": 2,
+          "field": "four-row prepared KV",
+          "sha256": "0a727cf44c1fd41e63b9e66247995802dc4386d389c16ec3e5c3ac2a6b7c512a"
+        },
+        {
+          "depth": 190,
+          "rank": 2,
+          "field": "four-row prepared query",
+          "sha256": "3854edcb23f2dec30a8bed1b69d8f288e3cffb9e9251faf76ef2f2570b69cbdc"
+        },
+        {
+          "depth": 191,
+          "rank": 2,
+          "field": "four-row prepared KV",
+          "sha256": "d0e1b0724106ff4c59e3c1719517bdfcc18b7a6727b69caa6690bff85d7ebf42"
+        },
+        {
+          "depth": 192,
+          "rank": 2,
+          "field": "four-row prepared cache",
+          "sha256": "463fee4a9750d137adecdd449e9c50c1556ef2e9711c7b3fb271bfc97f9e0ff7"
+        },
+        {
+          "depth": 184,
+          "rank": 3,
+          "field": "four-row prepared query",
+          "sha256": "d108cb4753dccf9fd6072da70e41cd5786417e926a4b512643ac20328efdcaf0"
+        },
+        {
+          "depth": 185,
+          "rank": 3,
+          "field": "four-row prepared KV",
+          "sha256": "e5a85257a74366c8e1b5f311122696fdc54efc9edacaa6d1054b74bb3252a03c"
+        },
+        {
+          "depth": 186,
+          "rank": 3,
+          "field": "four-row prepared query",
+          "sha256": "607ceb6a28362d6f7295c35f98744b61dd1ec8c22923edd3f383f6e374f76d84"
+        },
+        {
+          "depth": 187,
+          "rank": 3,
+          "field": "four-row prepared KV",
+          "sha256": "14d8d539d7749a561dea5bfcab59fd1becc87cad826af278adc9f41d47992a77"
+        },
+        {
+          "depth": 188,
+          "rank": 3,
+          "field": "four-row prepared query",
+          "sha256": "f41e278f4097a9358f6a17084acef2c9c3cfb6f77e48d6617f3d21baae2c9c0e"
+        },
+        {
+          "depth": 189,
+          "rank": 3,
+          "field": "four-row prepared KV",
+          "sha256": "0a727cf44c1fd41e63b9e66247995802dc4386d389c16ec3e5c3ac2a6b7c512a"
+        },
+        {
+          "depth": 190,
+          "rank": 3,
+          "field": "four-row prepared query",
+          "sha256": "335cdad076d3902a4269141191ac121863a8e152c991b7211a94fac76bdded48"
+        },
+        {
+          "depth": 191,
+          "rank": 3,
+          "field": "four-row prepared KV",
+          "sha256": "d0e1b0724106ff4c59e3c1719517bdfcc18b7a6727b69caa6690bff85d7ebf42"
+        },
+        {
+          "depth": 192,
+          "rank": 3,
+          "field": "four-row prepared cache",
+          "sha256": "256fb9c4796b15a7ec4b0d5319e9e493ca4cffda658310420bdfd31e1c59da79"
+        },
+        {
+          "depth": 193,
+          "rank": 0,
+          "field": "four-row gathered draft heads",
+          "sha256": "0e06cd85bcd55f3d1783a3cee6c2c001e21dc763363948985442d4990738190d"
+        },
+        {
+          "depth": 193,
+          "rank": 1,
+          "field": "four-row gathered draft heads",
+          "sha256": "0e06cd85bcd55f3d1783a3cee6c2c001e21dc763363948985442d4990738190d"
+        },
+        {
+          "depth": 193,
+          "rank": 2,
+          "field": "four-row gathered draft heads",
+          "sha256": "0e06cd85bcd55f3d1783a3cee6c2c001e21dc763363948985442d4990738190d"
+        },
+        {
+          "depth": 193,
+          "rank": 3,
+          "field": "four-row gathered draft heads",
+          "sha256": "0e06cd85bcd55f3d1783a3cee6c2c001e21dc763363948985442d4990738190d"
+        },
+        {
+          "depth": 194,
+          "rank": 0,
+          "field": "four-row draft causal score partials",
+          "sha256": "87d24af6e3c1ce3f9501b58f3650c7c4520b41fcc4e8137e62396dac55f3af2a"
+        },
+        {
+          "depth": 194,
+          "rank": 1,
+          "field": "four-row draft causal score partials",
+          "sha256": "0a1584969ff0a12243267aed03c60d916cb6c75ff490606539b62830cfc2f657"
+        },
+        {
+          "depth": 194,
+          "rank": 2,
+          "field": "four-row draft causal score partials",
+          "sha256": "4583c58f789e88d7a80aeaaaf6c02900c5258f39b775456fdfcc60b20f095681"
+        },
+        {
+          "depth": 194,
+          "rank": 3,
+          "field": "four-row draft causal score partials",
+          "sha256": "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        },
+        {
+          "depth": 195,
+          "rank": 0,
+          "field": "four-row draft attention-output",
+          "sha256": "5928260b32945e9d9a62c8337f71420848106535075cb17728e9ee0e6fc7679c"
+        },
+        {
+          "depth": 196,
+          "rank": 0,
+          "field": "four-row draft output-partial",
+          "sha256": "80765a468ae8882a616b3da3b03db59556b7e6da8c8050f9432c1a92022f7c28"
+        },
+        {
+          "depth": 195,
+          "rank": 1,
+          "field": "four-row draft attention-output",
+          "sha256": "3447b9c6e46c5f257751de0e9fdf4d5dad6f6704fd19fb50a923357e711e6f7e"
+        },
+        {
+          "depth": 196,
+          "rank": 1,
+          "field": "four-row draft output-partial",
+          "sha256": "fa4da98265573010c3423f0cbcce2f782e8363fb5b6e243ff6836e4a6be83ae4"
+        },
+        {
+          "depth": 195,
+          "rank": 2,
+          "field": "four-row draft attention-output",
+          "sha256": "ac6ea10618e2bcffb5b7ae51d9a5e558ae4d90fcd38e1c43de9332bf5b8eaa97"
+        },
+        {
+          "depth": 196,
+          "rank": 2,
+          "field": "four-row draft output-partial",
+          "sha256": "de6395c6fae542f55434bc92e3d66fa00b8f4629245c88e4dbdbba7993da5435"
+        },
+        {
+          "depth": 195,
+          "rank": 3,
+          "field": "four-row draft attention-output",
+          "sha256": "d4623469a67fbed6800f227cc5df95749b182c90ba57a953802352945e4a009d"
+        },
+        {
+          "depth": 196,
+          "rank": 3,
+          "field": "four-row draft output-partial",
+          "sha256": "720146da07ff636bff5a4c3b9e12c35df1d9528d8e01824619c1a2b009b98bb5"
+        },
+        {
+          "depth": 197,
+          "rank": 0,
+          "field": "four-row draft attention-sum",
+          "sha256": "93db2600d1e827790273b4860bd2b69ccf601d38c00af9c2b9e2c709673064ab"
+        },
+        {
+          "depth": 198,
+          "rank": 0,
+          "field": "four-row draft ffn-residual",
+          "sha256": "11acb31940e579cdea13603bec84775ee28745c26c8711965a1b44774022792b"
+        },
+        {
+          "depth": 197,
+          "rank": 1,
+          "field": "four-row draft attention-sum",
+          "sha256": "93db2600d1e827790273b4860bd2b69ccf601d38c00af9c2b9e2c709673064ab"
+        },
+        {
+          "depth": 198,
+          "rank": 1,
+          "field": "four-row draft ffn-residual",
+          "sha256": "11acb31940e579cdea13603bec84775ee28745c26c8711965a1b44774022792b"
+        },
+        {
+          "depth": 197,
+          "rank": 2,
+          "field": "four-row draft attention-sum",
+          "sha256": "93db2600d1e827790273b4860bd2b69ccf601d38c00af9c2b9e2c709673064ab"
+        },
+        {
+          "depth": 198,
+          "rank": 2,
+          "field": "four-row draft ffn-residual",
+          "sha256": "11acb31940e579cdea13603bec84775ee28745c26c8711965a1b44774022792b"
+        },
+        {
+          "depth": 197,
+          "rank": 3,
+          "field": "four-row draft attention-sum",
+          "sha256": "93db2600d1e827790273b4860bd2b69ccf601d38c00af9c2b9e2c709673064ab"
+        },
+        {
+          "depth": 198,
+          "rank": 3,
+          "field": "four-row draft ffn-residual",
+          "sha256": "11acb31940e579cdea13603bec84775ee28745c26c8711965a1b44774022792b"
+        },
+        {
+          "depth": 199,
+          "rank": 0,
+          "field": "four-row draft ffn-inject",
+          "sha256": "4160c08a0f7b446f78394909b498d27d0ad0d365215a5f7e44b12f85c1e0f9ac"
+        },
+        {
+          "depth": 200,
+          "rank": 0,
+          "field": "four-row draft ffn-x",
+          "sha256": "f108191e26af1ab09eb3d8ab2c6ccc1d13fc0809ff454997cf47627dd57be280"
+        },
+        {
+          "depth": 201,
+          "rank": 0,
+          "field": "four-row draft ffn-xh",
+          "sha256": "50e4c7540026cc8533578423dcf168d58dfe6a57f5db5cf8b1f9cfd2f1533377"
+        },
+        {
+          "depth": 199,
+          "rank": 1,
+          "field": "four-row draft ffn-inject",
+          "sha256": "4160c08a0f7b446f78394909b498d27d0ad0d365215a5f7e44b12f85c1e0f9ac"
+        },
+        {
+          "depth": 200,
+          "rank": 1,
+          "field": "four-row draft ffn-x",
+          "sha256": "f108191e26af1ab09eb3d8ab2c6ccc1d13fc0809ff454997cf47627dd57be280"
+        },
+        {
+          "depth": 201,
+          "rank": 1,
+          "field": "four-row draft ffn-xh",
+          "sha256": "50e4c7540026cc8533578423dcf168d58dfe6a57f5db5cf8b1f9cfd2f1533377"
+        },
+        {
+          "depth": 199,
+          "rank": 2,
+          "field": "four-row draft ffn-inject",
+          "sha256": "4160c08a0f7b446f78394909b498d27d0ad0d365215a5f7e44b12f85c1e0f9ac"
+        },
+        {
+          "depth": 200,
+          "rank": 2,
+          "field": "four-row draft ffn-x",
+          "sha256": "f108191e26af1ab09eb3d8ab2c6ccc1d13fc0809ff454997cf47627dd57be280"
+        },
+        {
+          "depth": 201,
+          "rank": 2,
+          "field": "four-row draft ffn-xh",
+          "sha256": "50e4c7540026cc8533578423dcf168d58dfe6a57f5db5cf8b1f9cfd2f1533377"
+        },
+        {
+          "depth": 199,
+          "rank": 3,
+          "field": "four-row draft ffn-inject",
+          "sha256": "4160c08a0f7b446f78394909b498d27d0ad0d365215a5f7e44b12f85c1e0f9ac"
+        },
+        {
+          "depth": 200,
+          "rank": 3,
+          "field": "four-row draft ffn-x",
+          "sha256": "f108191e26af1ab09eb3d8ab2c6ccc1d13fc0809ff454997cf47627dd57be280"
+        },
+        {
+          "depth": 201,
+          "rank": 3,
+          "field": "four-row draft ffn-xh",
+          "sha256": "50e4c7540026cc8533578423dcf168d58dfe6a57f5db5cf8b1f9cfd2f1533377"
+        },
+        {
+          "depth": 202,
+          "rank": 0,
+          "field": "four-row draft router four-row draft router",
+          "sha256": "7864276d248e20f451d35982955f52ae31ed2c7c2d965ee7e77a16b18394521d"
+        },
+        {
+          "depth": 202,
+          "rank": 1,
+          "field": "four-row draft router four-row draft router",
+          "sha256": "4314751a6c28bbb8db354c7e80af480996d5af4ac0b6fade9316c512006041ac"
+        },
+        {
+          "depth": 202,
+          "rank": 2,
+          "field": "four-row draft router four-row draft router",
+          "sha256": "884fae14a140ada94f149dc56636bb3c0ef08c063af3ccbc1335867e93f4e293"
+        },
+        {
+          "depth": 202,
+          "rank": 3,
+          "field": "four-row draft router four-row draft router",
+          "sha256": "402304f23e21850193d28f6a6aa789f4e0089f2add0cf5dfec1d9145fd15bc7b"
+        },
+        {
+          "depth": 203,
+          "rank": 0,
+          "field": "four-row draft experts first four-row gate",
+          "sha256": "ffcae69aa83d208b1ae6eabc1c2645f0fe04044e937e64a4bdcb47ca057b5af7"
+        },
+        {
+          "depth": 204,
+          "rank": 0,
+          "field": "four-row draft experts four-row down partial",
+          "sha256": "95320a7f64610a2199453b31e83ad49c9b599e9a067d76de7619a893196237fa"
+        },
+        {
+          "depth": 203,
+          "rank": 1,
+          "field": "four-row draft experts first four-row gate",
+          "sha256": "ee159d3df504c94ad6942902069d4497d718288fdcbffbc85c8423cf2b40bf3a"
+        },
+        {
+          "depth": 204,
+          "rank": 1,
+          "field": "four-row draft experts four-row down partial",
+          "sha256": "f766c8593ea7b1b2372f19f5e78f92dadc940b1ca9eea02ac77ea244c84426c9"
+        },
+        {
+          "depth": 203,
+          "rank": 2,
+          "field": "four-row draft experts first four-row gate",
+          "sha256": "5fbad3f236338514e02fe9b3ad9719c84f51e6cf4ec04dce4d1884c55108da7a"
+        },
+        {
+          "depth": 204,
+          "rank": 2,
+          "field": "four-row draft experts four-row down partial",
+          "sha256": "10ee43bf612cf1363211d350ada65dc8b0098bba740b8d53688bade012f03ffa"
+        },
+        {
+          "depth": 203,
+          "rank": 3,
+          "field": "four-row draft experts first four-row gate",
+          "sha256": "93c42beaf7f7171e707aafe8ece43cb6ce0ada0d4622d45068100c0be883ced6"
+        },
+        {
+          "depth": 204,
+          "rank": 3,
+          "field": "four-row draft experts four-row down partial",
+          "sha256": "df303bcb6237d86f3b4d5494802a459cdc62fe9b96abb83c16cb1e4f69d7b961"
+        },
+        {
+          "depth": 205,
+          "rank": 0,
+          "field": "four-row draft expert residual ordered expert sum",
+          "sha256": "a5965d60b7347eee48e870b2e828f95c053ddf15265921ccf165473957c7c654"
+        },
+        {
+          "depth": 206,
+          "rank": 0,
+          "field": "four-row draft expert residual post-expert residual",
+          "sha256": "b3cbbc61a03ea7e55399bbf3af8d229a1b1571ae5841b9efd36b30c020439c08"
+        },
+        {
+          "depth": 205,
+          "rank": 1,
+          "field": "four-row draft expert residual ordered expert sum",
+          "sha256": "a5965d60b7347eee48e870b2e828f95c053ddf15265921ccf165473957c7c654"
+        },
+        {
+          "depth": 206,
+          "rank": 1,
+          "field": "four-row draft expert residual post-expert residual",
+          "sha256": "b3cbbc61a03ea7e55399bbf3af8d229a1b1571ae5841b9efd36b30c020439c08"
+        },
+        {
+          "depth": 205,
+          "rank": 2,
+          "field": "four-row draft expert residual ordered expert sum",
+          "sha256": "a5965d60b7347eee48e870b2e828f95c053ddf15265921ccf165473957c7c654"
+        },
+        {
+          "depth": 206,
+          "rank": 2,
+          "field": "four-row draft expert residual post-expert residual",
+          "sha256": "b3cbbc61a03ea7e55399bbf3af8d229a1b1571ae5841b9efd36b30c020439c08"
+        },
+        {
+          "depth": 205,
+          "rank": 3,
+          "field": "four-row draft expert residual ordered expert sum",
+          "sha256": "a5965d60b7347eee48e870b2e828f95c053ddf15265921ccf165473957c7c654"
+        },
+        {
+          "depth": 206,
+          "rank": 3,
+          "field": "four-row draft expert residual post-expert residual",
+          "sha256": "b3cbbc61a03ea7e55399bbf3af8d229a1b1571ae5841b9efd36b30c020439c08"
+        },
+        {
+          "depth": 207,
+          "rank": 0,
+          "field": "four-row draft final mixer selected carry",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 208,
+          "rank": 0,
+          "field": "four-row draft final mixer final head x",
+          "sha256": "60e2fdfd790939b8f506841ab9c40628e6cb3d2247fca6ea12b8b7c062f04280"
+        },
+        {
+          "depth": 209,
+          "rank": 0,
+          "field": "four-row draft final mixer final head xh",
+          "sha256": "52d82b7f68af0b3360083f7f0c3d878a6a5ac834b1c762f31d909f162befbc10"
+        },
+        {
+          "depth": 207,
+          "rank": 1,
+          "field": "four-row draft final mixer selected carry",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 208,
+          "rank": 1,
+          "field": "four-row draft final mixer final head x",
+          "sha256": "60e2fdfd790939b8f506841ab9c40628e6cb3d2247fca6ea12b8b7c062f04280"
+        },
+        {
+          "depth": 209,
+          "rank": 1,
+          "field": "four-row draft final mixer final head xh",
+          "sha256": "52d82b7f68af0b3360083f7f0c3d878a6a5ac834b1c762f31d909f162befbc10"
+        },
+        {
+          "depth": 207,
+          "rank": 2,
+          "field": "four-row draft final mixer selected carry",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 208,
+          "rank": 2,
+          "field": "four-row draft final mixer final head x",
+          "sha256": "60e2fdfd790939b8f506841ab9c40628e6cb3d2247fca6ea12b8b7c062f04280"
+        },
+        {
+          "depth": 209,
+          "rank": 2,
+          "field": "four-row draft final mixer final head xh",
+          "sha256": "52d82b7f68af0b3360083f7f0c3d878a6a5ac834b1c762f31d909f162befbc10"
+        },
+        {
+          "depth": 207,
+          "rank": 3,
+          "field": "four-row draft final mixer selected carry",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 208,
+          "rank": 3,
+          "field": "four-row draft final mixer final head x",
+          "sha256": "60e2fdfd790939b8f506841ab9c40628e6cb3d2247fca6ea12b8b7c062f04280"
+        },
+        {
+          "depth": 209,
+          "rank": 3,
+          "field": "four-row draft final mixer final head xh",
+          "sha256": "52d82b7f68af0b3360083f7f0c3d878a6a5ac834b1c762f31d909f162befbc10"
+        },
+        {
+          "depth": 210,
+          "rank": 0,
+          "field": "post-acceptance draft head local winners",
+          "sha256": "0a78953f336d77c92ee1249b9e4eb466b4169fbe1964fe3c75cbb4ad1228c23e"
+        },
+        {
+          "depth": 210,
+          "rank": 1,
+          "field": "post-acceptance draft head local winners",
+          "sha256": "11512264d7526f443bed09518f0b71bd45d17cfc36d031cb121dfea7c6c22f69"
+        },
+        {
+          "depth": 210,
+          "rank": 2,
+          "field": "post-acceptance draft head local winners",
+          "sha256": "cc853bb545ee04bfe72f36fc7fe1e74a429f15d59c394017e3561d42d6bc3bb3"
+        },
+        {
+          "depth": 210,
+          "rank": 3,
+          "field": "post-acceptance draft head local winners",
+          "sha256": "e5b4bc0354d2501cfe4c48f42aec3a206b656b02a8227c6d05cde70967726882"
+        },
+        {
+          "depth": 211,
+          "rank": 0,
+          "field": "post-acceptance draft head gathered winners",
+          "sha256": "c20f5ba06c021b7b1353895550eb38b161e5ecb2c55e4fcaa6ae564031425f61"
+        },
+        {
+          "depth": 212,
+          "rank": 0,
+          "field": "post-acceptance draft head merged IDs",
+          "sha256": "46a0fa8accd5356f9ff95df22a44eeafa947ae2beeb81af0376d2b2306c02e76"
+        },
+        {
+          "depth": 213,
+          "rank": 0,
+          "field": "post-acceptance draft head selected proposal",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 211,
+          "rank": 1,
+          "field": "post-acceptance draft head gathered winners",
+          "sha256": "c20f5ba06c021b7b1353895550eb38b161e5ecb2c55e4fcaa6ae564031425f61"
+        },
+        {
+          "depth": 212,
+          "rank": 1,
+          "field": "post-acceptance draft head merged IDs",
+          "sha256": "46a0fa8accd5356f9ff95df22a44eeafa947ae2beeb81af0376d2b2306c02e76"
+        },
+        {
+          "depth": 213,
+          "rank": 1,
+          "field": "post-acceptance draft head selected proposal",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 211,
+          "rank": 2,
+          "field": "post-acceptance draft head gathered winners",
+          "sha256": "c20f5ba06c021b7b1353895550eb38b161e5ecb2c55e4fcaa6ae564031425f61"
+        },
+        {
+          "depth": 212,
+          "rank": 2,
+          "field": "post-acceptance draft head merged IDs",
+          "sha256": "46a0fa8accd5356f9ff95df22a44eeafa947ae2beeb81af0376d2b2306c02e76"
+        },
+        {
+          "depth": 213,
+          "rank": 2,
+          "field": "post-acceptance draft head selected proposal",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 211,
+          "rank": 3,
+          "field": "post-acceptance draft head gathered winners",
+          "sha256": "c20f5ba06c021b7b1353895550eb38b161e5ecb2c55e4fcaa6ae564031425f61"
+        },
+        {
+          "depth": 212,
+          "rank": 3,
+          "field": "post-acceptance draft head merged IDs",
+          "sha256": "46a0fa8accd5356f9ff95df22a44eeafa947ae2beeb81af0376d2b2306c02e76"
+        },
+        {
+          "depth": 213,
+          "rank": 3,
+          "field": "post-acceptance draft head selected proposal",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 214,
+          "rank": 0,
+          "field": "post-acceptance single-row draft tokens",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 215,
+          "rank": 0,
+          "field": "post-acceptance single-row draft pos",
+          "sha256": "7ed53324af534fe494bb8f84766335d6847852c80e3b88ded029093eec58ada3"
+        },
+        {
+          "depth": 216,
+          "rank": 0,
+          "field": "post-acceptance single-row draft input",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 217,
+          "rank": 0,
+          "field": "post-acceptance single-row draft combined",
+          "sha256": "eedced5cc83decc34525e5eceb58273262313d71701320096b63d3dc4e5590bf"
+        },
+        {
+          "depth": 214,
+          "rank": 1,
+          "field": "post-acceptance single-row draft tokens",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 215,
+          "rank": 1,
+          "field": "post-acceptance single-row draft pos",
+          "sha256": "7ed53324af534fe494bb8f84766335d6847852c80e3b88ded029093eec58ada3"
+        },
+        {
+          "depth": 216,
+          "rank": 1,
+          "field": "post-acceptance single-row draft input",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 217,
+          "rank": 1,
+          "field": "post-acceptance single-row draft combined",
+          "sha256": "eedced5cc83decc34525e5eceb58273262313d71701320096b63d3dc4e5590bf"
+        },
+        {
+          "depth": 214,
+          "rank": 2,
+          "field": "post-acceptance single-row draft tokens",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 215,
+          "rank": 2,
+          "field": "post-acceptance single-row draft pos",
+          "sha256": "7ed53324af534fe494bb8f84766335d6847852c80e3b88ded029093eec58ada3"
+        },
+        {
+          "depth": 216,
+          "rank": 2,
+          "field": "post-acceptance single-row draft input",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 217,
+          "rank": 2,
+          "field": "post-acceptance single-row draft combined",
+          "sha256": "eedced5cc83decc34525e5eceb58273262313d71701320096b63d3dc4e5590bf"
+        },
+        {
+          "depth": 214,
+          "rank": 3,
+          "field": "post-acceptance single-row draft tokens",
+          "sha256": "2e28fca1c423981e1df45af892475ab0466ea8dae3b5c3eb7a75287f95bf8f97"
+        },
+        {
+          "depth": 215,
+          "rank": 3,
+          "field": "post-acceptance single-row draft pos",
+          "sha256": "7ed53324af534fe494bb8f84766335d6847852c80e3b88ded029093eec58ada3"
+        },
+        {
+          "depth": 216,
+          "rank": 3,
+          "field": "post-acceptance single-row draft input",
+          "sha256": "1ed8e4c759fe08e3c627dbb37e7f431a2083200d5f1f7bfcb01f8fe58da71f30"
+        },
+        {
+          "depth": 217,
+          "rank": 3,
+          "field": "post-acceptance single-row draft combined",
+          "sha256": "eedced5cc83decc34525e5eceb58273262313d71701320096b63d3dc4e5590bf"
+        },
+        {
+          "depth": 218,
+          "rank": 0,
+          "field": "post-acceptance single-row draft attention-inject",
+          "sha256": "413893d3e63fd20df9303a719d8a4673b1bb3a3a1472435938960e6b4181a9e7"
+        },
+        {
+          "depth": 219,
+          "rank": 0,
+          "field": "post-acceptance single-row draft attention-input",
+          "sha256": "1dfe354e47e42cb56dff05b7cdacf22975fa496179251c9ff1b0e6de12540e6d"
+        },
+        {
+          "depth": 220,
+          "rank": 0,
+          "field": "post-acceptance single-row draft qkv-projection",
+          "sha256": "915b1a0e0ef39df1a58ef3eb74bce213df90a8d84736917ed029434fea383cd8"
+        },
+        {
+          "depth": 221,
+          "rank": 0,
+          "field": "post-acceptance single-row draft index-projection",
+          "sha256": "8d5809d6018ccc4d63d4120f62cbd0bf9ebe13268ddb99c2a4b688bc0badf9f6"
+        },
+        {
+          "depth": 218,
+          "rank": 1,
+          "field": "post-acceptance single-row draft attention-inject",
+          "sha256": "413893d3e63fd20df9303a719d8a4673b1bb3a3a1472435938960e6b4181a9e7"
+        },
+        {
+          "depth": 219,
+          "rank": 1,
+          "field": "post-acceptance single-row draft attention-input",
+          "sha256": "1dfe354e47e42cb56dff05b7cdacf22975fa496179251c9ff1b0e6de12540e6d"
+        },
+        {
+          "depth": 220,
+          "rank": 1,
+          "field": "post-acceptance single-row draft qkv-projection",
+          "sha256": "995d381ea0faf18147b086f6d8f79b8903b2aa9e1ecf9bc596bd3631422d8f74"
+        },
+        {
+          "depth": 221,
+          "rank": 1,
+          "field": "post-acceptance single-row draft index-projection",
+          "sha256": "8d5809d6018ccc4d63d4120f62cbd0bf9ebe13268ddb99c2a4b688bc0badf9f6"
+        },
+        {
+          "depth": 218,
+          "rank": 2,
+          "field": "post-acceptance single-row draft attention-inject",
+          "sha256": "413893d3e63fd20df9303a719d8a4673b1bb3a3a1472435938960e6b4181a9e7"
+        },
+        {
+          "depth": 219,
+          "rank": 2,
+          "field": "post-acceptance single-row draft attention-input",
+          "sha256": "1dfe354e47e42cb56dff05b7cdacf22975fa496179251c9ff1b0e6de12540e6d"
+        },
+        {
+          "depth": 220,
+          "rank": 2,
+          "field": "post-acceptance single-row draft qkv-projection",
+          "sha256": "3526586c6078210f6dc1402b93d9adc0f0777ac9c3852779a1f6435861046405"
+        },
+        {
+          "depth": 221,
+          "rank": 2,
+          "field": "post-acceptance single-row draft index-projection",
+          "sha256": "8d5809d6018ccc4d63d4120f62cbd0bf9ebe13268ddb99c2a4b688bc0badf9f6"
+        },
+        {
+          "depth": 218,
+          "rank": 3,
+          "field": "post-acceptance single-row draft attention-inject",
+          "sha256": "413893d3e63fd20df9303a719d8a4673b1bb3a3a1472435938960e6b4181a9e7"
+        },
+        {
+          "depth": 219,
+          "rank": 3,
+          "field": "post-acceptance single-row draft attention-input",
+          "sha256": "1dfe354e47e42cb56dff05b7cdacf22975fa496179251c9ff1b0e6de12540e6d"
+        },
+        {
+          "depth": 220,
+          "rank": 3,
+          "field": "post-acceptance single-row draft qkv-projection",
+          "sha256": "c45e73cab20fae48ffa9c6d3df29fc7a596996bb2411460f017c298ab74e720f"
+        },
+        {
+          "depth": 221,
+          "rank": 3,
+          "field": "post-acceptance single-row draft index-projection",
+          "sha256": "8d5809d6018ccc4d63d4120f62cbd0bf9ebe13268ddb99c2a4b688bc0badf9f6"
+        },
+        {
+          "depth": 222,
+          "rank": 0,
+          "field": "single-row draft preparation query",
+          "sha256": "2213848a702a9de5af7cd71950b8795076700e313d03c1a26743e75360ced9c5"
+        },
+        {
+          "depth": 223,
+          "rank": 0,
+          "field": "single-row draft preparation KV",
+          "sha256": "fb4eeefa8c1f43b101dfc1d67f68e3638a0eb156e5dd22e0e6baf964e862a7a2"
+        },
+        {
+          "depth": 222,
+          "rank": 1,
+          "field": "single-row draft preparation query",
+          "sha256": "2248475f2332d66e7cc50b4e833d25eca1fe2480fbc2d9159058db4f8212424b"
+        },
+        {
+          "depth": 223,
+          "rank": 1,
+          "field": "single-row draft preparation KV",
+          "sha256": "fb4eeefa8c1f43b101dfc1d67f68e3638a0eb156e5dd22e0e6baf964e862a7a2"
+        },
+        {
+          "depth": 222,
+          "rank": 2,
+          "field": "single-row draft preparation query",
+          "sha256": "8538133ada69dff7128edff913110a506ed16242fc422e8cdd8dd9ab8fba5dd8"
+        },
+        {
+          "depth": 223,
+          "rank": 2,
+          "field": "single-row draft preparation KV",
+          "sha256": "fb4eeefa8c1f43b101dfc1d67f68e3638a0eb156e5dd22e0e6baf964e862a7a2"
+        },
+        {
+          "depth": 224,
+          "rank": 2,
+          "field": "single-row draft preparation k",
+          "sha256": "db61492cd92731cd15f6b74e3297ca8e38bd40f4b27ce2ed7b0943cc8cd7ec80"
+        },
+        {
+          "depth": 225,
+          "rank": 2,
+          "field": "single-row draft preparation v",
+          "sha256": "e377263e4292f66463b33efbfc77696e26397b13e077de86e20f7a81f29ae362"
+        },
+        {
+          "depth": 226,
+          "rank": 2,
+          "field": "single-row draft preparation ks",
+          "sha256": "a06856e238d9acbd3d6635ae4ba244655e34269bbd128ba9fca89ca0f5f11388"
+        },
+        {
+          "depth": 227,
+          "rank": 2,
+          "field": "single-row draft preparation vs",
+          "sha256": "0d70db377036cfbd7858d608728a0c305ad1c643a4726abe2c14ad6e0d8b4ca3"
+        },
+        {
+          "depth": 222,
+          "rank": 3,
+          "field": "single-row draft preparation query",
+          "sha256": "27d57593eb629d43c960e8ddb8bae67f59e06e297a3d115ef0e435aaac04c9ff"
+        },
+        {
+          "depth": 223,
+          "rank": 3,
+          "field": "single-row draft preparation KV",
+          "sha256": "fb4eeefa8c1f43b101dfc1d67f68e3638a0eb156e5dd22e0e6baf964e862a7a2"
+        },
+        {
+          "depth": 228,
+          "rank": 0,
+          "field": "next draft gathered query and KV",
+          "sha256": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b"
+        },
+        {
+          "depth": 228,
+          "rank": 1,
+          "field": "next draft gathered query and KV",
+          "sha256": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b"
+        },
+        {
+          "depth": 228,
+          "rank": 2,
+          "field": "next draft gathered query and KV",
+          "sha256": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b"
+        },
+        {
+          "depth": 228,
+          "rank": 3,
+          "field": "next draft gathered query and KV",
+          "sha256": "90b384a4abd5c850e088ee04668a0cdc2460512dd0d3345871d620741dc4b61b"
+        },
+        {
+          "depth": 229,
+          "rank": 0,
+          "field": "one-row draft causal score partials",
+          "sha256": "1889e048f7e9cad94b11a1aacdef9bb80f57996436bf637a1051e6ba3d4648d2"
+        },
+        {
+          "depth": 229,
+          "rank": 1,
+          "field": "one-row draft causal score partials",
+          "sha256": "3177efbbf44a961c43c83bde28f362e897463cd4e905acb1125ee7d9e8f5303f"
+        },
+        {
+          "depth": 229,
+          "rank": 2,
+          "field": "one-row draft causal score partials",
+          "sha256": "a2be01a1dfe9e5d6abdac3cb90e3c3e6912f2eaf191a4d72063ea55dad45570b"
+        },
+        {
+          "depth": 229,
+          "rank": 3,
+          "field": "one-row draft causal score partials",
+          "sha256": "870ae3f286592ef28ed58a1b32f76f9384dc787111a5c99a2e041c41736cf35d"
+        },
+        {
+          "depth": 230,
+          "rank": 0,
+          "field": "one-row draft attention-output",
+          "sha256": "c75bc2d16d2a145b1374d8ece518de78a2e4e4e00a9cdcad695c6e75e82076c9"
+        },
+        {
+          "depth": 231,
+          "rank": 0,
+          "field": "one-row draft output-partial",
+          "sha256": "c0cbba02b8efa890b43030c6e43b26f967cb8d705c5a92eb0927bed4b6860b8b"
+        },
+        {
+          "depth": 230,
+          "rank": 1,
+          "field": "one-row draft attention-output",
+          "sha256": "e7916fd87524b5283d60d460ce1bd43dec7112e658620c0a5cd5ea3a441b1659"
+        },
+        {
+          "depth": 231,
+          "rank": 1,
+          "field": "one-row draft output-partial",
+          "sha256": "dd801fd4e8e70e8fbba8d7573cb5da8e8ddc91e63c240178f070da098cf17d2e"
+        },
+        {
+          "depth": 230,
+          "rank": 2,
+          "field": "one-row draft attention-output",
+          "sha256": "1e5be6f16b592cefe5e703eb638df5ecfa99e3f5dad8ea7f868212a77e3381c1"
+        },
+        {
+          "depth": 231,
+          "rank": 2,
+          "field": "one-row draft output-partial",
+          "sha256": "ebf801af01295e66c33ab9dd8071a9258ca1b473dc6a49e4c26ddefd93d49595"
+        },
+        {
+          "depth": 230,
+          "rank": 3,
+          "field": "one-row draft attention-output",
+          "sha256": "aec70438164cce4b5279a357f68c63e574084ab052f1faba1bc0bf10bf14d949"
+        },
+        {
+          "depth": 231,
+          "rank": 3,
+          "field": "one-row draft output-partial",
+          "sha256": "d8f39b8324721ba75d1e3084e8033cef9bd02e919d9d1925d8d37c4d9e998bba"
+        },
+        {
+          "depth": 232,
+          "rank": 0,
+          "field": "one-row draft attention-sum",
+          "sha256": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2"
+        },
+        {
+          "depth": 233,
+          "rank": 0,
+          "field": "one-row draft ffn-residual",
+          "sha256": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073"
+        },
+        {
+          "depth": 232,
+          "rank": 1,
+          "field": "one-row draft attention-sum",
+          "sha256": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2"
+        },
+        {
+          "depth": 233,
+          "rank": 1,
+          "field": "one-row draft ffn-residual",
+          "sha256": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073"
+        },
+        {
+          "depth": 232,
+          "rank": 2,
+          "field": "one-row draft attention-sum",
+          "sha256": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2"
+        },
+        {
+          "depth": 233,
+          "rank": 2,
+          "field": "one-row draft ffn-residual",
+          "sha256": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073"
+        },
+        {
+          "depth": 232,
+          "rank": 3,
+          "field": "one-row draft attention-sum",
+          "sha256": "11aca81168fa500d60c0893177eea68a371eae92ff52bd25ed5c7b95865f08f2"
+        },
+        {
+          "depth": 233,
+          "rank": 3,
+          "field": "one-row draft ffn-residual",
+          "sha256": "845cb669e069bf777f4b31e19d597a75386739796084f251733d205f794a8073"
+        },
+        {
+          "depth": 234,
+          "rank": 0,
+          "field": "one-row draft ffn-inject",
+          "sha256": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c"
+        },
+        {
+          "depth": 235,
+          "rank": 0,
+          "field": "one-row draft ffn-x",
+          "sha256": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93"
+        },
+        {
+          "depth": 236,
+          "rank": 0,
+          "field": "one-row draft ffn-xh",
+          "sha256": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab"
+        },
+        {
+          "depth": 234,
+          "rank": 1,
+          "field": "one-row draft ffn-inject",
+          "sha256": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c"
+        },
+        {
+          "depth": 235,
+          "rank": 1,
+          "field": "one-row draft ffn-x",
+          "sha256": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93"
+        },
+        {
+          "depth": 236,
+          "rank": 1,
+          "field": "one-row draft ffn-xh",
+          "sha256": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab"
+        },
+        {
+          "depth": 234,
+          "rank": 2,
+          "field": "one-row draft ffn-inject",
+          "sha256": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c"
+        },
+        {
+          "depth": 235,
+          "rank": 2,
+          "field": "one-row draft ffn-x",
+          "sha256": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93"
+        },
+        {
+          "depth": 236,
+          "rank": 2,
+          "field": "one-row draft ffn-xh",
+          "sha256": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab"
+        },
+        {
+          "depth": 234,
+          "rank": 3,
+          "field": "one-row draft ffn-inject",
+          "sha256": "8aba5a7d191f30011b77f899588ae280d7b7261e4e846219423ec5829d406b9c"
+        },
+        {
+          "depth": 235,
+          "rank": 3,
+          "field": "one-row draft ffn-x",
+          "sha256": "2e48da021a72fc7d0a8682f380f16d0961e09298bc5a3ea0c89654460d320c93"
+        },
+        {
+          "depth": 236,
+          "rank": 3,
+          "field": "one-row draft ffn-xh",
+          "sha256": "936bee8a75af5d560bc970c575e38c34239f996b47dc5579393690dba1c9d5ab"
+        },
+        {
+          "depth": 237,
+          "rank": 0,
+          "field": "one-row draft router one-row draft router",
+          "sha256": "88f6dc4851bb28345e9bd7133bf45c0357b842089ebea6815ce0e898c5bf1792"
+        },
+        {
+          "depth": 237,
+          "rank": 1,
+          "field": "one-row draft router one-row draft router",
+          "sha256": "0f495ced69e387ffda6e2e5bbedce56cfadd5ec8a03b8b6be552ecd5cbb144f0"
+        },
+        {
+          "depth": 237,
+          "rank": 2,
+          "field": "one-row draft router one-row draft router",
+          "sha256": "8a9ab5c1b6bca6a4a506fd56695c98942f76d0dd103570bf44997ee47a13daaa"
+        },
+        {
+          "depth": 237,
+          "rank": 3,
+          "field": "one-row draft router one-row draft router",
+          "sha256": "2f6a4b5372182e9adba543da49030b918e43f4614bcc23100f32835aece70c41"
+        },
+        {
+          "depth": 238,
+          "rank": 0,
+          "field": "following draft experts following first gate row",
+          "sha256": "e9e5c045ef382e9de339f784b6e2596bcca90460cf355b7816e0f67f734b1894"
+        },
+        {
+          "depth": 239,
+          "rank": 0,
+          "field": "following draft experts following down partial",
+          "sha256": "0767f6ec99dbcbcaf3aa5f67fb64304e6e589b4d93193b66718f0151bf72f902"
+        },
+        {
+          "depth": 238,
+          "rank": 1,
+          "field": "following draft experts following first gate row",
+          "sha256": "c2194198d5134bd7f10e4b151448c50dc60164fbb625bf85b0bf09350bb71589"
+        },
+        {
+          "depth": 239,
+          "rank": 1,
+          "field": "following draft experts following down partial",
+          "sha256": "2834f2b12da9b4fb18c88d11000717c0fdec87cdd4bf46402b98e8388de56b2c"
+        },
+        {
+          "depth": 238,
+          "rank": 2,
+          "field": "following draft experts following first gate row",
+          "sha256": "050973c5b2d7d7c67224e2a18a172da35f79f193b2cfe9d0bd55761760de6eed"
+        },
+        {
+          "depth": 239,
+          "rank": 2,
+          "field": "following draft experts following down partial",
+          "sha256": "af93f3effbebb3678a639ba1e0a57d9fd839a75f0d93b50e39fce1c9b1cd43b6"
+        },
+        {
+          "depth": 238,
+          "rank": 3,
+          "field": "following draft experts following first gate row",
+          "sha256": "50db966d43aed1b503730cf827e9f48aeb5e48eea24d22b80728d0aadd4243b2"
+        },
+        {
+          "depth": 239,
+          "rank": 3,
+          "field": "following draft experts following down partial",
+          "sha256": "066001ae046f72e7eca9a7bc3fab6736146b7d2aa0d749d710f7a3ab85a33305"
+        },
+        {
+          "depth": 240,
+          "rank": 0,
+          "field": "following draft expert residual following ordered expert sum",
+          "sha256": "957cda1b337e77b054dc96f8e92971693750dd98c8a4606bd12ab68a8d99a470"
+        },
+        {
+          "depth": 241,
+          "rank": 0,
+          "field": "following draft expert residual following post-expert residual",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 240,
+          "rank": 1,
+          "field": "following draft expert residual following ordered expert sum",
+          "sha256": "957cda1b337e77b054dc96f8e92971693750dd98c8a4606bd12ab68a8d99a470"
+        },
+        {
+          "depth": 241,
+          "rank": 1,
+          "field": "following draft expert residual following post-expert residual",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 240,
+          "rank": 2,
+          "field": "following draft expert residual following ordered expert sum",
+          "sha256": "957cda1b337e77b054dc96f8e92971693750dd98c8a4606bd12ab68a8d99a470"
+        },
+        {
+          "depth": 241,
+          "rank": 2,
+          "field": "following draft expert residual following post-expert residual",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 240,
+          "rank": 3,
+          "field": "following draft expert residual following ordered expert sum",
+          "sha256": "957cda1b337e77b054dc96f8e92971693750dd98c8a4606bd12ab68a8d99a470"
+        },
+        {
+          "depth": 241,
+          "rank": 3,
+          "field": "following draft expert residual following post-expert residual",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 242,
+          "rank": 0,
+          "field": "following draft final mixer following carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 242,
+          "rank": 1,
+          "field": "following draft final mixer following carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 242,
+          "rank": 2,
+          "field": "following draft final mixer following carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 242,
+          "rank": 3,
+          "field": "following draft final mixer following carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 243,
+          "rank": 0,
+          "field": "following draft final mixer following final head x",
+          "sha256": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e"
+        },
+        {
+          "depth": 244,
+          "rank": 0,
+          "field": "following draft final mixer following final head xh",
+          "sha256": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847"
+        },
+        {
+          "depth": 243,
+          "rank": 1,
+          "field": "following draft final mixer following final head x",
+          "sha256": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e"
+        },
+        {
+          "depth": 244,
+          "rank": 1,
+          "field": "following draft final mixer following final head xh",
+          "sha256": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847"
+        },
+        {
+          "depth": 243,
+          "rank": 2,
+          "field": "following draft final mixer following final head x",
+          "sha256": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e"
+        },
+        {
+          "depth": 244,
+          "rank": 2,
+          "field": "following draft final mixer following final head xh",
+          "sha256": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847"
+        },
+        {
+          "depth": 243,
+          "rank": 3,
+          "field": "following draft final mixer following final head x",
+          "sha256": "b18d37e8779bd4f2ac8a4d05b90d1585800f5e0d88a745cf3849944f025c2e2e"
+        },
+        {
+          "depth": 244,
+          "rank": 3,
+          "field": "following draft final mixer following final head xh",
+          "sha256": "a32f22a1a2cc294fa7f229267569ea62b54496089fdbe3505a8d167c02ce3847"
+        },
+        {
+          "depth": 245,
+          "rank": 0,
+          "field": "followup_head local winner",
+          "sha256": "283b4234bbcd2370e39625e98ccdbcfb8110773b150e7cbaaefd51f617fe2923"
+        },
+        {
+          "depth": 245,
+          "rank": 1,
+          "field": "followup_head local winner",
+          "sha256": "563172523145e21a4a2f0eda4df003cda2b83d5bd97582791e7c5811fd81a336"
+        },
+        {
+          "depth": 245,
+          "rank": 2,
+          "field": "followup_head local winner",
+          "sha256": "4ef4cf7c084d3e074920881f4042b4d21e9b4668c4324e2d6846705545521eef"
+        },
+        {
+          "depth": 245,
+          "rank": 3,
+          "field": "followup_head local winner",
+          "sha256": "952e05f9c2c8fc56a831ab373625d4716317e014dbf1d36bc26097c100b8ffbf"
+        },
+        {
+          "depth": 246,
+          "rank": 0,
+          "field": "followup_head gathered winners",
+          "sha256": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183"
+        },
+        {
+          "depth": 247,
+          "rank": 0,
+          "field": "followup_head second proposal",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 248,
+          "rank": 0,
+          "field": "followup_head first two proposals",
+          "sha256": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363"
+        },
+        {
+          "depth": 246,
+          "rank": 1,
+          "field": "followup_head gathered winners",
+          "sha256": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183"
+        },
+        {
+          "depth": 247,
+          "rank": 1,
+          "field": "followup_head second proposal",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 248,
+          "rank": 1,
+          "field": "followup_head first two proposals",
+          "sha256": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363"
+        },
+        {
+          "depth": 246,
+          "rank": 2,
+          "field": "followup_head gathered winners",
+          "sha256": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183"
+        },
+        {
+          "depth": 247,
+          "rank": 2,
+          "field": "followup_head second proposal",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 248,
+          "rank": 2,
+          "field": "followup_head first two proposals",
+          "sha256": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363"
+        },
+        {
+          "depth": 246,
+          "rank": 3,
+          "field": "followup_head gathered winners",
+          "sha256": "ccf854b0c1d497c9bccb895b956d973e09650962fde5b9553db3e19981c0c183"
+        },
+        {
+          "depth": 247,
+          "rank": 3,
+          "field": "followup_head second proposal",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 248,
+          "rank": 3,
+          "field": "followup_head first two proposals",
+          "sha256": "506454c5bd6b528064103eff115cefad315f7293ba901da83f2aefb389da9363"
+        },
+        {
+          "depth": 249,
+          "rank": 0,
+          "field": "last_proposal token",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 250,
+          "rank": 0,
+          "field": "last_proposal position",
+          "sha256": "388d5ac73e3a7fe3b7b0cc55c2b1580b13caa0f1dbf074a23a537e01f9583694"
+        },
+        {
+          "depth": 251,
+          "rank": 0,
+          "field": "last_proposal input carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 252,
+          "rank": 0,
+          "field": "last_proposal projection sum",
+          "sha256": "72f03e0cc6234bf662db4cbf93b607188734ac14802da7cefd3b98a0ce5c416d"
+        },
+        {
+          "depth": 249,
+          "rank": 1,
+          "field": "last_proposal token",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 250,
+          "rank": 1,
+          "field": "last_proposal position",
+          "sha256": "388d5ac73e3a7fe3b7b0cc55c2b1580b13caa0f1dbf074a23a537e01f9583694"
+        },
+        {
+          "depth": 251,
+          "rank": 1,
+          "field": "last_proposal input carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 252,
+          "rank": 1,
+          "field": "last_proposal projection sum",
+          "sha256": "72f03e0cc6234bf662db4cbf93b607188734ac14802da7cefd3b98a0ce5c416d"
+        },
+        {
+          "depth": 249,
+          "rank": 2,
+          "field": "last_proposal token",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 250,
+          "rank": 2,
+          "field": "last_proposal position",
+          "sha256": "388d5ac73e3a7fe3b7b0cc55c2b1580b13caa0f1dbf074a23a537e01f9583694"
+        },
+        {
+          "depth": 251,
+          "rank": 2,
+          "field": "last_proposal input carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 252,
+          "rank": 2,
+          "field": "last_proposal projection sum",
+          "sha256": "72f03e0cc6234bf662db4cbf93b607188734ac14802da7cefd3b98a0ce5c416d"
+        },
+        {
+          "depth": 249,
+          "rank": 3,
+          "field": "last_proposal token",
+          "sha256": "b5680e8bdac7392becab11afd5a37f1a0c250afdce57efdc8e8fc960844c0397"
+        },
+        {
+          "depth": 250,
+          "rank": 3,
+          "field": "last_proposal position",
+          "sha256": "388d5ac73e3a7fe3b7b0cc55c2b1580b13caa0f1dbf074a23a537e01f9583694"
+        },
+        {
+          "depth": 251,
+          "rank": 3,
+          "field": "last_proposal input carry",
+          "sha256": "24d0af09e6833e1ca402653fd412f7177321ec3cba3ce09635887e0cefdbb2c6"
+        },
+        {
+          "depth": 252,
+          "rank": 3,
+          "field": "last_proposal projection sum",
+          "sha256": "72f03e0cc6234bf662db4cbf93b607188734ac14802da7cefd3b98a0ce5c416d"
+        },
+        {
+          "depth": 253,
+          "rank": 0,
+          "field": "last_proposal output carry",
+          "sha256": "7e69fddf42a11241e09dcb8700d194211bfbc409cf2f6a3044e104db93b399c3"
+        },
+        {
+          "depth": 254,
+          "rank": 0,
+          "field": "last_proposal local winner",
+          "sha256": "f61f3f297f89e3efff694878224df0abc720ce3870f638dc0310e78b2ddeb7cf"
+        },
+        {
+          "depth": 255,
+          "rank": 0,
+          "field": "last_proposal draft proposals",
+          "sha256": "99ee6655b3e75408d3d1232b229c990b7207c962088fbeae9e0348f11803710e"
+        },
+        {
+          "depth": 253,
+          "rank": 1,
+          "field": "last_proposal output carry",
+          "sha256": "7e69fddf42a11241e09dcb8700d194211bfbc409cf2f6a3044e104db93b399c3"
+        },
+        {
+          "depth": 254,
+          "rank": 1,
+          "field": "last_proposal local winner",
+          "sha256": "ee69dc51580f57567e12380d0e0da35cc70b9282f7a30a9036c23ebadf31e294"
+        },
+        {
+          "depth": 255,
+          "rank": 1,
+          "field": "last_proposal draft proposals",
+          "sha256": "99ee6655b3e75408d3d1232b229c990b7207c962088fbeae9e0348f11803710e"
+        },
+        {
+          "depth": 253,
+          "rank": 2,
+          "field": "last_proposal output carry",
+          "sha256": "7e69fddf42a11241e09dcb8700d194211bfbc409cf2f6a3044e104db93b399c3"
+        },
+        {
+          "depth": 254,
+          "rank": 2,
+          "field": "last_proposal local winner",
+          "sha256": "7bfde320466b345002847aa10d72e956b43d0003637783231a88560968af3b43"
+        },
+        {
+          "depth": 255,
+          "rank": 2,
+          "field": "last_proposal draft proposals",
+          "sha256": "99ee6655b3e75408d3d1232b229c990b7207c962088fbeae9e0348f11803710e"
+        },
+        {
+          "depth": 253,
+          "rank": 3,
+          "field": "last_proposal output carry",
+          "sha256": "7e69fddf42a11241e09dcb8700d194211bfbc409cf2f6a3044e104db93b399c3"
+        },
+        {
+          "depth": 254,
+          "rank": 3,
+          "field": "last_proposal local winner",
+          "sha256": "f87032e1334f0314cda26699821b2049c50e072e7d6c676d71d6810c82539e03"
+        },
+        {
+          "depth": 255,
+          "rank": 3,
+          "field": "last_proposal draft proposals",
+          "sha256": "99ee6655b3e75408d3d1232b229c990b7207c962088fbeae9e0348f11803710e"
+        },
+        {
+          "depth": 256,
+          "rank": 0,
+          "field": "next target window IDs",
+          "sha256": "cf44fb1b778d3a43a4b3ab5183fbe462070ae49f3afb5bb389b813c2bde4fa62"
+        },
+        {
+          "depth": 256,
+          "rank": 1,
+          "field": "next target window IDs",
+          "sha256": "cf44fb1b778d3a43a4b3ab5183fbe462070ae49f3afb5bb389b813c2bde4fa62"
+        },
+        {
+          "depth": 256,
+          "rank": 2,
+          "field": "next target window IDs",
+          "sha256": "cf44fb1b778d3a43a4b3ab5183fbe462070ae49f3afb5bb389b813c2bde4fa62"
+        },
+        {
+          "depth": 256,
+          "rank": 3,
+          "field": "next target window IDs",
+          "sha256": "cf44fb1b778d3a43a4b3ab5183fbe462070ae49f3afb5bb389b813c2bde4fa62"
+        },
+        {
+          "depth": 257,
+          "rank": 0,
+          "field": "next target embedding rows",
+          "sha256": "5003fad5125f555b23655c345d8d2302253b2cf6968225eae5f97e3beace708f"
+        },
+        {
+          "depth": 258,
+          "rank": 0,
+          "field": "next target n-gram rows",
+          "sha256": "7a077797419528e376cfe77bd6fd473ff20107d86bf342cd5ddfefb40d08d454"
+        },
+        {
+          "depth": 257,
+          "rank": 1,
+          "field": "next target embedding rows",
+          "sha256": "5003fad5125f555b23655c345d8d2302253b2cf6968225eae5f97e3beace708f"
+        },
+        {
+          "depth": 258,
+          "rank": 1,
+          "field": "next target n-gram rows",
+          "sha256": "7a077797419528e376cfe77bd6fd473ff20107d86bf342cd5ddfefb40d08d454"
+        },
+        {
+          "depth": 257,
+          "rank": 2,
+          "field": "next target embedding rows",
+          "sha256": "5003fad5125f555b23655c345d8d2302253b2cf6968225eae5f97e3beace708f"
+        },
+        {
+          "depth": 258,
+          "rank": 2,
+          "field": "next target n-gram rows",
+          "sha256": "7a077797419528e376cfe77bd6fd473ff20107d86bf342cd5ddfefb40d08d454"
+        },
+        {
+          "depth": 257,
+          "rank": 3,
+          "field": "next target embedding rows",
+          "sha256": "5003fad5125f555b23655c345d8d2302253b2cf6968225eae5f97e3beace708f"
+        },
+        {
+          "depth": 258,
+          "rank": 3,
+          "field": "next target n-gram rows",
+          "sha256": "7a077797419528e376cfe77bd6fd473ff20107d86bf342cd5ddfefb40d08d454"
+        },
+        {
+          "depth": 259,
+          "rank": 0,
+          "field": "second target DeltaNet partial",
+          "sha256": "a2e3a2d71e0f7f7a377533012d70753ebcdc56a9078b096ad59b12e589e2b7ef"
+        },
+        {
+          "depth": 260,
+          "rank": 0,
+          "field": "second target DeltaNet conv-pending",
+          "sha256": "aa8638ce9372a817f98da213db935ae475b431ccd012c7af58ee6699d25e5024"
+        },
+        {
+          "depth": 261,
+          "rank": 0,
+          "field": "second target DeltaNet rec-pending",
+          "sha256": "dea825e3830cafdf0a1b3f3899131fd13729acdbf630f0f9ee6ddca9af06451f"
+        },
+        {
+          "depth": 259,
+          "rank": 1,
+          "field": "second target DeltaNet partial",
+          "sha256": "02ca73bbfd1b1a7e143708680723437fe0927f95a6f4566068351308456a976f"
+        },
+        {
+          "depth": 260,
+          "rank": 1,
+          "field": "second target DeltaNet conv-pending",
+          "sha256": "268073a89afac3bf5e64ed5b20b5f310407c984c98bf9085f2639a1cdb2e285f"
+        },
+        {
+          "depth": 261,
+          "rank": 1,
+          "field": "second target DeltaNet rec-pending",
+          "sha256": "92b54608700dbcbd234f242d1b0acd443cf7b7f9a8e69076ee0665cea33f2b63"
+        },
+        {
+          "depth": 259,
+          "rank": 2,
+          "field": "second target DeltaNet partial",
+          "sha256": "b9ef6b192e24f1cd2c0d768ae1769f77f8a46a53c934250e016caf6dd136e0f1"
+        },
+        {
+          "depth": 260,
+          "rank": 2,
+          "field": "second target DeltaNet conv-pending",
+          "sha256": "d7c542f2b3d0c519093f23a545c2fe027c0159f0ef070210f9fa88ae14f44c9d"
+        },
+        {
+          "depth": 261,
+          "rank": 2,
+          "field": "second target DeltaNet rec-pending",
+          "sha256": "9b08f4fb3de2f3f79b2c20a712331c3823961ede0cfc84cf73d747839828309b"
+        },
+        {
+          "depth": 259,
+          "rank": 3,
+          "field": "second target DeltaNet partial",
+          "sha256": "dcee4a9cf3e2e744b15d0b511c00d2fc5d97d568c63c28074592f237c1edd474"
+        },
+        {
+          "depth": 260,
+          "rank": 3,
+          "field": "second target DeltaNet conv-pending",
+          "sha256": "e2600a4c8c01dc0ccd25652e539b04c6cbe9a5ac849499c27ae4550439ecbb96"
+        },
+        {
+          "depth": 261,
+          "rank": 3,
+          "field": "second target DeltaNet rec-pending",
+          "sha256": "cc1882e0ecd600ef8cb96ee4660f16fda82811b31da476625256f8914346a83f"
+        }
+      ],
+      "completed_serial_segment_sha256": "01853450737b42e9588d4d6db3fa8a66ff82f2c8d2f43b395079f112bfa4919b"
+    }
+  ],
+  "prior_prompt_a_evidence": "4a-second-window-dn0-boot1-prompt-a.json",
+  "boot_1_summary": {
+    "cases": 2,
+    "diagnostic_tensors": 3864,
+    "bit_identical_logit_shards": 16,
+    "delta_net_records": 24,
+    "delta_net_bytes": 1051648
+  }
+}
