@@ -38,7 +38,11 @@ s2_accepted_experts:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_EXPERT_RESIDUAL
+    call s2_reduce_accepted_experts
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax

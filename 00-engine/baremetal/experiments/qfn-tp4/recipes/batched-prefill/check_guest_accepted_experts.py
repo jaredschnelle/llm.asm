@@ -48,8 +48,13 @@ ce_down_end:
 """
     wrapper = WRAPPER.replace("jmp ce_run","jmp s2_accepted_experts").replace(
         '%include "drivers/nvidia_ga10x/mtp_prefill_chain_experts.inc"', stub)
+    flags = json.loads((image/"firmware/build/s2_target_flags.json").read_bytes())
+    residual = "S2_ACCEPTED_EXPERT_RESIDUAL" in flags
+    if residual:
+        wrapper = "%define S2_ACCEPTED_EXPERT_RESIDUAL 1\n" + wrapper.replace(
+            "section .bss", "s2_reduce_accepted_experts:\n    mov eax,17\n    ret\nsection .bss")
     digest = hashlib.sha256(b"\x01").hexdigest()
     samples, result = exercise(image,nasm,wrapper,[[(r,1,digest)] for r in range(4)],
-                              2,[{203:(act,1024),204:(out,40960)}]*4,launch)
+                              2,[{203:(act,1024),204:(out,40960)}]*4,launch,success=17 if residual else 1)
     result["weight_loader_calls"] = result.pop("rank_weight_uploads")
     return samples, result

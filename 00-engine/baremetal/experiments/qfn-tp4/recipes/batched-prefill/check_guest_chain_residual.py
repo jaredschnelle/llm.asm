@@ -70,13 +70,14 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False):
     row_count=4 if accepted else 1
     size=ROW*row_count
     if accepted:
-        if expert or second:
-            raise ValueError("The four-row opening precedes the chained expert updates")
+        if second:
+            raise ValueError("The four-row opening precedes the chained single-row updates")
         from check_guest_target_dn import image_symbols
         flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
-        names="OD_PART AA_INJ AP_SUM CR_BANK CO_Y ZH_MAP HT_CACHE".split()
+        source_symbol = "AD_OUT" if expert else "OD_PART"
+        names=[source_symbol, *"AA_INJ AP_SUM CR_BANK CO_Y ZH_MAP HT_CACHE".split()]
         addr=image_symbols(image,{name:name for name in names},flags)
-        bank,source_addr=addr["CR_BANK"],addr["OD_PART"]
+        bank,source_addr=addr["CR_BANK"],addr[source_symbol]
         gate_addr,residual=addr["AA_INJ"],addr["AP_SUM"]
         sum_addr=bank+4*size
         slots=max(v[3] for v in struct.iter_unpack("<4i",(fw/"build/pp_layout.bin").read_bytes()))
@@ -84,20 +85,21 @@ def check(image,capture,nasm,expert=False,*,second=False,accepted=False):
         for i,(a,n) in enumerate(spans):
             assert all(a+n<=b or b+m<=a for b,m in spans[i+1:])
         assert sum_addr+size<=addr["ZH_MAP"]
-        entry,=[line for line in (driver/"mtp_prefill_accepted_output.inc").read_text().splitlines()
-                if line.startswith("chain_reduce s2_reduce_accepted_output,")]
-        defs=f"%define OD_PART {source_addr}\n%define AA_INJ {gate_addr}\n%define AP_SUM {residual}\n"
+        entry_name = "s2_reduce_accepted_experts" if expert else "s2_reduce_accepted_output"
+        include = "mtp_prefill_accepted_ffn.inc" if expert else "mtp_prefill_accepted_output.inc"
+        entry,=[line for line in (driver/include).read_text().splitlines() if line.startswith(f"chain_reduce {entry_name},")]
+        defs=f"%define {source_symbol} {source_addr}\n%define AA_INJ {gate_addr}\n%define AP_SUM {residual}\n"
         wrapper=defs+wrapper.replace(f"%define CO_W {BANK}",f"%define CO_W {bank}")
         wrapper=wrapper.replace(f"%define CO_Y {PART}",f"%define CO_Y {addr['CO_Y']}")
         wrapper=wrapper.replace("%define ZH_MAP (CO_W+42598400)",f"%define ZH_MAP {addr['ZH_MAP']}")
-        wrapper=wrapper.replace("jmp cr_reduce","jmp s2_reduce_accepted_output").replace("red_dispatch_at:",entry+"\nred_dispatch_at:")
+        wrapper=wrapper.replace("jmp cr_reduce","jmp "+entry_name).replace("red_dispatch_at:",entry+"\nred_dispatch_at:")
         wrapper=wrapper.replace("mov rax,CR_SUM",f"mov rax,{sum_addr}").replace("resb CR_ROW",f"resb {size}")
-        first=197
+        first=205 if expert else 197
     suffix,field="output","output"
     with_carry=False
     if second and not expert:
         wrapper="%define S2_VERIFY_RESIDUAL 1\n"+wrapper.replace("jmp cr_reduce","jmp c2_residual")
-    if expert:
+    if expert and not accepted:
         suffix,field="experts","partial"
         first,gate_addr=125,INJ+256
         base=PART+0x100000
@@ -129,7 +131,8 @@ red_dispatch_at:""")
         for case in range(2):
             if accepted:
                 folder=capture/f"rank-{case}"
-                rows=[(folder/f"s0-r{rank}-p0-output-partial").read_bytes() for rank in range(4)]
+                field = "expert-part" if expert else "output-partial"
+                rows=[(folder/f"s0-r{rank}-p0-{field}").read_bytes() for rank in range(4)]
             else:
                 folder=capture/f"rank-{case}-prefill-chain-{suffix}"
                 rows=[(folder/f"r{rank}-p{pos}-{field}").read_bytes() for rank in range(4)]
