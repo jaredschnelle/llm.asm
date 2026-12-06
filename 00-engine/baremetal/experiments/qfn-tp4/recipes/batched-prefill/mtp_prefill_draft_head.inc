@@ -137,7 +137,9 @@
     ret
 %endmacro
 
-%ifdef ZC_VERIFY_CHAIN
+%ifdef S2_VERIFY_HEADS
+balanced_head zh_run,92,PW_LENGTH-1,0x5a4800,zc_sequence
+%elifdef ZC_VERIFY_CHAIN
 balanced_head zh_run,92,PW_LENGTH-1,0x5a4800,zc_project
 %else
 balanced_head zh_run,92,PW_LENGTH-1,0x5a4800

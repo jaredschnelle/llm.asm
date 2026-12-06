@@ -1,4 +1,4 @@
-; First one-row chained projection. ZH_ID and EC_CARRY are live guest results.
+; One-row chained projection. ZH_ID and EC_CARRY are live guest results.
 %define ZC_EM ((ZH_ID+4+255)&~255)
 %define ZC_WE (ZC_EM+5120)
 %define ZC_WH (ZC_WE+5120)
@@ -28,7 +28,9 @@
     qs_submit
 %endmacro
 
-zc_project:
+; Entry point, token position, position record, launch tag and optional successor.
+%macro chained_projection 4-5
+%1:
     push rbx
     push rbp
     push r12
@@ -71,7 +73,7 @@ zc_project:
     test eax,eax
     jz .failed
     mov rdi,ZC_POS
-    lea rsi,[zc_position]
+    lea rsi,[%3]
     mov edx,8
     call pm_upload
     test eax,eax
@@ -82,7 +84,7 @@ zc_project:
     call pm_upload
     test eax,eax
     jz .failed
-    hc_launch pw_code,pw_code_end,32,128,1,5,256,0x5a4301
+    hc_launch pw_code,pw_code_end,32,128,1,5,256,%4+1
     rec_ptr 0x160,ZC_EM
     rec_ptr 0x168,ZC_IDS
     rec_ptr 0x170,EC_CARRY
@@ -91,23 +93,23 @@ zc_project:
     rec_ptr 0x188,ZC_EN
     rec_ptr 0x190,ZC_HN
     qs_submit
-    zc_gemv ZC_EW,ZC_EN,ZC_FE,1,0x5a4302
-    zc_gemv ZC_HW,ZC_HN,ZC_FH,4,0x5a4303
-    mp_merge ZC_FE,ZC_FH,ZC_SUM,1,0x5a4304
-    zh_sample ZH_ID,4,96,PW_LENGTH
-    zh_sample ZC_POS,4,97,PW_LENGTH
-    zh_sample ZC_EM,5120,98,PW_LENGTH
-    zh_sample EC_CARRY,40960,99,PW_LENGTH
-    zh_sample ZC_EN,5120,100,PW_LENGTH
-    zh_sample ZC_HN,20480,101,PW_LENGTH
-    zh_sample ZC_FE,10240,102,PW_LENGTH
-    zh_sample ZC_FH,40960,103,PW_LENGTH
-    zh_sample ZC_SUM,40960,104,PW_LENGTH
+    zc_gemv ZC_EW,ZC_EN,ZC_FE,1,%4+2
+    zc_gemv ZC_HW,ZC_HN,ZC_FH,4,%4+3
+    mp_merge ZC_FE,ZC_FH,ZC_SUM,1,%4+4
+    zh_sample ZH_ID,4,96,%2
+    zh_sample ZC_POS,4,97,%2
+    zh_sample ZC_EM,5120,98,%2
+    zh_sample EC_CARRY,40960,99,%2
+    zh_sample ZC_EN,5120,100,%2
+    zh_sample ZC_HN,20480,101,%2
+    zh_sample ZC_FE,10240,102,%2
+    zh_sample ZC_FH,40960,103,%2
+    zh_sample ZC_SUM,40960,104,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CM_VERIFY_MIXER
-    call cm_run
+%if %0 == 5
+    call %5
 %else
     mov eax,1
 %endif
@@ -124,7 +126,25 @@ zc_project:
     ret
 
 align 8, db 0
-zc_position: dd PW_LENGTH,0
+%3: dd %2,0
+%endmacro
+
+%ifdef CM_VERIFY_MIXER
+chained_projection zc_project,PW_LENGTH,zc_position,0x5a4300,cm_run
+%else
+chained_projection zc_project,PW_LENGTH,zc_position,0x5a4300
+%endif
+
+%ifdef S2_VERIFY_HEADS
+zc_sequence:
+    call zc_project
+    test eax,eax
+    jz .done
+    jmp z2_project
+.done:
+    ret
+chained_projection z2_project,PW_LENGTH+1,z2_position,0x5a3200,c2_mixer
+%endif
 
 %ifdef CM_VERIFY_MIXER
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_mixer.inc"

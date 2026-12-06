@@ -298,6 +298,8 @@ def check(image,capture,nasm):
     compare_query = "query_file" in cfg["projection_samples"]
     compare_partials = "partial_file" in cfg["projection_samples"]
     compare_combine = "attention_combine_file" in cfg["projection_samples"]
+    second=cfg["projection_samples"].get("second_chain_heads",False)
+    chain_positions=(length,length+1) if second else (length,)
     compare_ch = "chain_draft_head_file" in cfg["projection_samples"]
     compare_cz = "chain_final_mixer_file" in cfg["projection_samples"]
     compare_ck = "chain_carry_file" in cfg["projection_samples"]
@@ -479,19 +481,22 @@ def check(image,capture,nasm):
         if compare_chain:
             folder=capture/(name+"-prefill-chain-projection")
             fields=("token","position","embedding","carry","en","hn","fe","fh","combined")
-            for rank in range(4):
-                for depth,field in enumerate(fields,96):
-                    expected[case,length,depth,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+            for pos in chain_positions:
+                for rank in range(4):
+                    for depth,field in enumerate(fields,96):
+                        expected[case,pos,depth,rank]=(folder/f"r{rank}-p{pos}-{field}").read_bytes()
         if compare_chain_mixer:
             folder=capture/(name+"-prefill-chain-mixer")
-            for rank in range(4):
-                for depth,field in enumerate(("injection","x","xh"),105):
-                    expected[case,length,depth,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+            for pos in chain_positions:
+                for rank in range(4):
+                    for depth,field in enumerate(("injection","x","xh"),105):
+                        expected[case,pos,depth,rank]=(folder/f"r{rank}-p{pos}-{field}").read_bytes()
         if compare_heads:
             folder=capture/(name+"-prefill-chain-heads")
-            for rank in range(4):
-                for depth,field in ((108,"qkv"),(109,"index")):
-                    expected[case,length,depth,rank]=(folder/f"r{rank}-p{length}-{field}").read_bytes()
+            for pos in chain_positions:
+                for rank in range(4):
+                    for depth,field in ((108,"qkv"),(109,"index")):
+                        expected[case,pos,depth,rank]=(folder/f"r{rank}-p{pos}-{field}").read_bytes()
         if compare_cp:
             folder=capture/(name+"-prefill-chain-prepared")
             for rank in range(4):
@@ -638,6 +643,12 @@ def check(image,capture,nasm):
     if compare_chain:
         from check_guest_chain_projection import check as check_chain
         chain_trace,_=check_chain(image,capture,nasm)
+    second_trace=[[],[]]
+    if second:
+        projection,_=check_chain(image,capture,nasm,second=True)
+        mixer,_=check_mixer(image,nasm,second=True)
+        heads,_=check_chain_heads(image,nasm,second=True)
+        second_trace=[row+mixer+heads for row in projection]
     head_trace=[]
     if compare_head:
         from check_guest_draft_head import check as check_head
@@ -754,6 +765,7 @@ def check(image,capture,nasm):
             trace.extend((case,token,depth,rank) for token,depth,rank in ck_trace)
             trace.extend((case,token,depth,rank) for token,depth,rank in cz_trace)
             trace.extend((case,token,depth,rank) for token,depth,rank in ch_trace)
+            trace.extend((case,token,depth,rank) for token,depth,rank in second_trace[case])
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -1106,12 +1118,19 @@ def check(image,capture,nasm):
                 for depth,offset in ((130,65535),(131,4),(132,8*rank+4),(133,0)):
                     protocol((case,length,depth,rank),fault_byte=offset)
                     head_faults+=1
+    second_faults=0
+    if second:
+        for case in range(2):
+            for rank in range(4):
+                for level in range(96,110):
+                    protocol((case,length+1,level,rank),fault_byte=0)
+                    second_faults+=1
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
     return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_chained_cache_faults=cache_faults,
                 rejected_chained_exchange_faults=exchange_faults,rejected_chained_score_faults=score_faults,
-                rejected_chained_combine_faults=combine_faults,rejected_chained_output_faults=output_faults,rejected_chained_residual_faults=residual_faults,rejected_chained_ffn_faults=ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,
+                rejected_chained_combine_faults=combine_faults,rejected_chained_output_faults=output_faults,rejected_chained_residual_faults=residual_faults,rejected_chained_ffn_faults=ffn_faults,rejected_chained_router_faults=router_faults,rejected_chained_expert_faults=expert_faults,rejected_chained_expert_residual_faults=expert_sum_faults,rejected_chained_carry_faults=carry_faults,rejected_chained_final_mixer_faults=final_faults,rejected_chained_head_faults=head_faults,rejected_second_chain_faults=second_faults,
                 verified_sample_bytes=sum(map(len,expected.values())),rejected_stage_faults=len(depths),rejected_protocol_faults=3+extra_faults,
                 rejected_mixer_reference_faults=(check_masked_reference(cfg["projection_samples"],"mixer",1)
                                                  if mixer_start is not None else 0),

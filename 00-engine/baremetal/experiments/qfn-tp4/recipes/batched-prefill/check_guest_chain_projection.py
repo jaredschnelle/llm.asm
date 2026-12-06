@@ -50,7 +50,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm):
+def check(image,capture,nasm,second=False):
     fw=image/"firmware"
     build=fw/"build"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
@@ -58,7 +58,18 @@ def check(image,capture,nasm):
     driver=fw/"drivers/nvidia_ga10x"
     source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
     source+=macro(driver/"projection_ops.inc","mp_merge")+macro(driver/"mtp_prefill_draft_head.inc","zh_sample")
-    source+=f"%define PW_LENGTH {length}\n"+WRAPPER
+    wrapper=WRAPPER
+    if second:
+        wrapper="%define S2_VERIFY_HEADS 1\n"+wrapper.replace("jmp zc_project","jmp z2_project")
+        wrapper=wrapper.replace("qfn_text_embedding:", """global run_sequence
+run_sequence:
+    mov [callback],rdi
+    mov [vf_depth],esi
+    jmp zc_sequence
+qfn_text_embedding:""")
+        wrapper=wrapper.replace("pw_config: incbin","c2_mixer:\n    mov eax,1\n    ret\npw_config: incbin")
+    token_pos=length+int(second)
+    source+=f"%define PW_LENGTH {length}\n"+wrapper
     em=BASE+256
     we=em+5120
     wh=we+5120
@@ -89,8 +100,8 @@ def check(image,capture,nasm):
         lib.run.argtypes=[CALL,ct.c_int]
         def run(case,depth=49,fail=None,wrong_rank=None,invalid=False):
             name=f"rank-{case}"
-            token=receipt["cases"][name]["prefill_chain_projection"]["tokens"][0]
-            emb=(capture/(name+"-prefill-chain-projection")/f"r0-p{length}-embedding").read_bytes()
+            token=receipt["cases"][name]["prefill_chain_projection"]["tokens"][int(second)]
+            emb=(capture/(name+"-prefill-chain-projection")/f"r0-p{token_pos}-embedding").read_bytes()
             buf=ct.create_string_buffer(emb)
             expected=[]
             for rank in range(4):
@@ -116,7 +127,7 @@ def check(image,capture,nasm):
                         if fail is None and not invalid and wrong_rank is None:
                             if slot==0:assert b==ct.addressof(buf) and ct.string_at(b,c)==emb
                             elif slot==1:assert ct.string_at(b,c)==norms
-                            elif slot==2:assert ct.string_at(b,c)==struct.pack("<2I",length,0)
+                            elif slot==2:assert ct.string_at(b,c)==struct.pack("<2I",token_pos,0)
                             elif rank==0:assert ct.string_at(b,c)==weights
                     elif kind==3:
                         d=ct.string_at(a,0x200)
@@ -128,8 +139,8 @@ def check(image,capture,nasm):
                             assert all(struct.unpack_from("<I",d,off)[0]==2560 for off in (0x170,0x180,0x190))
                             assert struct.unpack_from("<I",d,0x194)[0]==(1 if slot==1 else 4)
                     elif kind==4:
-                        assert (a,b)==fields[slot-96] and c==(rank<<32|slot<<24|length<<8|1)
-                        samples.append((length,slot,rank))
+                        assert (a,b)==fields[slot-96] and c==(rank<<32|slot<<24|token_pos<<8|1)
+                        samples.append((token_pos,slot,rank))
                     if fail==index or (kind==6 and invalid):return 0
                     return ct.addressof(buf) if kind==6 else 1
                 except Exception as error:
@@ -154,12 +165,51 @@ def check(image,capture,nasm):
                 run(0,fail=i);failure_count+=1
         for rank in (1,2,3):run(1,wrong_rank=rank)
         run(1,invalid=True)
+        if second:
+            lib.run_sequence.argtypes=[CALL,ct.c_int]
+            def sequence(case,fail_round=None):
+                ranks=[];lookups=[];positions=[];errors=[]
+                name=f"rank-{case}"
+                ids=[(capture/(name+"-prefill-final-head")/f"r{r}-id").read_bytes() for r in range(4)]
+                ids.extend((capture/(name+"-prefill-chain-draft-head")/f"r{r}-p{length}-id").read_bytes() for r in range(4))
+                assert len(ids)==8 and all(len(t)==4 for t in ids)
+                @CALL
+                def step(kind,a,b,c):
+                    try:
+                        if kind==0:
+                            assert len(ranks)<8 and a==len(ranks)%4
+                            ranks.append(a)
+                        i=len(ranks)-1
+                        if kind==5:
+                            assert (a,b)==(BASE,4)
+                            ct.memmove(c,ids[i],4)
+                        if kind==6:
+                            assert struct.pack("<I",a)==ids[i]
+                            lookups.append(a)
+                            if fail_round==i//4 and ranks[-1]==3:return 0
+                            return ct.addressof(stub)
+                        if kind==2 and a==pos:
+                            assert c==8
+                            positions.append(struct.unpack("<2I",ct.string_at(b,c)))
+                        return 1
+                    except Exception as error:
+                        errors.append(repr(error));return 0
+                stub=ct.create_string_buffer(5120)
+                ok=lib.run_sequence(step,24)
+                expected=8 if fail_round is None else 4*(fail_round+1)
+                assert not errors and ok==int(fail_round is None),errors
+                assert ranks==list(range(4))*(expected//4) and len(lookups)==expected
+                assert positions==[(length+i//4,0) for i in range(expected-int(fail_round is not None))]
+            for case in range(2):
+                for failure in (0,1,None):
+                    sequence(case,failure)
     return traces,dict(rank_seed_reads=4,rank_embeddings=4,kernel_dispatches=16,samples_per_case=36,
-                       failure_cases=failure_count,rank_disagreements=3,invalid_id_cases=1,physical_execution=False)
+                       checked_sequences=6 if second else 0,failure_cases=failure_count,rank_disagreements=3,invalid_id_cases=1,physical_execution=False)
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("image","capture","nasm"):p.add_argument(name,type=Path)
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.capture.resolve(),a.nasm.resolve(),a.second)[1]))

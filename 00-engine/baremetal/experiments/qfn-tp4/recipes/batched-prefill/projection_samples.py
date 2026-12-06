@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -217,15 +217,15 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                                             if chain_projection:
                                                 from prefill_chain_projection import install as install_chain
                                                 extra["chain_projection_file"],extra["chain_projection_sha256"]=install_chain(
-                                                    fw/"build",capture,stock,length,chain_projection)
+                                                    fw/"build",capture,stock,length,chain_projection,second_chain_heads)
                                                 if chain_mixer:
                                                     from prefill_chain_mixer import install as install_mixer
                                                     extra["chain_mixer_file"],extra["chain_mixer_sha256"]=install_mixer(
-                                                        fw/"build",capture,stock,length)
+                                                        fw/"build",capture,stock,length,second_chain_heads)
                                                     if chain_heads:
                                                         from prefill_chain_mixer import install_heads
                                                         extra["chain_heads_file"],extra["chain_heads_sha256"]=install_heads(
-                                                            fw/"build",capture,stock,length)
+                                                            fw/"build",capture,stock,length,second_chain_heads)
             if verify_attention_projection:
                 from prefill_attention_combine import install_projection
                 extra["attention_projection_file"],extra["attention_projection_sha256"] = install_projection(fw/"build",qkv_weights,capture,stock)
@@ -236,6 +236,8 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                 extra["cache_file"],extra["cache_sha256"]=pack_cache(
                     build/"pp_cache.ref",stock,capture,build/"pp_layout.bin",length,outputs)
                 extra.update(cache_length=length,cache_horizon=reply_horizon(length,outputs))
+                if second_chain_heads:
+                    extra["second_chain_heads"]=True
                 if chain_draft_head:
                     from prefill_draft_head import install_chained
                     extra["chain_draft_head_file"],extra["chain_draft_head_sha256"]=install_chained(build,capture,stock,final_mixer,length)
@@ -324,6 +326,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if config.get("second_chain_heads") and "chain_draft_head_file" not in config:
+        raise ValueError("Second chained row requires the first chained draft head")
     if "chain_draft_head_file" in config and "chain_final_mixer_file" not in config:
         raise ValueError("Chained draft head requires the final activation")
     if "chain_final_mixer_file" in config and "chain_carry_file" not in config:
@@ -402,7 +406,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115)+(depth>=116)+(depth>=117)+(depth>=119)+(depth>=122)+(depth>=123)+(depth>=125)+(depth>=127)+(depth>=128)+(depth>=130)+(depth>=132),rank,pos,depth)
+            return (case,config["ffn_length"],depth>=96 and pos>config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115)+(depth>=116)+(depth>=117)+(depth>=119)+(depth>=122)+(depth>=123)+(depth>=125)+(depth>=127)+(depth>=128)+(depth>=130)+(depth>=132),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]

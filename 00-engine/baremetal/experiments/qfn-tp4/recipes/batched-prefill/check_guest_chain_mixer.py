@@ -45,11 +45,12 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
+def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch,second=False):
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
+    token_pos=length+int(second)
     source+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+wrapper
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"guest",source,nasm)
@@ -81,8 +82,8 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
                     elif kind==3:
                         check_launch(rank,field,ct.string_at(a,0x200))
                     elif kind==4:
-                        assert (a,b)==buffers[rank][field] and c==(rank<<32|field<<24|length<<8|1)
-                        samples.append((length,field,rank))
+                        assert (a,b)==buffers[rank][field] and c==(rank<<32|field<<24|token_pos<<8|1)
+                        samples.append((token_pos,field,rank))
                     return int(index!=fail)
                 except Exception as error:
                     errors.append((index,event,repr(error)))
@@ -101,7 +102,7 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
                         checked_failures=len(failures),physical_execution=False)
 
 
-def check(image,nasm,ffn=False):
+def check(image,nasm,ffn=False,second=False):
     fw=image/"firmware"
     programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
     weight,residual,part=0x2100000000,0x2200000000,0x2300000000
@@ -113,6 +114,9 @@ def check(image,nasm,ffn=False):
     depth=105
     pin=WEIGHTS_SHA
     wrapper=WRAPPER
+    if second:
+        wrapper="%define S2_VERIFY_HEADS 1\n"+wrapper.replace("jmp cm_run","jmp c2_mixer")
+        wrapper=wrapper.replace("pm_weights: incbin","c2_heads:\n    mov eax,1\n    ret\npm_weights: incbin")
     if ffn:
         from prefill_ffn_replay import WEIGHT_HASH
         depth=119;pin=WEIGHT_HASH
@@ -126,7 +130,7 @@ pm_weights: incbin""")
     uploads=[[(weight,6894080,pin)] for _ in range(4)]
     def launch(rank,slot,desc):
         check_launch(desc,slot,programs,weight,residual,part,hh,inv,injection,x,xh)
-    return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,launch)
+    return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,launch,second)
 
 
 def check_final(image,nasm):
@@ -156,5 +160,7 @@ if __name__=="__main__":
     p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
     p.add_argument("--ffn",action="store_true")
     p.add_argument("--final",action="store_true")
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps((check_final(a.image,a.nasm) if a.final else check(a.image,a.nasm,a.ffn))[1]))
+    if a.second and (a.ffn or a.final):p.error("--second selects the second attention mixer")
+    print(json.dumps((check_final(a.image,a.nasm) if a.final else check(a.image,a.nasm,a.ffn,a.second))[1]))

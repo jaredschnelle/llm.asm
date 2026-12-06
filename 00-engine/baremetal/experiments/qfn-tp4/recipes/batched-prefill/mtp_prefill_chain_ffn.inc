@@ -8,8 +8,8 @@
 %endif
 
 %ifdef CT_VERIFY_ROUTER
-chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119,ct_route
+chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119,PW_LENGTH,ct_route
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_router.inc"
 %else
-chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119
+chain_mixer_run cf_run,pf_weights,0x434600,CF_INJ,CF_X,CF_XH,119,PW_LENGTH
 %endif

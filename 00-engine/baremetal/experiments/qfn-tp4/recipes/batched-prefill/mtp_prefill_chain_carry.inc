@@ -33,8 +33,8 @@ ck_copy:
 %ifdef CZ_VERIFY_CHAIN_FINAL_MIXER
 ; Retire the earlier projection weights. EC_CARRY stays live for the next proposal.
 %ifdef CH_VERIFY_CHAIN_DRAFT_HEAD
-chain_mixer_run cz_run,zm_weights,0x435a00,0,ZM_X,ZM_XH,127,ch_run
+chain_mixer_run cz_run,zm_weights,0x435a00,0,ZM_X,ZM_XH,127,PW_LENGTH,ch_run
 %else
-chain_mixer_run cz_run,zm_weights,0x435a00,0,ZM_X,ZM_XH,127
+chain_mixer_run cz_run,zm_weights,0x435a00,0,ZM_X,ZM_XH,127,PW_LENGTH
 %endif
 %endif

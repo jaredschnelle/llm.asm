@@ -40,7 +40,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,nasm):
+def check(image,nasm,second=False):
     weight=0x2100000000
     x=0x2200000000
     index_weight=weight+10649600
@@ -62,11 +62,13 @@ def check(image,nasm):
         assert struct.unpack_from("<6I",desc)==shapes[slot]
         assert all(struct.unpack_from("<Q",desc,k)[0]==v for k,v in pointers[slot].items())
         assert all(struct.unpack_from("<I",desc,k)[0]==v for k,v in ints[slot].items())
-    return exercise(image,nasm,WRAPPER,uploads,2,[{108:(qkv,16384),109:(index,2560)}]*4,launch)
+    wrapper="%define S2_VERIFY_HEADS 1\n"+WRAPPER.replace("jmp cq_project","jmp c2_heads") if second else WRAPPER
+    return exercise(image,nasm,wrapper,uploads,2,[{108:(qkv,16384),109:(index,2560)}]*4,launch,second)
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.nasm.resolve(),a.second)[1]))

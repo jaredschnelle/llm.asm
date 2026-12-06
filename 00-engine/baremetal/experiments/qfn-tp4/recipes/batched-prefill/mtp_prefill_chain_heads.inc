@@ -8,7 +8,9 @@
 %error "Chained QKV/index projections overlap live output"
 %endif
 
-cq_project:
+; Entry point, token position, launch tag and optional successor.
+%macro chained_heads 3-4
+%1:
     push rbx
     push rbp
     push r12
@@ -33,14 +35,14 @@ cq_project:
     call pm_upload
     test eax,eax
     jz .failed
-    ma_project_heads CM_X,CQ_QY,CQ_IY,1,0x435100,zh_gemv,zh_gemv_end
-    zh_sample CQ_QY,16384,108,PW_LENGTH
-    zh_sample CQ_IY,2560,109,PW_LENGTH
+    ma_project_heads CM_X,CQ_QY,CQ_IY,1,%3,zh_gemv,zh_gemv_end
+    zh_sample CQ_QY,16384,108,%2
+    zh_sample CQ_IY,2560,109,%2
     inc r15d
     cmp r15d,4
     jb .rank
-%ifdef CP_VERIFY_PREPARED
-    call cp_prepare
+%if %0 == 4
+    call %4
 %else
     mov eax,1
 %endif
@@ -55,6 +57,16 @@ cq_project:
     pop rbp
     pop rbx
     ret
+%endmacro
+
+%ifdef CP_VERIFY_PREPARED
+chained_heads cq_project,PW_LENGTH,0x435100,cp_prepare
+%else
+chained_heads cq_project,PW_LENGTH,0x435100
+%endif
+%ifdef S2_VERIFY_HEADS
+chained_heads c2_heads,PW_LENGTH+1,0x433200
+%endif
 
 %ifdef CP_VERIFY_PREPARED
 %include "drivers/nvidia_ga10x/mtp_prefill_chain_prepared.inc"
