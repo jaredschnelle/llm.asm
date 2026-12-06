@@ -136,12 +136,15 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
     if followup:
         wrapper="%define S2_FOLLOWUP_FFN 1\n"+wrapper.replace("jmp s2_mix_accepted_ffn","jmp nx_mix_ffn")
+    next_router=followup and "S2_FOLLOWUP_ROUTER" in flags
+    if next_router:
+        wrapper="%define S2_FOLLOWUP_ROUTER 1\n%macro chain_router_run 7\n%1:\n mov eax,17\n ret\n%endmacro\n"+wrapper
     def kernel(rank, slot, desc):
         check_launch(desc,slot,kernel_data,v["AA_MIX"],v["ZC_SUM" if followup else "AP_SUM"],v["AA_PART"],v["AA_HH"],
                      v["AA_RINV"],v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=rows)
     uploads=[[(v["AA_MIX"],6894080,WEIGHT_HASH)] for _ in range(4)]
     buffers={tag:(v["AA_INJ"],rows*16),tag+1:(v["AA_X"],rows*5120),tag+2:(v["AA_XH"],rows*5120)}
-    return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,kernel)
+    return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,kernel,success=17 if next_router else 1)
 
 
 def check_final(image, nasm):

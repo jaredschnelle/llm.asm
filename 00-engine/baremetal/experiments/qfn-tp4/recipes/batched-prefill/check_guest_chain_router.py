@@ -40,35 +40,42 @@ vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
-def check(image,nasm,*,second=False,accepted=False):
+def check(image,nasm,*,second=False,accepted=False,followup=False):
+    if followup and (second or accepted):
+        raise ValueError("Select one router stage")
     weights=0x2100000000
     row=0x2200000000
     wrapper=WRAPPER
     rows,tag=1,122
-    if accepted:
+    if accepted or followup:
         if second:
             raise ValueError("The four FFN rows belong to the opening")
         from check_guest_target_dn import image_symbols
         fw=image/"firmware"
         flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
-        assert "S2_ACCEPTED_ROUTER" in flags
+        assert ("S2_FOLLOWUP_ROUTER" if followup else "S2_ACCEPTED_ROUTER") in flags
         names="CT_Q CT_RESULT CT_BYTES ZH_MAP AA_INJ AA_X AA_XH AP_SUM HT_CACHE".split()
+        if followup:
+            names.append("ZC_SUM")
         addresses=image_symbols(image,{name:name for name in names},flags)
         weights,row=addresses["CT_Q"],addresses["AA_X"]
         end=addresses["CT_RESULT"]+addresses["CT_BYTES"]
         assert end<=addresses["ZH_MAP"]
         slots=max(v[3] for v in struct.iter_unpack("<4i",(fw/"build/pp_layout.bin").read_bytes()))
         live=(("AA_INJ",64),("AA_X",20480),("AA_XH",20480),("AP_SUM",163840),("HT_CACHE",slots*1040))
+        if followup:
+            live+= (("ZC_SUM",40960),)
         assert all(end<=addresses[name] or addresses[name]+size<=weights for name,size in live)
-        successor = "s2_accepted_experts" if "S2_ACCEPTED_EXPERTS" in flags else "0"
+        entry_name="nx_route" if followup else "s2_route_accepted_rows"
+        successor = "s2_accepted_experts" if accepted and "S2_ACCEPTED_EXPERTS" in flags else "0"
         entry, = [line for line in (fw/"drivers/nvidia_ga10x/mtp_prefill_accepted_ffn.inc").read_text().splitlines()
-                  if line.startswith("chain_router_run s2_route_accepted_rows,") and line.split(",")[3]==successor]
+                  if line.startswith(f"chain_router_run {entry_name},") and line.split(",")[3]==successor]
         if successor != "0":
             wrapper = wrapper.replace("fr_weights: incbin", "s2_accepted_experts:\n    mov eax,17\n    ret\nfr_weights: incbin")
-        wrapper=f"%define AA_X {row}\n"+wrapper.replace("jmp ct_route","jmp s2_route_accepted_rows")
+        wrapper=f"%define AA_X {row}\n"+wrapper.replace("jmp ct_route","jmp "+entry_name)
         wrapper=wrapper.replace("ZH_W 0x2100000000",f"ZH_W {weights}")
         wrapper=wrapper.replace("fr_weights: incbin",entry+"\nfr_weights: incbin")
-        rows,tag=4,202
+        rows,tag=(1,237) if followup else (4,202)
     group=0x2028000000
     group_map=(weights+1372800+255)&~255
     partial=(group_map+10264+255)&~255

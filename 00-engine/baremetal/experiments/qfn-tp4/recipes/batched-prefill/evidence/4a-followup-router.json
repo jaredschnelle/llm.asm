@@ -1,0 +1,390 @@
+{
+  "scope": "Route the first live following proposal and prepare the selected expert groups and job weights for all four ranks. Host checks execute the assembled guest with instrumented GPU calls.",
+  "physical_uefi_execution": false,
+  "bindings": {
+    "matched": {
+      "reference_sha256": "8c0f3efc8fc4fdd8954306f29e6523804d863432a3934279cb3996e3de29fec0",
+      "split_table_sha256": "6d9580c306ec163c6a375e297ebfe92e5273e475ff19b6fe97ebe5691cf807f2",
+      "prepared_reference_sha256": "4cfdb1115638e59d3a8d79a67586718f73e1120b5d9150e114871ac573802b5e",
+      "iso_sha256": "287013dfcbdfa1b6832816a143befefc9c73e656b7f13562de7d786157b9b368",
+      "previous_references": 67,
+      "previous_efi_sha256": "2574fe8b756dcff22842af65d18f6099da81b422c44bb64c26e287c26b2f42bf",
+      "reference_records": 8,
+      "reference_payload_bytes": 333984,
+      "native": {
+        "router": {
+          "rank_weight_uploads": 16,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 4,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "mixer_handoff": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 12,
+          "checked_failures": 28,
+          "physical_execution": false
+        },
+        "rank_results": [
+          {
+            "case": 0,
+            "rank": 0,
+            "count": 12,
+            "workspace_sha256": "3644afe2e0f2df48c47ff0ef63c0b1c379ac796e83689c3245874d19d5686501",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 1,
+            "count": 13,
+            "workspace_sha256": "c6b16a0edec42662c5028c8493846b942525bd1a3dbeeab107caab0143866bfa",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 2,
+            "count": 15,
+            "workspace_sha256": "4bafb06bc780617352a69c6cc8e6e1532004803aaecc40dfa90594d7c6934ce7",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 3,
+            "count": 15,
+            "workspace_sha256": "1fa48dd6f9f3ebb0d922173dd939af0c36ea8a94c64e4b5188467dcb9b381367",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 1,
+            "rank": 0,
+            "count": 15,
+            "workspace_sha256": "88f6dc4851bb28345e9bd7133bf45c0357b842089ebea6815ce0e898c5bf1792",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 1,
+            "count": 13,
+            "workspace_sha256": "0f495ced69e387ffda6e2e5bbedce56cfadd5ec8a03b8b6be552ecd5cbb144f0",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 2,
+            "count": 13,
+            "workspace_sha256": "8a9ab5c1b6bca6a4a506fd56695c98942f76d0dd103570bf44997ee47a13daaa",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 3,
+            "count": 14,
+            "workspace_sha256": "2f6a4b5372182e9adba543da49030b918e43f4614bcc23100f32835aece70c41",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          }
+        ]
+      }
+    },
+    "smoke": {
+      "reference_sha256": "fab7641e071d8ef387f506c8156f4537e61acf14dee00c9c4bcfa99852b5fd11",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "1f74231d1e16fd4968f00fcc05243f0521e0c5ec31fc670d81d8c2f10c77290b",
+      "iso_sha256": "0346c80a8079b64e7f740c5aaf144267a2261a2d9ccd2d8b15de10b4ed9f8376",
+      "previous_references": 67,
+      "previous_efi_sha256": "d56c7949b517ae21f2371c5d22cf883dfabd11815180a672ce9e32a1fbe31771",
+      "reference_records": 8,
+      "reference_payload_bytes": 333984,
+      "native": {
+        "router": {
+          "rank_weight_uploads": 16,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 4,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "mixer_handoff": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 12,
+          "checked_failures": 28,
+          "physical_execution": false
+        },
+        "rank_results": [
+          {
+            "case": 0,
+            "rank": 0,
+            "count": 12,
+            "workspace_sha256": "3644afe2e0f2df48c47ff0ef63c0b1c379ac796e83689c3245874d19d5686501",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 1,
+            "count": 13,
+            "workspace_sha256": "c6b16a0edec42662c5028c8493846b942525bd1a3dbeeab107caab0143866bfa",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 2,
+            "count": 15,
+            "workspace_sha256": "4bafb06bc780617352a69c6cc8e6e1532004803aaecc40dfa90594d7c6934ce7",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 3,
+            "count": 15,
+            "workspace_sha256": "1fa48dd6f9f3ebb0d922173dd939af0c36ea8a94c64e4b5188467dcb9b381367",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 1,
+            "rank": 0,
+            "count": 15,
+            "workspace_sha256": "88f6dc4851bb28345e9bd7133bf45c0357b842089ebea6815ce0e898c5bf1792",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 1,
+            "count": 13,
+            "workspace_sha256": "0f495ced69e387ffda6e2e5bbedce56cfadd5ec8a03b8b6be552ecd5cbb144f0",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 2,
+            "count": 13,
+            "workspace_sha256": "8a9ab5c1b6bca6a4a506fd56695c98942f76d0dd103570bf44997ee47a13daaa",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 3,
+            "count": 14,
+            "workspace_sha256": "2f6a4b5372182e9adba543da49030b918e43f4614bcc23100f32835aece70c41",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          }
+        ]
+      }
+    },
+    "full": {
+      "reference_sha256": "8c0f3efc8fc4fdd8954306f29e6523804d863432a3934279cb3996e3de29fec0",
+      "split_table_sha256": "cd152c3d00fa5a33b69f861d04223789f40ae18a3d3350110b0d33b49665f217",
+      "prepared_reference_sha256": "9fce9096c684d1a8026888989ec23b2218bcb48a2916626c96793d6a95c9e5e9",
+      "iso_sha256": "2476480bd6d6a575922c38ae64a9e79a8a4a85205a8177d61409270a800f96a6",
+      "previous_references": 67,
+      "previous_efi_sha256": "35786bfb624e1efb9c49757770dfa5b8c25ce64a31e3e14fce35c7afc77cb22c",
+      "reference_records": 8,
+      "reference_payload_bytes": 333984,
+      "native": {
+        "router": {
+          "rank_weight_uploads": 16,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 4,
+          "checked_failures": 24,
+          "physical_execution": false
+        },
+        "mixer_handoff": {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 12,
+          "checked_endpoints": 12,
+          "checked_failures": 28,
+          "physical_execution": false
+        },
+        "rank_results": [
+          {
+            "case": 0,
+            "rank": 0,
+            "count": 12,
+            "workspace_sha256": "3644afe2e0f2df48c47ff0ef63c0b1c379ac796e83689c3245874d19d5686501",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 1,
+            "count": 13,
+            "workspace_sha256": "c6b16a0edec42662c5028c8493846b942525bd1a3dbeeab107caab0143866bfa",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 2,
+            "count": 15,
+            "workspace_sha256": "4bafb06bc780617352a69c6cc8e6e1532004803aaecc40dfa90594d7c6934ce7",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 0,
+            "rank": 3,
+            "count": 15,
+            "workspace_sha256": "1fa48dd6f9f3ebb0d922173dd939af0c36ea8a94c64e4b5188467dcb9b381367",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.0714411630429197e-08,
+            "shared_error": 1.906069510559938e-08
+          },
+          {
+            "case": 1,
+            "rank": 0,
+            "count": 15,
+            "workspace_sha256": "88f6dc4851bb28345e9bd7133bf45c0357b842089ebea6815ce0e898c5bf1792",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 1,
+            "count": 13,
+            "workspace_sha256": "0f495ced69e387ffda6e2e5bbedce56cfadd5ec8a03b8b6be552ecd5cbb144f0",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 2,
+            "count": 13,
+            "workspace_sha256": "8a9ab5c1b6bca6a4a506fd56695c98942f76d0dd103570bf44997ee47a13daaa",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          },
+          {
+            "case": 1,
+            "rank": 3,
+            "count": 14,
+            "workspace_sha256": "2f6a4b5372182e9adba543da49030b918e43f4614bcc23100f32835aece70c41",
+            "max_logit_error": 9.5367431640625e-07,
+            "max_weight_error": 2.7997651294575654e-08,
+            "shared_error": 3.083923116875553e-10
+          }
+        ]
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "0346c80a8079b64e7f740c5aaf144267a2261a2d9ccd2d8b15de10b4ed9f8376",
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "2476480bd6d6a575922c38ae64a9e79a8a4a85205a8177d61409270a800f96a6",
+      "serial_sha256": "397d2e5c7c096cdfe39100f832a0a209d499d2d54805e5da07784f8306d61e91"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "287013dfcbdfa1b6832816a143befefc9c73e656b7f13562de7d786157b9b368",
+      "serial_sha256": "26960a193f4409d25323acfeaf68a8868d323aceb144127bdada8dee2c20b33a"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "287013dfcbdfa1b6832816a143befefc9c73e656b7f13562de7d786157b9b368",
+      "serial_sha256": "26960a193f4409d25323acfeaf68a8868d323aceb144127bdada8dee2c20b33a"
+    }
+  },
+  "matched_cpu_expert_replay_sha256": "6a92a235c95e201d6e6357eeadda8df585c869269b5afe2db8f7e2577c548c4e",
+  "reference_order": {
+    "matched": {
+      "existing_records": 3664,
+      "added_records": 8,
+      "total_records": 3672,
+      "unchanged_existing_bytes": true
+    },
+    "smoke": {
+      "existing_records": 2040,
+      "added_records": 8,
+      "total_records": 2048,
+      "unchanged_existing_bytes": true
+    },
+    "full": {
+      "existing_records": 3588,
+      "added_records": 8,
+      "total_records": 3596,
+      "unchanged_existing_bytes": true
+    }
+  },
+  "reference_controls": {
+    "matched": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "short_logits",
+        "repeat_ids",
+        "invalid_id",
+        "invalid_count",
+        "missing_job",
+        "weight_disagreement",
+        "stale_digest"
+      ]
+    },
+    "smoke": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "short_logits",
+        "repeat_ids",
+        "invalid_id",
+        "invalid_count",
+        "missing_job",
+        "weight_disagreement",
+        "stale_digest"
+      ]
+    },
+    "full": {
+      "rejected": [
+        "wrong_live_position",
+        "bad_acceptance",
+        "short_logits",
+        "repeat_ids",
+        "invalid_id",
+        "invalid_count",
+        "missing_job",
+        "weight_disagreement",
+        "stale_digest"
+      ]
+    }
+  }
+}
