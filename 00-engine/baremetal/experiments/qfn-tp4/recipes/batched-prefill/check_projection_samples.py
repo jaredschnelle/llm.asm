@@ -792,7 +792,7 @@ def check(image,capture,nasm):
     accepted_head="accepted_head_file" in cfg["projection_samples"]
     if accepted_head:
         from check_guest_draft_head import check as check_balanced_head
-        head_trace,_=check_balanced_head(image,nasm,accepted=True)
+        accepted_head_trace,_=check_balanced_head(image,nasm,accepted=True)
         for case in range(2):
             folder=capture/f"rank-{case}"
             pairs=[(folder/f"s0-r{r}-p0-head-pair").read_bytes() for r in range(4)]
@@ -1174,7 +1174,7 @@ def check(image,capture,nasm):
             if accepted_final:
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in final_row_trace)
             if accepted_head:
-                trace.extend((case,pos,tag,rank) for pos,tag,rank in head_trace)
+                trace.extend((case,pos,tag,rank) for pos,tag,rank in accepted_head_trace)
             if followup:
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in followup_fc[case]+followup_heads)
         assert len(trace)==len(expected) and set(trace)==set(expected)
