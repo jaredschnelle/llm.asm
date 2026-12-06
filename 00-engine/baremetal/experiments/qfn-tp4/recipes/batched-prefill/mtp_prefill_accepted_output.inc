@@ -28,7 +28,11 @@ s2_project_accepted_attention:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_RESIDUAL
+    call s2_reduce_accepted_output
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop rbx
@@ -39,4 +43,10 @@ s2_project_accepted_attention:
 
 %if PO_QBYTES != QS_OUT_BYTES || PO_WEIGHT != QS_OUT_BYTES+QS_OUT_BYTES/64
 %error "Draft projection weights do not fit the W8 kernel layout"
+%endif
+
+%ifdef S2_ACCEPTED_RESIDUAL
+; OD_PART holds four local projections. Accumulate in rank order and apply
+; the four injection vectors to the residual that entered draft attention.
+chain_reduce s2_reduce_accepted_output,OD_PART,AA_INJ,197,0x415201,PW_LENGTH,0,4,AP_SUM
 %endif

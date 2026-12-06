@@ -1,0 +1,146 @@
+{
+  "scope": "Assembled four-row reduction and residual write driven in a host harness with separate per-rank banks. The independent CPU replay reads the staged draft projection, injection and W8 outputs; it compares all results with the capture.",
+  "transport": "shared guest RAM",
+  "physical_uefi_execution": false,
+  "binding": {
+    "smoke": {
+      "iso_sha256": "866590ffa19023696bc217031555f42d053b079dfb579e835d58d072bb1a932a",
+      "previous_references": 55,
+      "output_sha256": "9d810141ec0c513972623120ab73e65534158554d6a421823f254f55eca1d7ae",
+      "score_sha256": "53bced70c1463e063b4d4c2ce90fe97c69431cabbb365a38a0efda39506aef23",
+      "prior_efi_sha256": "07e602dc3b019c0a52cd0091071f19a780e11af384f6568244e11bb87411fe5f",
+      "prepared_sha256": "8e4c0924d62aa604b9e886225f2b10100f4bab9c9b4733436665346919912723",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "mode": "smoke",
+      "native": {
+        "prompts": 2,
+        "source_reads_per_prompt": 4,
+        "receiver_writes_per_prompt": 16,
+        "reductions_per_prompt": 4,
+        "residual_updates_per_prompt": 4,
+        "checked_failure_exits": 80,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "bytes_compared_on_cpu": 1638400,
+      "rejected_endpoint_faults": 128,
+      "isolated_changed_producer_rows": 8,
+      "reference_sha256": "a318a3cb24f657d603b161115847b617ea9abd493f7e062629c42394c3945abd"
+    },
+    "full": {
+      "iso_sha256": "068cee875c1b73eae3410e2b983c56bbf4629675022649718dad76a6994973ea",
+      "previous_references": 55,
+      "output_sha256": "267af000de6dda895db5be0617785f26eac32bf513987aa50d317e900dbc742d",
+      "score_sha256": "9a926eb8043660f47d72749c71a61e2c9402f0ce6c2148550f01c108a891c505",
+      "prior_efi_sha256": "bd58a6486d4950a6f125682e3d250815a33204e40d380e7ddb65f7bca05c3b60",
+      "prepared_sha256": "ae59c110bf07a80013e1c45a076715a049dfe60f6028552d21fc8f21f9bff01f",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "mode": "full",
+      "native": {
+        "prompts": 2,
+        "source_reads_per_prompt": 4,
+        "receiver_writes_per_prompt": 16,
+        "reductions_per_prompt": 4,
+        "residual_updates_per_prompt": 4,
+        "checked_failure_exits": 80,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "bytes_compared_on_cpu": 1638400,
+      "rejected_endpoint_faults": 128,
+      "isolated_changed_producer_rows": 8,
+      "reference_sha256": "4654659d09490c982e4804c3f6ca5a88ef69cc86058e9bda6625dc6cdfa79c2b"
+    },
+    "matched": {
+      "iso_sha256": "6ad9a83c19ab7c5c8d3da44479d03f19b82527616646944a42eb5e0334f0ea2f",
+      "previous_references": 55,
+      "output_sha256": "7a115c42bf3d32bd8b2af160c76b7959a6300c18b389a19a35c6fbba8db18348",
+      "score_sha256": "20d065ce6cdf706bf58e198ca6b7361834f1c24a88a48dd77a93f7986650f056",
+      "prior_efi_sha256": "0b9421e519312113ab9f9339d6d33823b1b3d84e0426fa4fcbaf94e5504f0734",
+      "prepared_sha256": "aaf9dc3cad3b09380686f693a76b0a5c2e03b9915bbb5c4c9232c3fbeef38f00",
+      "attention_sha256": "7128ce2709e2917a60cd09744dc21ef8ad86c04e28f4c0af27b3bfb56f0c9e24",
+      "projection_sha256": "97e9031989900979cb8a1c9caf80227f3fee23ee72e8d6b2eba7a55cd220654b",
+      "mode": "matched",
+      "native": {
+        "prompts": 2,
+        "source_reads_per_prompt": 4,
+        "receiver_writes_per_prompt": 16,
+        "reductions_per_prompt": 4,
+        "residual_updates_per_prompt": 4,
+        "checked_failure_exits": 80,
+        "transport": "shared guest RAM",
+        "physical_execution": false
+      },
+      "bytes_compared_on_cpu": 1638400,
+      "rejected_endpoint_faults": 128,
+      "isolated_changed_producer_rows": 8,
+      "reference_sha256": "390a808ac6f3e914d7fb1ccab95ed665d2ad09e4022ad86573fb03c1462107dc"
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "866590ffa19023696bc217031555f42d053b079dfb579e835d58d072bb1a932a",
+      "serial_sha256": "8699fd7703c2aae3682ec45f164b255a41c864a245c97ac71d5ed6fe203c6c89"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "068cee875c1b73eae3410e2b983c56bbf4629675022649718dad76a6994973ea",
+      "serial_sha256": "67ea97000e16a6e14833eaaaeb78021952c4cc2132fd2eb6889d6d95ffd66659"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "6ad9a83c19ab7c5c8d3da44479d03f19b82527616646944a42eb5e0334f0ea2f",
+      "serial_sha256": "e025e1f0d26fc9de71327dd3df0e5a9a5f4a2cd7d263f987622dbbd346d5d394"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "6ad9a83c19ab7c5c8d3da44479d03f19b82527616646944a42eb5e0334f0ea2f",
+      "serial_sha256": "e025e1f0d26fc9de71327dd3df0e5a9a5f4a2cd7d263f987622dbbd346d5d394"
+    }
+  },
+  "one_row_regression": {
+    "attention-first": {
+      "prompts": 2,
+      "source_reads_per_prompt": 4,
+      "receiver_writes_per_prompt": 16,
+      "reductions_per_prompt": 4,
+      "residual_updates_per_prompt": 4,
+      "checked_failure_exits": 80,
+      "transport": "shared guest RAM",
+      "physical_execution": false
+    },
+    "attention-second": {
+      "prompts": 2,
+      "source_reads_per_prompt": 4,
+      "receiver_writes_per_prompt": 16,
+      "reductions_per_prompt": 4,
+      "residual_updates_per_prompt": 4,
+      "checked_failure_exits": 80,
+      "transport": "shared guest RAM",
+      "physical_execution": false
+    },
+    "expert-first": {
+      "prompts": 2,
+      "source_reads_per_prompt": 4,
+      "receiver_writes_per_prompt": 16,
+      "reductions_per_prompt": 4,
+      "residual_updates_per_prompt": 4,
+      "checked_failure_exits": 80,
+      "transport": "shared guest RAM",
+      "physical_execution": false
+    },
+    "expert-second": {
+      "prompts": 2,
+      "source_reads_per_prompt": 4,
+      "receiver_writes_per_prompt": 16,
+      "reductions_per_prompt": 4,
+      "residual_updates_per_prompt": 4,
+      "checked_failure_exits": 80,
+      "transport": "shared guest RAM",
+      "physical_execution": false
+    }
+  }
+}

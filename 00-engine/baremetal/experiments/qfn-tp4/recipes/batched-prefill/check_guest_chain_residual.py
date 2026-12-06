@@ -1,4 +1,4 @@
-"""Exercise the assembled one-row collective and update against four independent memory banks."""
+"""Exercise the assembled draft collective and update against four independent memory banks."""
 import ctypes as ct
 import hashlib
 import json
@@ -56,7 +56,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def check(image,capture,nasm,expert=False,*,second=False):
+def check(image,capture,nasm,expert=False,*,second=False,accepted=False):
     recipe=Path(__file__).resolve().parents[1]/"mtp"
     config=json.loads((image/"reload/verification.json").read_bytes())
     length=config["length"]
@@ -66,6 +66,33 @@ def check(image,capture,nasm,expert=False,*,second=False):
     asm=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
     wrapper=WRAPPER
     source_addr,gate_addr,first=PART,INJ,117
+    bank,sum_addr,residual=BANK,SUM,RES
+    row_count=4 if accepted else 1
+    size=ROW*row_count
+    if accepted:
+        if expert or second:
+            raise ValueError("The four-row opening precedes the chained expert updates")
+        from check_guest_target_dn import image_symbols
+        flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
+        names="OD_PART AA_INJ AP_SUM CR_BANK CO_Y ZH_MAP HT_CACHE".split()
+        addr=image_symbols(image,{name:name for name in names},flags)
+        bank,source_addr=addr["CR_BANK"],addr["OD_PART"]
+        gate_addr,residual=addr["AA_INJ"],addr["AP_SUM"]
+        sum_addr=bank+4*size
+        slots=max(v[3] for v in struct.iter_unpack("<4i",(fw/"build/pp_layout.bin").read_bytes()))
+        spans=[(bank,5*size),(source_addr,size),(gate_addr,64),(residual,4*size),(addr["HT_CACHE"],slots*1040)]
+        for i,(a,n) in enumerate(spans):
+            assert all(a+n<=b or b+m<=a for b,m in spans[i+1:])
+        assert sum_addr+size<=addr["ZH_MAP"]
+        entry,=[line for line in (driver/"mtp_prefill_accepted_output.inc").read_text().splitlines()
+                if line.startswith("chain_reduce s2_reduce_accepted_output,")]
+        defs=f"%define OD_PART {source_addr}\n%define AA_INJ {gate_addr}\n%define AP_SUM {residual}\n"
+        wrapper=defs+wrapper.replace(f"%define CO_W {BANK}",f"%define CO_W {bank}")
+        wrapper=wrapper.replace(f"%define CO_Y {PART}",f"%define CO_Y {addr['CO_Y']}")
+        wrapper=wrapper.replace("%define ZH_MAP (CO_W+42598400)",f"%define ZH_MAP {addr['ZH_MAP']}")
+        wrapper=wrapper.replace("jmp cr_reduce","jmp s2_reduce_accepted_output").replace("red_dispatch_at:",entry+"\nred_dispatch_at:")
+        wrapper=wrapper.replace("mov rax,CR_SUM",f"mov rax,{sum_addr}").replace("resb CR_ROW",f"resb {size}")
+        first=197
     suffix,field="output","output"
     with_carry=False
     if second and not expert:
@@ -100,21 +127,25 @@ red_dispatch_at:""")
         lib=assemble(fw,Path(tmp)/"residual",asm,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
         for case in range(2):
-            folder=capture/f"rank-{case}-prefill-chain-{suffix}"
-            rows=[(folder/f"r{rank}-p{pos}-{field}").read_bytes() for rank in range(4)]
-            assert all(len(row)==ROW for row in rows)
+            if accepted:
+                folder=capture/f"rank-{case}"
+                rows=[(folder/f"s0-r{rank}-p0-output-partial").read_bytes() for rank in range(4)]
+            else:
+                folder=capture/f"rank-{case}-prefill-chain-{suffix}"
+                rows=[(folder/f"r{rank}-p{pos}-{field}").read_bytes() for rank in range(4)]
+            assert all(len(row)==size for row in rows)
             def run(depth=49,fail=None):
                 banks=[[None]*4 for _ in range(4)]
                 operations=[]
                 for source in range(4):
-                    operations.append((5,source,RAM,source_addr,ROW))
+                    operations.append((5,source,RAM,source_addr,size))
                     for dest in range(4):
-                        operations.append((5,dest,BANK+source*ROW,RAM,ROW))
+                        operations.append((5,dest,bank+source*size,RAM,size))
                 for dest in range(4):
                     operations.extend([(2,dest),(6,dest)])
-                    if depth==49:operations.append((4,dest,first,SUM,ROW))
+                    if depth==49:operations.append((4,dest,first,sum_addr,size))
                     operations.append((3,dest))
-                    if depth==49:operations.append((4,dest,first+1,RES,4*ROW))
+                    if depth==49:operations.append((4,dest,first+1,residual,4*size))
                 calls=0;rank=None;bounce=None;errors=[];trace=[]
                 @CALL
                 def cb(event,a,b,c):
@@ -128,17 +159,17 @@ red_dispatch_at:""")
                         if event==5:
                             assert op[2:]==(a,b,c)
                             if a==RAM:bounce=rows[rank]
-                            else:banks[rank][(a-BANK)//ROW]=bounce
+                            else:banks[rank][(a-bank)//size]=bounce
                         elif event==2:
-                            assert a==SUM and c==ROW and ct.string_at(b,c)==bytes(ROW)
+                            assert a==sum_addr and c==size and ct.string_at(b,c)==bytes(size)
                         elif event==6:
-                            assert (a,b,c)==(1,BANK,ROW) and banks[rank]==rows
+                            assert (a,b,c)==(row_count,bank,size) and banks[rank]==rows
                         elif event==3:
                             desc=ct.string_at(a,0x200)
                             addr,n,regs,shared=struct.unpack_from("<QIII",desc,0x30)
                             assert (regs,shared)==(22,0) and hashlib.sha256(ct.string_at(addr,n)).hexdigest()==digest
-                            assert struct.unpack_from("<6I",desc)==(512,1,1,1,1,1)
-                            assert struct.unpack_from("<3Q",desc,0x160)==(RES,gate_addr,SUM)
+                            assert struct.unpack_from("<6I",desc)==(512,1,1,row_count,1,1)
+                            assert struct.unpack_from("<3Q",desc,0x160)==(residual,gate_addr,sum_addr)
                         else:
                             _,_,level,src,sz=op
                             assert (a,b,c)==(src,sz,(rank<<32)|(level<<24)|(pos<<8)|1)

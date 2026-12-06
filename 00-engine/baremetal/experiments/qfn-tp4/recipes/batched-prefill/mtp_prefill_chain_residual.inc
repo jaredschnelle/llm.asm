@@ -6,8 +6,13 @@
 %if CR_BANK < CO_Y+CR_ROW || CR_SUM+CR_ROW > ZH_MAP
 %error "Chained reduction overlaps the projected row or live draft data"
 %endif
-; label, source partial, injection, first sample, launch tag, token position, optional successor.
-%macro chain_reduce 6-7
+; label, source partial, injection, first sample, launch tag, token position, optional successor, row count and residual address.
+%macro chain_reduce 6-9 0,1,ZC_SUM
+%define %%stride (CR_ROW*%8)
+%define %%sum (CR_BANK+4*%%stride)
+%if %%sum+%%stride > ZH_MAP
+%error "Draft rank bank and reduction output exceed the retired workspace"
+%endif
 %1:
     push rbx
     push r12
@@ -19,11 +24,11 @@
     call red_select
     mov rsi,%2
     mov rdi,0x1100000000
-    mov edx,CR_ROW
+    mov edx,%%stride
     call m2_dma_copy
     test eax,eax
     jz .failed
-    imul eax,r12d,CR_ROW
+    imul eax,r12d,%%stride
     mov r13,CR_BANK
     add r13,rax
     xor r15d,r15d
@@ -32,7 +37,7 @@
     call red_select
     mov rsi,0x1100000000
     mov rdi,r13
-    mov edx,CR_ROW
+    mov edx,%%stride
     call m2_dma_copy
     test eax,eax
     jz .failed
@@ -47,29 +52,29 @@
     mov edi,r15d
     call red_select
     lea rsi,[bp_zeros]
-    mov rdi,CR_SUM
-    mov edx,CR_ROW
+    mov rdi,%%sum
+    mov edx,%%stride
     call pm_upload
     test eax,eax
     jz .failed
-    mov edi,1
+    mov edi,%8
     mov rsi,CR_BANK
-    mov edx,CR_ROW
-    mov rcx,CR_SUM
+    mov edx,%%stride
+    mov rcx,%%sum
     call red_dispatch_at
     test eax,eax
     jz .failed
-    zh_sample CR_SUM,CR_ROW,%4,%6
-    hc_launch exit_write,exit_write_end,22,0,1,1,512,%5
-    rec_ptr 0x160,ZC_SUM
+    zh_sample %%sum,%%stride,%4,%6
+    hc_launch exit_write,exit_write_end,22,0,%8,1,512,%5
+    rec_ptr 0x160,%9
     rec_ptr 0x168,%3
-    rec_ptr 0x170,CR_SUM
+    rec_ptr 0x170,%%sum
     qs_submit
-    zh_sample ZC_SUM,40960,(%4+1),%6
+    zh_sample %9,(40960*%8),(%4+1),%6
     inc r15d
     cmp r15d,4
     jb .rank
-%if %0==7
+%ifnidni %7,0
     call %7
 %else
     mov eax,1

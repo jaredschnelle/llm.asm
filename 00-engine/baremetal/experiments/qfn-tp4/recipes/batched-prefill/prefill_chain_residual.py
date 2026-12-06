@@ -45,3 +45,39 @@ def references(config):
 def expert_references(config):
     yield from chained_rank_references(config,"chain_expert_residual",EXPERT_FIELDS,"chained expert reduction",
                                        config.get("second_chain_experts",False))
+
+
+FOUR_ROW_FIELDS = ((197,"attention-sum",4*10240), (198,"ffn-residual",4*40960))
+
+
+def install_accepted(build, capture, stock, length):
+    import struct
+    from verify_mtp_full_scores import source
+
+    data=bytearray()
+    for case in ("rank-0","rank-1"):
+        hashes=stock["cases"][case]["file_sha256"]
+        for rank in range(4):
+            prefix=f"s0-r{rank}-p0-"
+            if source(capture/case,hashes,prefix+"pos",4)!=struct.pack("<i",length):
+                raise ValueError(f"Wrong opening residual position in {case}, rank {rank}")
+            for _,field,size in FOUR_ROW_FIELDS:
+                data.extend(source(capture/case,hashes,prefix+field,size))
+    path=build/"ad_residual.ref"
+    path.write_bytes(data)
+    return str(path.resolve()),hashlib.sha256(data).hexdigest()
+
+
+def accepted_references(config):
+    from pathlib import Path
+
+    data=Path(config["accepted_residual_file"]).read_bytes()
+    if len(data)!=8*sum(size for _,_,size in FOUR_ROW_FIELDS) or hashlib.sha256(data).hexdigest()!=config["accepted_residual_sha256"]:
+        raise ValueError("Invalid four-row draft residual reference")
+    view=memoryview(data)
+    offset=0
+    for case in range(2):
+        for rank in range(4):
+            for tag,field,size in FOUR_ROW_FIELDS:
+                yield (case,config["ffn_length"],tag,rank,1,size),"four-row draft "+field,4,view[offset:offset+size]
+                offset+=size
