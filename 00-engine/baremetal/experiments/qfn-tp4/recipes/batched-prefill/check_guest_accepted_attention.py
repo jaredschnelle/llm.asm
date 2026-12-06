@@ -74,4 +74,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             assert struct.unpack_from("<QI4xQI4xQII",packet,0x160)==(
                 v["MA_IW"],2560,v["AA_X"],2560,v["AA_IY"],640,4)
 
-    return exercise(image,nasm,wrapper,uploads,5,[outputs]*4,check_kernel)
+    success = 1
+    if "S2_ACCEPTED_PREPARED" in flags:
+        driver = fw / "drivers/nvidia_ga10x"
+        body = (driver / "mtp_prefill_accepted_attention.inc").read_text()
+        body = body.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc"',
+                            "s2_prepare_accepted_rows:\n    mov eax,17\n    ret")
+        wrapper = "%define S2_ACCEPTED_PREPARED 1\n" + wrapper.replace(
+            '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_attention.inc"', body)
+        success = 17
+    return exercise(image,nasm,wrapper,uploads,5,[outputs]*4,check_kernel,success=success)

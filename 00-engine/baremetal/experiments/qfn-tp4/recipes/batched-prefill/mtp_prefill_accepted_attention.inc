@@ -53,7 +53,11 @@ s2_accepted_attention:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_ACCEPTED_PREPARED
+    call s2_prepare_accepted_rows
+%else
     mov eax,1
+%endif
 .done:
     pop r15
     pop r14
@@ -65,3 +69,7 @@ s2_accepted_attention:
 .failed:
     xor eax,eax
     jmp .done
+
+%ifdef S2_ACCEPTED_PREPARED
+%include "drivers/nvidia_ga10x/mtp_prefill_accepted_prepared.inc"
+%endif

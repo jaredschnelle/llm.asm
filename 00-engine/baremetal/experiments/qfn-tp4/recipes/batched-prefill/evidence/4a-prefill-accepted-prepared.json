@@ -1,0 +1,124 @@
+{
+  "scope": "Host verification of the UEFI four-row draft preparation and retained KV cache. The Linux kernel control is recorded separately.",
+  "physical_uefi_execution": false,
+  "binding": {
+    "smoke": {
+      "previous_references": 52,
+      "prior_efi_sha256": "2c8dc80b9aa15d94d60bd09bc2cd340011738723e8fb280b57312f20ef2eacf9",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "preparation": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        }
+      ],
+      "upstream": {
+        "rank_weight_uploads": 12,
+        "kernel_dispatches": 20,
+        "checked_endpoints": 16,
+        "checked_failures": 48,
+        "physical_execution": false
+      },
+      "checked_records": 72,
+      "reference_sha256": "8e4c0924d62aa604b9e886225f2b10100f4bab9c9b4733436665346919912723",
+      "iso_sha256": "f7bb165950a94f690d5fe59bc4a83131589635a1ae239cf4f8c5ba146a03adc7"
+    },
+    "full": {
+      "previous_references": 52,
+      "prior_efi_sha256": "1ef4e220338438c9177267ee523b1860ae54379c81e410d82b1101caf3263d68",
+      "attention_sha256": "ea67c125cab582a4c1000574016e9f145d99c14e27464e7d5ddac53c5c0f40ea",
+      "projection_sha256": "efad0c0fd148dfc2c42a5654d499d6a588eac5a93719f91f2e5c1c682bfba571",
+      "preparation": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        }
+      ],
+      "upstream": {
+        "rank_weight_uploads": 12,
+        "kernel_dispatches": 20,
+        "checked_endpoints": 16,
+        "checked_failures": 48,
+        "physical_execution": false
+      },
+      "checked_records": 72,
+      "reference_sha256": "ae59c110bf07a80013e1c45a076715a049dfe60f6028552d21fc8f21f9bff01f",
+      "iso_sha256": "7409eed57e3d5fb71c4c43656fe595986522ff10e12866fb11ae4e7856f59193"
+    },
+    "matched": {
+      "previous_references": 52,
+      "prior_efi_sha256": "50e68f6bf0c75a612539f5ab9e497f7c2f9164a19d79ca304fc333a5af8996dc",
+      "attention_sha256": "7128ce2709e2917a60cd09744dc21ef8ad86c04e28f4c0af27b3bfb56f0c9e24",
+      "projection_sha256": "97e9031989900979cb8a1c9caf80227f3fee23ee72e8d6b2eba7a55cd220654b",
+      "preparation": [
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        },
+        {
+          "rank_weight_uploads": 4,
+          "kernel_dispatches": 4,
+          "checked_endpoints": 36,
+          "checked_failures": 44,
+          "physical_execution": false
+        }
+      ],
+      "upstream": {
+        "rank_weight_uploads": 12,
+        "kernel_dispatches": 20,
+        "checked_endpoints": 16,
+        "checked_failures": 48,
+        "physical_execution": false
+      },
+      "checked_records": 72,
+      "reference_sha256": "aaf9dc3cad3b09380686f693a76b0a5c2e03b9915bbb5c4c9232c3fbeef38f00",
+      "iso_sha256": "84db2d4676cc79ed038f27c1b0635891ec169b63141247b673e4767723c14dbd"
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "f7bb165950a94f690d5fe59bc4a83131589635a1ae239cf4f8c5ba146a03adc7",
+      "serial_sha256": "dfeaef4391f0b1a1b6a0c9c0c15d7ccafcaed20e86c68f57862a00cdde44e1d4"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "7409eed57e3d5fb71c4c43656fe595986522ff10e12866fb11ae4e7856f59193",
+      "serial_sha256": "67ea97000e16a6e14833eaaaeb78021952c4cc2132fd2eb6889d6d95ffd66659"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "84db2d4676cc79ed038f27c1b0635891ec169b63141247b673e4767723c14dbd",
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "84db2d4676cc79ed038f27c1b0635891ec169b63141247b673e4767723c14dbd",
+      "serial_sha256": "65943c053eb846d0926197498d053490bd85442d23be7da98f61f097813d5099"
+    }
+  }
+}

@@ -749,6 +749,11 @@ def check(image,capture,nasm):
                     raw=(capture/f"rank-{case}"/f"s0-r{rank}-p0-{name}").read_bytes()
                     assert len(raw)==size
                     expected[case,length,tag,rank]=raw
+    accepted_prepared="accepted_prepared_file" in cfg["projection_samples"]
+    if accepted_prepared:
+        from check_guest_accepted_prepared import captured_outputs, check as check_preparation
+        preparation_samples,_=check_preparation(image,nasm)
+        expected.update(captured_outputs(capture,cfg["projection_samples"]))
     with_trunk="trunk_history_file" in cfg["projection_samples"]
     if with_trunk:
         for case in range(2):
@@ -1036,6 +1041,8 @@ def check(image,capture,nasm):
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in projection_samples)
             if accepted_attention:
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in attention_samples)
+            if accepted_prepared:
+                trace.extend((case,pos,tag,rank) for pos,tag,rank in preparation_samples[case])
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -1150,6 +1157,10 @@ def check(image,capture,nasm):
                 return
             if diagnostic is not None:
                 assert diagnostic in str(exc),exc
+            if 184<=depth<=192:
+                assert exc.stage=="accepted_prepared" and exc.details["rank"]==rank
+                assert "four-row prepared" in str(exc) and guest.sent[-1]==b"!"
+                return
             if 180<=depth<=183:
                 assert exc.stage=="accepted_attention" and exc.details["rank"]==rank
                 assert "four-row draft" in str(exc) and guest.sent[-1]==b"!"
@@ -1316,7 +1327,7 @@ def check(image,capture,nasm):
             assert guest.sent[-1]==b"!"
             return
         assert fault is None and framing is None
-        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152),("target_sparse_projection",153,154),("target_sparse_prepare",155,157),("target_query_exchange",158,158),("target_causal_score",159,159),("target_attention_output",160,161),("target_layer3",162,164),("trunk_history",165,175),("target_trunk_logits",176,176),("target_trunk_ids",177,177),("opening_accept",178,178),("accepted_projection",179,179),("accepted_attention",180,183)):
+        for stage,low,high in (("projection",50,54),("mixer",55,57),("attention_input",58,59),("qkv",60,60),("index",61,61),("prepared_heads",62,63),("prefill_cache",64,64),("query_receive",65,68),("attention_partial",69,69),("attention_combine",70,70),("attention_projection",71,71),("attention_residual",72,72),("ffn_mixer",73,75),("draft_router",76,80),("expert_quant",81,83),("expert_jobs",84,86),("expert_down",87,87),("expert_residual",88,88),("draft_carry",89,90),("final_mixer",91,91),("draft_head",92,95),("chain_projection",96,104),("chain_mixer",105,107),("chain_heads",108,109),("chain_prepared",110,112),("chain_exchange",113,113),("chain_score",114,114),("chain_combine",115,115),("chain_output",116,116),("chain_residual",117,118),("chain_ffn",119,121),("chain_router",122,122),("chain_experts",123,124),("chain_expert_residual",125,126),("chain_carry",127,127),("chain_final_mixer",128,129),("chain_draft_head",130,134),("target_window",135,135),("target_inputs",136,137),("target_dn",138,142),("target_layer0",143,145),("target_ple",146,149),("target_prefix",150,150),("target_history",151,152),("target_sparse_projection",153,154),("target_sparse_prepare",155,157),("target_query_exchange",158,158),("target_causal_score",159,159),("target_attention_output",160,161),("target_layer3",162,164),("trunk_history",165,175),("target_trunk_logits",176,176),("target_trunk_ids",177,177),("opening_accept",178,178),("accepted_projection",179,179),("accepted_attention",180,183),("accepted_prepared",184,192)):
             buffers=[buf for key,buf in expected.items() if low<=key[2]<=high]
             assert sum(t.get(f"{stage}_dma_submissions",0) for t in results)==len(buffers)
             assert sum(t.get(f"{stage}_dma_bytes",0) for t in results)==sum(map(len,buffers))
@@ -1585,6 +1596,14 @@ def check(image,capture,nasm):
                     for row in range(4):
                         protocol(key,fault_byte=(row+1)*len(expected[key])//4-1)
                         projection_faults+=1
+    prepared_row_faults=0
+    if accepted_prepared:
+        for case in range(2):
+            for rank in range(4):
+                for tag in range(184,193):
+                    key=(case,length,tag,rank)
+                    protocol(key,fault_byte=len(expected[key])-1)
+                    prepared_row_faults+=1
     attention_row_faults=0
     if accepted_attention:
         for case in range(2):
@@ -1702,7 +1721,7 @@ def check(image,capture,nasm):
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
-    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_chained_cache_faults=cache_faults,
+    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_accepted_prepared_faults=prepared_row_faults,rejected_chained_cache_faults=cache_faults,
                 rejected_chained_exchange_faults=exchange_faults,
                 rejected_second_exchange_faults=second_exchange_faults,rejected_stale_query_rows=stale_query_faults,rejected_chained_score_faults=score_faults,rejected_second_score_faults=second_score_faults,
                 rejected_chained_combine_faults=combine_faults[0],rejected_second_combine_faults=combine_faults[1],
