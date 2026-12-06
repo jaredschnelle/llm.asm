@@ -3,7 +3,9 @@
 #include "prefill_chain_score.inc"
 #include "prefill_chain_combine.inc"
 #include "prefill_chain_output.inc"
+#include "prefill_chain_residual.inc"
 struct ChainReceive {
+    ChainResidual reduction;
     ChainOutput projection;
     ChainCombine combine;
     ChainScore score;
@@ -16,6 +18,7 @@ struct ChainReceive {
     bool sent=false,valid=true;
 
     void launch(const char* name,std::array<unsigned,7> grid,void** args,cudaStream_t st) {
+        reduction.launch(name,grid,args,st);
         projection.launch(name,grid,args,st);
         if (prefix.empty() || !name) return;
         if (!std::strcmp(name,"_ZN5flash12k_attn_mergeENS_7AttnDstEi")) {
@@ -88,6 +91,7 @@ struct ChainReceive {
         score.finish();
         combine.finish();
         projection.finish();
+        reduction.finish();
         *this=ChainReceive{};
     }
 };

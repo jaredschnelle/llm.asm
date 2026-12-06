@@ -329,6 +329,8 @@ void begin_chain_receive(int rank,int position,const float* queries,const unsign
     }
     if (const char* out=std::getenv("QFN_PREFILL_CHAIN_OUTPUT"))
         r.projection.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
+    if (const char* out=std::getenv("QFN_PREFILL_CHAIN_RESIDUAL"))
+        r.reduction.prefix=std::string(out)+"/r"+std::to_string(rank)+"-p"+std::to_string(position)+"-";
     r.rank=rank; r.queries=queries; r.sequence=seq; r.stream=stream;
     r.valid=rank>=0 && rank<4 && queries && seq && stream;
     if (r.valid) {
@@ -343,6 +345,16 @@ void collect_chain_score(int rank,int rows,bool deferred,const float* bank,unsig
     const bool matched=r.valid && r.consumer && r.rank==rank && rows==1 && !deferred && stream==r.stream;
     r.score.capture(bank,bank_id,stream,matched);
     r.combine.capture(rank,qkv,gated,stream,matched && r.score.valid && r.score.finished);
+}
+bool begin_chain_residual_read(int rank,int m,bool inject,bool pending,const float* y,const float* residual,
+                               const float* gate,cudaStream_t stream) {
+    auto& r=chained_receiver;
+    if (r.reduction.prefix.empty() || r.reduction.done) return false;
+    r.reduction.begin_read(r.rank==rank && m==1 && inject && pending && r.stream==stream,y,residual,gate);
+    return true;
+}
+void end_chain_residual_read(bool pending,const float* residual) {
+    chained_receiver.reduction.end_read(!pending,residual);
 }
 void end_chain_receive() { chained_receiver.finish(); }
 #endif
@@ -864,6 +876,22 @@ void Worker::qsa_back(int slot) {
                                                      p_.rank,qpend_[slot].mr,st_);
     run(this,slot);
     if (selected) prefill_trace::close_output();
+}
+#endif
+
+#ifdef QFN_CAPTURE_EXPERT_PARTIALS
+void Worker::hc_write(int m) {
+    using Fn=void(*)(Worker*,int);
+    static auto run=reinterpret_cast<Fn>(dlsym(RTLD_NEXT,"_ZN5flash6Worker8hc_writeEi"));
+    if (!run) std::abort();
+    auto& r=prefill_trace::chained_receiver;
+    const bool selected=!pf_ && !r.reduction.prefix.empty() && r.projection.done && !r.reduction.done;
+    if (selected)
+        r.reduction.begin_write(r.valid && r.combine.finished && r.combine.valid && r.projection.valid &&
+                                r.projection.output==part_ && p_.rank==r.rank && m==1 && !ypend_ && st_==r.stream,
+                                p_.rank,ll_idx_,part_,y_,st_);
+    run(this,m);
+    if (selected) r.reduction.end_write(ypend_);
 }
 #endif
 

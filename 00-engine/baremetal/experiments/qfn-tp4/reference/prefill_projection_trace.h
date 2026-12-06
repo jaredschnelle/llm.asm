@@ -21,6 +21,9 @@ namespace prefill_trace {
 #if defined(QFN_PREFILL_QKV) && defined(QFN_CAPTURE_EXPERT_PARTIALS)
 void begin_chain_receive(int rank,int position,const float* queries,const unsigned* seq,const unsigned* part_seq,cudaStream_t stream);
 void collect_chain_score(int rank,int rows,bool deferred,const float* bank,unsigned bank_id,const float* qkv,const void* gated,cudaStream_t stream);
+bool begin_chain_residual_read(int rank,int rows,bool inject,bool pending,const float* y,const float* residual,
+                               const float* gate,cudaStream_t stream);
+void end_chain_residual_read(bool pending,const float* residual);
 void end_chain_receive();
 #endif
 void begin(int pos, int rows, int rank);

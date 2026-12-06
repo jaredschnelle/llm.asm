@@ -28,6 +28,9 @@ void write_file(const std::string& path,const void* buf,size_t n) {
     std::ofstream f(path,std::ios::binary);
     f.write(static_cast<const char*>(buf),n); assert(f.good());
 }
+struct Comm {int ngpu,ll_hidden; bool p2p;};
+struct CommCounters {unsigned* epoch;};
+struct SteerArg {int li;};
 #include "prefill_chain_receive.inc"
 
 int main(int argc,char** argv) {

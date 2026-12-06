@@ -503,6 +503,7 @@ def capture(args):
     chain_prepared_errors = {}
     chain_receive_errors = {}
     chain_score_errors = {}
+    chain_residual_errors = {}
     chain_output_errors = {}
     chain_combine_errors = {}
     ffn_mixer_errors = {}
@@ -592,6 +593,10 @@ def capture(args):
             heads_folder=root/(case+"-prefill-chain-heads")
             heads_folder.mkdir()
             capture_env["QFN_PREFILL_CHAIN_HEADS"]=str(heads_folder)
+        if args.prefill_chain_residual:
+            cr_folder=root/(case+"-prefill-chain-residual")
+            cr_folder.mkdir()
+            capture_env["QFN_PREFILL_CHAIN_RESIDUAL"]=str(cr_folder)
         if args.prefill_chain_output:
             co_folder=root/(case+"-prefill-chain-output")
             co_folder.mkdir()
@@ -802,12 +807,22 @@ def capture(args):
                                             state["prefill_chain_output"]=verify_output(co_folder,cb_folder,state["prefill_chain_combine"])
                                         except (ValueError,OSError) as error:
                                             chain_output_errors[case]=str(error)
+                                        if args.prefill_chain_residual and case not in chain_output_errors:
+                                            from check_prefill_chain_residual import validate as verify_residual
+                                            try:
+                                                state["prefill_chain_residual"]=verify_residual(cr_folder,co_folder,
+                                                    root/(case+"-prefill-chain-mixer"),state["prefill_chain_output"],
+                                                    state["prefill_chain_mixer"])
+                                            except (ValueError,OSError) as error:
+                                                chain_residual_errors[case]=str(error)
     if args.target_sparse or args.target_index or args.target_layer3 or args.target_trunk:
         from target_sparse_references import captured_seeds
         captured_seeds(root,cases)
     report=dict(environment="stock Linux eager MTP3",library_sha256=sha(lib),cli_sha256=sha(cli),ranks=cards,
                 baseline_sha256=sha(args.baseline),launch_sha256=sha(args.launch),trace_sha256=sha(root/"capture.so"),
                 reference_sha256=sha(args.reference/"november-reference.json"),cases=cases)
+    if chain_residual_errors:
+        report["prefill_chain_residual_errors"]=chain_residual_errors
     if chain_output_errors:
         report["prefill_chain_output_errors"]=chain_output_errors
     if chain_combine_errors:
@@ -889,6 +904,8 @@ def capture(args):
         raise ValueError(f"Draft expert residual capture failed: {expert_residual_errors}")
     if chain_projection_errors:
         raise ValueError(f"Stock chained draft projection validation failed: {chain_projection_errors}")
+    if chain_residual_errors:
+        raise ValueError(f"Stock chained attention residual failed: {chain_residual_errors}")
     if chain_output_errors:
         raise ValueError(f"Stock chained output projection failed: {chain_output_errors}")
     if chain_combine_errors:
@@ -918,6 +935,7 @@ if __name__=="__main__":
     modes=p.add_subparsers(dest="mode",required=True)
     for mode,args in (("build",("runtime","output")),("capture",("runtime","launch","reference","baseline","model","output"))):
         sub=modes.add_parser(mode)
+        sub.add_argument("--prefill-chain-residual",action="store_true",help="verify both chained LL16 attention sums and consumed residuals")
         sub.add_argument("--prefill-chain-output",action="store_true",help="capture both one-row W8 output projections on every rank")
         sub.add_argument("--prefill-chain-combine",action="store_true",help="capture the FP32 partial exchange and gated BF16 row on both draft chains")
         sub.add_argument("--prefill-chain-score",action="store_true",help="capture rank-local softmax results after the observed attention split merge")
@@ -953,6 +971,7 @@ if __name__=="__main__":
         sub.add_argument("--target-dn",action="store_true",help="Capture the first four-row target DeltaNet partial and its pending recurrence")
         for name in args:sub.add_argument(name,type=lambda s:Path(s).resolve())
     a=p.parse_args()
+    a.prefill_chain_output |= a.prefill_chain_residual
     a.prefill_chain_combine |= a.prefill_chain_output
     a.prefill_chain_score |= a.prefill_chain_combine
     a.prefill_chain_receive |= a.prefill_chain_score
