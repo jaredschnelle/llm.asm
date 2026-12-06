@@ -1,0 +1,248 @@
+{
+  "scope": "Host execution of the assembled guest verified the counter and pending-bank address for openings 2 through 511 on all four ranks. Device work was instrumented. The first two matched acceptances use archived Chevron observations.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "unchanged_reference_files": 84,
+      "diagnostic_records": 2416,
+      "iso_sha256": "f660bde683465965fcee8d55e850c6005bdfbf9c778fd2b3694fd404fdc3e12f",
+      "previous_efi_sha256": "3b4ef0d1e6e588f514c2cf8339a117ed6d0e30d423f401041aafa1ade9e69e89",
+      "efi_sha256": "6600589b1b99f44051ea392beb0cdae76ecbcf980a12e988dca636fc48aeb422",
+      "native": {
+        "replies": [
+          [
+            248046,
+            18,
+            3000,
+            33,
+            12705,
+            143
+          ],
+          [
+            248046,
+            94734,
+            4321
+          ]
+        ],
+        "replica_and_order_faults": 60,
+        "readback_failures": 16,
+        "extra_copy_engine_calls_per_case": {
+          "verification": 0,
+          "other_depth": 8
+        },
+        "physical_execution": false
+      },
+      "rolling_window_control": {
+        "captured_openings_per_request": 0,
+        "exercised_openings": [
+          204,
+          206
+        ],
+        "corrupt_records_or_transfers_rejected": 144,
+        "published_limit": 512,
+        "input_after_second_opening": "synthetic",
+        "physical_gpu_execution": false
+      },
+      "relative_position_controls": {
+        "delta_net": {
+          "checked_opening_range": [
+            2,
+            511
+          ],
+          "accepted_widths": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "injected_dispatch_failures": 233,
+          "rank_forwards": 12,
+          "kernel_launches": 60,
+          "physical_execution": false
+        },
+        "draft": [
+          {
+            "last": false,
+            "returned": true
+          },
+          {
+            "last": true,
+            "returned": true
+          }
+        ]
+      }
+    },
+    "full": {
+      "unchanged_reference_files": 84,
+      "diagnostic_records": 3964,
+      "iso_sha256": "e4481ca9a2b29802b6482c00d27c7c2ab89e0b230119327032bbe68fb47d165b",
+      "previous_efi_sha256": "fa1c8882fdee5cfa4d3667af96c713e0731fb307af09184eb9e1578ef635da97",
+      "efi_sha256": "f021c6216971d1b6068e75efbf82894a5ffdab2e50aa0001b9d91208dd895235",
+      "native": {
+        "replies": [
+          [
+            71093,
+            18,
+            3000,
+            33,
+            12705,
+            143
+          ],
+          [
+            2,
+            94734,
+            4321
+          ]
+        ],
+        "replica_and_order_faults": 60,
+        "readback_failures": 16,
+        "extra_copy_engine_calls_per_case": {
+          "verification": 0,
+          "other_depth": 8
+        },
+        "physical_execution": false
+      },
+      "rolling_window_control": {
+        "captured_openings_per_request": 0,
+        "exercised_openings": [
+          204,
+          206
+        ],
+        "corrupt_records_or_transfers_rejected": 144,
+        "published_limit": 512,
+        "input_after_second_opening": "synthetic",
+        "physical_gpu_execution": false
+      },
+      "relative_position_controls": {
+        "delta_net": {
+          "checked_opening_range": [
+            2,
+            511
+          ],
+          "accepted_widths": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "injected_dispatch_failures": 233,
+          "rank_forwards": 12,
+          "kernel_launches": 60,
+          "physical_execution": false
+        },
+        "draft": [
+          {
+            "last": false,
+            "returned": true
+          },
+          {
+            "last": true,
+            "returned": true
+          }
+        ]
+      }
+    },
+    "matched": {
+      "unchanged_reference_files": 84,
+      "diagnostic_records": 4040,
+      "iso_sha256": "a9b4ce3e8f615c274c0f93ac6bc0c7a8daa917902a1039cf85cfc196c5ee4e0e",
+      "previous_efi_sha256": "b9836f9984b0f0c330460603103b5fba5802997aa8f96036efc3498de46234ac",
+      "efi_sha256": "e74cc38ee27ec905aae5f48862f865291523e45b89b3a25547eddc72c718c20f",
+      "native": {
+        "replies": [
+          [
+            71093,
+            12305,
+            198,
+            12237,
+            198,
+            33,
+            12705,
+            1577
+          ],
+          [
+            2,
+            417,
+            12705,
+            1577,
+            26930,
+            11669
+          ]
+        ],
+        "replica_and_order_faults": 60,
+        "readback_failures": 16,
+        "extra_copy_engine_calls_per_case": {
+          "verification": 0,
+          "other_depth": 8
+        },
+        "physical_execution": false
+      },
+      "rolling_window_control": {
+        "captured_openings_per_request": 2,
+        "exercised_openings": [
+          204,
+          204
+        ],
+        "corrupt_records_or_transfers_rejected": 144,
+        "published_limit": 512,
+        "input_after_second_opening": "synthetic",
+        "physical_gpu_execution": false
+      },
+      "relative_position_controls": {
+        "delta_net": {
+          "checked_opening_range": [
+            2,
+            511
+          ],
+          "accepted_widths": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "injected_dispatch_failures": 233,
+          "rank_forwards": 12,
+          "kernel_launches": 60,
+          "physical_execution": false
+        },
+        "draft": [
+          {
+            "last": false,
+            "returned": true
+          },
+          {
+            "last": true,
+            "returned": true
+          }
+        ]
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4ba5e652b84d06c1b94687f3a7d30471854663e73bc129a00ab09f57475bae4b",
+      "iso_sha256": "f660bde683465965fcee8d55e850c6005bdfbf9c778fd2b3694fd404fdc3e12f"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "0501f08d74e41cbd62ad4bc998eec5f0d17af54a7fb7f8cbfb586fc2412dd8f8",
+      "iso_sha256": "e4481ca9a2b29802b6482c00d27c7c2ab89e0b230119327032bbe68fb47d165b"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2",
+      "iso_sha256": "a9b4ce3e8f615c274c0f93ac6bc0c7a8daa917902a1039cf85cfc196c5ee4e0e"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2",
+      "iso_sha256": "a9b4ce3e8f615c274c0f93ac6bc0c7a8daa917902a1039cf85cfc196c5ee4e0e"
+    }
+  },
+  "verifier_unit_tests": 11,
+  "matched_archive_sha256": [
+    "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+    "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84"
+  ]
+}
