@@ -50,7 +50,8 @@
 
 ; Layers zero, one and two are consecutive DeltaNet slots. Each rank's HC_R
 ; carries its four rows from the preceding expert block or PLE operation.
-%macro s2_continue_dn_layer 1
+; Seed a slot only on the first opening. Later calls consume its pending rows.
+%macro s2_continue_dn_layer 1-2 1
     mov dword [fm_desc],%1
     mov edi,%1
     call tr_load
@@ -61,7 +62,9 @@
 %%rank:
     mov edi,r15d
     call red_select
+%if %2
     s2_seed_dn_slot %1
+%endif
     s2_forward_dn_slot %1
     inc r15d
     cmp r15d,4

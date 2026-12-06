@@ -1,0 +1,382 @@
+{
+  "scope": "Continue the second target window through DeltaNet and expert layers one and two using their private per-layer state. Native checks instrument the GPU calls.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "native": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 231,
+        "rank_forwards": 12,
+        "kernel_launches": 60,
+        "physical_execution": false
+      },
+      "new_fields": [
+        [
+          0,
+          64,
+          268,
+          0,
+          163840,
+          "04ef28c88fc5402bc5b9b65357586ce2ccff11a4de34f79b6c8dae1852a10c2d"
+        ],
+        [
+          0,
+          64,
+          268,
+          1,
+          163840,
+          "04ef28c88fc5402bc5b9b65357586ce2ccff11a4de34f79b6c8dae1852a10c2d"
+        ],
+        [
+          0,
+          64,
+          268,
+          2,
+          163840,
+          "04ef28c88fc5402bc5b9b65357586ce2ccff11a4de34f79b6c8dae1852a10c2d"
+        ],
+        [
+          0,
+          64,
+          268,
+          3,
+          163840,
+          "04ef28c88fc5402bc5b9b65357586ce2ccff11a4de34f79b6c8dae1852a10c2d"
+        ],
+        [
+          1,
+          64,
+          268,
+          0,
+          163840,
+          "567b30e9caa8e1c53084945138bb306876c079acb97f2ffdd4cad819367eb07d"
+        ],
+        [
+          1,
+          64,
+          268,
+          1,
+          163840,
+          "567b30e9caa8e1c53084945138bb306876c079acb97f2ffdd4cad819367eb07d"
+        ],
+        [
+          1,
+          64,
+          268,
+          2,
+          163840,
+          "567b30e9caa8e1c53084945138bb306876c079acb97f2ffdd4cad819367eb07d"
+        ],
+        [
+          1,
+          64,
+          268,
+          3,
+          163840,
+          "567b30e9caa8e1c53084945138bb306876c079acb97f2ffdd4cad819367eb07d"
+        ]
+      ],
+      "previous_descriptors": 2288,
+      "new_bytes": 1310720,
+      "compatibility": {
+        "previous_efi_sha256": "9534b53d1681d0ab100071fe6a58f1641119b9cc03331c903e089d42fc0461c6",
+        "unchanged_reference_files": 77
+      },
+      "reference_sha256": "e3147d25d0c748022473805a1f44346aaea1134b470218cb55a505fbd7dee7fb",
+      "iso_sha256": "64ccca7d77dae3e936bac3cb30bb5cbbe38f1abb594e58d6d796e6797074f3e1",
+      "rejected": [
+        [
+          0,
+          "stale"
+        ],
+        [
+          0,
+          "resigned"
+        ],
+        [
+          0,
+          "short"
+        ],
+        [
+          1,
+          "stale"
+        ],
+        [
+          1,
+          "resigned"
+        ],
+        [
+          1,
+          "short"
+        ],
+        "truncated",
+        "extended",
+        "digest"
+      ],
+      "physical_execution": false
+    },
+    "full": {
+      "native": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 231,
+        "rank_forwards": 12,
+        "kernel_launches": 60,
+        "physical_execution": false
+      },
+      "new_fields": [
+        [
+          0,
+          1094,
+          268,
+          0,
+          163840,
+          "96738c103effad376b821e8aa54925bea349f73d28c85a262ba5f16480ca0e28"
+        ],
+        [
+          0,
+          1094,
+          268,
+          1,
+          163840,
+          "96738c103effad376b821e8aa54925bea349f73d28c85a262ba5f16480ca0e28"
+        ],
+        [
+          0,
+          1094,
+          268,
+          2,
+          163840,
+          "96738c103effad376b821e8aa54925bea349f73d28c85a262ba5f16480ca0e28"
+        ],
+        [
+          0,
+          1094,
+          268,
+          3,
+          163840,
+          "96738c103effad376b821e8aa54925bea349f73d28c85a262ba5f16480ca0e28"
+        ],
+        [
+          1,
+          1094,
+          268,
+          0,
+          163840,
+          "fe74eb3817b18de1cc7821ceb87b9d7a0a27c83ed70ef3144d97525fb90f38a0"
+        ],
+        [
+          1,
+          1094,
+          268,
+          1,
+          163840,
+          "fe74eb3817b18de1cc7821ceb87b9d7a0a27c83ed70ef3144d97525fb90f38a0"
+        ],
+        [
+          1,
+          1094,
+          268,
+          2,
+          163840,
+          "fe74eb3817b18de1cc7821ceb87b9d7a0a27c83ed70ef3144d97525fb90f38a0"
+        ],
+        [
+          1,
+          1094,
+          268,
+          3,
+          163840,
+          "fe74eb3817b18de1cc7821ceb87b9d7a0a27c83ed70ef3144d97525fb90f38a0"
+        ]
+      ],
+      "previous_descriptors": 3836,
+      "new_bytes": 1310720,
+      "compatibility": {
+        "previous_efi_sha256": "1c6e078dc596b11eb847f8e31363ea7f20907a0e079baec6396314ca03357d70",
+        "unchanged_reference_files": 77
+      },
+      "reference_sha256": "a90297021c8e55f3455dee23ed4b06fdab8a54a0fa1888d2ca7fd938d17c3351",
+      "iso_sha256": "2e803c708751b7ce8356e1b48a8d8bacbf174b64eb3d67a78a30f12840425739",
+      "rejected": [
+        [
+          0,
+          "stale"
+        ],
+        [
+          0,
+          "resigned"
+        ],
+        [
+          0,
+          "short"
+        ],
+        [
+          1,
+          "stale"
+        ],
+        [
+          1,
+          "resigned"
+        ],
+        [
+          1,
+          "short"
+        ],
+        "truncated",
+        "extended",
+        "digest"
+      ],
+      "physical_execution": false
+    },
+    "matched": {
+      "native": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 231,
+        "rank_forwards": 12,
+        "kernel_launches": 60,
+        "physical_execution": false
+      },
+      "new_fields": [
+        [
+          0,
+          1094,
+          268,
+          0,
+          163840,
+          "a76e60c04c84ac2923a3019b68e29b45d103a5718144dc2b20f0dc000c531246"
+        ],
+        [
+          0,
+          1094,
+          268,
+          1,
+          163840,
+          "a76e60c04c84ac2923a3019b68e29b45d103a5718144dc2b20f0dc000c531246"
+        ],
+        [
+          0,
+          1094,
+          268,
+          2,
+          163840,
+          "a76e60c04c84ac2923a3019b68e29b45d103a5718144dc2b20f0dc000c531246"
+        ],
+        [
+          0,
+          1094,
+          268,
+          3,
+          163840,
+          "a76e60c04c84ac2923a3019b68e29b45d103a5718144dc2b20f0dc000c531246"
+        ],
+        [
+          1,
+          1094,
+          268,
+          0,
+          163840,
+          "847c224b53e2e048f0d3a6827205fbed8f0c14342610a39236789a7ce2b9450e"
+        ],
+        [
+          1,
+          1094,
+          268,
+          1,
+          163840,
+          "847c224b53e2e048f0d3a6827205fbed8f0c14342610a39236789a7ce2b9450e"
+        ],
+        [
+          1,
+          1094,
+          268,
+          2,
+          163840,
+          "847c224b53e2e048f0d3a6827205fbed8f0c14342610a39236789a7ce2b9450e"
+        ],
+        [
+          1,
+          1094,
+          268,
+          3,
+          163840,
+          "847c224b53e2e048f0d3a6827205fbed8f0c14342610a39236789a7ce2b9450e"
+        ]
+      ],
+      "previous_descriptors": 3912,
+      "new_bytes": 1310720,
+      "compatibility": {
+        "previous_efi_sha256": "c154662916d01cb0d7026e17bbe6f108d5a0bc0148a98e801cc7fc811245993d",
+        "unchanged_reference_files": 77
+      },
+      "reference_sha256": "da8c1cded50f71767b7fbda31c157d6911708092b9bec259807150d7764bd30b",
+      "iso_sha256": "7a89444bedce2caa053ea7d28c21d148e8af5e0b0571ed8f28041a92081939e6",
+      "rejected": [
+        [
+          0,
+          "stale"
+        ],
+        [
+          0,
+          "resigned"
+        ],
+        [
+          0,
+          "short"
+        ],
+        [
+          1,
+          "stale"
+        ],
+        [
+          1,
+          "resigned"
+        ],
+        [
+          1,
+          "short"
+        ],
+        "truncated",
+        "extended",
+        "digest"
+      ],
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "64ccca7d77dae3e936bac3cb30bb5cbbe38f1abb594e58d6d796e6797074f3e1",
+      "serial_sha256": "4dd30df51a81c8130d6043ad84b526cb1ef8787a3151c8358c9ce632393c613d"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "2e803c708751b7ce8356e1b48a8d8bacbf174b64eb3d67a78a30f12840425739",
+      "serial_sha256": "e57ad7c2258a3f45ae5c7e843c095f0f2e589cb6ba0389ecedddabee5326369e"
+    },
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "7a89444bedce2caa053ea7d28c21d148e8af5e0b0571ed8f28041a92081939e6",
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "7a89444bedce2caa053ea7d28c21d148e8af5e0b0571ed8f28041a92081939e6",
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921"
+    }
+  }
+}

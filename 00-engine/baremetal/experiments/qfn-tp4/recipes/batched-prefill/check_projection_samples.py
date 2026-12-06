@@ -885,7 +885,18 @@ def check(image,capture,nasm):
     if next_dn:
         from check_guest_target_dn import check as check_dn
         from prefill_target_dn import STAGES
-        next_dn_trace,_=check_dn(image,nasm,next_opening=True)
+        native_dn_trace,_=check_dn(image,nasm,next_opening=True)
+        next_dn_trace=[row for row in native_dn_trace if row[1]<=261]
+        next_prefix_trace=[row for row in native_dn_trace if row[1]==268]
+        if "next_prefix_file" in cfg["projection_samples"]:
+            assert next_prefix_trace==[(length,268,r) for r in range(4)]
+            for case in range(2):
+                for rank in range(4):
+                    data=(capture/f"rank-{case}"/f"s1-r{rank}-prefix2-exit").read_bytes()
+                    assert len(data)==163840
+                    expected[case,length,268,rank]=data
+        else:
+            assert not next_prefix_trace
         for case in range(2):
             for rank in range(4):
                 for tag,field,size in STAGES["next_dn0"][1]:
@@ -1346,7 +1357,7 @@ def check(image,capture,nasm):
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in next_rows_trace[case])
             if next_dn:
                 trace.extend((case,pos,tag,rank) for pos,tag,rank in next_dn_trace)
-                trace.extend((case,pos,tag,rank) for pos,tag,rank in next_layers)
+                trace.extend((case,pos,tag,rank) for pos,tag,rank in next_layers+next_prefix_trace)
         assert len(trace)==len(expected) and set(trace)==set(expected)
         original=trace.copy()
         case,pos,rank=0,0,trace[0][3]
@@ -2025,6 +2036,14 @@ def check(image,capture,nasm):
                 protocol(key,fault_byte=offset)
                 next_layer_faults+=1
     assert next_layer_faults==6*len(next_layers)
+    next_prefix_faults=0
+    for key in original:
+        if key[2]==268:
+            for row in range(4):
+                for offset in (row*40960,(row+1)*40960-1):
+                    protocol(key,fault_byte=offset)
+                    next_prefix_faults+=1
+    assert next_prefix_faults==(64 if "next_prefix_file" in cfg["projection_samples"] else 0)
     next_dn_faults=0
     if next_dn:
         for key in original:
@@ -2350,7 +2369,7 @@ def check(image,capture,nasm):
     depths=sorted({k[2] for k in original})
     for depth in depths:
         protocol(next(k for k in reversed(original) if k[2]==depth))
-    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_accepted_prepared_faults=prepared_row_faults,rejected_accepted_exchange_faults=gathered_row_faults,rejected_accepted_score_faults=score_row_faults,rejected_accepted_output_faults=output_row_faults,rejected_accepted_residual_faults=residual_row_faults,rejected_accepted_ffn_faults=ffn_row_faults,rejected_accepted_router_faults=routed_row_faults,rejected_accepted_expert_faults=expert_row_faults,rejected_accepted_expert_residual_faults=expert_residual_faults,rejected_accepted_final_mixer_faults=final_row_faults,rejected_accepted_head_faults=head_row_faults,rejected_followup_faults=followup_faults,rejected_followup_prepared_faults=followup_prepared_faults,rejected_followup_exchange_faults=exchange_followup_faults,rejected_followup_score_faults=score_followup_faults,rejected_followup_output_faults=output_followup_faults,rejected_followup_ffn_faults=ffn_followup_faults,rejected_followup_router_faults=router_followup_faults,rejected_followup_expert_faults=expert_followup_faults,rejected_followup_expert_residual_faults=expert_residual_followup_faults,rejected_followup_final_faults=final_followup_faults,rejected_followup_head_faults=followup_head_faults,rejected_last_proposal_faults=last_proposal_faults,rejected_next_window_faults=next_window_faults,rejected_next_dn_faults=next_dn_faults,rejected_next_layer_faults=next_layer_faults,rejected_chained_cache_faults=cache_faults,
+    return dict(prompt_tokens=length,verified_sample_descriptors=len(original),rejected_trunk_index_faults=trunk_faults,rejected_trunk_result_faults=result_faults,rejected_opening_accept_faults=accept_faults,rejected_accepted_projection_faults=projection_row_faults,rejected_accepted_attention_faults=attention_row_faults,rejected_accepted_prepared_faults=prepared_row_faults,rejected_accepted_exchange_faults=gathered_row_faults,rejected_accepted_score_faults=score_row_faults,rejected_accepted_output_faults=output_row_faults,rejected_accepted_residual_faults=residual_row_faults,rejected_accepted_ffn_faults=ffn_row_faults,rejected_accepted_router_faults=routed_row_faults,rejected_accepted_expert_faults=expert_row_faults,rejected_accepted_expert_residual_faults=expert_residual_faults,rejected_accepted_final_mixer_faults=final_row_faults,rejected_accepted_head_faults=head_row_faults,rejected_followup_faults=followup_faults,rejected_followup_prepared_faults=followup_prepared_faults,rejected_followup_exchange_faults=exchange_followup_faults,rejected_followup_score_faults=score_followup_faults,rejected_followup_output_faults=output_followup_faults,rejected_followup_ffn_faults=ffn_followup_faults,rejected_followup_router_faults=router_followup_faults,rejected_followup_expert_faults=expert_followup_faults,rejected_followup_expert_residual_faults=expert_residual_followup_faults,rejected_followup_final_faults=final_followup_faults,rejected_followup_head_faults=followup_head_faults,rejected_last_proposal_faults=last_proposal_faults,rejected_next_window_faults=next_window_faults,rejected_next_dn_faults=next_dn_faults,rejected_next_layer_faults=next_layer_faults,rejected_next_prefix_faults=next_prefix_faults,rejected_chained_cache_faults=cache_faults,
                 rejected_chained_exchange_faults=exchange_faults,
                 rejected_second_exchange_faults=second_exchange_faults,rejected_stale_query_rows=stale_query_faults,rejected_chained_score_faults=score_faults,rejected_second_score_faults=second_score_faults,
                 rejected_chained_combine_faults=combine_faults[0],rejected_second_combine_faults=combine_faults[1],

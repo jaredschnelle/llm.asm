@@ -100,6 +100,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             code="%define S2_NEXT_LAYER0 1\n"+code
         if "S2_NEXT_PLE" in flags:
             code="%define S2_NEXT_PLE 1\n"+code+"\nsection .text\ns2_apply_next_ple:\n    mov r9d,12\n    jmp event\nsection .data\n"
+        if "S2_NEXT_PREFIX" in flags:
+            code="%define S2_NEXT_PREFIX 1\n"+code
         entry = "s2_next_dn"
     stub=STUB.replace("call td_run","call "+entry)+SAMPLE_STUB
     macros=""
@@ -252,6 +254,8 @@ def check_next_opening(lib, layout, length, flags):
         260: (private + layout["OD_PEND"], 40960),
         261: (private + layout["OD_RP"], 49536),
     }
+    layers = range(3 if "S2_NEXT_PREFIX" in flags else 1)
+    phases = []
     events, trace, errors = [], [], []
     width = 1
     stop = None
@@ -263,16 +267,20 @@ def check_next_opening(lib, layout, length, flags):
         if stop == len(events):
             return 0
         try:
-            assert word("fm_desc").value == 0 and list(controls) == [2, width]
+            layer=word("fm_desc").value
+            assert layer in layers and list(controls) == [2,width]
+            slot=private+layer*0x200000
+            if tag in (4,9,12):
+                phases.append((layer,tag))
             if tag == 4:
-                assert a == 0
+                assert a == layer
             elif tag == 2 and a == layout["OD_STEP"]:
                 assert size == 8 and struct.unpack("<2I",ct.string_at(b,8)) == (2,width)
             elif tag == 2:
-                assert a not in (private+layout["OD_PEND"], private+layout["OD_RP"])
+                assert all(a!=private+i*0x200000+layout[field] for i in layers for field in ("OD_PEND","OD_RP","OD_HIST","OD_S"))
             elif tag == 3:
                 if a == layout["HC_R"]:
-                    assert (b,size) == (layout["S2_RESIDUAL"],163840)
+                    assert layer==0 and (b,size) == (layout["S2_RESIDUAL"],163840)
                 else:
                     i = (a-layout["OD_GATE"])//96
                     assert 0 <= i < 4 and (a,b,size) == (layout["OD_GATE"]+96*i, layout["OD_RAW"]+128*i,96)
@@ -281,16 +289,19 @@ def check_next_opening(lib, layout, length, flags):
                 assert a==ct.addressof(word("fm_desc")) and rank==3
             elif tag==12:
                 assert "S2_NEXT_PLE" in flags and events[-2]==(9,3)
+            elif tag==268:
+                assert layer==2 and (a,b,size)==(layout["HC_R"],length,163840)
+                trace.append((length,tag,rank))
             elif tag in fields:
-                assert (a,size) == fields[tag] and b == length
+                assert layer==0 and (a,size) == fields[tag] and b == length
                 trace.append((length,tag,rank))
             elif tag in (0x444e12,0x444e13):
                 def ptr(off):
                     return ct.c_uint64.from_address(a+off).value
                 if tag == 0x444e12:
-                    assert [ptr(o) for o in (0x178,0x180,0x188)] == [private+layout["OD_HIST"],private+layout["OD_PEND"],layout["OD_ACCEPT"]]
+                    assert [ptr(o) for o in (0x178,0x180,0x188)] == [slot+layout["OD_HIST"],slot+layout["OD_PEND"],layout["OD_ACCEPT"]]
                 else:
-                    assert [ptr(o) for o in (0x198,0x1a0,0x1a8,0x1b0)] == [private+layout["OD_S"],private+layout["OD_RP"],layout["OD_ACCEPT"],layout["OD_STEP"]]
+                    assert [ptr(o) for o in (0x198,0x1a0,0x1a8,0x1b0)] == [slot+layout["OD_S"],slot+layout["OD_RP"],layout["OD_ACCEPT"],layout["OD_STEP"]]
             else:
                 assert tag in (5,0x444e11,0x444e14,0x444e15)
         except Exception as exc:
@@ -303,6 +314,7 @@ def check_next_opening(lib, layout, length, flags):
         events.clear()
         trace.clear()
         errors.clear()
+        phases.clear()
         word("s2_next_dn_armed").value = armed
         word("s2_rows_valid").value = ready
         word("s2_next_position").value = length+width
@@ -312,13 +324,15 @@ def check_next_opening(lib, layout, length, flags):
         return result
 
     expected = [(length,tag,rank) for rank in range(4) for tag in fields]
+    if len(layers)==3:
+        expected.extend((length,268,rank) for rank in range(4))
     for width in range(1,5):
         assert run()==1 and trace==expected
         for rank in range(4):
             calls = [tag for tag,r in events if r==rank]
-            assert [x for x in calls if 0x444e11<=x<=0x444e15] == list(range(0x444e11,0x444e16))
-        handoffs=[t for t,r in events if t in (9,12)]
-        assert handoffs==[t for opt,t in (("S2_NEXT_LAYER0",9),("S2_NEXT_PLE",12)) if opt in flags]
+            assert [x for x in calls if 0x444e11<=x<=0x444e15] == list(range(0x444e11,0x444e16))*len(layers)
+        opening=[(0,t) for opt,t in (("S2_NEXT_LAYER0",9),("S2_NEXT_PLE",12)) if opt in flags]
+        assert phases==[(0,4)]+opening+[(i,t) for i in layers if i for t in (4,9)]
         count = len(events)
         assert lib.run()==0 and len(events)==count
     for stop in range(1,count+1):
@@ -329,4 +343,4 @@ def check_next_opening(lib, layout, length, flags):
     width = 1
     assert run(ready=0)==0 and not events
     assert run(armed=0)==0 and not events
-    return expected, dict(accepted_widths=[1,2,3,4],injected_dispatch_failures=count,rank_forwards=4,kernel_launches=20,physical_execution=False)
+    return expected, dict(accepted_widths=[1,2,3,4],injected_dispatch_failures=count,rank_forwards=4*len(layers),kernel_launches=20*len(layers),physical_execution=False)

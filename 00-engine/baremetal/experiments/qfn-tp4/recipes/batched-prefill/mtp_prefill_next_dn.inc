@@ -42,6 +42,21 @@ s2_next_dn:
     test eax,eax
     jz .failed
     call s2_apply_next_ple
+%ifdef S2_NEXT_PREFIX
+    test eax,eax
+    jz .failed
+    s2_continue_dn_layer 1,0
+    s2_continue_dn_layer 2,0
+    xor r15d,r15d
+.prefix_exit:
+    mov edi,r15d
+    call red_select
+    zh_sample HC_R,4*HC_ROW,268,PW_LENGTH
+    inc r15d
+    cmp r15d,4
+    jb .prefix_exit
+    mov eax,1
+%endif
 %endif
 %else
     mov eax,1

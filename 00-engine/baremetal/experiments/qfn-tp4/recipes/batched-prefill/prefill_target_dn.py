@@ -19,6 +19,7 @@ STAGES = {
     "qsa3": ("target_sparse_projection", ((153,"p0-qkv-projection",4*4096*4),(154,"p0-index-projection",4*640*4)), "target sparse projection"),
     "next_layer0": ("next_layer0", tuple((t+119,f,n) for t,f,n in LAYER0_FIELDS), "second target layer zero"),
     "next_ple1": ("next_ple", tuple((t+118,f,n) for t,f,n in PLE_FIELDS if f!="seed"), "second target PLE"),
+    "next_prefix2": ("next_prefix", ((268,"exit",4*40960),), "second target layer-two exit"),
     "next_dn0": ("next_dn", ((259,"partial",40960),(260,"conv-pending",40960),(261,"rec-pending",49536)), "second target DeltaNet"),
     "dn0": ("target_dn", FIELDS, "target DeltaNet"),
     "layer3": ("target_layer3", LAYER3_FIELDS, "target layer three"),
