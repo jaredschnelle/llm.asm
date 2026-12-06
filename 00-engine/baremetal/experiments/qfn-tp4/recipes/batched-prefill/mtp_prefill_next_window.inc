@@ -81,6 +81,11 @@ s2_bind_next_window:
     jb .publish
     mov dword [s2_window_valid],1
     call s2_prepare_next_rows
+%ifdef S2_NEXT_DN
+    test eax,eax
+    jz .failed
+    call s2_next_dn
+%endif
     jmp .done
 .failed:
     xor eax,eax

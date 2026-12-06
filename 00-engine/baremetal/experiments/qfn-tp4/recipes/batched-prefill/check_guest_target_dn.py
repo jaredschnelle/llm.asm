@@ -30,7 +30,7 @@ vf_emit:
 """
 
 
-def check(image,nasm):
+def check(image,nasm,*,next_opening=False):
     fw=image/"firmware";driver=fw/"drivers/nvidia_ga10x"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     code=(driver/"mtp_prefill_target_dn.inc").read_text()
@@ -55,11 +55,13 @@ rec_zeros: resb REC_MATRIX_BYTES
 tr_slab: resb TR_BUFFER_SIZE
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
+    if next_opening:
+        data += "\nsection .data\nglobal s2_next_position,s2_next_dn_armed,s2_dn_step\ns2_next_position: dd 0\n"
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
     names=set(re.findall(r"\b(?:OD|REC|HC|OUT|DN|QFN|TR|ZC|BD|S2|PC|PW)_[A-Z0-9_]+\b",code+forward+descriptors+table+data))
     names.update(("PW_LENGTH","REC_LOG","REC_PAD"))
     persistent = "S2_NEXT_WINDOW" in flags
-    names.discard("S2_NEXT_WINDOW")
+    names.difference_update(("S2_NEXT_WINDOW","S2_NEXT_DN"))
     if persistent:
         code = "%define S2_NEXT_WINDOW 1\n" + code
     with_experts="S2_TARGET_LAYER0" in flags
@@ -89,7 +91,13 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             'section .text\ntm_layer:\n    mov r9d,9\n    jmp event\nsection .data')
     v=image_symbols(image,{n:n for n in sorted(names)},flags)
     prefix="".join(f"%define {n} {value}\n" for n,value in v.items() if n!="S2_DN_STATE")
-    stub=STUB.replace("call td_run","call s2_target_dn")+SAMPLE_STUB
+    entry = "s2_target_dn"
+    if next_opening:
+        assert "S2_NEXT_DN" in flags and persistent
+        routine = (driver/"mtp_prefill_next_dn.inc").read_text().replace("align 4,db 0","section .data\nalign 4,db 0")
+        code = "%define S2_NEXT_DN 1\n" + code.replace('%include "drivers/nvidia_ga10x/mtp_prefill_next_dn.inc"',routine+"\nsection .text")
+        entry = "s2_next_dn"
+    stub=STUB.replace("call td_run","call "+entry)+SAMPLE_STUB
     macros=""
     for file,names in (("ga10x_open_sparse.inc",["qs_upload"]),("ga10x_open_dn.inc",["od_matrix","od_state_ptr","od_issue"]),
                        ("ga10x_batch_deltanet.inc",["bd_copy"]),("mtp_prefill_draft_head.inc",["zh_sample"])):
@@ -98,6 +106,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     source=prefix+stub+macros+descriptors+code+table+data
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"target-dn",source,nasm)
+        if next_opening:
+            return check_next_opening(lib, v, length)
         word=lambda name:ct.c_int.in_dll(lib,name)
         op=ct.CFUNCTYPE(ct.c_uint64,ct.c_int,ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint64)
         retained=v["TR_DN_STATE"]; work=v["S2_DN_STATE"]
@@ -223,3 +233,89 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         assert sum(0x444e11<=tag<=0x444e15 for tag,_ in events)==20*len(layers)
         run()
         return trace.copy()
+
+
+def check_next_opening(lib, layout, length):
+    import struct
+
+    def word(name):
+        return ct.c_uint32.in_dll(lib, name)
+
+    controls = (ct.c_uint32 * 2).in_dll(lib, "s2_dn_step")
+    private = layout["S2_DN_STATE"]
+    fields = {
+        259: (layout["OD_PART"], 40960),
+        260: (private + layout["OD_PEND"], 40960),
+        261: (private + layout["OD_RP"], 49536),
+    }
+    events, trace, errors = [], [], []
+    width = 1
+    stop = None
+    callback_type = ct.CFUNCTYPE(ct.c_uint64, ct.c_int, ct.c_int, ct.c_uint64, ct.c_uint64, ct.c_uint64)
+
+    @callback_type
+    def callback(tag, rank, a, b, size):
+        events.append((tag, rank))
+        if stop == len(events):
+            return 0
+        try:
+            assert word("fm_desc").value == 0 and list(controls) == [2, width]
+            if tag == 4:
+                assert a == 0
+            elif tag == 2 and a == layout["OD_STEP"]:
+                assert size == 8 and struct.unpack("<2I",ct.string_at(b,8)) == (2,width)
+            elif tag == 2:
+                assert a not in (private+layout["OD_PEND"], private+layout["OD_RP"])
+            elif tag == 3:
+                if a == layout["HC_R"]:
+                    assert (b,size) == (layout["S2_RESIDUAL"],163840)
+                else:
+                    i = (a-layout["OD_GATE"])//96
+                    assert 0 <= i < 4 and (a,b,size) == (layout["OD_GATE"]+96*i, layout["OD_RAW"]+128*i,96)
+            elif tag in fields:
+                assert (a,size) == fields[tag] and b == length
+                trace.append((length,tag,rank))
+            elif tag in (0x444e12,0x444e13):
+                def ptr(off):
+                    return ct.c_uint64.from_address(a+off).value
+                if tag == 0x444e12:
+                    assert [ptr(o) for o in (0x178,0x180,0x188)] == [private+layout["OD_HIST"],private+layout["OD_PEND"],layout["OD_ACCEPT"]]
+                else:
+                    assert [ptr(o) for o in (0x198,0x1a0,0x1a8,0x1b0)] == [private+layout["OD_S"],private+layout["OD_RP"],layout["OD_ACCEPT"],layout["OD_STEP"]]
+            else:
+                assert tag in (5,0x444e11,0x444e14,0x444e15)
+        except Exception as exc:
+            errors.append((tag,rank,repr(exc)))
+            return 0
+        return 1
+
+    ct.c_void_p.in_dll(lib,"callback").value = ct.cast(callback,ct.c_void_p).value
+    def run(armed=1,ready=1):
+        events.clear()
+        trace.clear()
+        errors.clear()
+        word("s2_next_dn_armed").value = armed
+        word("s2_rows_valid").value = ready
+        word("s2_next_position").value = length+width
+        result = lib.run()
+        assert not errors, errors
+        assert list(controls)==[1,0] and word("fm_desc").value==919 and word("s2_next_dn_armed").value==0
+        return result
+
+    expected = [(length,tag,rank) for rank in range(4) for tag in fields]
+    for width in range(1,5):
+        assert run()==1 and trace==expected
+        for rank in range(4):
+            calls = [tag for tag,r in events if r==rank]
+            assert [x for x in calls if 0x444e11<=x<=0x444e15] == list(range(0x444e11,0x444e16))
+        count = len(events)
+        assert lib.run()==0 and len(events)==count
+    for stop in range(1,count+1):
+        assert run()==0 and len(events)==stop
+    stop = None
+    for width in (0,5,-1):
+        assert run()==0 and not events
+    width = 1
+    assert run(ready=0)==0 and not events
+    assert run(armed=0)==0 and not events
+    return expected, dict(accepted_widths=[1,2,3,4],injected_dispatch_failures=count,rank_forwards=4,kernel_launches=20,physical_execution=False)

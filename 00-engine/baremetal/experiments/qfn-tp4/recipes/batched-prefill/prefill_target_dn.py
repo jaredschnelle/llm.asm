@@ -17,6 +17,7 @@ PLE_FIELDS=((146,"seed",9*40960),(147,"exit",4*40960),(148,"pending",4*40960),(1
 
 STAGES = {
     "qsa3": ("target_sparse_projection", ((153,"p0-qkv-projection",4*4096*4),(154,"p0-index-projection",4*640*4)), "target sparse projection"),
+    "next_dn0": ("next_dn", ((259,"partial",40960),(260,"conv-pending",40960),(261,"rec-pending",49536)), "second target DeltaNet"),
     "dn0": ("target_dn", FIELDS, "target DeltaNet"),
     "layer3": ("target_layer3", LAYER3_FIELDS, "target layer three"),
     "layer0": ("target_layer0", LAYER0_FIELDS, "target layer zero"),
@@ -32,13 +33,14 @@ def install(build,capture,stock,*,layer0=False,ple=False,stage="dn0"):
     stem="ple1" if ple else "layer0" if layer0 else stage
     prefix,fields,_=STAGES[stem]
     path=build/("s2_"+prefix+".ref")
+    capture_step, capture_stem = (1,"dn0") if stem=="next_dn0" else (0,stem)
     packed=bytearray()
     for case in range(2):
         name=f"rank-{case}"
         replicas={}
         for rank in range(4):
             for _,field,size in fields:
-                data=source(capture/name,stock["cases"][name]["file_sha256"],f"s0-r{rank}-{stem}-{field}",size)
+                data=source(capture/name,stock["cases"][name]["file_sha256"],f"s{capture_step}-r{rank}-{capture_stem}-{field}",size)
                 replicated=(stem in ("ple1","prefix2") or stem in ("layer0","layer3") and field in ("exit","route")
                             or stem=="qsa3" and field=="p0-index-projection")
                 if replicated and replicas.setdefault(field,data)!=data:

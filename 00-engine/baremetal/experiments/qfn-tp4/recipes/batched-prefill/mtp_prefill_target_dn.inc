@@ -77,6 +77,9 @@ s2_target_dn:
     push r15
     mov eax,[fm_desc]
     push rax
+%ifdef S2_NEXT_DN
+    mov dword [s2_next_dn_armed],0
+%endif
     cmp dword [s2_rows_valid],1
     jne .failed
     mov dword [fm_desc],0
@@ -102,6 +105,9 @@ s2_target_dn:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_NEXT_DN
+    mov dword [s2_next_dn_armed],1
+%endif
 %ifdef S2_TARGET_LAYER0
     lea rdi,[fm_desc]
     call tm_layer
@@ -152,11 +158,17 @@ s2_target_dn:
 .failed:
     xor eax,eax
 .done:
+%ifdef S2_NEXT_DN
+    mov dword [s2_next_dn_armed],0
+%endif
     pop rcx
     mov [fm_desc],ecx
     pop r15
     ret
 
+%ifdef S2_NEXT_DN
+%include "drivers/nvidia_ga10x/mtp_prefill_next_dn.inc"
+%endif
 %include "target_dn_forward.inc"
 align 8,db 0
 s2_dn_step: dd 1,0

@@ -91,6 +91,9 @@ ck_range:
         # The event buffer carries a 16-bit diagnostic ID and a distinct rank byte.
         host=host.replace("shl rax,8\n    or rax,r8","shl rax,16\n    or rax,r8")
     with_target_dn="target_dn_file" in samples and not next_window
+    with_next_dn=next_window and "next_dn_file" in samples
+    if with_next_dn:
+        source="%define S2_NEXT_DN 1\n"+source+"\nsection .text\ns2_next_dn:\n    mov edi,7\n    jmp dispatch\n"
     if with_target_dn:source="%define S2_TARGET_DN 1\n"+source
     source+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+host+block+input_source(fw)
     for inc in ("mtp_prefill_target_window.inc","mtp_prefill_target_rows.inc"):
@@ -150,7 +153,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                     nonlocal rank,target_calls
                     try:
                         if event==7:
-                            assert with_target_dn and valid.value==1 and len(uploads)==8
+                            assert (with_target_dn or with_next_dn) and valid.value==1 and len(uploads)==8
                             target_calls+=1
                             return int(not fail_target)
                         assert valid.value==0
@@ -206,7 +209,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                         return 0
                 success=fail is None and inject is None and damage is None and not (broken_disk or bad_window)
                 assert lib.run(callback,depth)==int(success and not fail_target) and not errors,errors
-                assert valid.value==int(success) and target_calls==int(success and with_target_dn)
+                assert valid.value==int(success) and target_calls==int(success and (with_target_dn or with_next_dn))
                 if success:
                     assert word("reads").value==64 and len(uploads)==8
                     assert len(trace)==((12 if next_window else 8) if depth==49 else 0)
@@ -223,7 +226,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             traces=[run(case) for case in range(2)]
             run(0,depth=24)
             for i in range(16):run(0,fail=i)
-            if with_target_dn:run(1,fail_target=True)
+            if with_target_dn or with_next_dn:run(1,fail_target=True)
             run(1,broken_disk=True)
             run(0,bad_window=True)
             if next_window:

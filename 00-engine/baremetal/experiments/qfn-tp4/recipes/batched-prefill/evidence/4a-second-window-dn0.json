@@ -1,0 +1,628 @@
+{
+  "scope": "Second target window, layer zero DeltaNet. The native test runs the guest CPU code and inspects GPU launch descriptors. GPU tensors come from the Chevron capture for the matched case and from synthetic fixtures for the other two.",
+  "physical_execution": false,
+  "fixtures": {
+    "matched": {
+      "controls": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 85,
+        "rank_forwards": 4,
+        "kernel_launches": 20,
+        "physical_execution": false
+      },
+      "references": {
+        "checked_row_handoff": true,
+        "source": "stock Linux eager MTP3",
+        "new_fields": [
+          [
+            0,
+            0,
+            259,
+            40960,
+            "86ea0ca354b46c98a806e8b00cbf156945ba00d0e55c4966b390f179165506f8"
+          ],
+          [
+            0,
+            0,
+            260,
+            40960,
+            "fca56f4233c3bb7ae946599f7d1a2cfbe51fc009264bf139c5730bb14292ad3d"
+          ],
+          [
+            0,
+            0,
+            261,
+            49536,
+            "0131a4ba90554dc11776e0198f027dbad552a03b9ae1980bd69e3f913af16192"
+          ],
+          [
+            0,
+            1,
+            259,
+            40960,
+            "9b0de079b73c4dbc1dd538191afed8ff3adb828416dc4047677314753b9969f1"
+          ],
+          [
+            0,
+            1,
+            260,
+            40960,
+            "58bde546613c605d3667b23ec75e9c7ec447e468849f73dc35f69a46565662fc"
+          ],
+          [
+            0,
+            1,
+            261,
+            49536,
+            "f42bf3d6ea839eb01bd373b72fd49d36bc26a9d657ddc9e591fcaa33e2bd0aaa"
+          ],
+          [
+            0,
+            2,
+            259,
+            40960,
+            "70b1d9e383d1059a3b9a900e58de53b834c8acbd249b5432d07b20eb086b2aa6"
+          ],
+          [
+            0,
+            2,
+            260,
+            40960,
+            "8bb78490bb8b696f8ca66539e1a439b8f7cfc4d48eb1403af1cc174c2b39b967"
+          ],
+          [
+            0,
+            2,
+            261,
+            49536,
+            "badebc0a1959fc817a8ab7fbe4f1422da7a6fcdce7829498b2c1717e0d04202c"
+          ],
+          [
+            0,
+            3,
+            259,
+            40960,
+            "2dbe222fa0ba36d95baa5c7675c675a7c893f5c76d881a45079b7aae5ffde285"
+          ],
+          [
+            0,
+            3,
+            260,
+            40960,
+            "9dc79c7d53445579776aefb1c941f2833cc35a19f1403b552303819a97b3e6b8"
+          ],
+          [
+            0,
+            3,
+            261,
+            49536,
+            "81a3e47da4e0d0f1b096020b244289876986c569b1f8b53595a21a46c4703418"
+          ],
+          [
+            1,
+            0,
+            259,
+            40960,
+            "a2e3a2d71e0f7f7a377533012d70753ebcdc56a9078b096ad59b12e589e2b7ef"
+          ],
+          [
+            1,
+            0,
+            260,
+            40960,
+            "aa8638ce9372a817f98da213db935ae475b431ccd012c7af58ee6699d25e5024"
+          ],
+          [
+            1,
+            0,
+            261,
+            49536,
+            "dea825e3830cafdf0a1b3f3899131fd13729acdbf630f0f9ee6ddca9af06451f"
+          ],
+          [
+            1,
+            1,
+            259,
+            40960,
+            "02ca73bbfd1b1a7e143708680723437fe0927f95a6f4566068351308456a976f"
+          ],
+          [
+            1,
+            1,
+            260,
+            40960,
+            "268073a89afac3bf5e64ed5b20b5f310407c984c98bf9085f2639a1cdb2e285f"
+          ],
+          [
+            1,
+            1,
+            261,
+            49536,
+            "92b54608700dbcbd234f242d1b0acd443cf7b7f9a8e69076ee0665cea33f2b63"
+          ],
+          [
+            1,
+            2,
+            259,
+            40960,
+            "b9ef6b192e24f1cd2c0d768ae1769f77f8a46a53c934250e016caf6dd136e0f1"
+          ],
+          [
+            1,
+            2,
+            260,
+            40960,
+            "d7c542f2b3d0c519093f23a545c2fe027c0159f0ef070210f9fa88ae14f44c9d"
+          ],
+          [
+            1,
+            2,
+            261,
+            49536,
+            "9b08f4fb3de2f3f79b2c20a712331c3823961ede0cfc84cf73d747839828309b"
+          ],
+          [
+            1,
+            3,
+            259,
+            40960,
+            "dcee4a9cf3e2e744b15d0b511c00d2fc5d97d568c63c28074592f237c1edd474"
+          ],
+          [
+            1,
+            3,
+            260,
+            40960,
+            "e2600a4c8c01dc0ccd25652e539b04c6cbe9a5ac849499c27ae4550439ecbb96"
+          ],
+          [
+            1,
+            3,
+            261,
+            49536,
+            "cc1882e0ecd600ef8cb96ee4660f16fda82811b31da476625256f8914346a83f"
+          ]
+        ],
+        "bytes": 1051648
+      },
+      "compatibility": {
+        "previous_efi_sha256": "7f237d6bae6644e5e3fe701e31e5192b7aec712d91e934a6936299d8a8a04d32",
+        "iso_sha256": "2f38422e0809a2727a6bd3b920331d36b9f8e4b10fc9fb5545abc72ba0176058",
+        "reference_sha256": "663382e55f5abf85ec4892c4a148615fb7ef196943eac416d752b25502e44426",
+        "unchanged_reference_files": 74,
+        "rejected_references": [
+          "short",
+          "extended",
+          "corrupt"
+        ]
+      }
+    },
+    "smoke": {
+      "controls": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 85,
+        "rank_forwards": 4,
+        "kernel_launches": 20,
+        "physical_execution": false
+      },
+      "references": {
+        "checked_row_handoff": true,
+        "source": "CPU projection fixture",
+        "new_fields": [
+          [
+            0,
+            0,
+            259,
+            40960,
+            "f581c77ad0ea6a56ebae54111d304ec3928f192a270f5fdd95c51854a48d93e0"
+          ],
+          [
+            0,
+            0,
+            260,
+            40960,
+            "7a70e882915dedfcb56ce6667745659f47e4603b278d9a00ade31a8e222cc582"
+          ],
+          [
+            0,
+            0,
+            261,
+            49536,
+            "db2a0ab5214afa28420c825c994e528cced2ff8315ab0cbe9db8cffe5dd085e1"
+          ],
+          [
+            0,
+            1,
+            259,
+            40960,
+            "c1956a59640b7230336a57b1f435b06fe67dbf793354e68d817d9164db14f757"
+          ],
+          [
+            0,
+            1,
+            260,
+            40960,
+            "a3c349f13c1f181a0a3a492c845f910c8798305ce8bbf1dc1e4b33845dc85e91"
+          ],
+          [
+            0,
+            1,
+            261,
+            49536,
+            "00e79cd146d059d4d80be97b17c2f4a194dc7f27bf4cc7ac11800449f67047ba"
+          ],
+          [
+            0,
+            2,
+            259,
+            40960,
+            "c213d2163f741e2daef88d607e904bcba45e7f8855a0baf961844bb8651d1415"
+          ],
+          [
+            0,
+            2,
+            260,
+            40960,
+            "467d827d9a6f6b86609bb248404f5aeb07c6b67877479174eb9ace6f6a5c563e"
+          ],
+          [
+            0,
+            2,
+            261,
+            49536,
+            "311c45336bfd640603fc6c247ed3a537d54a3f90bb78c17f1887d38e476de3fc"
+          ],
+          [
+            0,
+            3,
+            259,
+            40960,
+            "43248a47d2d4930f48e03f880b3c89908456ffc5ff9e1918785e30d3dda41f00"
+          ],
+          [
+            0,
+            3,
+            260,
+            40960,
+            "01e28f2a2b2f9e70eb45c1bf7cda9b7f619bdaf63a30099acae65beba452545d"
+          ],
+          [
+            0,
+            3,
+            261,
+            49536,
+            "539d2978dda5051838515a8deb81eaadc7c4dfcf5b0f9c58025ddee4e1e2b068"
+          ],
+          [
+            1,
+            0,
+            259,
+            40960,
+            "39929c6708cd426bdcc9d86d6a6286baddffc6379fa955eb41a06b07e1c40a9f"
+          ],
+          [
+            1,
+            0,
+            260,
+            40960,
+            "579f1f3c9b9fb1f194095bada0599b6424a8543702a14a4a1fac0c2cd8c76829"
+          ],
+          [
+            1,
+            0,
+            261,
+            49536,
+            "a70e963353dc0e1a44942e7a118a7524fa34300753d765bc76bf1fdf42e7dc0b"
+          ],
+          [
+            1,
+            1,
+            259,
+            40960,
+            "e357876b9cc0d6e33092b5a576dd052881556904342d4b981db9bda878ee37f2"
+          ],
+          [
+            1,
+            1,
+            260,
+            40960,
+            "0ae5f7ecdd5f3d0e30f1bc4706aa7c002dff3fa550e3ed41039765eae004c8be"
+          ],
+          [
+            1,
+            1,
+            261,
+            49536,
+            "b5d45a2037e1eb3ef696e92e72c3d8e0553eaa3a7a853b420b28238176924603"
+          ],
+          [
+            1,
+            2,
+            259,
+            40960,
+            "3611719743a6290414e6dce747ec728059f6f0efe26a0f4d466b48c6d61a7867"
+          ],
+          [
+            1,
+            2,
+            260,
+            40960,
+            "0b573d87e37dd807eaee43f6d24365df2a7e5a0a9a942ea0ae58b958aa94851d"
+          ],
+          [
+            1,
+            2,
+            261,
+            49536,
+            "a807e4ba76265fa4b92b627aa98d2a98d66e1fb2ac94dac344d70204ee95107a"
+          ],
+          [
+            1,
+            3,
+            259,
+            40960,
+            "a1cbf0fb70cb56d2ca28eb0a725a3034b93be45762959841912617513a8fc0a6"
+          ],
+          [
+            1,
+            3,
+            260,
+            40960,
+            "d505081de8923788ab5f703daf1aa5b889562655fbb0b2632d5823a094c80a6d"
+          ],
+          [
+            1,
+            3,
+            261,
+            49536,
+            "65b5b4e7c9acb8e29ed904149feaf498712663c0b007902b05cc8a7892249cde"
+          ]
+        ],
+        "bytes": 1051648
+      },
+      "compatibility": {
+        "previous_efi_sha256": "19879f07199028e9a672a0b47bb7e14e60a69101d2e9955e297ac6568dfd4a17",
+        "iso_sha256": "056cd6c1e1115b4241db524c4f49ec52de073381b3cf966c43d4d24aa1f5bbac",
+        "reference_sha256": "1e39c2b86e1d5844199e96ba16a08b279de8cb04b27dd54d8a82014b2eac5b6a",
+        "unchanged_reference_files": 74,
+        "rejected_references": [
+          "short",
+          "extended",
+          "corrupt"
+        ]
+      }
+    },
+    "full": {
+      "controls": {
+        "accepted_widths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "injected_dispatch_failures": 85,
+        "rank_forwards": 4,
+        "kernel_launches": 20,
+        "physical_execution": false
+      },
+      "references": {
+        "checked_row_handoff": true,
+        "source": "CPU projection fixture",
+        "new_fields": [
+          [
+            0,
+            0,
+            259,
+            40960,
+            "f581c77ad0ea6a56ebae54111d304ec3928f192a270f5fdd95c51854a48d93e0"
+          ],
+          [
+            0,
+            0,
+            260,
+            40960,
+            "7a70e882915dedfcb56ce6667745659f47e4603b278d9a00ade31a8e222cc582"
+          ],
+          [
+            0,
+            0,
+            261,
+            49536,
+            "db2a0ab5214afa28420c825c994e528cced2ff8315ab0cbe9db8cffe5dd085e1"
+          ],
+          [
+            0,
+            1,
+            259,
+            40960,
+            "c1956a59640b7230336a57b1f435b06fe67dbf793354e68d817d9164db14f757"
+          ],
+          [
+            0,
+            1,
+            260,
+            40960,
+            "a3c349f13c1f181a0a3a492c845f910c8798305ce8bbf1dc1e4b33845dc85e91"
+          ],
+          [
+            0,
+            1,
+            261,
+            49536,
+            "00e79cd146d059d4d80be97b17c2f4a194dc7f27bf4cc7ac11800449f67047ba"
+          ],
+          [
+            0,
+            2,
+            259,
+            40960,
+            "c213d2163f741e2daef88d607e904bcba45e7f8855a0baf961844bb8651d1415"
+          ],
+          [
+            0,
+            2,
+            260,
+            40960,
+            "467d827d9a6f6b86609bb248404f5aeb07c6b67877479174eb9ace6f6a5c563e"
+          ],
+          [
+            0,
+            2,
+            261,
+            49536,
+            "311c45336bfd640603fc6c247ed3a537d54a3f90bb78c17f1887d38e476de3fc"
+          ],
+          [
+            0,
+            3,
+            259,
+            40960,
+            "43248a47d2d4930f48e03f880b3c89908456ffc5ff9e1918785e30d3dda41f00"
+          ],
+          [
+            0,
+            3,
+            260,
+            40960,
+            "01e28f2a2b2f9e70eb45c1bf7cda9b7f619bdaf63a30099acae65beba452545d"
+          ],
+          [
+            0,
+            3,
+            261,
+            49536,
+            "539d2978dda5051838515a8deb81eaadc7c4dfcf5b0f9c58025ddee4e1e2b068"
+          ],
+          [
+            1,
+            0,
+            259,
+            40960,
+            "39929c6708cd426bdcc9d86d6a6286baddffc6379fa955eb41a06b07e1c40a9f"
+          ],
+          [
+            1,
+            0,
+            260,
+            40960,
+            "579f1f3c9b9fb1f194095bada0599b6424a8543702a14a4a1fac0c2cd8c76829"
+          ],
+          [
+            1,
+            0,
+            261,
+            49536,
+            "a70e963353dc0e1a44942e7a118a7524fa34300753d765bc76bf1fdf42e7dc0b"
+          ],
+          [
+            1,
+            1,
+            259,
+            40960,
+            "e357876b9cc0d6e33092b5a576dd052881556904342d4b981db9bda878ee37f2"
+          ],
+          [
+            1,
+            1,
+            260,
+            40960,
+            "0ae5f7ecdd5f3d0e30f1bc4706aa7c002dff3fa550e3ed41039765eae004c8be"
+          ],
+          [
+            1,
+            1,
+            261,
+            49536,
+            "b5d45a2037e1eb3ef696e92e72c3d8e0553eaa3a7a853b420b28238176924603"
+          ],
+          [
+            1,
+            2,
+            259,
+            40960,
+            "3611719743a6290414e6dce747ec728059f6f0efe26a0f4d466b48c6d61a7867"
+          ],
+          [
+            1,
+            2,
+            260,
+            40960,
+            "0b573d87e37dd807eaee43f6d24365df2a7e5a0a9a942ea0ae58b958aa94851d"
+          ],
+          [
+            1,
+            2,
+            261,
+            49536,
+            "a807e4ba76265fa4b92b627aa98d2a98d66e1fb2ac94dac344d70204ee95107a"
+          ],
+          [
+            1,
+            3,
+            259,
+            40960,
+            "a1cbf0fb70cb56d2ca28eb0a725a3034b93be45762959841912617513a8fc0a6"
+          ],
+          [
+            1,
+            3,
+            260,
+            40960,
+            "d505081de8923788ab5f703daf1aa5b889562655fbb0b2632d5823a094c80a6d"
+          ],
+          [
+            1,
+            3,
+            261,
+            49536,
+            "65b5b4e7c9acb8e29ed904149feaf498712663c0b007902b05cc8a7892249cde"
+          ]
+        ],
+        "bytes": 1051648
+      },
+      "compatibility": {
+        "previous_efi_sha256": "c673708c21c63d4c6dbe190fa6beb5390c94fdda61e74f65ce8d1ad64d02fa68",
+        "iso_sha256": "09a566d17744414c8d60978d318b2e1b2baf4ede0b9a7fa18e6bfc8b30ef20f8",
+        "reference_sha256": "1e39c2b86e1d5844199e96ba16a08b279de8cb04b27dd54d8a82014b2eac5b6a",
+        "unchanged_reference_files": 74,
+        "rejected_references": [
+          "short",
+          "extended",
+          "corrupt"
+        ]
+      }
+    }
+  },
+  "no_device": {
+    "matched": {
+      "boots": 2,
+      "iso_sha256": "2f38422e0809a2727a6bd3b920331d36b9f8e4b10fc9fb5545abc72ba0176058",
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921"
+    },
+    "assigned": {
+      "boots": 2,
+      "iso_sha256": "2f38422e0809a2727a6bd3b920331d36b9f8e4b10fc9fb5545abc72ba0176058",
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921"
+    },
+    "smoke": {
+      "boots": 2,
+      "iso_sha256": "056cd6c1e1115b4241db524c4f49ec52de073381b3cf966c43d4d24aa1f5bbac",
+      "serial_sha256": "4dd30df51a81c8130d6043ad84b526cb1ef8787a3151c8358c9ce632393c613d"
+    },
+    "full": {
+      "boots": 2,
+      "iso_sha256": "09a566d17744414c8d60978d318b2e1b2baf4ede0b9a7fa18e6bfc8b30ef20f8",
+      "serial_sha256": "4eb4bd08fd0121979e034b34418e56a266fb47e3b71ed0f3698c0b9236a20abf"
+    }
+  }
+}
