@@ -10,7 +10,17 @@
       "matching_ranks": 4,
       "layer2_exit_sha256": "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
       "diagnostic_tensors": 1500,
-      "bit_identical_target_logit_shards": 8
+      "bit_identical_target_logit_shards": 8,
+      "verification_timings": {
+        "forward_s": 846.5716788971947,
+        "dma_s": 0.0012525263899506671,
+        "dma_bytes": 1986560,
+        "host_compare_s": 0.013199071,
+        "diagnostic_dma_s": 2.699891381323725,
+        "diagnostic_dma_bytes": 26471904,
+        "diagnostic_dma_submissions": 1500,
+        "diagnostic_compare_s": 0.07871209
+      }
     },
     {
       "boot": 1,
@@ -18,7 +28,17 @@
       "matching_ranks": 4,
       "layer2_exit_sha256": "11d5a382f0ce7314e370a454981fbda8a707af645df09bf1476d78c9dad747a5",
       "diagnostic_tensors": 1500,
-      "bit_identical_target_logit_shards": 8
+      "bit_identical_target_logit_shards": 8,
+      "verification_timings": {
+        "forward_s": 861.6949631271392,
+        "dma_s": 0.0012535759192650025,
+        "dma_bytes": 1986560,
+        "host_compare_s": 0.02124723,
+        "diagnostic_dma_s": 2.7160424616195464,
+        "diagnostic_dma_bytes": 26473584,
+        "diagnostic_dma_submissions": 1500,
+        "diagnostic_compare_s": 0.138585725
+      }
     },
     {
       "boot": 2,
@@ -26,7 +46,17 @@
       "matching_ranks": 4,
       "layer2_exit_sha256": "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48",
       "diagnostic_tensors": 1500,
-      "bit_identical_target_logit_shards": 8
+      "bit_identical_target_logit_shards": 8,
+      "verification_timings": {
+        "forward_s": 868.6292996886654,
+        "dma_s": 0.0012538256878953105,
+        "dma_bytes": 1986560,
+        "host_compare_s": 0.014549137000000002,
+        "diagnostic_dma_s": 2.7133029993543114,
+        "diagnostic_dma_bytes": 26471904,
+        "diagnostic_dma_submissions": 1500,
+        "diagnostic_compare_s": 0.07844643000000001
+      }
     },
     {
       "boot": 2,
@@ -34,7 +64,17 @@
       "matching_ranks": 4,
       "layer2_exit_sha256": "11d5a382f0ce7314e370a454981fbda8a707af645df09bf1476d78c9dad747a5",
       "diagnostic_tensors": 1500,
-      "bit_identical_target_logit_shards": 8
+      "bit_identical_target_logit_shards": 8,
+      "verification_timings": {
+        "forward_s": 848.3129051678357,
+        "dma_s": 0.0012531961810550883,
+        "dma_bytes": 1986560,
+        "host_compare_s": 0.012303944999999998,
+        "diagnostic_dma_s": 2.708053023540788,
+        "diagnostic_dma_bytes": 26473584,
+        "diagnostic_dma_submissions": 1500,
+        "diagnostic_compare_s": 0.07777507199999999
+      }
     }
   ],
   "serial_sha256": "4b2391ff6d7c5f7525949d98776bac611aa10d3818be9c6f9611ebe584fcec17",
@@ -94,5 +134,6 @@
     "3\t0000:00:08.0\t0000:82:00.0"
   ],
   "inter_gpu_transport": "shared guest RAM",
-  "scope": "Two full-prompt boots through the first speculative four-row layer-two exit. Later target layers and throughput remain pending."
+  "scope": "Two full-prompt boots through the first speculative four-row layer-two exit. Later target layers and throughput remain pending.",
+  "timing_scope": "Instrumented two-output verification at the first speculative opening. The forward timer and diagnostic counters are not matched steady-state prefill/decode benchmarks."
 }
