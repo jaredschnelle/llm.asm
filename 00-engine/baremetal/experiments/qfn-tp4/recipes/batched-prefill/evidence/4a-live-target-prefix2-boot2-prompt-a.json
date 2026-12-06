@@ -1,0 +1,45 @@
+{
+  "run": "pair-vfio-7KUFf1",
+  "invocation": "febd46b58fb14e43beda41a738557d09",
+  "boot": 2,
+  "prompt_tokens": 1094,
+  "iso_sha256": "38557c14cee4ab3a1c45a1f5c725441478c197ebdce026efbff1008fe71e62c4",
+  "serial_start": 558177,
+  "serial_end": 818698,
+  "serial_segment_sha256": "3e2a78920e226de8f3f4e67868ef354ac22cb86beb235cffa926322295fb8656",
+  "verified_logit_shards": 8,
+  "verified_diagnostic_tensors": 1500,
+  "cases": [
+    {
+      "case": "A",
+      "stock_logit_shards": 8,
+      "verified_diagnostic_tensors": 1500,
+      "four_row_target_stages": {
+        "dn0": {
+          "tensors": 20,
+          "bytes": 3794432
+        },
+        "layer0": {
+          "tensors": 12,
+          "bytes": 819840
+        },
+        "ple1": {
+          "tensors": 16,
+          "bytes": 4259840
+        },
+        "prefix2": {
+          "tensors": 4,
+          "bytes": 655360,
+          "stock_sha256_on_all_four_ranks": "0830ea5f77864dfa7f88a7005d7706ca5a2fbcd2549814631322196dea8f1f48"
+        }
+      }
+    }
+  ],
+  "physical_rank_assignments": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "scope": "Second boot, prompt A matched through target layer two. Three of four prompt/boot pairs have passed."
+}
