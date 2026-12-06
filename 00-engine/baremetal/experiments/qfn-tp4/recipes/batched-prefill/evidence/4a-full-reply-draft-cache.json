@@ -1,0 +1,300 @@
+{
+  "scope": "Rank-local draft KV capacity for a 512-token speculative reply, verified on staged images and host memory. Physical UEFI inference is pending.",
+  "fixtures": {
+    "smoke": {
+      "ordinary_outputs": 1,
+      "speculative_output_budget": 512,
+      "cache": {
+        "prompt_tokens": 64,
+        "covered_rows": 128,
+        "empty_prefixes": 3,
+        "spare_slots": 1034,
+        "located_plane_faults": 96,
+        "rejected_reference_faults": 12,
+        "detected_stale_windows": 0,
+        "detected_stale_requests": 4,
+        "reserved_positions_per_prompt": 580,
+        "physical_execution": false
+      },
+      "prior_slots": [
+        [
+          69,
+          1,
+          1,
+          1
+        ],
+        [
+          21,
+          16,
+          16,
+          16
+        ]
+      ],
+      "slots": [
+        [
+          512,
+          68,
+          1,
+          1
+        ],
+        [
+          148,
+          144,
+          144,
+          144
+        ]
+      ],
+      "iso_sha256": "93d094b07bac674a4ac055bcbdc744f4fb67ee0f84f86fbd33fcff9a32c00ee3",
+      "identical_reference_files": 82,
+      "checked_widened_reference_sha256": {
+        "ad_prepared.ref": "8ccaffb74d05e34be3cd24d419421aa0e837f00ae45d541e6414d2fd8f0cff01",
+        "pp_cache.ref": "f5a33420e7b5bae4837ccfbfb3efcf2f3202a7992c9ddb2107dcdd91ed481d95"
+      },
+      "native_descriptors": {
+        "check_prefill_prepared_replay": {
+          "prompt_tokens": 64,
+          "cache_clears": 8,
+          "norm_uploads": 8,
+          "preparation_launches": 8,
+          "retried_failures": 3,
+          "physical_execution": false
+        },
+        "check_guest_chain_prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "check_guest_chain_score": [
+          {
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "bound_uploads": 4
+          },
+          {
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "bound_uploads": 4
+          }
+        ]
+      }
+    },
+    "full": {
+      "ordinary_outputs": 2,
+      "speculative_output_budget": 512,
+      "cache": {
+        "prompt_tokens": 1094,
+        "covered_rows": 2188,
+        "empty_prefixes": 1,
+        "spare_slots": 1032,
+        "located_plane_faults": 104,
+        "rejected_reference_faults": 12,
+        "detected_stale_windows": 6,
+        "detected_stale_requests": 4,
+        "reserved_positions_per_prompt": 1610,
+        "physical_execution": false
+      },
+      "prior_slots": [
+        [
+          512,
+          512,
+          76,
+          1
+        ],
+        [
+          284,
+          272,
+          272,
+          272
+        ]
+      ],
+      "slots": [
+        [
+          512,
+          512,
+          512,
+          74
+        ],
+        [
+          410,
+          400,
+          400,
+          400
+        ]
+      ],
+      "iso_sha256": "529f0204996d01763ded0cb08e98ff516a779a931035c86b0bfe4634188bfba2",
+      "identical_reference_files": 82,
+      "checked_widened_reference_sha256": {
+        "ad_prepared.ref": "997169a5804d9a11e68adf2f390c78890527ebb862143440ab52a01530ae21df",
+        "pp_cache.ref": "73f808d941138f1e5f6cdfcf615049400e59490e25f55ffd42cb89a0f4e12075"
+      },
+      "native_descriptors": {
+        "check_prefill_prepared_replay": {
+          "prompt_tokens": 1094,
+          "cache_clears": 8,
+          "norm_uploads": 24,
+          "preparation_launches": 40,
+          "retried_failures": 3,
+          "physical_execution": false
+        },
+        "check_guest_chain_prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "check_guest_chain_score": [
+          {
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "bound_uploads": 4
+          },
+          {
+            "kernel_dispatches": 11,
+            "checked_endpoints": 4,
+            "checked_failures": 19,
+            "physical_execution": false,
+            "bound_uploads": 4
+          }
+        ]
+      }
+    },
+    "matched": {
+      "ordinary_outputs": 2,
+      "speculative_output_budget": 512,
+      "cache": {
+        "prompt_tokens": 1094,
+        "covered_rows": 2188,
+        "empty_prefixes": 2,
+        "spare_slots": 1032,
+        "located_plane_faults": 80,
+        "rejected_reference_faults": 12,
+        "detected_stale_windows": 4,
+        "detected_stale_requests": 3,
+        "reserved_positions_per_prompt": 1610,
+        "physical_execution": false
+      },
+      "prior_slots": [
+        [
+          512,
+          512,
+          76,
+          1
+        ],
+        [
+          512,
+          512,
+          76,
+          1
+        ]
+      ],
+      "slots": [
+        [
+          512,
+          512,
+          512,
+          74
+        ],
+        [
+          512,
+          512,
+          512,
+          74
+        ]
+      ],
+      "iso_sha256": "5ca2c9b7e3bc9c3b8a33b506479d9a323ffbe3b07ccb52596a6a6f09f048e038",
+      "identical_reference_files": 82,
+      "checked_widened_reference_sha256": {
+        "ad_prepared.ref": "b93624e3180b82acca59ea56bce046bde0fe17f6e6819e5a999d627eb680370d",
+        "pp_cache.ref": "0e760134363a0ddb09e47b91b0afaa4c1b8c3ddfdac00ce0539d9a64d0ef6df8"
+      },
+      "native_descriptors": {
+        "check_prefill_prepared_replay": {
+          "prompt_tokens": 1094,
+          "cache_clears": 8,
+          "norm_uploads": 24,
+          "preparation_launches": 24,
+          "retried_failures": 3,
+          "physical_execution": false
+        },
+        "check_guest_chain_prepared": [
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          },
+          {
+            "rank_weight_uploads": 4,
+            "kernel_dispatches": 4,
+            "checked_endpoints": 12,
+            "checked_failures": 20,
+            "physical_execution": false
+          }
+        ],
+        "check_guest_chain_score": [
+          {
+            "kernel_dispatches": 12,
+            "checked_endpoints": 4,
+            "checked_failures": 20,
+            "physical_execution": false,
+            "bound_uploads": 4
+          },
+          {
+            "kernel_dispatches": 12,
+            "checked_endpoints": 4,
+            "checked_failures": 20,
+            "physical_execution": false,
+            "bound_uploads": 4
+          }
+        ]
+      }
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4ba5e652b84d06c1b94687f3a7d30471854663e73bc129a00ab09f57475bae4b"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "0501f08d74e41cbd62ad4bc998eec5f0d17af54a7fb7f8cbfb586fc2412dd8f8"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "3df6fe2ab30c0fcd7b748eeb0a11bcf77cadbe51eb7e0aeb8eb3f41fd61677e2"
+    }
+  },
+  "verifier_unit_tests": 11
+}

@@ -369,7 +369,7 @@ def check(image,capture,nasm):
 
         if compare_cache:
             for rank,(period,start,width,_) in enumerate(receipt["cases"][name]["layouts"]):
-                owned=[p for p in range(length+cfg["outputs"]+4) if start<=p%period<start+width]
+                owned=[p for p in range(length+cfg.get("mtp_reply_budget", cfg["outputs"])+4) if start<=p%period<start+width]
                 capacity=max(1,len(owned))
                 used=sum(token<length for token in owned)
                 buf=bytearray()

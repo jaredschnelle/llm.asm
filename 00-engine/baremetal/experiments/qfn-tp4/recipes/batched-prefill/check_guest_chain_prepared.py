@@ -43,7 +43,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 def check(image,capture,nasm,second=False):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
     length=cfg["length"]
-    horizon=length+cfg["outputs"]+4
+    horizon=length+cfg.get("mtp_reply_budget", cfg["outputs"])+4
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     norms,qkv,cache=0x2100000000,0x2200000000,0x2300000000
     heads=qkv+16384+2560

@@ -38,7 +38,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 
 def check(image,capture,nasm,second=False):
     cfg=json.loads((image/"reload/verification.json").read_bytes())
-    length=cfg["length"];horizon=length+cfg["outputs"]+4
+    length=cfg["length"];horizon=length+cfg.get("mtp_reply_budget", cfg["outputs"])+4
     token=length+int(second)
     cases=json.loads((capture/"manifest.json").read_bytes())["cases"]
     recipe=Path(__file__).resolve().parents[1]/"mtp"

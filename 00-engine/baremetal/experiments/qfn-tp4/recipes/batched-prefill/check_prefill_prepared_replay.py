@@ -42,7 +42,7 @@ def check(image, capture, nasm):
     select_type = ct.CFUNCTYPE(None,ct.c_uint32)
     copy_type = ct.CFUNCTYPE(ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint32)
     launch_type = ct.CFUNCTYPE(ct.c_int)
-    horizon = config["length"] + config["outputs"] + 4
+    horizon = config["length"] + config.get("mtp_reply_budget", config["outputs"]) + 4
     counts = Counter()
     with tempfile.TemporaryDirectory() as temp:
         lib = assemble(fw,Path(temp)/"check",src,nasm)

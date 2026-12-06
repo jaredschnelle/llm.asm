@@ -18,14 +18,21 @@ def check(image,capture):
     assert len(samples)==8
     counts=dict(covered_rows=0,empty_prefixes=0,spare_slots=0,located_plane_faults=0,
                 rejected_reference_faults=0,detected_stale_windows=0,detected_stale_requests=0)
+    length = cfg["length"]
+    horizon = length + cfg.get("mtp_reply_budget", cfg["outputs"]) + 4
+    geometry = list(struct.iter_unpack("<4i", (image/"firmware/build/pp_layout.bin").read_bytes()))
+    assert len(geometry) == 8 and config["cache_horizon"] == horizon
+    ownership = [bytearray(horizon), bytearray(horizon)]
     previous={}
     for (case,last,depth,rank,n,size),_,layout,reference in samples:
-        length=cfg["length"]
         period,first,width,_=reports[f"rank-{case}"]["layouts"][rank]
-        horizon=length+cfg["outputs"]+4
         owners=[p for p in range(horizon) if first<=p%period<first+width]
         positions=[p for p in owners if p<length]
         slots=max(1,len(owners))
+        assert geometry[4*case+rank] == (period, first, width, slots) == tuple(layout[:4])
+        for slot, position in enumerate(owners):
+            assert layout.slot(position) == slot < slots
+            ownership[case][position] += 1
         used=len(positions)
         assert (last,depth,n,size)==(length-1,64,1,slots*1040)
         counts["covered_rows"]+=used
@@ -78,6 +85,8 @@ def check(image,capture):
                 assert f"{name} plane, {label}, byte {stride-1}," in error,error
                 counts["located_plane_faults"]+=1
                 bank[where]^=1
+    assert all(counts_by_position == bytes([1])*horizon for counts_by_position in ownership)
+    counts["reserved_positions_per_prompt"] = horizon
     assert counts["covered_rows"]==2*cfg["length"]
     source=Path(config["cache_file"]).read_bytes()
     with tempfile.TemporaryDirectory() as tmp:
