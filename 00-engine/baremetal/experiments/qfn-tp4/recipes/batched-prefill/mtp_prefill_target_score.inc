@@ -63,7 +63,11 @@ s2_score_target_rows:
     cmp dword [s2_dn_step],2
     jne .opening
     zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,275,PW_LENGTH
+%ifdef S2_NEXT_OUTPUT
+    jmp .skip_layer_three_samples
+%else
     jmp .next_rank
+%endif
 .opening:
 %endif
     zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,159,PW_LENGTH
@@ -72,8 +76,10 @@ s2_score_target_rows:
 %endif
 %ifdef S2_TARGET_ATTENTION_OUTPUT
 %ifdef S2_NEXT_SCORE
+%ifndef S2_NEXT_OUTPUT
     cmp dword [s2_dn_step],2
     je .next_rank
+%endif
 %endif
     call s2_publish_target_score
     test eax,eax
@@ -85,11 +91,13 @@ s2_score_target_rows:
     jb .rank
 %ifdef S2_TARGET_ATTENTION_OUTPUT
 %ifdef S2_NEXT_SCORE
+%ifndef S2_NEXT_OUTPUT
     cmp dword [s2_dn_step],2
     jne .opening_output
     mov eax,1
     jmp .done
 .opening_output:
+%endif
 %endif
     call s2_target_attention_output
 %else

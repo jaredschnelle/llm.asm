@@ -6,7 +6,7 @@
 %endif
 
 s2_publish_target_score:
-    ; A successful tag 159 already placed all four rows in vf_buffer.
+    ; At verification depth, the score sample has placed all four rows in vf_buffer.
 %ifdef S2_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne s2_publish_verified_score.read
@@ -50,6 +50,13 @@ s2_target_attention_output:
     cmp dword [fm_desc],3
     jne .skip_160
 %endif
+%ifdef S2_NEXT_OUTPUT
+    cmp dword [s2_dn_step],2
+    jne .opening_160
+    zh_sample S2_GATED,4*1536*2,276,PW_LENGTH
+    jmp .skip_160
+.opening_160:
+%endif
     zh_sample S2_GATED,4*1536*2,160,PW_LENGTH
 %ifdef S2_TARGET_TRUNK
 .skip_160:
@@ -66,6 +73,13 @@ s2_target_attention_output:
 %ifdef S2_TARGET_TRUNK
     cmp dword [fm_desc],3
     jne .skip_161
+%endif
+%ifdef S2_NEXT_OUTPUT
+    cmp dword [s2_dn_step],2
+    jne .opening_161
+    zh_sample OD_PART,4*2560*4,277,PW_LENGTH
+    jmp .skip_161
+.opening_161:
 %endif
     zh_sample OD_PART,4*2560*4,161,PW_LENGTH
 %ifdef S2_TARGET_TRUNK
@@ -86,6 +100,15 @@ s2_target_attention_output:
     cmp dword [rdi],3
 %endif
     jne .failed
+%ifdef S2_NEXT_OUTPUT
+    cmp dword [s2_dn_step],2
+    jne .opening_layer
+    cmp dword [rdi],3
+    jne .failed
+    mov eax,1
+    jmp .done
+.opening_layer:
+%endif
     call tm_layer
 %else
     mov eax,1

@@ -1,0 +1,641 @@
+{
+  "scope": "Gather four score partials in shared guest RAM, distribute them to the four receivers, and dispatch gated combine and rank-local W8 projection for the second target opening. Native checks instrument GPU calls. The CPU replay uses the matched Chevron capture and rank weights.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "previous_fields": 2352,
+      "new_fields": [
+        [
+          0,
+          64,
+          276,
+          0,
+          12288,
+          "c79759535c01d4ba0c4a40045882af2ab3d0d545e7af2507797bcdec9069cbed"
+        ],
+        [
+          0,
+          64,
+          277,
+          0,
+          40960,
+          "058cf6f54cc04550f63c1265ace9f287a2d4fbfdf549687abc1f401d43e3823e"
+        ],
+        [
+          0,
+          64,
+          276,
+          1,
+          12288,
+          "01c0385811f3da2ce2838ce0bab30c0acab4e4c15b3bb5553a4f6397ee13ccd5"
+        ],
+        [
+          0,
+          64,
+          277,
+          1,
+          40960,
+          "8b0b65b3e07beee7bf31bf6ba132020de9d964faaeaece4b9d863fcbe0c8b692"
+        ],
+        [
+          0,
+          64,
+          276,
+          2,
+          12288,
+          "a63284490b76a31d100450409f4b5151c3885cc1b3bf51509d6c4b0a10a6ba1d"
+        ],
+        [
+          0,
+          64,
+          277,
+          2,
+          40960,
+          "ac726e7b21b4c980fc1dc3ab1352d007e4590427e951288616921e0cb4c3aee4"
+        ],
+        [
+          0,
+          64,
+          276,
+          3,
+          12288,
+          "a3b6283fa42466ba3ea18b9523137480dc3ab14f60922618286a870cbba05045"
+        ],
+        [
+          0,
+          64,
+          277,
+          3,
+          40960,
+          "f91c386923515b12cd6ca42b6232c1e28576cd54597e709775057e4dcd881226"
+        ],
+        [
+          1,
+          64,
+          276,
+          0,
+          12288,
+          "995b1ce85a9a264aec8f28570cc75f501fbc604a8a864b144613b228f1d7b1a2"
+        ],
+        [
+          1,
+          64,
+          277,
+          0,
+          40960,
+          "f5bc23903d77a780241c989d9e5a8d7506e3ce665702109dbb6ec37b98fb20ef"
+        ],
+        [
+          1,
+          64,
+          276,
+          1,
+          12288,
+          "0d628f17a201d2f35e855a31d4c3c3fe525893807c2dca6335dd9071b4b8ca9a"
+        ],
+        [
+          1,
+          64,
+          277,
+          1,
+          40960,
+          "b44bc544d53efc21e586177c4ce9f02ba4b9aab3fe521c37b8c9b2888da8ed1b"
+        ],
+        [
+          1,
+          64,
+          276,
+          2,
+          12288,
+          "c893222d9c5b5bac8a53e0cbf346d5cd6f442341d904a9524bdc4ef3dabd7fb5"
+        ],
+        [
+          1,
+          64,
+          277,
+          2,
+          40960,
+          "ee0f66acd6d38b6b98e2857752c146a47eefacac17455e9c6767e490471e9f05"
+        ],
+        [
+          1,
+          64,
+          276,
+          3,
+          12288,
+          "0afe0cb02a83ef61482dcd61f665a469fda35e41de57edb14c1b2afb170cc839"
+        ],
+        [
+          1,
+          64,
+          277,
+          3,
+          40960,
+          "d7da1a69af66327ec6b53447baaff7976e29cad5e81f8010b8f66471cf865372"
+        ]
+      ],
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 112,
+        "physical_execution": false
+      },
+      "opening_control": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "reference_sha256": "c4e13848f85be2cbf9dd8a329e2e375fef834b0960038555c3517c3081edd613",
+      "previous_efi_sha256": "e516e20f46f1fe5a578bb26812f3e7533f8ec430d55987ab5fbc9b14445902e3",
+      "unchanged_reference_files": 80,
+      "iso_sha256": "2f4ef90e27817c0910114888ada6ec60e69336f7733c11e29129f9bf2042b2cd",
+      "physical_execution": false
+    },
+    "full": {
+      "previous_fields": 3900,
+      "new_fields": [
+        [
+          0,
+          1094,
+          276,
+          0,
+          12288,
+          "148fd8cce5995033e5b0570797abb51d8f31c84471dbdd35bc6bfc5c76f93ae2"
+        ],
+        [
+          0,
+          1094,
+          277,
+          0,
+          40960,
+          "7b0021269b60f87ccb89215739b3a64507655da243e72efa473eccbb93b8b20b"
+        ],
+        [
+          0,
+          1094,
+          276,
+          1,
+          12288,
+          "d50ffd0d6ee2d05b0df34ba7f307203b421a7470a5f829733e569ddbbbde245d"
+        ],
+        [
+          0,
+          1094,
+          277,
+          1,
+          40960,
+          "9d8492d02364396d6d781d2c180ffb6688b9b80c485cf7a3d0e786e13d27664f"
+        ],
+        [
+          0,
+          1094,
+          276,
+          2,
+          12288,
+          "518c462e484244c764f9eabd4ffe79fb3ff2563091e483bf38503f9fc3f1ac0f"
+        ],
+        [
+          0,
+          1094,
+          277,
+          2,
+          40960,
+          "18336d216364b426c1cc5543054b62dc0f70f99e55816a88ed19052970aad4af"
+        ],
+        [
+          0,
+          1094,
+          276,
+          3,
+          12288,
+          "22ed8f30723ce8f0760a8ab1fbece844d33adfbc04bcd393a8592bcbb7161043"
+        ],
+        [
+          0,
+          1094,
+          277,
+          3,
+          40960,
+          "7f1c6ff0560bcb4ce8048f440115a91b901408f4a25eefe85492984969464e79"
+        ],
+        [
+          1,
+          1094,
+          276,
+          0,
+          12288,
+          "f61850281d6719da2d886d0bbf4c6cf3bb0280f2aabcf7b911d3d4e336c77b8d"
+        ],
+        [
+          1,
+          1094,
+          277,
+          0,
+          40960,
+          "374dee2ac65f17e518d0cfe608978763bab1202ebce15cf92944ea4124f7debd"
+        ],
+        [
+          1,
+          1094,
+          276,
+          1,
+          12288,
+          "e659aa6d38ff3f4bf32095e97f939a4979b5711676aa2ebbce4f5b42a3491da2"
+        ],
+        [
+          1,
+          1094,
+          277,
+          1,
+          40960,
+          "3a63ecebec68d1d04355059f8f963656aab031ee62f39a352031a485ed1020ac"
+        ],
+        [
+          1,
+          1094,
+          276,
+          2,
+          12288,
+          "cf575fdd8cddf833375b1af0496e102e519e08952b29359156cff97c1025c063"
+        ],
+        [
+          1,
+          1094,
+          277,
+          2,
+          40960,
+          "0a491cb87e1f92dd1e9e1140e50f112ffd174de406ea3a08da74b55796b48342"
+        ],
+        [
+          1,
+          1094,
+          276,
+          3,
+          12288,
+          "d510b43f596c3042ec4f5eb26b72642f8f557e85f1138b40c97b636477d16b70"
+        ],
+        [
+          1,
+          1094,
+          277,
+          3,
+          40960,
+          "1d63837b6bcd17563ec573da113526fbd5c8be15760fd8af57b7bc84beec4be4"
+        ]
+      ],
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 112,
+        "physical_execution": false
+      },
+      "opening_control": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "reference_sha256": "6b09cdd1e7d69a45485e697a622ea0d0467b02c7a8efc7947fe18497107a0ad1",
+      "previous_efi_sha256": "ae7753dc9eff5e8d17f67d66cdabbe69b3eda34d610d1d991150611a1293d8dc",
+      "unchanged_reference_files": 80,
+      "iso_sha256": "75daf6bd9bc92396bfdc59428364413193a21e71f82b03110a0d4d5c75915253",
+      "physical_execution": false
+    },
+    "matched": {
+      "previous_fields": 3976,
+      "new_fields": [
+        [
+          0,
+          1094,
+          276,
+          0,
+          12288,
+          "83ac61b642e74bac81db12856752e9d260725b4e2dca5386fff421e2223206a9"
+        ],
+        [
+          0,
+          1094,
+          277,
+          0,
+          40960,
+          "f6bc17e52147a8e22d89b950e3808b3d749be610277b0f9e908972ac895ae4e3"
+        ],
+        [
+          0,
+          1094,
+          276,
+          1,
+          12288,
+          "2764fa818058dfa41273f10abe00109bf495f4b138da11acc83d9681f1ddc79f"
+        ],
+        [
+          0,
+          1094,
+          277,
+          1,
+          40960,
+          "5a9a356d74e96ff5bd8c283bc7a18d77cc2b948a89e99de193fac0263be667f6"
+        ],
+        [
+          0,
+          1094,
+          276,
+          2,
+          12288,
+          "5bb323a020a2f4d2c688b6bfbc93eac12a94cbbbfb80eacf8f8df139ac9cd8e3"
+        ],
+        [
+          0,
+          1094,
+          277,
+          2,
+          40960,
+          "7fa752d81ae2e29976dcf4102329f9c5423d53ce81f83e186ccc56a604179012"
+        ],
+        [
+          0,
+          1094,
+          276,
+          3,
+          12288,
+          "06bba76288bd4aff1148d1d60dc22557b8808e529b173b03929c3dadcb609ed8"
+        ],
+        [
+          0,
+          1094,
+          277,
+          3,
+          40960,
+          "5ea3df7031d7500de112d1ac5df96cc7cd781cf0a76a3a08f7b02806e609ea63"
+        ],
+        [
+          1,
+          1094,
+          276,
+          0,
+          12288,
+          "96f7c52556b26fd61eebae04a6ccbb7be8b88e031ae635aa0bf7cceb99c379be"
+        ],
+        [
+          1,
+          1094,
+          277,
+          0,
+          40960,
+          "2d8f66e835df8d3357cd07e816290facd3f11977b27799e443e494c4560b65ae"
+        ],
+        [
+          1,
+          1094,
+          276,
+          1,
+          12288,
+          "870bf54cb5d6c36c1c8f92da002a330d6667ef98366cf5c18fe9926a68f85be9"
+        ],
+        [
+          1,
+          1094,
+          277,
+          1,
+          40960,
+          "4b8564909a451c4fd6f299b7d59b4394252524ee7664c5c3e786331d05210ffa"
+        ],
+        [
+          1,
+          1094,
+          276,
+          2,
+          12288,
+          "f3d3c7edf3bcb9655c88878b28f9e682a2a5d27feb709ac1e8a294b7bdd88edb"
+        ],
+        [
+          1,
+          1094,
+          277,
+          2,
+          40960,
+          "a7e55368f6e17169b7f34fefc4e3269f5d21dc7c82ef3a43fc83ec4ebb4c8a8a"
+        ],
+        [
+          1,
+          1094,
+          276,
+          3,
+          12288,
+          "90b2e347614f8534d76ca93abcfc1844c52dd0b557e01b2015f18b9bfe128384"
+        ],
+        [
+          1,
+          1094,
+          277,
+          3,
+          40960,
+          "8293ec372929ba4e67f37caa2c4462c11e5526841b16309ae5fea8284cba0320"
+        ]
+      ],
+      "output_dispatch": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 112,
+        "physical_execution": false
+      },
+      "opening_control": {
+        "producer_reads": 4,
+        "receiver_uploads": 4,
+        "gather_bytes": 396288,
+        "kernel_dispatches": 8,
+        "checked_failures": 116,
+        "physical_execution": false
+      },
+      "reference_sha256": "ee6490fec6a4fec66a05b894d99b9c30466863c00c84aebf6e280ca61297d84c",
+      "previous_efi_sha256": "7ee3bd6d898b466ed7d830533bcb7a85dd171054017502cc904bfdc81e078b0d",
+      "unchanged_reference_files": 80,
+      "iso_sha256": "7185bb3179e5afe2c540455c39b9e88f508185df947eeca7c0c56e4fff884e3f",
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4dd30df51a81c8130d6043ad84b526cb1ef8787a3151c8358c9ce632393c613d",
+      "iso_sha256": "2f4ef90e27817c0910114888ada6ec60e69336f7733c11e29129f9bf2042b2cd"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "e57ad7c2258a3f45ae5c7e843c095f0f2e589cb6ba0389ecedddabee5326369e",
+      "iso_sha256": "75daf6bd9bc92396bfdc59428364413193a21e71f82b03110a0d4d5c75915253"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "7185bb3179e5afe2c540455c39b9e88f508185df947eeca7c0c56e4fff884e3f"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "7185bb3179e5afe2c540455c39b9e88f508185df947eeca7c0c56e4fff884e3f"
+    }
+  },
+  "arithmetic": {
+    "second_opening_combine": [
+      {
+        "bf16_values": 24576,
+        "adjacent": 0
+      },
+      {
+        "bf16_values": 24576,
+        "adjacent": 2
+      }
+    ],
+    "both_openings_projection": {
+      "openings": 4,
+      "rank_rows": 64,
+      "fp32_values": 163840,
+      "max_absolute_error": 1.0578378351056017e-07,
+      "atol": 1e-05,
+      "rtol": 1e-05
+    },
+    "physical_execution": false
+  },
+  "rejected_controls": [
+    [
+      "0 stale producer 0",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "0 stale producer 1",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "0 stale producer 2",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "0 stale gates 0",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "0 wrong receiver 0",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "0 stale gates 1",
+      "Gated heads differ by more than one BF16 step on rank 1"
+    ],
+    [
+      "0 wrong receiver 1",
+      "Gated heads differ by more than one BF16 step on rank 1"
+    ],
+    [
+      "0 stale gates 2",
+      "Gated heads differ by more than one BF16 step on rank 2"
+    ],
+    [
+      "0 wrong receiver 2",
+      "Gated heads differ by more than one BF16 step on rank 2"
+    ],
+    [
+      "0 stale gates 3",
+      "Gated heads differ by more than one BF16 step on rank 3"
+    ],
+    [
+      "0 wrong receiver 3",
+      "Gated heads differ by more than one BF16 step on rank 3"
+    ],
+    [
+      "0 invalid empty stripe",
+      "Invalid rank-local softmax partials"
+    ],
+    [
+      "1 stale producer 0",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "1 stale producer 1",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "1 stale producer 2",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "1 stale gates 0",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "1 wrong receiver 0",
+      "Gated heads differ by more than one BF16 step on rank 0"
+    ],
+    [
+      "1 stale gates 1",
+      "Gated heads differ by more than one BF16 step on rank 1"
+    ],
+    [
+      "1 wrong receiver 1",
+      "Gated heads differ by more than one BF16 step on rank 1"
+    ],
+    [
+      "1 stale gates 2",
+      "Gated heads differ by more than one BF16 step on rank 2"
+    ],
+    [
+      "1 wrong receiver 2",
+      "Gated heads differ by more than one BF16 step on rank 2"
+    ],
+    [
+      "1 stale gates 3",
+      "Gated heads differ by more than one BF16 step on rank 3"
+    ],
+    [
+      "1 wrong receiver 3",
+      "Gated heads differ by more than one BF16 step on rank 3"
+    ],
+    [
+      "1 invalid empty stripe",
+      "Invalid rank-local softmax partials"
+    ],
+    [
+      "swapped W8 output",
+      "Target output projection differs at opening 1, rank 1, row 0, lane 0"
+    ],
+    [
+      "rank-0 s0-r1-accepted",
+      "Second-window attention ranks disagree on the accepted width"
+    ],
+    [
+      "rank-0 s1-r3-qsa3-position",
+      "Attention output reference starts at the wrong position"
+    ],
+    [
+      "rank-1 s0-r1-accepted",
+      "Second-window attention ranks disagree on the accepted width"
+    ],
+    [
+      "rank-1 s1-r3-qsa3-position",
+      "Attention output reference starts at the wrong position"
+    ],
+    [
+      "short",
+      "Invalid second target attention output reference"
+    ],
+    [
+      "long",
+      "Invalid second target attention output reference"
+    ],
+    [
+      "unbound",
+      "Invalid second target attention output reference"
+    ]
+  ]
+}

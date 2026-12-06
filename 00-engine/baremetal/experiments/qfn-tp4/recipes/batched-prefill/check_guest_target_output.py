@@ -12,7 +12,9 @@ from check_projection_replay import macro
 from prefill_target_score import PARTIAL_BYTES, draft_score_references, followup_score_references, references
 
 
-def check(image, nasm, *, draft=False, followup=False):
+def check(image, nasm, *, draft=False, followup=False, second=False):
+    if second and (draft or followup):
+        raise ValueError("The second target opening uses target weights")
     if followup:
         draft = True
     row_count = 1 if followup else 4
@@ -40,13 +42,19 @@ def check(image, nasm, *, draft=False, followup=False):
             assert all(x+n<=y or y+m<=x for y,m in (*live,*writes[i+1:]))
         assert size==a["PO_WEIGHT"]
     score_tag = 229 if followup else 194 if draft else 159
+    if second:
+        assert "S2_NEXT_OUTPUT" in flags
+        score_tag = 275
     combined_tag = score_tag+1
     output_tag = score_tag+2
     query = a["AA_QY" if draft else "QSA_QY"]
     read_scores = followup_score_references if followup else draft_score_references if draft else references
+    if second:
+        from prefill_target_score import next_score_references
+        read_scores=next_score_references
     pos = cfg["length"]
     positions=[pos,pos]
-    if followup:
+    if followup or second:
         from prefill_chain_projection import followup_references
         unique=[set(),set()]
         for t,_,_,data in followup_references(cfg["projection_samples"]):
@@ -57,6 +65,8 @@ def check(image, nasm, *, draft=False, followup=False):
     rows = {(t[0],t[3]):bytes(raw) for t,_,_,raw in read_scores(cfg["projection_samples"])}
     defs = "".join(f"%define {n} {v}\n" for n,v in a.items() if not n.startswith("S2_"))
     source = defs + f"%define PW_LENGTH {pos}\n%define MS_CPU_SIMULATION 1\n%define S2_TARGET_ATTENTION_OUTPUT 1\n"
+    if second:
+        source+="%define S2_NEXT_SCORE 1\n%define S2_NEXT_OUTPUT 1\n"
     if draft:
         source+="%define S2_ACCEPTED_OUTPUT 1\n"
     if followup:
@@ -80,6 +90,9 @@ global run
 run:
     mov [callback],rdi
     mov [vf_depth],esi
+%ifdef S2_NEXT_OUTPUT
+    mov [s2_next_position],ecx
+%endif
 %ifdef S2_ACCEPTED_OUTPUT
     mov [bp_prompt_no],edx
 %ifdef S2_FOLLOWUP_OUTPUT
@@ -96,7 +109,13 @@ run:
     mov eax,1
     ret
 %endmacro
-""" + HOST_CALLS + """
+""" + (HOST_CALLS.replace("shl rax,8\n    or rax,r8","shl rax,16\n    or rax,r8") if second else HOST_CALLS) + """
+%ifdef S2_NEXT_OUTPUT
+section .data
+s2_dn_step: dd 2
+s2_next_position: dd 0
+section .text
+%endif
 %include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"
 %include "drivers/nvidia_ga10x/mtp_prefill_target_output.inc"
 %ifdef S2_ACCEPTED_OUTPUT
@@ -146,6 +165,10 @@ md_warp_count: resd 1
 descriptor: resb 0x300
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
+    tag_mask,rank_shift=(65535,40) if second else (255,32)
+    if second:
+        from verify_mtp_dense_scores import tile_bounds
+        policies=list(struct.iter_unpack("<4I",(fw/"build/s2_next_score_policy.bin").read_bytes()))
     with TemporaryDirectory() as tmp:
         lib = assemble(fw,Path(tmp)/"guest",source,nasm)
         lib.run.argtypes = [CALL,ct.c_int,ct.c_int,ct.c_int]
@@ -172,13 +195,16 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                         label = "select"
                     elif kind == 2 and x == a["MD_BOUNDS"]:
                         assert z == 512
+                        if second:
+                            splits,*stripe=policies[selected]
+                            assert ct.string_at(y,z)==tile_bounds(stripe,positions[case],4,splits,516)
                         label = "bounds"
-                    elif kind == 5 or (kind == 4 and (z>>24)&255 == score_tag):
+                    elif kind == 5 or (kind == 4 and (z>>24)&tag_mask == score_tag):
                         assert (x,y) == (a["S2_SCORE_PART"],score_bytes)
                         if kind == 5:
                             assert (depth != 49 or (trunk and layer!=3)) and z == buf
                         else:
-                            assert depth == 49 and z == (selected<<32|score_tag<<24|pos<<8|1)
+                            assert depth == 49 and z == (selected<<rank_shift|score_tag<<24|pos<<8|1)
                         ct.memset(buf,0xcc,PARTIAL_BYTES)
                         ct.memmove(buf,rows[case,selected],score_bytes)
                         label = "read scores"
@@ -216,8 +242,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                         assert n==len(kernel) and ct.string_at(ptr,n)==kernel
                     else:
                         assert kind == 4 and depth == 49
-                        tag = (z>>24)&255
-                        assert z == (selected<<32|tag<<24|pos<<8|1)
+                        tag = (z>>24)&tag_mask
+                        assert z == (selected<<rank_shift|tag<<24|pos<<8|1)
                         assert (x,y)=={combined_tag:(a["S2_GATED"],row_count*3072),output_tag:(a["OD_PART"],row_count*10240)}[tag]
                         samples.append((pos,tag,selected))
                         label = str(tag)
@@ -235,8 +261,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 if fail is None:
                     assert receiver_slices==[(r,s) for r in range(4) for s in range(4)]
             plan.extend((r,k) for r in range(4) for k in kinds)
-            valid_layer=layer==3 or (trunk and 3<=layer<=47 and layer%4==3)
-            if layer3 and valid_layer:
+            valid_layer=layer==3 or (trunk and not second and 3<=layer<=47 and layer%4==3)
+            if layer3 and valid_layer and not second:
                 plan.append((3,"layer three"))
             assert events == (plan if fail is None else plan[:fail+1])
             assert value == ((17 if next_residual else 1) if fail is None and valid_layer else 0)

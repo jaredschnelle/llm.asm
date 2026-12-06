@@ -72,7 +72,9 @@ def _score_references(config, key, depth, label, rows=4):
 OUTPUT_FIELDS = ((160, "attention-output", 4*1536*2, 2), (161, "output-partial", 4*2560*4, 4))
 
 
-def install_output(build, capture, stock, length):
+def install_output(build, capture, stock, length, *, second=False):
+    if second:
+        return _install_output(build,capture,stock,length,"qsa3-position","qsa3-p0-","s2_next_output.ref",second=True)
     return _install_output(build,capture,stock,length,"qsa3-position","qsa3-p0-","s2_target_output.ref")
 
 
@@ -84,19 +86,22 @@ def install_followup_output(build,capture,stock,length):
     return _install_output(build,capture,stock,length,"p1-pos","p1-","nx_output.ref",rows=1)
 
 
-def _install_output(build,capture,stock,length,position,prefix_field,filename,rows=4):
+def _install_output(build,capture,stock,length,position,prefix_field,filename,rows=4,*,second=False):
     from verify_mtp_full_scores import source
 
     records = bytearray()
     for case in ("rank-0", "rank-1"):
         hashes = stock["cases"][case]["file_sha256"]
         for rank in range(4):
-            prefix = f"s0-r{rank}-"
+            prefix = f"s{int(second)}-r{rank}-"
             expected = length
-            if rows == 1:
-                accepted, = struct.unpack("<i", source(capture/case, hashes, prefix+"accepted", 4))
+            if rows == 1 or second:
+                accepted, = struct.unpack("<i", source(capture/case, hashes, f"s0-r{rank}-accepted", 4))
+                if second and rank and first_accepted != accepted:
+                    raise ValueError("Second-window attention ranks disagree on the accepted width")
+                first_accepted = accepted
                 if not 0 <= accepted < 4:
-                    raise ValueError("Invalid opening acceptance for followup output")
+                    raise ValueError("Invalid opening acceptance for attention output")
                 expected += accepted + 1
             if struct.unpack("<i", source(capture/case, hashes, prefix+position, 4))[0] != expected:
                 raise ValueError("Attention output reference starts at the wrong position")
@@ -109,6 +114,10 @@ def _install_output(build,capture,stock,length,position,prefix_field,filename,ro
 
 def output_references(config):
     yield from _output_references(config,"target_output","target",160)
+
+
+def next_output_references(config):
+    yield from _output_references(config,"next_output","second target",276)
 
 
 def draft_output_references(config):
