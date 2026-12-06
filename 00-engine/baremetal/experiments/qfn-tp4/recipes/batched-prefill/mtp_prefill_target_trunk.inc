@@ -1,6 +1,5 @@
 ; rdi is the committed GPU address installed by tr_dn_descriptors.
 ; Return the result in eax. Preserve the per-rank loop registers across DMA.
-%define s2_dn_shadow_offset ((BD_LEN_HIST+BD_LEN_STATE+255) & ~255)
 %if s2_dn_shadow_offset+OD_STLEN > 0x200000
 %error "Four-row private state exceeds its existing committed DeltaNet slot"
 %endif

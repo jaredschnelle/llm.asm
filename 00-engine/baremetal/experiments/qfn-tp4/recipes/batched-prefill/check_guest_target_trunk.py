@@ -57,7 +57,7 @@ def check(image,nasm):
     fw=image/"firmware"
     dr=fw/"drivers/nvidia_ga10x"
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
-    names=("TR_DN_STATE TR_QS_STATE BD_LEN_HIST BD_LEN_STATE OD_S OD_HIST OD_PEND "
+    names=("s2_dn_shadow_offset TR_DN_STATE TR_QS_STATE BD_LEN_HIST BD_LEN_STATE OD_S OD_HIST OD_PEND "
            "OD_RP OD_STLEN REC_PENDING_BYTES DN_ROW OD_DESC_BYTES TR_DN_WEIGHTS "
            "TR_ATTN_MIX TR_DN_PARAMS TR_DN_REFS").split()
     v=image_symbols(image,{n:n for n in names},flags)
@@ -92,6 +92,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     hist=v["BD_LEN_HIST"]
     state=v["BD_LEN_STATE"]
     offset=(hist+state+255)&~255
+    assert v["s2_dn_shadow_offset"] == offset
     assert offset+v["OD_STLEN"]<=0x200000
     assert v["TR_DN_STATE"]+36*0x200000<=v["TR_QS_STATE"]
     with TemporaryDirectory() as tmp:

@@ -58,6 +58,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     flags=json.loads((fw/"build/s2_target_flags.json").read_bytes())
     names=set(re.findall(r"\b(?:OD|REC|HC|OUT|DN|QFN|TR|ZC|BD|S2|PC|PW)_[A-Z0-9_]+\b",code+forward+descriptors+table+data))
     names.update(("PW_LENGTH","REC_LOG","REC_PAD"))
+    persistent = "S2_NEXT_WINDOW" in flags
+    names.discard("S2_NEXT_WINDOW")
+    if persistent:
+        code = "%define S2_NEXT_WINDOW 1\n" + code
     with_experts="S2_TARGET_LAYER0" in flags
     with_ple="S2_TARGET_PLE" in flags
     with_prefix="S2_TARGET_PREFIX" in flags
@@ -97,6 +101,15 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         word=lambda name:ct.c_int.in_dll(lib,name)
         op=ct.CFUNCTYPE(ct.c_uint64,ct.c_int,ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint64)
         retained=v["TR_DN_STATE"]; work=v["S2_DN_STATE"]
+        if persistent:
+            compact = v["BD_LEN_HIST"] + v["BD_LEN_STATE"]
+            assert work == retained + ((compact + 255) & ~255)
+            for layer in layers:
+                private = work + layer * 0x200000
+                assert private + v["OD_STLEN"] <= retained + (layer + 1) * 0x200000
+                assert private + v["OD_STLEN"] <= v["ZC_HW"] or private >= v["ZC_HW"] + v["PC_WEIGHT"]
+        else:
+            assert work == v["ZC_HW"]
         def slots(layer):
             base=work+layer*0x200000
             return tuple(base+v[key] for key in ("OD_HIST","OD_S","OD_PEND","OD_RP"))

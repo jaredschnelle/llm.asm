@@ -1,11 +1,21 @@
 ; Retain the live prefill state for ordinary decode. The four-row trial gets
 ; separate history, committed matrix and pending banks on each selected GPU.
+%define s2_dn_shadow_offset ((BD_LEN_HIST+BD_LEN_STATE+255) & ~255)
+%ifdef S2_NEXT_WINDOW
+; Later draft projection reloads ZC_HW. Retain the first three layers beside
+; their compact prefill state, in the same layout as the remaining DN layers.
+%define S2_DN_STATE (TR_DN_STATE+s2_dn_shadow_offset)
+%if BD_LEN_HIST != OD_PEND || BD_LEN_STATE != REC_MATRIX_BYTES || s2_dn_shadow_offset+OD_STLEN > 0x200000
+%error "Persistent four-row DeltaNet state exceeds its layer slot"
+%endif
+%else
 %define S2_DN_STATE ZC_HW
 %if BD_LEN_HIST != OD_PEND || BD_LEN_STATE != REC_MATRIX_BYTES || OD_STLEN > PC_WEIGHT
 %error "First target DeltaNet state does not fit the retired weight buffer"
 %endif
 %if S2_DN_STATE < S2_PLE+4*5120 || S2_DN_STATE < TR_DN_STATE+36*0x200000 && S2_DN_STATE+OD_STLEN > TR_DN_STATE
 %error "First target DeltaNet state overlaps live inputs"
+%endif
 %endif
 
 %macro s2_seed_dn_slot 1
@@ -32,8 +42,10 @@
 %endmacro
 
 %ifdef S2_TARGET_PREFIX
+%ifndef S2_NEXT_WINDOW
 %if OD_STLEN > 0x200000 || 2*0x200000+OD_STLEN > PC_WEIGHT
 %error "The three target DeltaNet states exceed their reserved storage"
+%endif
 %endif
 
 ; Layers zero, one and two are consecutive DeltaNet slots. Each rank's HC_R
