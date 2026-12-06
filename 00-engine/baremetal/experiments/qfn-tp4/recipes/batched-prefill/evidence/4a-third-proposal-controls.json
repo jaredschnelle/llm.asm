@@ -1,0 +1,131 @@
+{
+  "fixture64": {
+    "prompt_tokens": 64,
+    "verified_sample_descriptors": 1248,
+    "rejected_third_head_faults": 32,
+    "rejected_stale_third_head_fields": 32,
+    "rejected_proposal_triplet_faults": 24,
+    "gpu_absent_boots": 2
+  },
+  "fixture1094": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2796,
+    "rejected_third_head_faults": 32,
+    "rejected_stale_third_head_fields": 32,
+    "rejected_proposal_triplet_faults": 24,
+    "gpu_absent_boots": 2
+  },
+  "matched_stock": {
+    "prompt_tokens": 1094,
+    "verified_sample_descriptors": 2872,
+    "rejected_third_head_faults": 32,
+    "rejected_stale_third_head_fields": 32,
+    "rejected_proposal_triplet_faults": 24,
+    "gpu_absent_boots": 2
+  },
+  "third_head_dispatch": {
+    "rank_disk_bytes": 42663936,
+    "disk_reads": 652,
+    "dispatches": 12,
+    "gathered_pairs": 4,
+    "checked_failures": 56,
+    "physical_execution": false
+  },
+  "options_and_reference_checks": {
+    "opt_out": {
+      "smoke": {
+        "unchanged_refs": 36,
+        "unchanged_efi": "a514787f3a2d81703d76d4dd0e94ab7774d79be1df44feaee5088eac1724d3e9"
+      },
+      "full": {
+        "unchanged_refs": 36,
+        "unchanged_efi": "ab1cabc8f0f48fc18989e658f6c7aa1b88e77e74eb903cf60c0f0533c269f881"
+      }
+    },
+    "rejected_invalid_reference_streams": [
+      "missing_third_position",
+      "missing_triplets",
+      "missing_final_rank",
+      "duplicate_final_rank",
+      "reordered_gather",
+      "reordered_local_fields"
+    ],
+    "rejected_build_prerequisites": 2,
+    "rejected_manifest_prerequisites": 4
+  },
+  "rejected_dispatch_mutations": [
+    "final_mixer_omits_head",
+    "projection_reuses_first_proposal",
+    "second_head_overwrites_first",
+    "third_head_overwrites_earlier_slot",
+    "omitted_proposal_vector"
+  ],
+  "independent_cpu": {
+    "capture_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+    "cases": {
+      "rank-0": {
+        "proposals": [
+          12305,
+          198,
+          464
+        ],
+        "second_and_third": [
+          {
+            "position": 1094,
+            "token": 198,
+            "rank_logits": 16384,
+            "compared_logits": 65536,
+            "max_cpu_logit_error": 1.9073486328125e-06,
+            "input_sha256": "87d2cb2f49cda6920c7d3f862e02f41cc139ccbcac6dd0a70bb3f7cf02bff0e2"
+          },
+          {
+            "position": 1095,
+            "token": 464,
+            "rank_logits": 16384,
+            "compared_logits": 65536,
+            "max_cpu_logit_error": 1.9073486328125e-06,
+            "input_sha256": "ff5ac2a8a62f6c0ecc4c4cb5b7440b2f2d71bdca5fc3222c6b9bd9d30e8f4a4b"
+          }
+        ],
+        "compared_logits": 131072
+      },
+      "rank-1": {
+        "proposals": [
+          417,
+          12705,
+          1577
+        ],
+        "second_and_third": [
+          {
+            "position": 1094,
+            "token": 12705,
+            "rank_logits": 16384,
+            "compared_logits": 65536,
+            "max_cpu_logit_error": 1.9073486328125e-06,
+            "input_sha256": "3721561485353e188219bd721ba6e03b3303961820b34103eaab98d53d78f407"
+          },
+          {
+            "position": 1095,
+            "token": 1577,
+            "rank_logits": 16384,
+            "compared_logits": 65536,
+            "max_cpu_logit_error": 1.9073486328125e-06,
+            "input_sha256": "bdabc1a6febc1ee72a107234fe4df113d3f90054e65a0190f45044b25f110d7a"
+          }
+        ],
+        "compared_logits": 131072
+      }
+    }
+  },
+  "candidate": {
+    "iso_sha256": "e85a68bf8cef9211a0534b4e75b67b3ded410dc2adcc98fd3d6e5386df296024",
+    "assigned_tcg_boots": 2,
+    "isolated_head_slot_offsets_bytes": [
+      0,
+      4,
+      8
+    ],
+    "retained_bytes_per_rank": 12
+  },
+  "scope": "The CPU replay checks stock logits with the existing tolerance and recovers both third proposals exactly. The assembled x86 controls check the head dispatch, projection input slots, and per-rank triplet readback. GPU numerical results for the third head and end-to-end acceptance and throughput are pending."
+}

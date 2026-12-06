@@ -88,7 +88,14 @@ def references(config):
 CHAIN_FIELDS=[(depth+38,field,size,item) for depth,field,size,item in FIELDS]
 
 
-def install_chained(build,capture,stock,media,length):
+PROPOSALS=(134,"proposals",12,4)
+
+
+def chain_phases(third):
+    return CHAIN_FIELDS[:2], CHAIN_FIELDS[2:]+([PROPOSALS] if third else [])
+
+
+def install_chained(build,capture,stock,media,length,*,second=False):
     from check_prefill_chain_draft_head import validate
     from check_prefill_expert_residual import checked_file
     if stock.get("prefill_chain_draft_head_errors"):
@@ -102,15 +109,32 @@ def install_chained(build,capture,stock,media,length):
                         capture/(name+"-prefill"),state["prefill_handoff"],media)
         if report!=state.get("prefill_chain_draft_head") or report["rows"][0]["position"]!=length:
             raise ValueError(f"Changed chained draft head receipt for {name}")
-        for group in (CHAIN_FIELDS[:2],CHAIN_FIELDS[2:]):
-            for rank in range(4):
-                for depth,field,size,_ in group:
-                    raw=checked_file(folder,report,f"r{rank}-p{length}-{field}")
-                    packed.extend(HEADER.pack(case,length,depth,rank,1,size)+raw)
+        for pos in range(length,length+1+int(second)):
+            for group in chain_phases(pos==length+1):
+                for rank in range(4):
+                    for depth,field,size,_ in group:
+                        if field=="proposals":
+                            raw=struct.pack("<3i",*state["prefill_handoff"]["proposals"])
+                        else:
+                            raw=checked_file(folder,report,f"r{rank}-p{pos}-{field}")
+                        packed.extend(HEADER.pack(case,pos,depth,rank,1,size)+raw)
     path=build/"ch_samples.ref"
     path.write_bytes(packed)
     return str(path.resolve()),hashlib.sha256(packed).hexdigest()
 
 
 def chained_references(config):
-    yield from final_references(config,"chain_draft_head",CHAIN_FIELDS,"chained balanced draft head",positions=(config["ffn_length"],))
+    length=config["ffn_length"]
+    positions=range(length,length+1+int(config.get("second_chain_draft_head",False)))
+    rows=final_references(config,"chain_draft_head",CHAIN_FIELDS+[PROPOSALS],"chained balanced draft head",positions)
+    for case in range(2):
+        for pos in positions:
+            for phase in chain_phases(pos==length+1):
+                for rank in range(4):
+                    for depth,_,size,_ in phase:
+                        row=next(rows,None)
+                        if row is None or row[0]!=(case,pos,depth,rank,1,size):
+                            raise ValueError("Missing or out-of-order chained draft head result")
+                        yield row
+    if next(rows,None) is not None:
+        raise ValueError("Unexpected trailing chained draft head result")

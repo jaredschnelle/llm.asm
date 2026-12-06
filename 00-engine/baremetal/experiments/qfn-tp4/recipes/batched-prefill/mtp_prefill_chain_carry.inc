@@ -50,6 +50,8 @@ chain_mixer_run cz_run,zm_weights,0x435a00,0,ZM_X,ZM_XH,127,PW_LENGTH,ch_run
 chain_mixer_run cz_run,zm_weights,0x435a00,0,ZM_X,ZM_XH,127,PW_LENGTH
 %endif
 %endif
-%ifdef S2_VERIFY_FINAL_MIXER
+%ifdef S2_VERIFY_DRAFT_HEAD
+chain_mixer_run c2_final_mixer,zm_weights,0x435a10,0,ZM_X,ZM_XH,127,PW_LENGTH+1,c2_draft_head
+%elifdef S2_VERIFY_FINAL_MIXER
 chain_mixer_run c2_final_mixer,zm_weights,0x435a10,0,ZM_X,ZM_XH,127,PW_LENGTH+1
 %endif

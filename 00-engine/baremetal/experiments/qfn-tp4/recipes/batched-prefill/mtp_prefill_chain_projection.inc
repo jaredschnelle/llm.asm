@@ -1,5 +1,10 @@
 ; One-row chained projection. ZH_ID and EC_CARRY are live guest results.
-%define ZC_EM ((ZH_ID+4+255)&~255)
+%define ZC_EM ((ZH_ID+12+255)&~255)
+%ifdef S2_VERIFY_DRAFT_HEAD
+%define ZC_INPUT_ID(position) (ZH_ID+4*((position)-PW_LENGTH))
+%else
+%define ZC_INPUT_ID(position) ZH_ID
+%endif
 %define ZC_WE (ZC_EM+5120)
 %define ZC_WH (ZC_WE+5120)
 %define ZC_IDS (ZC_WH+20480)
@@ -42,7 +47,7 @@
     mov edi,r15d
     call red_select
     mov rdi,0x1100000000
-    mov rsi,ZH_ID
+    mov rsi,ZC_INPUT_ID(%2)
     mov edx,4
     call m2_dma_copy
     test eax,eax
@@ -96,7 +101,7 @@
     zc_gemv ZC_EW,ZC_EN,ZC_FE,1,%4+2
     zc_gemv ZC_HW,ZC_HN,ZC_FH,4,%4+3
     mp_merge ZC_FE,ZC_FH,ZC_SUM,1,%4+4
-    zh_sample ZH_ID,4,96,%2
+    zh_sample ZC_INPUT_ID(%2),4,96,%2
     zh_sample ZC_POS,4,97,%2
     zh_sample ZC_EM,5120,98,%2
     zh_sample EC_CARRY,40960,99,%2

@@ -106,10 +106,14 @@ section .text
 """
 
 
-def check(image,nasm,chained=False):
+def check(image,nasm,chained=False,*,second=False):
     fw=image/"firmware"
     build=fw/"build"
-    length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    config=json.loads((image/"reload/verification.json").read_bytes())
+    length=config["length"]
+    resident=config["projection_samples"].get("second_chain_draft_head",False)
+    if second and not (chained and resident):
+        raise ValueError("The third head needs a staged three-proposal image")
     # Independent pinned-media layout and kernel ABI, as consumed by stock Chevron.
     spans=list(struct.iter_unpack("<4I",(build/"zh_extents.bin").read_bytes()))
     assert len(spans)==4 and all(w==42598400 and m==65536 and b==a+w//512 for a,w,b,m in spans)
@@ -119,9 +123,14 @@ def check(image,nasm,chained=False):
     pair=logits+65536
     table=pair+256
     token=table+256
+    first_token=token
+    if resident and chained:
+        token+=8 if second else 4
     field=130 if chained else 92
-    pos=length if chained else length-1
+    pos=length+int(second) if chained else length-1
     buffers={field:(logits,65536),field+1:(pair,8),field+2:(table,32),field+3:(token,4)}
+    if second:
+        buffers[134]=(first_token,12)
     programs=[(build/n).read_bytes() for n in ("zh_gemv.sass","head_local.sass","head_final.sass")]
     shapes=[(64,1,1,1024,1,1),(1024,1,1,1,1,1),(32,1,1,1,1,1)]
     regs=[(40,4096),(13,256),(30,0)]
@@ -135,6 +144,10 @@ def check(image,nasm,chained=False):
     wrapper=WRAPPER
     if chained:
         wrapper="%define CH_VERIFY_CHAIN_DRAFT_HEAD 1\n"+wrapper.replace("jmp zh_run","jmp ch_run")
+    if resident:
+        wrapper="%define S2_VERIFY_DRAFT_HEAD 1\n"+wrapper
+    if second:
+        wrapper=wrapper.replace("jmp ch_run","jmp c2_draft_head")
     source+=f"%define PW_LENGTH {length}\n"+wrapper
     guest=(fw/"drivers/nvidia_ga10x/mtp_prefill_draft_head.inc").read_text()
     source+=guest.replace("zh_pairs: times 4 dq 0","section .bss\nzh_pairs: resq 4\nsection .text")+"\nsection .note.GNU-stack noalloc noexec nowrite progbits\n"
@@ -154,7 +167,8 @@ def check(image,nasm,chained=False):
                 plan.append((5,rank,0,0))
             for rank in range(4):
                 plan.extend([(0,rank,0,0),(2,rank,table,32),(3,rank,2,0)])
-                if depth==49:plan.extend([(4,rank,d,0) for d in (field+2,field+3)])
+                if depth==49:
+                    plan.extend((4,rank,d,0) for d in range(field+2,field+4+int(second)))
             @CALL
             def call(event,a,b,c):
                 try:
@@ -207,5 +221,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
     p.add_argument("--chained",action="store_true")
+    p.add_argument("--second",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.nasm.resolve(),a.chained)[1]))
+    print(json.dumps(check(a.image.resolve(),a.nasm.resolve(),a.chained,second=a.second)[1]))

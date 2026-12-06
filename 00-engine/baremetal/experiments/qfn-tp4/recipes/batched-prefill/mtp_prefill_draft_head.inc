@@ -24,6 +24,13 @@
 %%skip:
 %endmacro
 
+; The completed three-head chain writes its proposals consecutively in rank-local VRAM.
+%ifdef S2_VERIFY_DRAFT_HEAD
+%define ZH_RESULT(position) (ZH_ID+4*((position)-(PW_LENGTH-1)))
+%else
+%define ZH_RESULT(position) ZH_ID
+%endif
+
 ; Entry point, first sample field, token position, launch tag, optional successor.
 %macro balanced_head 4-5
 %1:
@@ -112,10 +119,15 @@
     rec_ptr 0x160,ZH_ALL
     mov dword [rdi+0x168],4
     mov dword [rdi+0x16c],1
-    rec_ptr 0x170,ZH_ID
+    rec_ptr 0x170,ZH_RESULT(%3)
     qs_submit
     zh_sample ZH_ALL,32,%2+2,%3
-    zh_sample ZH_ID,4,%2+3,%3
+    zh_sample ZH_RESULT(%3),4,%2+3,%3
+%ifdef S2_VERIFY_DRAFT_HEAD
+%if (%3) == PW_LENGTH+1
+    zh_sample ZH_ID,12,134,%3
+%endif
+%endif
     inc r15d
     cmp r15d,4
     jb .merge
@@ -146,6 +158,9 @@ balanced_head zh_run,92,PW_LENGTH-1,0x5a4800
 %endif
 %ifdef CH_VERIFY_CHAIN_DRAFT_HEAD
 balanced_head ch_run,130,PW_LENGTH,0x434800
+%endif
+%ifdef S2_VERIFY_DRAFT_HEAD
+balanced_head c2_draft_head,130,PW_LENGTH+1,0x434810
 %endif
 align 8,db 0
 zh_pairs: times 4 dq 0

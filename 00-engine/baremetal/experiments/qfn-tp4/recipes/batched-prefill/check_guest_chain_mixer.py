@@ -45,7 +45,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch,second=False):
+def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch,second=False,*,success=1):
     fw=image/"firmware"
     driver=fw/"drivers/nvidia_ga10x"
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
@@ -90,7 +90,7 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch,second=Fals
                     return 0
             outcome=lib.run(call,depth)
             assert not errors,errors
-            assert outcome==int(fail is None) and len(calls)==(len(plan) if fail is None else fail+1)
+            assert outcome==(success if fail is None else 0) and len(calls)==(len(plan) if fail is None else fail+1)
             return samples,calls
 
         samples,events=run(49)
@@ -154,10 +154,14 @@ zm_weights: incbin "build/zm_weights.bin"
 pm_weights: incbin""")
     if second:
         wrapper="%define S2_VERIFY_FINAL_MIXER 1\n"+wrapper.replace("jmp cz_run","jmp c2_final_mixer")
+    success=1
+    if second and json.loads((image/"reload/verification.json").read_bytes())["projection_samples"].get("second_chain_draft_head"):
+        wrapper="%define S2_VERIFY_DRAFT_HEAD 1\n"+wrapper.replace("section .bss","c2_draft_head:\n    mov eax,17\n    ret\nsection .bss")
+        success=17
     pin="6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
     def launch(rank,slot,desc):
         check_launch(desc,slot,programs,weight,residual,part,hh,inv,0,x,xh)
-    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{128:(x,5120),129:(xh,5120)}]*4,launch,second)
+    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{128:(x,5120),129:(xh,5120)}]*4,launch,second,success=success)
 
 
 if __name__=="__main__":

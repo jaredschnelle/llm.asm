@@ -53,7 +53,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 def check(image,capture,nasm,second=False):
     fw=image/"firmware"
     build=fw/"build"
-    length=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    config=json.loads((image/"reload/verification.json").read_bytes())
+    length=config["length"]
+    resident=config["projection_samples"].get("second_chain_draft_head",False)
     receipt=json.loads((capture/"manifest.json").read_bytes())
     driver=fw/"drivers/nvidia_ga10x"
     source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
@@ -68,6 +70,9 @@ run_sequence:
     jmp zc_sequence
 qfn_text_embedding:""")
         wrapper=wrapper.replace("pw_config: incbin","c2_mixer:\n    mov eax,1\n    ret\npw_config: incbin")
+    if resident:
+        wrapper="%define S2_VERIFY_DRAFT_HEAD 1\n"+wrapper
+    input_id=BASE+4*int(second and resident)
     token_pos=length+int(second)
     source+=f"%define PW_LENGTH {length}\n"+wrapper
     em=BASE+256
@@ -83,7 +88,7 @@ qfn_text_embedding:""")
     fe=hn+20480
     fh=fe+10240
     combined=fh+40960
-    fields=[(BASE,4),(pos,4),(em,5120),(CARRY,40960),(en,5120),(hn,20480),
+    fields=[(input_id,4),(pos,4),(em,5120),(CARRY,40960),(en,5120),(hn,20480),
             (fe,10240),(fh,40960),(combined,40960)]
     shapes=[(256,1,1,1,5,1),(160,1,1,160,1,1),(160,1,1,160,1,1),(512,1,1,1,1,1)]
     regs=[(32,128),(40,4096),(40,4096),(22,0)]
@@ -117,7 +122,7 @@ qfn_text_embedding:""")
                     assert kind==event
                     if kind==0: assert a==rank
                     elif kind==5:
-                        assert (a,b)==(BASE,4)
+                        assert (a,b)==(input_id,4)
                         raw=struct.pack("<I",248320 if invalid else token+(rank==wrong_rank))
                         ct.memmove(c,raw,4)
                     elif kind==6: assert a==(248320 if invalid else token)
@@ -181,7 +186,7 @@ qfn_text_embedding:""")
                             ranks.append(a)
                         i=len(ranks)-1
                         if kind==5:
-                            assert (a,b)==(BASE,4)
+                            assert (a,b)==(BASE+(4*(i//4) if resident else 0),4)
                             ct.memmove(c,ids[i],4)
                         if kind==6:
                             assert struct.pack("<I",a)==ids[i]

@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -240,7 +240,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                     extra["second_chain_heads"]=True
                 if chain_draft_head:
                     from prefill_draft_head import install_chained
-                    extra["chain_draft_head_file"],extra["chain_draft_head_sha256"]=install_chained(build,capture,stock,final_mixer,length)
+                    extra["chain_draft_head_file"],extra["chain_draft_head_sha256"]=install_chained(build,capture,stock,final_mixer,length,second=second_chain_draft_head)
+                    if second_chain_draft_head:
+                        extra["second_chain_draft_head"]=True
                 if chain_final_mixer:
                     from prefill_chain_final_mixer import install as install_chain_final
                     extra["chain_final_mixer_file"],extra["chain_final_mixer_sha256"]=install_chain_final(build,capture,stock,length,second=second_chain_final_mixer)
@@ -347,6 +349,10 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if config.get("second_chain_draft_head") and not (config.get("second_chain_final_mixer") and "chain_draft_head_file" in config):
+        raise ValueError("The third proposal requires the second final mixer and balanced head")
+    if config.get("second_chain_final_mixer") and not (config.get("second_chain_experts") and "chain_final_mixer_file" in config and "chain_carry_file" in config):
+        raise ValueError("The second final mixer requires the expert outputs, carry and mixer references")
     if config.get("second_chain_experts") and not (config.get("second_chain_router") and "chain_experts_file" in config and "chain_expert_residual_file" in config):
         raise ValueError("Second draft experts require the second router, expert outputs and expert residual references")
     if config.get("second_chain_router") and not (config.get("second_chain_ffn") and "chain_router_file" in config):
