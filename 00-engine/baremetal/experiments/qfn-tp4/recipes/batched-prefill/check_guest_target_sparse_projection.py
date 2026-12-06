@@ -32,6 +32,8 @@ def check(image, nasm, *, next_width=0):
     stub = STUB.replace("call td_run", "call s2_project_target_sparse").replace("hc_decode_window:", "hc_decode_mixer:")
     if "S2_NEXT_SPARSE" in flags:
         header+="%define S2_NEXT_SPARSE 1\n"
+    next_scores="S2_NEXT_SCORE" in flags
+    if next_scores:header+="%define S2_NEXT_SCORE 1\n"
     trunk="S2_TARGET_TRUNK" in flags
     if persistent:header+="%define S2_PERSISTENT_TARGET_CACHE 1\n"
     if trunk:
@@ -118,7 +120,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             event=(tag,rank,a)
         elif tag==6:
             event = (tag,rank,a,ct.string_at(b,size),size)
-        elif tag==3 or 153<=tag<=158 or 269<=tag<=273:
+        elif tag==3 or 153<=tag<=158 or 269<=tag<=274:
             if exchange and tag==3 and a==0x1100000000 and size==4*28672:
                 ct.memmove(staging, heads[rank], size)
             event = (tag,rank,a,b,size)
@@ -161,7 +163,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 if second:tag+=116
                 expected.append((tag,rank,addr,v["PW_LENGTH"],size))
                 rows.append((v["PW_LENGTH"],tag,rank))
-    if exchange and not second:
+    if exchange and (not second or next_scores):
         size=4*28672
         for rank in range(4):
             expected.append((3,rank,0x1100000000,v["QS_QB"],size))
@@ -174,9 +176,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                 end=(row+1)*28672
                 gathered.extend(heads[rank][end-4096:end])
             expected.append((6,rank,v["QS_QB"],gathered,size))
-            expected.append((158,rank,v["QS_QB"],v["PW_LENGTH"],size))
-            rows.append((v["PW_LENGTH"],158,rank))
-    if scoring and not second:
+            tag=274 if second else 158
+            expected.append((tag,rank,v["QS_QB"],v["PW_LENGTH"],size))
+            rows.append((v["PW_LENGTH"],tag,rank))
+    if scoring and (not second or next_scores):
         expected.append((7,3,private) if persistent else (7,3))
     def run(depth=49,layer=0):
         check_calls.clear()
@@ -187,10 +190,10 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     for fail_at in range(1,len(expected)+1):
         assert run()==0 and check_calls==expected[:fail_at]
     fail_at=0
-    assert run(24)==1 and check_calls==[e for e in expected if not (153<=e[0]<=158 or 269<=e[0]<=273)]
+    assert run(24)==1 and check_calls==[e for e in expected if not (153<=e[0]<=158 or 269<=e[0]<=274)]
     assert run()==1 and check_calls==expected
     if trunk:
-        no_samples=[e for e in expected if not (153<=e[0]<=158 or 269<=e[0]<=273)]
+        no_samples=[e for e in expected if not (153<=e[0]<=158 or 269<=e[0]<=274)]
         for layer in range(7,48,4):
             later=list(no_samples)
             later[0]=(4,layer,layer)

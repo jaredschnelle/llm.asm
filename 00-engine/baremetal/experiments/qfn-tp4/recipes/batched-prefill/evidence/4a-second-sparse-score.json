@@ -1,0 +1,796 @@
+{
+  "scope": "Gather query heads and dispatch four causal score rows at the accepted second-window position on each rank. The native tests instrument the GPU calls. Independent Chevron captures bind the inputs and reference partials.",
+  "physical_uefi_execution": false,
+  "fixtures": {
+    "smoke": {
+      "previous_fields": 2336,
+      "new_fields": [
+        [
+          0,
+          64,
+          274,
+          0,
+          114688,
+          "2cc3aaac0edd0d7a53f8eaeb7d334a8bdd9a2b0d0a1374e562ff784a3d27228d"
+        ],
+        [
+          0,
+          64,
+          274,
+          1,
+          114688,
+          "79533e0ab67489bb86b999ed851a040651b06d190010f07f6cc708422eca4cbb"
+        ],
+        [
+          0,
+          64,
+          274,
+          2,
+          114688,
+          "6fb3efd5bb4e8d1b86af1dc96b0bbded687828b8b8232dc119e8dc75887118a3"
+        ],
+        [
+          0,
+          64,
+          274,
+          3,
+          114688,
+          "873ef67fd683e19d8342bc98f98bd507828774e160d9dce199216adc9435062f"
+        ],
+        [
+          0,
+          64,
+          275,
+          0,
+          99072,
+          "57b1e0503e527b4b0a6e433e50839b22e8e21732f0a6a9d6591c6d4595af7658"
+        ],
+        [
+          0,
+          64,
+          275,
+          1,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ],
+        [
+          0,
+          64,
+          275,
+          2,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ],
+        [
+          0,
+          64,
+          275,
+          3,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ],
+        [
+          1,
+          64,
+          274,
+          0,
+          114688,
+          "b066f6d65d209187df76f3dbffefc395caa1ba1e0d161b1df56d32606ca22f27"
+        ],
+        [
+          1,
+          64,
+          274,
+          1,
+          114688,
+          "214dd8f899e21f7e4b6f1a3c83142e31ea0d38c787eeed7af8340f2ff43e3267"
+        ],
+        [
+          1,
+          64,
+          274,
+          2,
+          114688,
+          "74ea9fd4db4fec9df8d297ef112c05e90378976d01822b0960ce0eeab1d18658"
+        ],
+        [
+          1,
+          64,
+          274,
+          3,
+          114688,
+          "d7eecdf18225f41a54945b6ab6aeac452e670eb2a057b9772490f494b0ec98bd"
+        ],
+        [
+          1,
+          64,
+          275,
+          0,
+          99072,
+          "06db172626baa2344b1c1d3c3c27d33ed434494cb568ac86de89eda60819f820"
+        ],
+        [
+          1,
+          64,
+          275,
+          1,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ],
+        [
+          1,
+          64,
+          275,
+          2,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ],
+        [
+          1,
+          64,
+          275,
+          3,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ]
+      ],
+      "score_dispatch": {
+        "1": {
+          "rank_weight_uploads": 48,
+          "kernel_dispatches": 132,
+          "checked_endpoints": 48,
+          "checked_failures": 228,
+          "cache_slots": 12,
+          "physical_execution": false
+        }
+      },
+      "opening_control": {
+        "rank_weight_uploads": 48,
+        "kernel_dispatches": 132,
+        "checked_endpoints": 48,
+        "checked_failures": 228,
+        "cache_slots": 12,
+        "physical_execution": false
+      },
+      "capture_widths": [
+        1,
+        1
+      ],
+      "split_counts": [
+        [
+          1,
+          2,
+          4,
+          8
+        ],
+        [
+          1,
+          2,
+          4,
+          8
+        ]
+      ],
+      "reference_sha256": "3d6902a6b46b85d405b4a2d14f461d9fbbff8b39425542a053c6a5a3a7a9c805",
+      "iso_sha256": "58751c9b01a8312d19b1a5c5a9a18e426fb49174e5b46b091ecce26a09941394",
+      "previous_efi_sha256": "823bafdc909d0424a682bf306ac90b38dfcfd00da37bd4765433d5db43d61129",
+      "unchanged_reference_files": 79,
+      "physical_execution": false
+    },
+    "full": {
+      "previous_fields": 3884,
+      "new_fields": [
+        [
+          0,
+          1094,
+          274,
+          0,
+          114688,
+          "9f69c25fc5f7d7dc9cd56e6106ad548570d16aca32d19785fba85db2172558aa"
+        ],
+        [
+          0,
+          1094,
+          274,
+          1,
+          114688,
+          "8772109786031a9cd218709d7c78f537c6939db2cec13c96fa79871e2ea10783"
+        ],
+        [
+          0,
+          1094,
+          274,
+          2,
+          114688,
+          "92baad2e76fd0f34510c9e1beceda966b6cd3f7a5a71c9787e540aac42c0428d"
+        ],
+        [
+          0,
+          1094,
+          274,
+          3,
+          114688,
+          "23a8f6e9d14fc85e482f6fc3d686e45bb6c38809284deb9c37be25090ccda42c"
+        ],
+        [
+          0,
+          1094,
+          275,
+          0,
+          99072,
+          "57b1e0503e527b4b0a6e433e50839b22e8e21732f0a6a9d6591c6d4595af7658"
+        ],
+        [
+          0,
+          1094,
+          275,
+          1,
+          99072,
+          "c28765ab1de9b03488838ffce2d9c057f8b4defddb168a6d141ed188a84dda2d"
+        ],
+        [
+          0,
+          1094,
+          275,
+          2,
+          99072,
+          "06db172626baa2344b1c1d3c3c27d33ed434494cb568ac86de89eda60819f820"
+        ],
+        [
+          0,
+          1094,
+          275,
+          3,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ],
+        [
+          1,
+          1094,
+          274,
+          0,
+          114688,
+          "f6f7a293f5540fe122700bea9f17f86f45f65572037d8f34ff33f99b86f0fc70"
+        ],
+        [
+          1,
+          1094,
+          274,
+          1,
+          114688,
+          "bfe9690e23c0402c65b7bb8d14d9aa395085790920188d453459ac9359778a0f"
+        ],
+        [
+          1,
+          1094,
+          274,
+          2,
+          114688,
+          "0165440b6afc0f8abb3d3690bb839561a4381dd68db20aacd6c25ccb4f3d89a3"
+        ],
+        [
+          1,
+          1094,
+          274,
+          3,
+          114688,
+          "4bba44851ae9320587b03a189f3638b1d4472b5ed30185dead7a2e55dfe112d0"
+        ],
+        [
+          1,
+          1094,
+          275,
+          0,
+          99072,
+          "06db172626baa2344b1c1d3c3c27d33ed434494cb568ac86de89eda60819f820"
+        ],
+        [
+          1,
+          1094,
+          275,
+          1,
+          99072,
+          "67f443bffaaedca5d4e2f993a28ab9a658f5235910afe317c423ca130bd8d825"
+        ],
+        [
+          1,
+          1094,
+          275,
+          2,
+          99072,
+          "6c4787220c149d756c24dc421b4667c78ac770e989e5e74c701f0c4f8640d8f8"
+        ],
+        [
+          1,
+          1094,
+          275,
+          3,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ]
+      ],
+      "score_dispatch": {
+        "1": {
+          "rank_weight_uploads": 48,
+          "kernel_dispatches": 144,
+          "checked_endpoints": 48,
+          "checked_failures": 240,
+          "cache_slots": 12,
+          "physical_execution": false
+        }
+      },
+      "opening_control": {
+        "rank_weight_uploads": 48,
+        "kernel_dispatches": 144,
+        "checked_endpoints": 48,
+        "checked_failures": 240,
+        "cache_slots": 12,
+        "physical_execution": false
+      },
+      "capture_widths": [
+        1,
+        1
+      ],
+      "split_counts": [
+        [
+          8,
+          8,
+          8,
+          8
+        ],
+        [
+          8,
+          8,
+          8,
+          8
+        ]
+      ],
+      "reference_sha256": "0bab8980fdbde5b6fb7e1a18f2c8ee2b78b963a7d0f7106305311735a401796d",
+      "iso_sha256": "98d2638320201065b1ac5c7b4e76c34871bdf0ac23b612bf77f9c70db010543b",
+      "previous_efi_sha256": "c870e7270a5cd466f4cf09a433c41fba9cfa77cde5055eb7ac954017adf4ccf0",
+      "unchanged_reference_files": 79,
+      "physical_execution": false
+    },
+    "matched": {
+      "previous_fields": 3960,
+      "new_fields": [
+        [
+          0,
+          1094,
+          274,
+          0,
+          114688,
+          "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960"
+        ],
+        [
+          0,
+          1094,
+          274,
+          1,
+          114688,
+          "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960"
+        ],
+        [
+          0,
+          1094,
+          274,
+          2,
+          114688,
+          "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960"
+        ],
+        [
+          0,
+          1094,
+          274,
+          3,
+          114688,
+          "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960"
+        ],
+        [
+          0,
+          1094,
+          275,
+          0,
+          99072,
+          "34eb6c1e6befd87bfbc25873b16e79f97e50c13fb9f2d4834f634edfa0f051c3"
+        ],
+        [
+          0,
+          1094,
+          275,
+          1,
+          99072,
+          "7d490e30dba986ef70c5f4a00af65eb91490887fdc52b3b36de04b2cf644c686"
+        ],
+        [
+          0,
+          1094,
+          275,
+          2,
+          99072,
+          "7dc17729734ea685de695bb8125d37858a09249b7c59f8bf66ee9c9b10e4ae8d"
+        ],
+        [
+          0,
+          1094,
+          275,
+          3,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ],
+        [
+          1,
+          1094,
+          274,
+          0,
+          114688,
+          "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1"
+        ],
+        [
+          1,
+          1094,
+          274,
+          1,
+          114688,
+          "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1"
+        ],
+        [
+          1,
+          1094,
+          274,
+          2,
+          114688,
+          "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1"
+        ],
+        [
+          1,
+          1094,
+          274,
+          3,
+          114688,
+          "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1"
+        ],
+        [
+          1,
+          1094,
+          275,
+          0,
+          99072,
+          "849147fc7d8fa5ca1acb504b5135645e601d988d8aef42721cc770be1e49bd3d"
+        ],
+        [
+          1,
+          1094,
+          275,
+          1,
+          99072,
+          "716aa2d66ff65fc22795e87fdd5e73d406c6eb02198b7de765fc99b3e3305b00"
+        ],
+        [
+          1,
+          1094,
+          275,
+          2,
+          99072,
+          "6bdb0090b80e29ff4d4c658a8b71ae8b00ca25d334ff0a9afe6404d45cdfb9a0"
+        ],
+        [
+          1,
+          1094,
+          275,
+          3,
+          99072,
+          "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c"
+        ]
+      ],
+      "score_dispatch": {
+        "1": {
+          "rank_weight_uploads": 48,
+          "kernel_dispatches": 144,
+          "checked_endpoints": 48,
+          "checked_failures": 240,
+          "cache_slots": 12,
+          "physical_execution": false
+        },
+        "2": {
+          "rank_weight_uploads": 48,
+          "kernel_dispatches": 144,
+          "checked_endpoints": 48,
+          "checked_failures": 240,
+          "cache_slots": 12,
+          "physical_execution": false
+        },
+        "3": {
+          "rank_weight_uploads": 48,
+          "kernel_dispatches": 144,
+          "checked_endpoints": 48,
+          "checked_failures": 240,
+          "cache_slots": 12,
+          "physical_execution": false
+        },
+        "4": {
+          "rank_weight_uploads": 48,
+          "kernel_dispatches": 144,
+          "checked_endpoints": 48,
+          "checked_failures": 240,
+          "cache_slots": 12,
+          "physical_execution": false
+        }
+      },
+      "opening_control": {
+        "rank_weight_uploads": 48,
+        "kernel_dispatches": 144,
+        "checked_endpoints": 48,
+        "checked_failures": 240,
+        "cache_slots": 12,
+        "physical_execution": false
+      },
+      "capture_widths": [
+        3,
+        4
+      ],
+      "split_counts": [
+        [
+          8,
+          8,
+          8,
+          8
+        ],
+        [
+          8,
+          8,
+          8,
+          8
+        ]
+      ],
+      "reference_sha256": "2ea251f02e83decf751ea79a4aa64b43f294cd641d9a8475c5e376f6a7a25981",
+      "iso_sha256": "d7e7afb295acd2cc87dacd323eaeccc39d674ba76d0dbe1f3547a044f18e95f1",
+      "previous_efi_sha256": "8fdb681d91bcdc69b02e92488c9bd056ecc33b77313c73542cd0b2e5fa5375ac",
+      "unchanged_reference_files": 79,
+      "physical_execution": false
+    }
+  },
+  "no_device": {
+    "smoke": {
+      "boots": 2,
+      "serial_sha256": "4dd30df51a81c8130d6043ad84b526cb1ef8787a3151c8358c9ce632393c613d",
+      "iso_sha256": "58751c9b01a8312d19b1a5c5a9a18e426fb49174e5b46b091ecce26a09941394"
+    },
+    "full": {
+      "boots": 2,
+      "serial_sha256": "e57ad7c2258a3f45ae5c7e843c095f0f2e589cb6ba0389ecedddabee5326369e",
+      "iso_sha256": "98d2638320201065b1ac5c7b4e76c34871bdf0ac23b612bf77f9c70db010543b"
+    },
+    "matched": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "d7e7afb295acd2cc87dacd323eaeccc39d674ba76d0dbe1f3547a044f18e95f1"
+    },
+    "assigned": {
+      "boots": 2,
+      "serial_sha256": "7b82bed533efd06d8ca1170dea7692aeac468b09e5d7c39f1c42f031edf0b921",
+      "iso_sha256": "d7e7afb295acd2cc87dacd323eaeccc39d674ba76d0dbe1f3547a044f18e95f1"
+    }
+  },
+  "matched_reference_checks": {
+    "checked": [
+      {
+        "case": 0,
+        "rank": 0,
+        "position": 1097,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ],
+        "query_sha256": "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960",
+        "kv_sha256": "dd6ab0e3885fc23e88a6a79c3a8292e052192967b8ec029894f8e45db6d48ada",
+        "partial_sha256": "34eb6c1e6befd87bfbc25873b16e79f97e50c13fb9f2d4834f634edfa0f051c3",
+        "bounds_sha256": "00f5ad9158ce131b437281ee93602bc889a3072517b7ccae196e542578b1c7e9"
+      },
+      {
+        "case": 0,
+        "rank": 1,
+        "position": 1097,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ],
+        "query_sha256": "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960",
+        "kv_sha256": "6c9c099a5f993ff71a7c413b41e350647d9b849db380552d4391d68de4fce700",
+        "partial_sha256": "7d490e30dba986ef70c5f4a00af65eb91490887fdc52b3b36de04b2cf644c686",
+        "bounds_sha256": "00f5ad9158ce131b437281ee93602bc889a3072517b7ccae196e542578b1c7e9"
+      },
+      {
+        "case": 0,
+        "rank": 2,
+        "position": 1097,
+        "splits": 8,
+        "causal_keys": [
+          74,
+          75,
+          76,
+          77
+        ],
+        "query_sha256": "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960",
+        "kv_sha256": "05a55d89510f032cec86f50635938cb7d06f0d91955de2b7048ab3fa114e2f8c",
+        "partial_sha256": "7dc17729734ea685de695bb8125d37858a09249b7c59f8bf66ee9c9b10e4ae8d",
+        "bounds_sha256": "06facb42b3ae0cda8b1325df6e89f6011294a0baf082eef509d41179fb51d1ba"
+      },
+      {
+        "case": 0,
+        "rank": 3,
+        "position": 1097,
+        "splits": 8,
+        "causal_keys": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "query_sha256": "f47513cf5872845c5dff772cfc136bb55d32af5e3eee1ff9dfa1ff2c1f104960",
+        "kv_sha256": "cba8cbf76c42410e6ea4f0f07fa7dd9859a56bcf7c2ad636c0e02b5a537825ed",
+        "partial_sha256": "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c",
+        "bounds_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+      },
+      {
+        "case": 1,
+        "rank": 0,
+        "position": 1098,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ],
+        "query_sha256": "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1",
+        "kv_sha256": "9386b54d93678d0d07d5a27af03d68cc075e3aaffd3aa9f2d1c00105aba4dd14",
+        "partial_sha256": "849147fc7d8fa5ca1acb504b5135645e601d988d8aef42721cc770be1e49bd3d",
+        "bounds_sha256": "00f5ad9158ce131b437281ee93602bc889a3072517b7ccae196e542578b1c7e9"
+      },
+      {
+        "case": 1,
+        "rank": 1,
+        "position": 1098,
+        "splits": 8,
+        "causal_keys": [
+          512,
+          512,
+          512,
+          512
+        ],
+        "query_sha256": "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1",
+        "kv_sha256": "563950f08180bc5338e4d2ae58c23714bb3f758b95db7caf33901c5d86797f5e",
+        "partial_sha256": "716aa2d66ff65fc22795e87fdd5e73d406c6eb02198b7de765fc99b3e3305b00",
+        "bounds_sha256": "00f5ad9158ce131b437281ee93602bc889a3072517b7ccae196e542578b1c7e9"
+      },
+      {
+        "case": 1,
+        "rank": 2,
+        "position": 1098,
+        "splits": 8,
+        "causal_keys": [
+          75,
+          76,
+          77,
+          78
+        ],
+        "query_sha256": "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1",
+        "kv_sha256": "5c9787b65cdfbe0625f1fac722ec8b5363de98aab6d66daa2934a656952ae23d",
+        "partial_sha256": "6bdb0090b80e29ff4d4c658a8b71ae8b00ca25d334ff0a9afe6404d45cdfb9a0",
+        "bounds_sha256": "88db0d0e2acdb1b0e8cb1faa90bd6cab7457ce3c2fa802979d10e633bea7f63c"
+      },
+      {
+        "case": 1,
+        "rank": 3,
+        "position": 1098,
+        "splits": 8,
+        "causal_keys": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "query_sha256": "f02914c7b2a62d9cc584cb4e2c9f35cea32c07e2c1a02c191f72f46edb1ff1f1",
+        "kv_sha256": "cba8cbf76c42410e6ea4f0f07fa7dd9859a56bcf7c2ad636c0e02b5a537825ed",
+        "partial_sha256": "43e7fe12c1ea635827a0ca1724fb337946a1934e6dea8f8cebb7ee2750c6191c",
+        "bounds_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+      }
+    ],
+    "rejected": [
+      [
+        "rank-0",
+        "s0-r2-accepted",
+        0,
+        4,
+        "Ranks disagree on the accepted sparse score window"
+      ],
+      [
+        "rank-0",
+        "s1-r2-qsa3-position",
+        0,
+        77,
+        "Target score reference starts at the wrong position"
+      ],
+      [
+        "rank-0",
+        "s1-r2-qsa3-layout",
+        5,
+        99,
+        "Unexpected target score stripe"
+      ],
+      [
+        "rank-0",
+        "s1-r2-qsa3-p0-score-layout",
+        8,
+        0,
+        "Unexpected target score layout"
+      ],
+      [
+        "rank-0",
+        "s1-r2-qsa3-p0-score-layout",
+        8,
+        1,
+        "Rank split policy changed between target prompts"
+      ],
+      [
+        "rank-0",
+        "s1-r2-qsa3-p0-softmax-part",
+        0,
+        130,
+        "Unexpected full-prompt input s1-r2-qsa3-p0-softmax-part"
+      ],
+      [
+        "rank-1",
+        "s0-r2-accepted",
+        0,
+        4,
+        "Ranks disagree on the accepted sparse score window"
+      ],
+      [
+        "rank-1",
+        "s1-r2-qsa3-position",
+        0,
+        77,
+        "Target score reference starts at the wrong position"
+      ],
+      [
+        "rank-1",
+        "s1-r2-qsa3-layout",
+        5,
+        99,
+        "Unexpected target score stripe"
+      ],
+      [
+        "rank-1",
+        "s1-r2-qsa3-p0-score-layout",
+        8,
+        0,
+        "Unexpected target score layout"
+      ],
+      [
+        "rank-1",
+        "s1-r2-qsa3-p0-score-layout",
+        8,
+        1,
+        "Rank split policy changed between target prompts"
+      ],
+      [
+        "rank-1",
+        "s1-r2-qsa3-p0-softmax-part",
+        0,
+        212,
+        "Unexpected full-prompt input s1-r2-qsa3-p0-softmax-part"
+      ],
+      "truncated",
+      "extended",
+      "digest"
+    ],
+    "host_only": true
+  }
+}

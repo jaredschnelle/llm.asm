@@ -51,6 +51,7 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch,second=Fals
     length=json.loads((image/"reload/verification.json").read_bytes())["length"]
     source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
     token_pos=length+int(second)
+    wrapper=wrapper.replace("shl rax,8\n    or rax,r8","shl rax,16\n    or rax,r8")
     source+=macro(driver/"mtp_prefill_draft_head.inc","zh_sample")+f"%define PW_LENGTH {length}\n"+wrapper
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"guest",source,nasm)
@@ -82,7 +83,7 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch,second=Fals
                     elif kind==3:
                         check_launch(rank,field,ct.string_at(a,0x200))
                     elif kind==4:
-                        assert (a,b)==buffers[rank][field] and c==(rank<<32|field<<24|token_pos<<8|1)
+                        assert (a,b)==buffers[rank][field] and c==(rank<<40|field<<24|token_pos<<8|1)
                         samples.append((token_pos,field,rank))
                     return int(index!=fail)
                 except Exception as error:

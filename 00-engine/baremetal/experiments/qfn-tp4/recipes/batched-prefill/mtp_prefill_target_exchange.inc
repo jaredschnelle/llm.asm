@@ -23,6 +23,13 @@ s2_exchange_target_queries:
     cmp dword [fm_desc],3
     jne .skip_layer_three_samples
 %endif
+%ifdef S2_NEXT_SCORE
+    cmp dword [s2_dn_step],2
+    jne .opening
+    zh_sample QS_QB,4*MS_QROW,274,PW_LENGTH
+    jmp .skip_layer_three_samples
+.opening:
+%endif
     zh_sample QS_QB,4*MS_QROW,158,PW_LENGTH
 %ifdef S2_TARGET_TRUNK
 .skip_layer_three_samples:

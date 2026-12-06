@@ -20,6 +20,12 @@ s2_score_target_rows:
     call red_select
     imul eax,r15d,16
     lea r12,[s2_score_policy]
+%ifdef S2_NEXT_SCORE
+    cmp dword [s2_dn_step],2
+    jne .policy_ready
+    lea r12,[s2_next_score_policy]
+.policy_ready:
+%endif
     add r12,rax
     mov r10d,[r12]
     add r12,4
@@ -29,6 +35,14 @@ s2_score_target_rows:
     mov r11d,516
     mov [md_slots],r11d
     lea rbx,[s2_score_window]
+%ifdef S2_NEXT_SCORE
+    cmp dword [s2_dn_step],2
+    jne .window_ready
+    lea rbx,[s2_next_score_window]
+    mov eax,[s2_next_position]
+    mov [rbx],eax
+.window_ready:
+%endif
     call md_fill_window
     test eax,eax
     jz .done
@@ -45,19 +59,38 @@ s2_score_target_rows:
     cmp dword [fm_desc],3
     jne .skip_layer_three_samples
 %endif
+%ifdef S2_NEXT_SCORE
+    cmp dword [s2_dn_step],2
+    jne .opening
+    zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,275,PW_LENGTH
+    jmp .next_rank
+.opening:
+%endif
     zh_sample S2_SCORE_PART,4*S2_SCORE_ROW,159,PW_LENGTH
 %ifdef S2_TARGET_TRUNK
 .skip_layer_three_samples:
 %endif
 %ifdef S2_TARGET_ATTENTION_OUTPUT
+%ifdef S2_NEXT_SCORE
+    cmp dword [s2_dn_step],2
+    je .next_rank
+%endif
     call s2_publish_target_score
     test eax,eax
     jz .done
 %endif
+.next_rank:
     inc r15d
     cmp r15d,4
     jb .rank
 %ifdef S2_TARGET_ATTENTION_OUTPUT
+%ifdef S2_NEXT_SCORE
+    cmp dword [s2_dn_step],2
+    jne .opening_output
+    mov eax,1
+    jmp .done
+.opening_output:
+%endif
     call s2_target_attention_output
 %else
     mov eax,1
@@ -89,6 +122,11 @@ align 8, db 0
 s2_score_policy: incbin "build/s2_score_policy.bin"
 times -(($-s2_score_policy)!=64) db 0
 s2_score_window: dd PW_LENGTH,4
+%ifdef S2_NEXT_SCORE
+s2_next_score_window: dd 0,4
+s2_next_score_policy: incbin "build/s2_next_score_policy.bin"
+times -(($-s2_next_score_policy)!=64) db 0
+%endif
 md_bounds_cpu: times 512 db 0
 %ifdef MS_CPU_SIMULATION
 section .text

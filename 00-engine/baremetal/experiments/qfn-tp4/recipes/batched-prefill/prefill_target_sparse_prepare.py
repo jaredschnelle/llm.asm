@@ -144,16 +144,15 @@ def references(config):
                 offset+=size
 
 
-def gathered_references(config):
+def gathered_references(config, *, second=False):
     """Each receiver keeps its four local K/V heads and receives six queries from each owner."""
-    prepared = references(config)
+    source,field,tag = (next_references,271,274) if second else (references,155,158)
+    prepared = (record for record in source(config) if record[0][2]==field)
     for case in range(2):
         ranks = []
         for rank in range(4):
             descriptor, _, _, raw = next(prepared)
             ranks.append(raw)
-            next(prepared)  # Index queries
-            next(prepared)  # Private cache
         joined = bytearray(QUERY_BYTES)
         for owner, local in enumerate(ranks):
             for _, offset, size in list(head_spans(owner))[::2]:
@@ -161,7 +160,7 @@ def gathered_references(config):
         for receiver, local in enumerate(ranks):
             for _, offset, size in list(head_spans(receiver))[1::2]:
                 joined[offset:offset+size] = local[offset:offset+size]
-            yield (case,descriptor[1],158,receiver,1,QUERY_BYTES),"target gathered heads",4,bytes(joined)
+            yield (case,descriptor[1],tag,receiver,1,QUERY_BYTES),("second target gathered heads" if second else "target gathered heads"),4,bytes(joined)
 
 
 NEXT_SIZES = (4*4096*4, 4*640*4, *FIELD_SIZES)

@@ -51,12 +51,14 @@ s2_project_trunk_sparse:
     cmp r15d,4
     jb .rank
 %ifdef S2_TARGET_SPARSE_EXCHANGE
+%ifndef S2_NEXT_SCORE
 %ifdef S2_NEXT_SPARSE
     cmp dword [s2_dn_step],2
     jne .exchange
     mov eax,1
     jmp .done
 .exchange:
+%endif
 %endif
     call s2_exchange_target_queries
 %else

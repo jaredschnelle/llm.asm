@@ -6,7 +6,7 @@ from pathlib import Path
 PARTIAL_BYTES = 4 * 24 * (256 + 2) * 4
 
 
-def install(build, capture, stock, length):
+def install(build, capture, stock, length, *, second=False):
     from target_sparse_references import read_target_scores
     from verify_mtp_full_scores import source
 
@@ -15,10 +15,17 @@ def install(build, capture, stock, length):
     for case in ("rank-0", "rank-1"):
         ranks = bytearray()
         for rank in range(4):
-            def read(field, size):
-                return source(capture / case, stock["cases"][case]["file_sha256"],
-                              f"s0-r{rank}-qsa3-{field}", size)
-            if struct.unpack("<i", read("position", 4))[0] != length:
+            hashes=stock["cases"][case]["file_sha256"]
+            def read(field,size):
+                return source(capture/case,hashes,f"s{int(second)}-r{rank}-qsa3-{field}",size)
+            position=length
+            if second:
+                width=1+int.from_bytes(source(capture/case,hashes,f"s0-r{rank}-accepted",4),"little")
+                if width not in range(1,5) or (rank and width!=first_width):
+                    raise ValueError("Ranks disagree on the accepted sparse score window")
+                first_width=width
+                position+=width
+            if struct.unpack("<i",read("position",4))[0] != position:
                 raise ValueError("Target score reference starts at the wrong position")
             splits, partial = read_target_scores(rank, read)
             ranks.extend(struct.pack("<4I", splits, 2048, rank * 512, 512))
@@ -26,14 +33,19 @@ def install(build, capture, stock, length):
         policies.append(ranks)
     if policies[0] != policies[1]:
         raise ValueError("Rank split policy changed between target prompts")
-    (build / "s2_score_policy.bin").write_bytes(policies[0])
-    path = build / "s2_target_score.ref"
+    policy="s2_next_score_policy.bin" if second else "s2_score_policy.bin"
+    (build/policy).write_bytes(policies[0])
+    path=build/("s2_next_score.ref" if second else "s2_target_score.ref")
     path.write_bytes(records)
     return str(path.resolve()), hashlib.sha256(records).hexdigest()
 
 
 def references(config):
     yield from _score_references(config, "target_score", 159, "target causal score partials")
+
+
+def next_score_references(config):
+    yield from _score_references(config,"next_score",275,"second target causal score partials")
 
 
 def draft_score_references(config):

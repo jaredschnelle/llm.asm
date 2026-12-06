@@ -50,7 +50,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     return wrapper
 
 
-def check(image, capture, nasm):
+def check(image, capture, nasm, *, next_width=0):
     fw = image / "firmware"
     flags = json.loads((fw/"build/s2_target_flags.json").read_bytes())
     names = "MD_BOUNDS MD_WARP S2_SCORE_SPLIT S2_SCORE_PART ZH_MAP QS_QB S2_SPARSE_CACHE".split()
@@ -74,6 +74,17 @@ run:
     mov [vf_depth],esi
     jmp s2_score_target_rows
 """+const+HOST_CALLS+'\n%include "drivers/nvidia_ga10x/mtp_prefill_target_score.inc"\n'
+    second=bool(next_width)
+    if "S2_NEXT_SCORE" in flags:
+        assert 0<=next_width<=4
+        wrapper="%define S2_NEXT_SCORE 1\n"+wrapper
+        wrapper+=f"\nsection .data\ns2_dn_step: dd {2 if second else 1}, {next_width}\ns2_next_position: dd PW_LENGTH+{next_width}\nsection .text\n"
+        if second:
+            # Unexpected first-opening output calls fail the second-opening probe.
+            wrapper="%define S2_TARGET_ATTENTION_OUTPUT 1\n"+wrapper
+            wrapper+="s2_publish_target_score:\ns2_target_attention_output:\n    xor eax,eax\n    ret\n"
+    else:
+        assert not second
     if persistent:
         # Exercise the score kernel on every private layer address, including
         # ones far beyond the first slot. The preparation probe checks its writer.
@@ -81,9 +92,11 @@ run:
         wrapper+="\nsection .data\ns2_sparse_address: dq TEST_CACHE\nsection .text\n"
     wrapper += score_storage()
     pos=json.loads((image/"reload/verification.json").read_bytes())["length"]
+    pos+=next_width
+    sample=275 if second else 159
     counts=[]
     for rank in range(4):
-        name=f"s0-r{rank}-qsa3-p0-score-layout"
+        name=f"s{int(second)}-r{rank}-qsa3-p0-score-layout"
         first=(capture/"rank-0"/name).read_bytes()
         assert first==(capture/"rank-1"/name).read_bytes()
         counts.append(struct.unpack("<7i",first)[2])
@@ -100,7 +113,7 @@ run:
     for slot in range(slots):
         cache_address=addr["S2_SPARSE_CACHE"]+slot*addr.get("S2_CACHE_STRIDE",0)
         trace,stats=exercise(image,nasm,f"%define TEST_CACHE {cache_address}\n"+wrapper,uploads,
-                             [2+int(c>1) for c in counts],[{159:(addr["S2_SCORE_PART"],partial)} for _ in counts],launch)
+                             [2+int(c>1) for c in counts],[{sample:(addr["S2_SCORE_PART"],partial)} for _ in counts],launch)
         for key in ("rank_weight_uploads","kernel_dispatches","checked_endpoints","checked_failures"):
             totals[key]=totals.get(key,0)+stats[key]
     return trace,dict(totals,cache_slots=slots,physical_execution=False)
