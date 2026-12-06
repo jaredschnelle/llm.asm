@@ -60,3 +60,19 @@ def head_references(config):
 def references(config):
     yield from final_references(config,"chain_mixer",FIELDS,"chained attention mixer",
                                 positions=(config["ffn_length"],))
+
+
+FFN_FIELDS=((119,"injection",16,4),(120,"x",5120,2),(121,"xh",5120,2))
+
+
+def install_ffn(build,capture,stock,length):
+    from check_prefill_chain_ffn import validate
+    from prefill_ffn_replay import WEIGHT_HASH
+    if hashlib.sha256((build/"pf_weights.bin").read_bytes()).hexdigest()!=WEIGHT_HASH:
+        raise ValueError("Changed chained FFN mixer weights")
+    return pack_rows(build/"cf_samples.ref",capture,stock,length,"prefill_chain_ffn",
+                     "prefill_chain_residual",FFN_FIELDS,validate)
+
+
+def ffn_references(config):
+    yield from final_references(config,"chain_ffn",FFN_FIELDS,"chained FFN mixer",positions=(config["ffn_length"],))

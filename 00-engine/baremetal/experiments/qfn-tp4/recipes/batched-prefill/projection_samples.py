@@ -66,7 +66,7 @@ def write_masked_samples(path, ordered, samples):
     return str(path.resolve()),digest.hexdigest()
 
 
-def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False):
+def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, outputs=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False):
     # The independent stock validator uses NumPy only while staging the image.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"reference"))
     from check_prefill_projections import validate_projections
@@ -236,6 +236,9 @@ def pack(capture, fw, refs, length, replay_library=None, mixer_weights=None, gat
                 extra["cache_file"],extra["cache_sha256"]=pack_cache(
                     build/"pp_cache.ref",stock,capture,build/"pp_layout.bin",length,outputs)
                 extra.update(cache_length=length,cache_horizon=reply_horizon(length,outputs))
+                if chain_ffn:
+                    from prefill_chain_mixer import install_ffn as install_chain_ffn
+                    extra["chain_ffn_file"],extra["chain_ffn_sha256"]=install_chain_ffn(build,capture,stock,length)
                 if chain_residual:
                     from prefill_chain_residual import install as install_chain_residual
                     extra["chain_residual_file"],extra["chain_residual_sha256"]=install_chain_residual(build,capture,stock,length)
@@ -303,6 +306,8 @@ def _references(path, digest, fields, required_bit):
 
 def references(config):
     fc = _references(config["file"],config["sha256"],FIELDS,0)
+    if "chain_ffn_file" in config and "chain_residual_file" not in config:
+        raise ValueError("Chained FFN mixer requires the updated attention residual")
     if "chain_residual_file" in config and "chain_output_file" not in config:
         raise ValueError("Chained reduction requires all projected partials")
     if "chain_output_file" in config and "chain_combine_file" not in config:
@@ -367,7 +372,7 @@ def references(config):
     def order(sample):
         case,pos,depth,rank,_,_ = sample[0]
         if depth>=73:
-            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115)+(depth>=116)+(depth>=117),rank,pos,depth)
+            return (case,config["ffn_length"],(depth>=76)+(depth>=81)+(depth>=82)+(depth>=84)+(depth>=88)+(depth>=89)+(depth>=91)+(depth>=92)+(depth>=94)+(depth>=96)+(depth>=105)+(depth>=108)+(depth>=110)+(depth>=113)+(depth>=114)+(depth>=115)+(depth>=116)+(depth>=117)+(depth>=119),rank,pos,depth)
         return (case,pos//512,depth>=58,depth>=60,depth>=61,depth>=62,depth>=64,depth>=65,depth>=69,depth>=70,depth>=71,depth>=72,rank,depth>=55,pos,depth)
 
     streams = [fc,mixer]
@@ -448,6 +453,9 @@ def references(config):
     if "chain_residual_file" in config:
         from prefill_chain_residual import references as residual_references
         streams.append(residual_references(config))
+    if "chain_ffn_file" in config:
+        from prefill_chain_mixer import ffn_references as chained_ffn_references
+        streams.append(chained_ffn_references(config))
     yield from heapq.merge(*streams,key=order)
 
 

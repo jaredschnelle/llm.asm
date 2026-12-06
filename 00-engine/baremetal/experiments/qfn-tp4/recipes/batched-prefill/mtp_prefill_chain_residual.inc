@@ -67,7 +67,11 @@ cr_reduce:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef CF_VERIFY_FFN
+    call cf_run
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -77,3 +81,7 @@ cr_reduce:
     pop r12
     pop rbx
     ret
+
+%ifdef CF_VERIFY_FFN
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_ffn.inc"
+%endif

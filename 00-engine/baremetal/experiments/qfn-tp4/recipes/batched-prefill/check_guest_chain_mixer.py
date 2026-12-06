@@ -101,7 +101,7 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch):
                         checked_failures=len(failures),physical_execution=False)
 
 
-def check(image,nasm):
+def check(image,nasm,ffn=False):
     fw=image/"firmware"
     programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
     weight,residual,part=0x2100000000,0x2200000000,0x2300000000
@@ -110,15 +110,28 @@ def check(image,nasm):
     injection=weight+6894080
     x=injection+256
     xh=x+5120
-    buffers={105:(injection,16),106:(x,5120),107:(xh,5120)}
-    uploads=[[(weight,6894080,WEIGHTS_SHA)] for _ in range(4)]
+    depth=105
+    pin=WEIGHTS_SHA
+    wrapper=WRAPPER
+    if ffn:
+        from prefill_ffn_replay import WEIGHT_HASH
+        depth=119;pin=WEIGHT_HASH
+        injection=(xh+5120+255)&~255
+        x=injection+256;xh=x+5120
+        wrapper=wrapper.replace("jmp cm_run","jmp cf_run").replace("pm_weights: incbin", """
+%include "drivers/nvidia_ga10x/mtp_prefill_chain_ffn.inc"
+pf_weights: incbin "build/pf_weights.bin"
+pm_weights: incbin""")
+    buffers={depth:(injection,16),depth+1:(x,5120),depth+2:(xh,5120)}
+    uploads=[[(weight,6894080,pin)] for _ in range(4)]
     def launch(rank,slot,desc):
         check_launch(desc,slot,programs,weight,residual,part,hh,inv,injection,x,xh)
-    return exercise(image,nasm,WRAPPER,uploads,3,[buffers]*4,launch)
+    return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,launch)
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("image",type=Path);p.add_argument("nasm",type=Path)
+    p.add_argument("--ffn",action="store_true")
     a=p.parse_args()
-    print(json.dumps(check(a.image.resolve(),a.nasm.resolve())[1]))
+    print(json.dumps(check(a.image.resolve(),a.nasm.resolve(),a.ffn)[1]))

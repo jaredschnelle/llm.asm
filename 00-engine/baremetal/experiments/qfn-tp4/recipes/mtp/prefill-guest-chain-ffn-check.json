@@ -1,0 +1,43 @@
+{
+  "evidence": "Synthetic four-rank sample streams and native dispatch checks for the FFN weights, three kernels and two activation views plus injection. Physical chained FFN parity awaits matched captures.",
+  "physical_chained_ffn_parity": false,
+  "stock_observer_sha256": "7fafc4e4c7b3a096e96e77e2fa36a2d12dfd351368673d9c3feb30d5c3551c34",
+  "cases": {
+    "smoke": {
+      "prompt_tokens": 64,
+      "efi_sha256": "a8a65056025c95247748dc45653af4cb59c99893db25ad6e18f83b4b9b942c01",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "c592809216295056ec6008e840e9e34a420a64e5a9f6a3209e83b70b0deb2399",
+      "dispatch": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 12,
+        "checked_endpoints": 12,
+        "checked_failures": 28,
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 840,
+      "rejected_chained_ffn_faults": 48,
+      "rejected_stage_faults": 72,
+      "rejected_protocol_faults": 322
+    },
+    "full": {
+      "prompt_tokens": 1094,
+      "efi_sha256": "0f407fb9be2fcd3eb43b683a8e54cb0b1a563d056cf5c5d5c619275e99cbe8cb",
+      "identical_release_builds": 2,
+      "absent_gpu_boots": 2,
+      "disabled_matches_previous": "e6d924a15fb8ef608172f5792cb4d1ec9df0d829e76639dd5ae6a29be2212429",
+      "dispatch": {
+        "rank_weight_uploads": 4,
+        "kernel_dispatches": 12,
+        "checked_endpoints": 12,
+        "checked_failures": 28,
+        "physical_execution": false
+      },
+      "verified_sample_descriptors": 2388,
+      "rejected_chained_ffn_faults": 48,
+      "rejected_stage_faults": 72,
+      "rejected_protocol_faults": 323
+    }
+  }
+}
