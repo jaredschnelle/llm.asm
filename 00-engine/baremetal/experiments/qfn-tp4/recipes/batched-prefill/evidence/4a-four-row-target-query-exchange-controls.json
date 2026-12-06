@@ -1,0 +1,223 @@
+{
+  "stage": "Four-row query exchange for the first speculative target opening",
+  "iso_sha256": "2f0b5a25faf16a2624fddadaa81adc0f27ae70895eb28cd819ed0f8f2531c48d",
+  "capture_manifest_sha256": "ebb4c67a5b26475c2eda2d346ad986f1e591d6b1c2a05b49a3932a5c8921abc0",
+  "rank_reads_per_prompt": 4,
+  "rank_uploads_per_prompt": 4,
+  "transfer_bytes_each": 114688,
+  "additional_verification_readbacks_per_prompt": 4,
+  "inter_gpu_transport": "shared guest RAM",
+  "source_sha256": {
+    "firmware/live_target_queries.inc": "f6badae859b15aa22f9dc5aa4532600d1513d0f972cd6abec5193b45afb6415a",
+    "firmware/drivers/nvidia_ga10x/mtp_prefill_target_exchange.inc": "4fdc1f06391c23f7f0dc45e53201d41173819771d0d5d356e78bfaffc9923264",
+    "reload/projection_samples.py": "0077031062bac9d5df6e7929fd526a8757ad776f8ec65946ed4b466465686103",
+    "reload/prefill_target_sparse_prepare.py": "084554beac9292d524e88c62282defc1974c9975b22c7dfb537f6506e53443da",
+    "reload/verify_guest.py": "24f4d9eceb2a65ea5603fb167f56263971d9df8560cf6203bd693d1d9fc34ba2"
+  },
+  "checks": [
+    {
+      "mode": "64-token fixture",
+      "verified_descriptors": 1440,
+      "query_corruptions_rejected": 160,
+      "absent_device_boots": 2,
+      "absent_serial_sha256": "6d4eb06227c4df7e6b983103e816e58ae49f62fc74622136aea2d9479ff22ee3"
+    },
+    {
+      "mode": "1094-token fixture",
+      "verified_descriptors": 2988,
+      "query_corruptions_rejected": 160,
+      "absent_device_boots": 2,
+      "absent_serial_sha256": "2a833bccbfe3d9e626934351ed4cd16a932aee39fe804be03c0983f1f3a3d51b"
+    },
+    {
+      "mode": "matched Chevron",
+      "verified_descriptors": 3064,
+      "query_corruptions_rejected": 160,
+      "absent_device_boots": 2,
+      "absent_serial_sha256": "82b719c7782d427ab22b41728c8152fde6f13396ed4cf3f8ac1e1d22a38db134"
+    }
+  ],
+  "assigned_absent_serial_sha256": "82b719c7782d427ab22b41728c8152fde6f13396ed4cf3f8ac1e1d22a38db134",
+  "native_dispatch": {
+    "previous_fault_positions": 73,
+    "total_fault_positions": 85,
+    "verifies_poisoned_non_owned_queries": true,
+    "verifies_receiver_kv": true,
+    "diagnostic_sampling_disabled_control": true
+  },
+  "independent_stock_comparison": {
+    "legacy_assembly": {
+      "ordinary": {
+        "bytes": 95,
+        "sha256": "27747da013aa9301a4c9ae803a36dcbae4b42fa79b647c0cdb4741a207614f43"
+      },
+      "live": {
+        "bytes": 234,
+        "sha256": "e579260b2f3b8e3b4281a651633140b17375afd3fdf39d904d053c1d903bb477"
+      }
+    },
+    "compared_bytes": 917504,
+    "receiver_sha256": [
+      "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b",
+      "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b",
+      "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b",
+      "ba8a43cb1cc2779db910c4b1a406e3e5b286fd8119acdca939d5d8f9806cc34b",
+      "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7",
+      "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7",
+      "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7",
+      "812cf441e9c49bdab767ef4549c7a2890baea773d4b7de59f59642c043b0d5d7"
+    ],
+    "unchanged_opt_out_reference_order": [
+      "64-token",
+      "1094-token"
+    ],
+    "rejected_missing_prerequisites": true
+  },
+  "opt_out": {
+    "smoke": {
+      "efi_sha256": "2fd2e0e48bd3e65491c4f6648a4adb2a36349dea0b95d720ba575e68356a272c",
+      "identical_reference_files": 44
+    },
+    "full": {
+      "efi_sha256": "1731128f9cccdd7e675f1f049dd14df2c6888a03763c6d5507649caf8ab74345",
+      "identical_reference_files": 44
+    }
+  },
+  "next_score_packing": {
+    "stock_policy_sha256": "73d4e3b09639da6a6f5394b8f76224e0420bd58e281a8fbcd28de278bc27b053",
+    "stock_reference_bytes": 792576,
+    "stock_reference_sha256": "448d682d53b6bd830dc85fa13b21340c4179c3b1a7d967e1f65f020884a9504e",
+    "fixtures": [
+      {
+        "length": 64,
+        "splits": [
+          1,
+          2,
+          4,
+          8
+        ],
+        "bytes": 792576
+      },
+      {
+        "length": 1094,
+        "splits": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "bytes": 792576
+      }
+    ],
+    "scope": "Verified first-opening packing. GPU policy is 64 bytes and contains no verification output."
+  },
+  "next_causal_bounds": {
+    "verified_tables": 232,
+    "bytes": 118784,
+    "invalid_cases": 16,
+    "splits": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "combined_sha256": "470fcfefe69ead70e184ed323adcda5eb00ebe4c6659afb674d9e3c978b5459b",
+    "scope": "Native four-row target bounds and independently expanded causal key tiles. No new GPU score was measured."
+  },
+  "next_score_dispatch": {
+    "tests": [
+      {
+        "splits": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "rank_bounds_uploads": 4,
+        "kernel_launches": 12,
+        "checked_failures": 20,
+        "diagnostics": [
+          [
+            1094,
+            159,
+            0
+          ],
+          [
+            1094,
+            159,
+            1
+          ],
+          [
+            1094,
+            159,
+            2
+          ],
+          [
+            1094,
+            159,
+            3
+          ]
+        ]
+      },
+      {
+        "splits": [
+          1,
+          2,
+          4,
+          8
+        ],
+        "rank_bounds_uploads": 4,
+        "kernel_launches": 11,
+        "checked_failures": 19,
+        "diagnostics": [
+          [
+            1094,
+            159,
+            0
+          ],
+          [
+            1094,
+            159,
+            1
+          ],
+          [
+            1094,
+            159,
+            2
+          ],
+          [
+            1094,
+            159,
+            3
+          ]
+        ]
+      }
+    ],
+    "scope": "Native four-row scheduling and kernel packet checks with simulated GPU submissions. Physical scoring pending."
+  },
+  "next_value_accumulator_cpu_cross_check": {
+    "finite_value_lanes": 147456,
+    "empty_value_lanes": 49152,
+    "max_absolute_delta": 0.000457763671875,
+    "max_abs_reference": 129.15968322753906,
+    "relative_l2": 1.6294287543655628e-06,
+    "rms_delta": 1.0586637153209101e-05,
+    "scope": "Descriptive CPU arithmetic cross-check. The staged GPU test uses the stock bytes."
+  },
+  "next_gated_combine_cpu_cross_check": {
+    "bf16_elements": 49152,
+    "identical": 49150,
+    "maximum_bf16_encoding_delta": 1,
+    "mismatches_wrong_rank_row_layout": 48934,
+    "mismatches_stale_gate_row": 48869,
+    "checked_rank_weight_sha256": [
+      "f1d287ca3dbe664de7df2d837ddf4539cd02929110e4ee73ab51dfdfe4d53030",
+      "ad590f4cdccc3cd15c7c7e689c2b375c2f5b1ae35bf0f243226ae748df96a528",
+      "2b5c59ffacf039b66e6681fa6143972b6af2bfae06a8d8158252ee9d784e6572",
+      "f387b1386de2040109056932b7e8daef884a55b3c03d1c9da3ccdb0b9566bb36"
+    ],
+    "scope": "CPU cross-check of four-rank partial reduction and sigmoid gating on the matched first openings."
+  },
+  "offline_control_note": "The matched no-device serial contains two expected device-absent results, a reboot and a clean shutdown. A redundant control command exited before opening that existing serial.",
+  "scope": "Guest implementation and software checks. Hardware validation of the gathered target rows is pending."
+}

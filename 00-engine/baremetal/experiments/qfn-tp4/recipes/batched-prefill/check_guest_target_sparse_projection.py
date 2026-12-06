@@ -33,6 +33,10 @@ def check(image, nasm):
 %endmacro""")
     sparse = driver / "ga10x_open_sparse.inc"
     macros = macro(sparse, "qs_upload")+macro(sparse, "qs_submit")+macro(driver / "mtp_prefill_draft_head.inc", "zh_sample")
+    exchange = "S2_TARGET_SPARSE_EXCHANGE" in flags
+    if exchange:
+        header += "%define S2_TARGET_SPARSE_EXCHANGE 1\n%define MS_CPU_SIMULATION 1\n"
+        stub += "pm_upload:\n    mov r9d,6\n    jmp event\n"
     if prepare:
         header += "%define S2_TARGET_SPARSE_PREPARE 1\n"
         macros += macro(driver/"ga10x_batch_deltanet.inc","bd_copy")
@@ -45,6 +49,8 @@ rank: dd 0
 vf_depth: dd 49
 hc_step_no: dd 0
 section .bss
+global vf_buffer
+vf_buffer: resb 4*28672
 packet: resb 1024
 tr_slab: resb TR_BUFFER_SIZE
 qs_mixer equ tr_slab+TR_ATTN_MIX
@@ -71,6 +77,15 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     packets={qkv:q_fields,index:i_fields,
              prep:launch+[(off,u64) for off in (0x160,0x168,0x170,0x178)]+[(0x180,u32),(0x184,u32)],
              index_row:launch+[(off,u64) for off in (0x160,0x168,0x170,0x178,0x180)]+[(0x188,u32),(0x18c,u32)]}
+    if exchange:
+        staging = ct.addressof(ct.c_ubyte.in_dll(lib,"vf_buffer"))
+        heads = []
+        for rank in range(4):
+            rows = []
+            for row in range(4):
+                queries = [bytes([1+rank*4+row if rank==owner else 0xa5])*6144 for owner in range(4)]
+                rows.append(b"".join(queries)+bytes([0x60+rank*4+row])*4096)
+            heads.append(b"".join(rows))
     @ct.CFUNCTYPE(u64,u32,u32,u64,u64,u64)
     def callback(tag, rank, a, b, size):
         if tag == 4:
@@ -79,7 +94,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             event = (tag,rank,a,b-slab,size)
         elif tag in packets:
             event = (tag,rank,*packet(a,packets[tag]))
-        elif tag==3 or 153<=tag<=157:
+        elif tag==6:
+            event = (tag,rank,a,ct.string_at(b,size),size)
+        elif tag==3 or 153<=tag<=158:
+            if exchange and tag==3 and a==0x1100000000 and size==4*28672:
+                ct.memmove(staging, heads[rank], size)
             event = (tag,rank,a,b,size)
         else:
             event = (tag,rank)
@@ -112,6 +131,21 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             for tag,addr,size in [(155,v["QS_QB"],4*28*1024),(156,v["QS_IQ"],8192),(157,private,extent)]:
                 expected.append((tag,rank,addr,pos,size))
                 rows.append((pos,tag,rank))
+    if exchange:
+        size=4*28672
+        for rank in range(4):
+            expected.append((3,rank,0x1100000000,v["QS_QB"],size))
+        for rank in range(4):
+            gathered=bytearray()
+            for row in range(4):
+                for owner in range(4):
+                    start=row*28672+owner*6144
+                    gathered.extend(heads[owner][start:start+6144])
+                end=(row+1)*28672
+                gathered.extend(heads[rank][end-4096:end])
+            expected.append((6,rank,v["QS_QB"],gathered,size))
+            expected.append((158,rank,v["QS_QB"],v["PW_LENGTH"],size))
+            rows.append((v["PW_LENGTH"],158,rank))
     def run(depth=49):
         check_calls.clear()
         word("vf_depth").value=depth
@@ -121,6 +155,6 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     for fail_at in range(1,len(expected)+1):
         assert run()==0 and check_calls==expected[:fail_at]
     fail_at=0
-    assert run(24)==1 and check_calls==[e for e in expected if not 153<=e[0]<=157]
+    assert run(24)==1 and check_calls==[e for e in expected if not 153<=e[0]<=158]
     assert run()==1 and check_calls==expected
     return rows

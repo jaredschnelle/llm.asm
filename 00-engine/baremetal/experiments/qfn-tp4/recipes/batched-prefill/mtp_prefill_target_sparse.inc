@@ -27,7 +27,11 @@ s2_project_target_sparse:
     inc r15d
     cmp r15d,4
     jb .rank
+%ifdef S2_TARGET_SPARSE_EXCHANGE
+    call s2_exchange_target_queries
+%else
     mov eax,1
+%endif
     jmp .done
 .failed:
     xor eax,eax
@@ -39,6 +43,9 @@ s2_project_target_sparse:
     pop rbx
     ret
 
+%ifdef S2_TARGET_SPARSE_EXCHANGE
+%include "drivers/nvidia_ga10x/mtp_prefill_target_exchange.inc"
+%endif
 %ifdef S2_TARGET_SPARSE_PREPARE
 %include "drivers/nvidia_ga10x/mtp_prefill_target_sparse_prepare.inc"
 %endif

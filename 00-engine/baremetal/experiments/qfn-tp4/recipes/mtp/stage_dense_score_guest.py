@@ -172,7 +172,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
         if target_trunk:skip.update(("target_trunk_guest.inc","accepted_stream_guest.inc","request_schedule_guest.inc"))
         if live_draft_attention:skip.update(("attention_guest.inc","projection_guest.inc"))
         if target_output:skip.add("target_output_guest.inc")
-        if target_scores:skip.add("target_score_guest.inc")
+        if target_scores:skip.update(("target_score_guest.inc","live_target_queries.inc"))
         if target_index:skip.add("target_index_guest.inc")
         if target_sparse:skip.update(("target_sparse_guest.inc","target_sparse_forward.inc"))
         if target_prefix:skip.add("target_prefix_guest.inc")
@@ -385,6 +385,7 @@ def stage(parent,kernels,output,*,reference=None,trace=None,score=None,media=Non
             from target_sparse_references import install_scores
             record["target_scores"]=install_scores(build,trace,meta["cases"] if hw else None)
             shutil.copyfile(HERE/"target_score_guest.inc",fw/"target_score_guest.inc")
+            shutil.copyfile(HERE/"live_target_queries.inc",fw/"live_target_queries.inc")
             s="%define MD_TARGET_SCORES 1\n"+s
         if target_output:
             from target_sparse_output import install as install_output

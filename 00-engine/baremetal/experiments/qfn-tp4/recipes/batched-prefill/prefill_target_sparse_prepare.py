@@ -124,3 +124,23 @@ def references(config):
             for depth,(size,(name,item)) in enumerate(zip(FIELD_SIZES,fields),155):
                 yield (case,length,depth,rank,1,size),"target sparse "+name,item,view[offset:offset+size]
                 offset+=size
+
+
+def gathered_references(config):
+    """Each receiver keeps its four local K/V heads and receives six queries from each owner."""
+    prepared = references(config)
+    for case in range(2):
+        ranks = []
+        for rank in range(4):
+            descriptor, _, _, raw = next(prepared)
+            ranks.append(raw)
+            next(prepared)  # Index queries
+            next(prepared)  # Private cache
+        joined = bytearray(QUERY_BYTES)
+        for owner, local in enumerate(ranks):
+            for _, offset, size in list(head_spans(owner))[::2]:
+                joined[offset:offset+size] = local[offset:offset+size]
+        for receiver, local in enumerate(ranks):
+            for _, offset, size in list(head_spans(receiver))[1::2]:
+                joined[offset:offset+size] = local[offset:offset+size]
+            yield (case,descriptor[1],158,receiver,1,QUERY_BYTES),"target gathered heads",4,bytes(joined)
