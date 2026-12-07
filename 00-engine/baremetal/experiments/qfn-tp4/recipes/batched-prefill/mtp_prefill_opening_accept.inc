@@ -29,7 +29,11 @@ s2_accept_opening:
     jne .collect
     mov edi,[s2_tokens+8]
     mov esi,PW_LENGTH
+%ifdef S2_REPLY_LIMIT
+    mov edx,S2_REPLY_LIMIT
+%else
     mov edx,AS_CAPACITY
+%endif
     call as_reset
 %ifdef S2_FULL_REPLY
     mov dword [s2_published],0

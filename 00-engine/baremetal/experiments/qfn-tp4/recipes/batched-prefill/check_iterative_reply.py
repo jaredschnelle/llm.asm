@@ -37,6 +37,10 @@ def check(image, nasm, stock_source, schedule=None):
     cfg = json.loads((image/"reload/verification.json").read_bytes())
     samples = cfg["projection_samples"]
     archived = cfg["mtp_reply_reference"]
+    budget = cfg.get("mtp_reply_tokens", 512)
+    if budget != 512:
+        assert f"S2_REPLY_LIMIT={budget}" in flags
+        prefix += f"%define S2_REPLY_LIMIT {budget}\n"
     prefix += "%define HD_ROWS 62080\n%define S2_ACCEPT_STREAM 1\n%define S2_FULL_REPLY 1\n"
     timed = "S2_PHASE_CLOCK" in flags
     depth = 50 if timed else 49
@@ -45,7 +49,7 @@ def check(image, nasm, stock_source, schedule=None):
         prefix += "%define S2_PHASE_CLOCK 1\n"
         # Assemble the exact guest phase routines with a deterministic clock.
         clocks = (fw/"drivers/nvidia_ga10x/verify_dma.inc").read_text().split("\nvf_clock:\n",1)[1]
-        clocks = clocks[:clocks.index("\n%endif")]
+        clocks = clocks.split("\n%ifdef S2_WARM_PREFILL", 1)[0].rsplit("\n%endif", 1)[0]
         clocks = clocks.replace("align 8,db 0","section .data\nalign 8,db 0")
         program += """
 section .text
@@ -163,19 +167,20 @@ vf_clock:
                 tokens, cursor, steps, excess = snapshot(lib)
                 assert lines==tokens==ids[:len(lines)] and var('s2_published').value==len(lines)
                 if fail:
-                    assert not ok and steps==3 and len(lines)<512
+                    assert not ok and steps==3 and len(lines)<budget
                 else:
-                    assert ok and len(lines)==512 and rank_reads==steps*4
-                    assert cursor==cfg['length']+511+excess
-                    if widths is not None: assert steps==len(widths)
+                    assert ok and len(lines)==budget and rank_reads==steps*4
+                    assert cursor==cfg['length']+budget-1+excess
+                    if widths is not None:
+                        assert sum(widths[:steps-1]) < budget-1 <= sum(widths[:steps])
                     if timed:
-                        assert qword("vf_reply_end").value == useful_ticks == clock.value - 512*10000
+                        assert qword("vf_reply_end").value == useful_ticks == clock.value - budget*10000
                         assert 2000 < qword("vf_warm_start").value < useful_ticks
                         if widths:
                             skipped = 0
                             for width in widths:
                                 skipped += width
-                                if skipped >= 32:
+                                if skipped >= min(32, budget//4):
                                     break
                             assert var("vf_skipped").value == skipped
                     results.append(dict(words=len(lines), openings=steps, four_rank_reads=rank_reads, excess=excess))

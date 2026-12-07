@@ -194,7 +194,16 @@ vf_accept_clock:
     cmp byte [vf_bench_active],0
     je .done
     mov ecx,[as_length]
+%ifdef S2_REPLY_LIMIT
+    ; Short controls skip one quarter of the requested reply, up to 32 IDs.
+    %if S2_REPLY_LIMIT < 128
+        cmp ecx,1+(S2_REPLY_LIMIT/4)
+    %else
+        cmp ecx,33
+    %endif
+%else
     cmp ecx,33                     ; Chevron skips the seed and >=32 decode IDs
+%endif
     jb .done
     cmp qword [vf_warm_start],0
     jne .final_check

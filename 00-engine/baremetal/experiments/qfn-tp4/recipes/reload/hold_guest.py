@@ -1,11 +1,13 @@
 """Reload a corrected test ISO while the physical devices remain in this QEMU process."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import socket
 import time
 
-def change_iso(sock_path,old,new):
+@contextmanager
+def qmp_commands(sock_path):
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
         sock.settimeout(10)
         sock.connect(str(sock_path))
@@ -23,12 +25,17 @@ def change_iso(sock_path,old,new):
                         if "error" in reply: raise RuntimeError(reply["error"])
                         return reply["return"]
             execute("qmp_capabilities")
-            devices=[b["device"] for b in execute("query-block") if b.get("removable") and
-                     b.get("inserted") and Path(b["inserted"]["file"]).resolve()==old.resolve()]
-            if len(devices)!=1: raise RuntimeError("Could not identify the test CD by its backing file")
-            execute("blockdev-change-medium",{"device":devices[0],"filename":str(new.resolve()),"format":"raw"})
-            inserted=next(b["inserted"]["file"] for b in execute("query-block") if b["device"]==devices[0])
-            if Path(inserted).resolve()!=new.resolve(): raise RuntimeError("CD change did not take effect")
+            yield execute
+
+
+def change_iso(sock_path,old,new):
+    with qmp_commands(sock_path) as execute:
+        devices=[b["device"] for b in execute("query-block") if b.get("removable") and
+                 b.get("inserted") and Path(b["inserted"]["file"]).resolve()==old.resolve()]
+        if len(devices)!=1: raise RuntimeError("Could not identify the test CD by its backing file")
+        execute("blockdev-change-medium",{"device":devices[0],"filename":str(new.resolve()),"format":"raw"})
+        inserted=next(b["inserted"]["file"] for b in execute("query-block") if b["device"]==devices[0])
+        if Path(inserted).resolve()!=new.resolve(): raise RuntimeError("CD change did not take effect")
 
 def await_image(guest,serial,sock_path,current):
     # Only a kernel/activation failure reaches this point. PCI or firmware discovery failures

@@ -127,7 +127,7 @@ def install_resident_ple(fw, driver):
     write(state, state.read_text() + "\nreserve_align 8\nple_ram_base: resq 1\n")
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=None, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False, next_accept=False, accepted_stream=False, reply_archive=None, reply_timing=None, prefill_repetitions=1, resident_ple=False):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=None, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False, next_accept=False, accepted_stream=False, reply_archive=None, reply_timing=None, prefill_repetitions=1, resident_ple=False, reply_tokens=512):
     # Ordinary logit checks and speculative replies have independent lengths.
     if reply_timing is None:
         reply_timing = reply_archive is not None
@@ -135,6 +135,9 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         raise ValueError("Reply timing requires a full archived reply for both prompts")
     if prefill_repetitions not in (1,4) or (prefill_repetitions > 1 and not reply_timing):
         raise ValueError("Four prefill repetitions require full archived reply timing")
+    if not 16 <= reply_tokens <= 512 or (reply_tokens != 512 and reply_archive is None):
+        raise ValueError("A shortened speculative reply requires a full archive and 16–512 token IDs")
+    # Keep the physical cache layout identical when shortening only the measured reply.
     reply_budget = 512 if accepted_stream else outputs
     if reply_archive is not None and (not accepted_stream or length != 1094):
         raise ValueError("Full speculative replies require the matched 1,094-token prompts and stream publication")
@@ -732,6 +735,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             opts.append("S2_ACCEPT_STREAM")
             if reply_archive is not None:
                 opts.append("S2_FULL_REPLY")
+                if reply_tokens != 512:
+                    opts.append(f"S2_REPLY_LIMIT={reply_tokens}")
                 if reply_timing:
                     opts.append("S2_PHASE_CLOCK")
                     if prefill_repetitions == 4:
@@ -977,6 +982,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         shutil.copyfile(HERE/"prefill_target_sparse_prepare.py",reload/"prefill_target_sparse_prepare.py")
     if target_dn:
         shutil.copyfile(HERE/"prefill_target_dn.py",reload/"prefill_target_dn.py")
+    if reply_tokens != 512:
+        write(reload/"hold_guest.py", (HERE.parent/"reload"/"hold_guest.py").read_text())
     shutil.copyfile(HERE/"verify_guest.py",reload/"verify_guest.py")
     for enabled,name in ((expert_residual,"prefill_expert_reduce.py"),(draft_carry,"prefill_draft_carry.py"),
                          (final_mixer,"prefill_final_mixer.py"),(draft_head,"prefill_draft_head.py"),
@@ -1011,6 +1018,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if reply_archive is not None:
         from prefill_target_trunk import archived_reply_ids
         archived_replies["mtp_reply_reference"] = archived_reply_ids(reply_archive, tokens, sample_config)
+        if reply_tokens != 512:
+            archived_replies["mtp_reply_tokens"] = reply_tokens
     if len(tokens)!=6*512*4:
         raise ValueError("Unexpected parent prompt layout")
     prompts=[hashlib.sha256(tokens[start:start+length*4]).hexdigest() for start in (0,3*512*4)]

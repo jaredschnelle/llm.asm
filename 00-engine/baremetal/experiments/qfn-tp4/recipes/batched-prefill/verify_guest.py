@@ -147,7 +147,23 @@ class References:
 def fields(guest):
     return tuple(int(v,16) for v in guest.match.groups())
 
-def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_output=None):
+def model_reads(directory):
+    from hold_guest import qmp_commands
+    with qmp_commands(directory/"monitor.sock") as execute:
+        stats = execute("query-blockstats")
+    devices = {}
+    for item in stats:
+        device = item.get("device")
+        if device in ("model", "experts"):
+            if device in devices:
+                raise ValueError(f"Duplicate QMP block statistics for {device}")
+            devices[device] = {key: item["stats"][key] for key in ("rd_bytes", "rd_operations")}
+    if set(devices) != {"model", "experts"}:
+        raise ValueError("Missing QMP statistics for a guest model device")
+    return devices
+
+
+def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_output=None,on_ready=None):
     need=expected_keys(config["length"],config["outputs"],depth)
     if (depth!=49)!=(target is not None):
         raise ValueError("A diagnostic replay requires the failing prompt and position")
@@ -178,6 +194,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     if hz is None: raise RuntimeError("Missing calibrated clock")
     gpa,=fields(guest)
     if gpa%4096 or not 2**20<=gpa<=2**31-CAPACITY: raise ValueError("Invalid coherent RAM address")
+    if on_ready is not None:
+        on_ready()
     guest.send(bytes([65+depth])+(str(target[0]).encode() if target is not None else b""))
     totals=[Counter(),Counter()]
     done=set()
@@ -190,6 +208,11 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
     if config.get("mtp_replay_fc"):
         marker=PREFILL_REPLAY
     markers = [DATA,TIME,FINISH,FAIL]+([marker] if watch_inputs else [])
+    reply_tokens=config.get("mtp_reply_tokens", 512)
+    if not 16 <= reply_tokens <= 512 or (reply_tokens != 512 and "mtp_reply_reference" not in config):
+        raise ValueError("Invalid archived reply length")
+    warmup = min(32, reply_tokens//4)
+    decode_tokens = reply_tokens-1
     watch_reply=depth==49 and config.get("mtp_accepted_stream",False)
     if watch_reply:
         from prefill_target_trunk import accepted_reply_prefixes
@@ -199,7 +222,7 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
             if (len(streams) != 2 or any(len(ids) != 512 or ids[:len(prefix)] != prefix
                                           for ids, prefix in zip(streams, expected_reply))):
                 raise ValueError("Archived reply disagrees with the two captured openings")
-            expected_reply = streams
+            expected_reply = [ids[:reply_tokens] for ids in streams]
         reply=[[],[]]
         accepted_cases=set()
         reply_marker=len(markers)
@@ -225,17 +248,18 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
             continue
         if timed_reply and hit == phase_marker:
             case, prefill, warm, end, skipped, openings, extra = fields(guest)
-            if (case != len(done) or case not in (0, 1) or len(reply[case]) != 512
+            if (case != len(done) or case not in (0, 1) or len(reply[case]) != reply_tokens
                     or "mtp_phase" in totals[case] or not 0 < prefill < warm < end
-                    or not 32 <= skipped <= 35 or not 0 <= extra <= 3
-                    or not 1 <= openings <= 511 or 511 + extra > 4 * openings):
+                    or not warmup <= skipped <= warmup+3 or not 0 <= extra <= 3
+                    or not 1 <= openings <= decode_tokens or not openings <= decode_tokens + extra <= 4 * openings):
                 raise ValueError("Invalid MTP phase timing or incomplete reply")
             if repetitions == 4 and (len(prefill_ticks[case]) != 4 or prefill != prefill_ticks[case][-1]):
                 raise ValueError("MTP phase timing disagrees with the fourth prefill")
             totals[case]["mtp_phase"] = dict(
                 tsc_hz=hz, prefill_ticks=prefill, warm_start_ticks=warm, reply_end_ticks=end,
                 prefill_s=prefill/hz, decode_s=(end-prefill)/hz, warm_decode_s=(end-warm)/hz,
-                prompt_tokens=config["length"], decode_tokens=511, warm_decode_tokens=511-skipped,
+                prompt_tokens=config["length"], decode_tokens=decode_tokens, warm_decode_tokens=decode_tokens-skipped,
+                decode_tps=decode_tokens*hz/(end-prefill), warm_decode_tps=(decode_tokens-skipped)*hz/(end-warm),
                 openings=openings, extra_final_step_tokens=extra)
             if repetitions == 4:
                 samples = [ticks/hz for ticks in prefill_ticks[case]]
@@ -417,7 +441,21 @@ def verify(guest,directory,serial,configuration):
                 current["last_output"]=dict(case=case,pos=pos,prompt_bit_identical_shards=identical)
                 current["shards"]=len(events)
                 save()
-            timing=run_boot(guest,ram,cfg,refs,49,events,on_prompt=completed_prompt,on_output=completed_output)
+            def start_model_reads():
+                current["model_read_start"] = model_reads(directory)
+                save()
+            try:
+                timing=run_boot(guest,ram,cfg,refs,49,events,on_prompt=completed_prompt,on_output=completed_output,
+                                on_ready=start_model_reads if cfg.get("mtp_reply_tokens", 512) < 512 else None)
+            finally:
+                if "model_read_start" in current:
+                    end_reads = model_reads(directory)
+                    delta = {dev: {key: count-current["model_read_start"][dev][key] for key, count in stats.items()}
+                             for dev, stats in end_reads.items()}
+                    if any(n < 0 for stats in delta.values() for n in stats.values()):
+                        raise ValueError("Guest model device counters decreased during the boot")
+                    current["model_read_delta"] = delta
+                    save()
             failures=[event for event in events if event["mismatches"]]
             current.update(shards=len(events),failures=failures)
             if failures and len(current["prompts"])<2:

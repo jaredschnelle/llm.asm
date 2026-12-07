@@ -105,5 +105,57 @@
     "physical_gpu_execution": false,
     "efi_sha256": "0afb2eff2fc70d074fed7b5462e1b912b60db4f0c09b785fbc50136fbcc9f363",
     "scope": "The assembled rank loader and layer lookup ran with emulated disk requests, GPU rank selection and copy completion. Six real packed model groups also matched the CPU staging buffer byte for byte. No physical VRAM pool allocation, device upload or resident decode was measured."
+  },
+  "short_decode_harness": {
+    "reply_tokens_including_seed": 16,
+    "prompt_tokens_each": 1094,
+    "efi_sha256": "b89f11357a690122da0a7f1bae9a309871e399b651e323375ba475b7220fab8b",
+    "controller": {
+      "cases": [
+        {
+          "words": 16,
+          "openings": 6,
+          "four_rank_reads": 24,
+          "excess": 2
+        },
+        {
+          "words": 16,
+          "openings": 7,
+          "four_rank_reads": 28,
+          "excess": 2
+        }
+      ],
+      "serial_clock_exclusion_tested": true,
+      "rejected_partial_openings": 2,
+      "capture_backed_openings_per_case": 2,
+      "later_widths": "stock trace",
+      "later_target_predictions": "constructed for control testing",
+      "physical_execution": false
+    },
+    "full_controller_recheck": [
+      {
+        "words": 512,
+        "openings": 174,
+        "four_rank_reads": 696,
+        "excess": 3
+      },
+      {
+        "words": 512,
+        "openings": 154,
+        "four_rank_reads": 616,
+        "excess": 1
+      }
+    ],
+    "qmp_control_guest_reads": {
+      "model": {
+        "rd_bytes": 4096,
+        "rd_operations": 1
+      },
+      "experts": {
+        "rd_bytes": 8192,
+        "rd_operations": 1
+      }
+    },
+    "scope": "A software-emulated x86 guest issued one read per model device. Both counters also held steady between idle samples. The controller used simulated GPU completions. Resident hardware throughput and immutable-weight upload counters are pending."
   }
 }

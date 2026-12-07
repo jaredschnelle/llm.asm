@@ -152,11 +152,12 @@ class VerificationTest(unittest.TestCase):
                             yield record(v.PREFILL_PASS,case,idx,ticks,*tokens)
                         if rep < 3:
                             yield record(v.PREFILL_REPLAY,case,1024,70)
-                for i, word in enumerate(words):
+                budget = cfg.get("mtp_reply_tokens", 512)
+                for i, word in enumerate(words[:budget]):
                     yield record(v.REPLY, case, i, word)
                 if repeated:
                     yield record(v.PREFILL_REPLAY,case,1024,70)
-                fields = [case, 1000, 1100, 1500, 33, 174, 3]
+                fields = [case, 1000, 1100, 1500, 33, 174, 3] if budget == 512 else [case, 1000, 1100, 1500, 5, 6, 1]
                 if case == 0 and fault == "last clock": fields[1] = 999
                 if case == 0:
                     if fault == "clock": fields[2] = fields[1]
@@ -183,6 +184,13 @@ class VerificationTest(unittest.TestCase):
             self.assertEqual((clock["decode_tokens"], clock["warm_decode_tokens"]), (511,478))
             self.assertAlmostEqual(clock["decode_s"],500/3579545)
             self.assertEqual(result["dma_submissions"],4)
+        cfg["mtp_reply_tokens"] = 16
+        for result in run():
+            phase = result["mtp_phase"]
+            self.assertEqual((phase["decode_tokens"], phase["warm_decode_tokens"]), (15, 10))
+            self.assertAlmostEqual(phase["decode_tps"], 15*3579545/500)
+            self.assertAlmostEqual(phase["warm_decode_tps"], 10*3579545/400)
+        cfg.pop("mtp_reply_tokens")
         for fault in ("clock","warmup","count","duration","missing","duplicate"):
             with self.subTest(fault=fault), self.assertRaisesRegex(ValueError,"MTP phase"):
                 run(fault)
