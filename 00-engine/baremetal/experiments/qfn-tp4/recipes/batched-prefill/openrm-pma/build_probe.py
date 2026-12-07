@@ -56,7 +56,18 @@ def build_module(root, efi, sizes, out):
     compile_file(HERE/"resident_pool.c", config)
     probe_options = ["-DQFN_GUEST_VENDOR_MEMORY"] if efi is None else []
     compile_file(HERE/"pma_probe.c", [*config, "-I", out, *probe_options])
+    compile_file(HERE/"guest_os_spinlock.c", config)
     if efi is None:
+        # Keep the stock spinlock implementation. The PMA control still
+        # supplies its own single-threaded mutex and read/write lock.
+        compile_file(Path("src/libraries/nvport/sync/sync_unix_kernel_os.c"), config)
+        vendor_sync = objects.pop()
+        spinlock = out/"nvport_spinlock.o"
+        operations = ("Size", "Initialize", "Destroy", "Acquire", "Release")
+        roots = ["-u", "portSyncInitialize", "-u", "portSyncShutdown"]
+        roots += [arg for op in operations for arg in ("-u", "portSyncSpinlock" + op)]
+        run("ld", "-r", "--gc-sections", *roots, vendor_sync, "-o", spinlock)
+        objects.append(spinlock)
         compile_file(HERE/"guest_metadata.c", [])
         memory = Path("src/libraries/nvport/memory")
         compile_file(memory/"memory_tracking.c", config)

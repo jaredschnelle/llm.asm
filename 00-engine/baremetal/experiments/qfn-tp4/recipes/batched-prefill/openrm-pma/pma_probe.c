@@ -39,18 +39,23 @@ static void lock_change(void *p, int old, int next)
 }
 
 #define PROBE_LOCK(Type, prefix)                                             \
-    NvLength prefix##Size = sizeof(int);                                     \
     NV_STATUS prefix##Initialize(Type *p) { *(int *)p = 0; return NV_OK; }   \
     void prefix##Destroy(Type *p) { lock_change(p, 0, 0); }
 
+#ifndef QFN_GUEST_VENDOR_MEMORY
+NvLength portSyncSpinlockSize = sizeof(int);
+NvLength portSyncMutexSize = sizeof(int);
+NvLength portSyncRwLockSize = sizeof(int);
 PROBE_LOCK(PORT_SPINLOCK, portSyncSpinlock)
+void portSyncSpinlockAcquire(PORT_SPINLOCK *p) { lock_change(p, 0, 1); }
+void portSyncSpinlockRelease(PORT_SPINLOCK *p) { lock_change(p, 1, 0); }
+#endif
+
 PROBE_LOCK(PORT_MUTEX, portSyncMutex)
 PROBE_LOCK(PORT_RWLOCK, portSyncRwLock)
 
 void portSyncMutexAcquire(PORT_MUTEX *p) { lock_change(p, 0, 1); }
 void portSyncMutexRelease(PORT_MUTEX *p) { lock_change(p, 1, 0); }
-void portSyncSpinlockAcquire(PORT_SPINLOCK *p) { lock_change(p, 0, 1); }
-void portSyncSpinlockRelease(PORT_SPINLOCK *p) { lock_change(p, 1, 0); }
 void portSyncRwLockAcquireWrite(PORT_RWLOCK *p) { lock_change(p, 0, -1); }
 void portSyncRwLockReleaseWrite(PORT_RWLOCK *p) { lock_change(p, -1, 0); }
 void portSyncRwLockAcquireRead(PORT_RWLOCK *p)

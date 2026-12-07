@@ -23,5 +23,6 @@ timeout 45 qemu-system-x86_64 -L "$sys/share/qemu" -machine q35,accel=tcg -smp 1
     -drive "if=pflash,format=raw,unit=1,file=$out/vars.fd" -cdrom "$out/probe.iso" || status=$?
 cat "$out/probe.log"
 test "$status" -eq 3
+grep -qx 'Nested spinlocks restored enabled IRQs' "$out/probe.log"
 test "$(grep -cx 'Rank frame list and release verified' "$out/probe.log")" -eq 4
 grep -qx 'UEFI OpenRM PMA PASS' "$out/probe.log"

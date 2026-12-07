@@ -8,6 +8,8 @@ extern void probe_free(void *pointer);
 extern int guest_metadata_empty(void);
 extern int check_pma(void);
 extern int guest_object_control(void);
+extern int check_nested_spinlocks(int interrupts_enabled);
+extern void probe_message(const char *text);
 
 NV_STATUS NV_API_CALL os_alloc_mem(void **address, NvU64 size)
 {
@@ -70,16 +72,23 @@ static int check_buffers(void)
 /* Release internal tracking allocations before checking the whole arena. */
 int guest_port_object_control(void)
 {
+    if (!check_nested_spinlocks(0))
+        return 0;
+    probe_message("Nested spinlocks preserved disabled IRQs");
+    portSyncInitialize();
     portMemInitialize();
     int ok = check_buffers() && guest_object_control();
     portMemShutdown(NV_FALSE);
+    portSyncShutdown();
     return ok && guest_metadata_empty();
 }
 
 int guest_port_pma_control(void)
 {
+    portSyncInitialize();
     portMemInitialize();
     int ok = check_pma();
     portMemShutdown(NV_FALSE);
+    portSyncShutdown();
     return ok && guest_metadata_empty();
 }

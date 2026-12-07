@@ -5,6 +5,7 @@
 static EFI_BOOT_SERVICES *boot;
 static UINTN live_allocations;
 extern int check_pma(void);
+extern int check_nested_spinlocks(int interrupts_enabled);
 
 void probe_message(const char *s)
 {
@@ -45,6 +46,9 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system)
     (void)image;
     boot = system->BootServices;
     probe_message("UEFI OpenRM PMA start");
+    if (!check_nested_spinlocks(1))
+        probe_stop("Firmware IRQ lock restoration failed");
+    probe_message("Nested spinlocks restored enabled IRQs");
     if (!check_pma() || live_allocations)
         probe_stop("UEFI OpenRM PMA failed");
     probe_message("UEFI OpenRM PMA PASS");

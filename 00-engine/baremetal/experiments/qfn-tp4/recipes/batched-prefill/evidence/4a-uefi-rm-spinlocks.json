@@ -1,0 +1,49 @@
+{
+  "scope": "Single-vCPU OVMF CPU runtime controls on DHD. No GPU was assigned.",
+  "openrm_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "stock_sync_source_sha256": "251ec5da384f6cddd51c3ebbef09fde118734687c83955c3a085652bcce53372",
+  "model_image_efi_sha256": "8db01c63a8de8cde8fb50151f795b643cc564a888af69ab3e6abb95c1a6d0aa0",
+  "model_image_serial_sha256": "b2da9a69ee65d841498ab6799849ec7c2afe003484d7909fbe4da651d5f4d2ac",
+  "standalone_efi_sha256": "5fa4dcc6aa7cdb566e68adff8809990199003246ef434780f91bdb00896b988f",
+  "standalone_probe_log_sha256": "8a6fdf21f4c4814f175df7bc19c0ae6d521871f60c0a5a8b40c0a2038d1a5609",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/spin-guest-wn207u",
+  "standalone_before_exit": "Two distinct OS locks nested with IF initially set. Both acquisitions disabled interrupts, inner release kept interrupts disabled, outer release restored IF. EFI allocation accounting returned to zero.",
+  "inference_after_exit": {
+    "boots": 2,
+    "entry_interrupt_flag": 0,
+    "nested_os_lock_restoration_passes": 2,
+    "stock_object_and_allocator_lifecycle_passes": 2,
+    "stock_pma_controls_passed": 2,
+    "synthetic_rank_checks": 8,
+    "metadata_peak_bytes_by_boot": [
+      11694256,
+      11694256
+    ],
+    "ple_residency": {
+      "payload_bytes": 51840267624,
+      "page_size": 4096,
+      "payload_pages": 12656316,
+      "pages_before_warmup": 12656316,
+      "pages_at_start": 12656316,
+      "pages_at_end": 12656316,
+      "host_swap_pages": {
+        "pswpin": 0,
+        "pswpout": 0
+      },
+      "continuously_resident_verified": true
+    }
+  },
+  "nvport_memory_lifecycle_os_symbols_present": [
+    "os_acquire_spinlock",
+    "os_alloc_mem",
+    "os_alloc_spinlock",
+    "os_free_mem",
+    "os_free_spinlock",
+    "os_mem_cmp",
+    "os_mem_copy",
+    "os_mem_set",
+    "os_release_spinlock"
+  ],
+  "limits": "The strict image uses the stock spinlock wrappers and services. PMA mutex and read/write lock controls still assume one CPU. Device attach, physical VRAM allocation and model timing were not exercised.",
+  "resident_uefi_decode_tokens_per_second": null
+}
