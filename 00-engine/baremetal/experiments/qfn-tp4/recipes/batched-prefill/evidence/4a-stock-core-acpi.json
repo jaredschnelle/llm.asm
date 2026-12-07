@@ -1,0 +1,58 @@
+{
+  "scope": "The inference guest obtains the first battery-query result needed by stock CPU RM startup.",
+  "stock_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "stock_reference": "kernel-open/nvidia/nv-acpi.c, nv_acpi_is_battery_present",
+  "method": "Inspect every checksummed DSDT, SSDT, PSDT and OSDT supplied to the EFI loader. An inventory with one DSDT, zero possible _BIF or _BIX names and zero possible AML table loads proves the battery namespace query is negative. Firmware requiring AML evaluation is reported as unresolved.",
+  "native_uefi": {
+    "execution": "Two OVMF software-only boots of the staged inference EFI on DHD. Each boot called the real guest battery OS callback after table discovery.",
+    "checked_definition_blocks": [
+      1,
+      1
+    ],
+    "battery_present": [
+      false,
+      false
+    ],
+    "ple_controls": 2,
+    "iso_sha256": "46604cbcf2f491e66612795252db6482f63f5df32e0df8738b4e602b4dbd5e3a",
+    "serial_sha256": "3970660ec994cb45bb0f24ed07b316ee091ace09b6a1869dddda3cb47e4e2e90",
+    "module_text_sha256": "d6943c29418e9c18bca015005e048359a2f3b01f83e88e92c2cfe1ed16d6b482"
+  },
+  "cpu_trace": {
+    "execution": "A separate x86 trace resumed from program entry using the compiled EFI callbacks. It replayed the chassis value and the three ACPI inventory fields determined by the native firmware receipt. Stock coreInitializeRm executed both callbacks. Unprovided OS bindings remained unmapped.",
+    "entered": [
+      "coreInitializeRm",
+      "portInitialize",
+      "portMemInitialize",
+      "portInitialize",
+      "portInitialize",
+      "portInitialize",
+      "__nvoc_objCreate_OBJSYS",
+      "sysConstruct_IMPL",
+      "osInitSystemStaticConfig",
+      "nv_is_chassis_notebook",
+      "nv_acpi_is_battery_present"
+    ],
+    "next_unprovided_binding": "os_cc_enabled",
+    "access": "data",
+    "instruction": "osInitSystemStaticConfig+0x22",
+    "returned_status": null,
+    "source_of_next_value": "The upstream Linux OS layer queries active platform memory encryption in kernel-open/nvidia/nv.c, nv_detect_conf_compute_platform. The UEFI port needs the equivalent authoritative platform state."
+  },
+  "ambiguity_controls": [
+    "uninitialized 0",
+    "empty-dsdt 1",
+    "empty-ssdt 2",
+    "data-table 2",
+    "secondary-bif 0",
+    "terminal-bix 0",
+    "load-table 0",
+    "load 0",
+    "missing-dsdt 0",
+    "multiple-dsdt 0",
+    "short-tail 1"
+  ],
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-acpi-NCnvIv",
+  "physical_gpu_test": false,
+  "resident_decode_tokens_per_second": null
+}

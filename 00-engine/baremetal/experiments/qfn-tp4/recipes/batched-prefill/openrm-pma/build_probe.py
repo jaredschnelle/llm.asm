@@ -84,6 +84,7 @@ def build_module(root, efi, sizes, out):
         keep_exports(Path("arch/nvalloc/unix/src/osapi.c"), ["rm_is_supported_pci_device"])
         compile_file(HERE/"guest_rm_pci.c", config)
         compile_file(HERE/"guest_chassis.c", config)
+        compile_file(HERE/"guest_acpi.c", config)
         compile_file(HERE/"guest_os_clock.c", config)
         nvport = Path("src/libraries/nvport")
         for source in ("core/core.c", "cpu/cpu_common.c", "crypto/crypto_random_xorshift.c",
@@ -124,7 +125,9 @@ def build_module(root, efi, sizes, out):
                    "guest_rm_bind_pci", "guest_rm_pci_device", "guest_rm_pci_identity",
                    "os_pci_init_handle",
                    "os_pci_read_byte", "os_pci_read_word", "os_pci_read_dword",
-                   "guest_rm_set_chassis", "nv_is_chassis_notebook")
+                   "guest_rm_set_chassis", "nv_is_chassis_notebook",
+                   "guest_rm_begin_acpi", "guest_rm_inspect_sdt", "guest_rm_battery_checked_blocks",
+                   "nv_acpi_is_battery_present")
         roots = [arg for entry in entries for arg in ("-u", entry)]
         run("ld", "--gc-sections", *roots, "-nostdlib", "-pie", "--no-dynamic-linker", "--no-undefined", "-z", "text",
             "-T", HERE/"guest_layout.ld", *objects, "-o", image)

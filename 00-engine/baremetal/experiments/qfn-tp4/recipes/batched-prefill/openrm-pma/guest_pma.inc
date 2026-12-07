@@ -177,3 +177,42 @@ rm_smbios_protocol_guid:
     dw 0xcb36,0x4940
     db 0x94,0x7e,0xb9,0xb3,0x9f,0x4a,0xfa,0xf7
 rm_chassis_label: db "QFN OpenRM SMBIOS chassis type=",0
+
+; discover_acpi validated the table size and checksum and still needs RSI.
+rm_inspect_sdt:
+    push rbp
+    mov rbp,rsp
+    and rsp,-16
+    sub rsp,16
+    mov [rsp],rsi
+    mov rdi,rsi
+    call guest_rm_inspect_sdt
+    mov rsi,[rsp]
+    leave
+    ret
+
+rm_report_battery:
+    push rbp
+    mov rbp,rsp
+    and rsp,-16
+    sub rsp,16
+    call guest_rm_battery_checked_blocks
+    test eax,eax
+    jz .unknown
+    mov [rsp],rax
+    call nv_acpi_is_battery_present
+    test al,al
+    jnz .unknown
+    say rm_no_battery
+    mov rax,[rsp]
+    call hex
+    call nl
+    leave
+    ret
+.unknown:
+    say rm_unknown_battery
+    leave
+    ret
+
+rm_no_battery: db "QFN OpenRM ACPI battery absent, definition blocks=",0
+rm_unknown_battery: db "QFN OpenRM ACPI battery query requires AML evaluation",13,10,0
