@@ -100,6 +100,9 @@ tt_preload_all:
 
 ; ecx = target layer, edx = weight field. Return the selected rank's device
 ; address, or zero if the preload, selected context or field is invalid.
+tt_dn_params_address:
+    mov edx,TT_DN_PARAMS
+    jmp tt_weight_address
 tt_qkv_address:
     mov edx,TT_QS_QKV
     jmp tt_weight_address

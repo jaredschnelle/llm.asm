@@ -1,0 +1,68 @@
+"""Exercise the staged prefill and decode DeltaNet parameter pointers on every rank."""
+import ctypes as ct
+import re
+
+
+def controls(fw):
+    driver = fw / "drivers/nvidia_ga10x"
+    constants = (driver / "ga10x_open_dn.inc").read_text()
+    names = ("OD_CW", "OD_A", "OD_DT", "OD_NORM")
+    assembly = "%define OD_ABW 0\n%define REC_W 163840\n%define DN_CW_BYTES 20480\n"
+    for name in names:
+        assembly += re.search(rf"^%define {name}\s+\(.+\)$", constants, re.M)[0] + "\n"
+    offsets = dict(OD_ABW=0, OD_CW=163840, OD_A=184320, OD_DT=184368, OD_NORM=184416)
+    sites = []
+    for path, layer in ((fw / "target_dn_forward.inc", "tr_slab+12"),
+                        (driver / "ga10x_batch_deltanet.inc", "bl_layer")):
+        text = path.read_text()
+        start = text.index(f"    mov ecx,[{layer}]\n    call tt_dn_params_address\n")
+        end = text.index("    mov [rsp],rax\n", start) + len("    mov [rsp],rax\n")
+        setup = text[start:end]
+        resident = text[end:text.index("%else", end)]
+        if layer == "bl_layer":
+            assert "    mov rdi,OD_STEP\n    mov edx,8\n    call red_upload\n" in resident
+            assert "tr_slab+TR_DN_PARAMS+(OD_STEP-OD_ABW)" in resident
+        elif re.search(r"%endif\n    qs_upload OD_STEP,\[[^]]+\],8", text[end:]):
+            assert "call red_upload" not in resident
+        else:
+            assert "od_desc+(OD_STEP-OD_ABW)" in resident
+            assert "    mov rdi,OD_STEP\n    mov edx,8\n    call red_upload\n" in resident
+        pairs = re.findall(r"%ifdef QFN_RESIDENT_TARGET_TRUNK\n(    mov rax,\[rsp\]\n"
+                           r"(?:    add rax,[^\n]+\n)?    mov \[rdi\+0x[0-9a-f]+\],rax\n)"
+                           r"%else\n    rec_ptr (0x[0-9a-f]+),(OD_\w+)\n%endif", text)
+        assert len(pairs) == (7 if layer == "bl_layer" else 5)
+        assert set(field for _, _, field in pairs) == offsets.keys()
+        for args, slot, field in pairs:
+            ident = f"dn_parameter_{len(sites)}"
+            assembly += (f"global {ident}\n{ident}:\n    sub rsp,16\n    mov [{layer}],esi\n"
+                         + setup + args + "    mov eax,1\n    jmp .done\n.failed:\n    xor eax,eax\n"
+                         ".done:\n    add rsp,16\n    ret\n")
+            sites.append((ident, int(slot, 16), offsets[field]))
+    return assembly, sites
+
+
+def check(lib, sites, layout, bases, sizes):
+    args = (ct.c_uint64 * 64)()
+    passed = rejected = 0
+    for ident, slot, delta in sites:
+        bind = getattr(lib, ident)
+        bind.argtypes = [ct.c_void_p, ct.c_uint]
+        for rank in range(4):
+            lib.red_select(rank)
+            base = bases[rank] + sizes[rank] - layout["bytes_per_rank"]
+            for row in layout["layers"]:
+                ct.memset(args, 0, ct.sizeof(args))
+                weights = row["weights"].get("DN_PARAMS")
+                if weights is None:
+                    assert not bind(args, row["layer"]) and not any(args)
+                    rejected += 1
+                else:
+                    assert bind(args, row["layer"])
+                    assert args[slot // 8] == base + weights["rank_pool_offset"] + delta
+                    assert sum(value != 0 for value in args) == 1
+                    passed += 1
+        lib.red_select(4)
+        ct.memset(args, 0, ct.sizeof(args))
+        assert not bind(args, 0) and not any(args)
+    return dict(sites=len(sites), verified_argument_writes=passed,
+                sparse_layer_rejections=rejected, missing_rank_rejections=len(sites))

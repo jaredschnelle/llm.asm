@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from check_prefill_gather import assemble
+import check_target_deltanet_bindings
 import check_target_mixer_bindings
 import check_target_sparse_bindings
 
@@ -107,6 +108,10 @@ section .text
     src += mixer_code
     sparse_code, sparse_sites = check_target_sparse_bindings.controls(fw)
     src += sparse_code
+    dn_sites = []
+    if "tt_dn_params_address:" in code:
+        dn_code, dn_sites = check_target_deltanet_bindings.controls(fw)
+        src += dn_code
     with TemporaryDirectory() as tmp:
         lib = assemble(fw, Path(tmp) / "guest", src, nasm)
     for bind in (lib.prefill, lib.decode):
@@ -156,6 +161,8 @@ section .text
     assert list(actual) == expected
     mixer_result = check_target_mixer_bindings.check(lib, mixers, layout, bases, sizes)
     sparse_result = check_target_sparse_bindings.check(lib, sparse_sites, layout, bases, sizes)
+    dn_result = (check_target_deltanet_bindings.check(lib, dn_sites, layout, bases, sizes)
+                 if dn_sites else None)
     count = copies.value
     active.value = 1
     assert lib.tt_preload_all() and copies.value == count and reads.value == 48
@@ -164,7 +171,8 @@ section .text
     assert not lib.decode(args, 0)
     return dict(packet_reads=reads.value, field_uploads=count, immutable_payload_bytes=payload,
                 router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
-                packet_and_upload_errors_rejected=True, mixer_control=mixer_result, sparse_control=sparse_result, physical_gpu_execution=False)
+                packet_and_upload_errors_rejected=True, mixer_control=mixer_result, sparse_control=sparse_result,
+                deltanet_parameter_control=dn_result, physical_gpu_execution=False)
 
 
 if __name__ == "__main__":

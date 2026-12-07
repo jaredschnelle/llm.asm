@@ -1,0 +1,32 @@
+{
+  "scope": "Production target DeltaNet arguments for batched prefill and four-row decode use immutable gate, convolution, recurrence and norm weights from the selected rank and layer in the resident trunk pool.",
+  "resident_parameters_per_rank_and_layer_bytes": 184672,
+  "deltanet_layers": 36,
+  "headless_ranks": 4,
+  "immutable_bytes_removed_from_former_uploads_per_full_traversal": 26592768,
+  "mutable_controls": "Prefill copies only the trailing eight bytes into step and acceptance scratch. Rolling decode continues to use the eight live bytes from its sequence controls.",
+  "validation": {
+    "sites": 12,
+    "verified_argument_writes": 1728,
+    "sparse_layer_rejections": 576,
+    "missing_rank_rejections": 12
+  },
+  "verified_by": "CPU execution of the assembled GPU argument writes with modeled rank bases for every layer. The staged EFI passed both no-device OVMF boot controls.",
+  "resident_efi_sha256": "b76bf78d9d09271ba4d23c552e98d86adc27285d780bfdf3a173e48e69b1887a",
+  "streaming_efi_sha256": "846eefd0a8f884cacd392988768f1147a100df71ae9f4397b5f66a241fdcaceb",
+  "streaming_validation": "The normal streaming staging entry point built successfully. The inactive resident branch yields the same instructions as the prior revision in both touched DeltaNet files.",
+  "streaming_source_sha256": {
+    "target_dn_forward.inc": "147b4f5f75d5922bbef713c7feabf122f92d96760937bee27e0bb1fa6ffea4bb",
+    "drivers/nvidia_ga10x/ga10x_batch_deltanet.inc": "c2a2b761caa68967b1d98d9896044924d719d27b2044135dfc5471444d37816e"
+  },
+  "serial_sha256": "fd883e0d4a8b268279f7a264bd6ac05622db24162c47434436920cfba84dd620",
+  "still_open": [
+    "Supported UEFI driver-owned allocations and local mapping",
+    "DeltaNet input and output projection matrix bindings",
+    "Packet and per-layer metadata after preload",
+    "Physical per-prompt weight traffic, parity and decode timing"
+  ],
+  "physical_gpu_execution": false,
+  "resident_decode_tokens_per_second": null,
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-platform-L7GiZ9"
+}

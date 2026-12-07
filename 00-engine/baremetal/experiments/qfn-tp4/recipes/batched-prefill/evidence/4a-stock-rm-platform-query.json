@@ -1,0 +1,19 @@
+{
+  "scope": "Read-only test of whether the packaged OVMF publishes its active confidential guest attribute by name or by its documented MdePkg token-space identifier. No GPU was assigned.",
+  "firmware_package": "ovmf_2024.02-2ubuntu0.10_all.deb",
+  "firmware_sha256": "ad23261d43116abc3747d59a7837fbf578c9586a8993f4eeba064cd07eccb083",
+  "probe_efi_sha256": "1284a593e9e4b55d5bdc2dabc3d2d17efd5005a37ea2b71fe960186dc6701335",
+  "tcg_q35_result": {
+    "pcd_status": 0,
+    "info_status": 0,
+    "dynamic_tokens": 57,
+    "named_tokens": 0,
+    "verified_attributes": 0
+  },
+  "configuration": "edk2-stable202402 OvmfPkgX64.dsc declares PcdConfidentialComputingGuestAttr as DynamicDefault. The DHD firmware supplies neither a name nor an enumerated MdePkg DynamicEx token for this value.",
+  "source": "https://github.com/tianocore/edk2/blob/edk2-stable202402/OvmfPkg/OvmfPkgX64.dsc",
+  "producer": "https://github.com/tianocore/edk2/blob/edk2-stable202402/OvmfPkg/PlatformPei/AmdSev.c",
+  "conclusion": "The value is unknown through this interface. No OS memory-encryption flags were set and no firmware policy changed. A firmware-native authoritative getter is still needed before stock core startup can proceed.",
+  "kvm_control": "The unprivileged KVM process exited before boot with permission denied for /dev/kvm. The recorded query ran under TCG.",
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-platform-L7GiZ9"
+}

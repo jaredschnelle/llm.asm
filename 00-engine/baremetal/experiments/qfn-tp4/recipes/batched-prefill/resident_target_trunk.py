@@ -194,3 +194,46 @@ def install_mixers(fw, driver, write, once):
                                ("ga10x_batch_ffn.inc", "FM", 1)):
         use_resident(driver / name, f"    qs_upload HC_W,[tr_slab+TR_{field}_MIX],6894080\n",
                      "bp_dispatch", "attn" if field == "ATTN" else "ffn", "[tr_slab+12]", count)
+
+def install_deltanet_parameters(fw, driver, write, once):
+    """Bind each rank's immutable parameters and preserve mutable step and accept."""
+    decode_upload = ("    mov rdi,OD_ABW\n    lea rsi,[od_desc]\n    add rsi,[r14+8]\n"
+                     "    mov edx,OD_ACCEPT+4-OD_ABW\n")
+    batch_upload = ("    imul esi,ebp,184680\n    lea rax,[tr_slab+TR_DN_PARAMS]\n"
+                    "    add rsi,rax\n    mov rdi,OD_ABW\n    mov edx,184680\n")
+    transfer = "    call red_upload\n    test eax,eax\n    jz .failed\n"
+    for batch, path, header, upload in (
+        (False, fw/"target_dn_forward.inc", "td_forward", decode_upload),
+        (True, driver/"ga10x_batch_deltanet.inc", "bd_forward", batch_upload),
+    ):
+        before, body = path.read_text().split(header + ":\n")
+        conditional = "%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
+        body = once(body, "    push r15\n",
+                    "    push r15\n" + conditional + "    sub rsp,16\n%endif\n")
+        body = once(body, ".done:\n    pop r15\n",
+                    ".done:\n" + conditional + "    add rsp,16\n%endif\n    pop r15\n")
+        layer = "[bl_layer]" if batch else "[tr_slab+12]"
+        lookup = (f"    mov ecx,{layer}\n    call tt_dn_params_address\n"
+                  "    test rax,rax\n    jz .failed\n    mov [rsp],rax\n")
+        if batch:
+            controls = ("    imul esi,ebp,184680\n"
+                        "    lea rax,[tr_slab+TR_DN_PARAMS+(OD_STEP-OD_ABW)]\n    add rsi,rax\n")
+        elif upload + transfer + "    qs_upload OD_STEP," in body:
+            # The rolling decoder supplies both sequence fields immediately afterwards.
+            controls = ""
+        else:
+            controls = "    lea rsi,[od_desc+(OD_STEP-OD_ABW)]\n    add rsi,[r14+8]\n"
+        if controls:
+            controls += "    mov rdi,OD_STEP\n    mov edx,8\n" + transfer
+        body = once(body, upload + transfer,
+                    conditional + lookup + controls + "%else\n" + upload + transfer + "%endif\n")
+        args = re.compile(r"^    rec_ptr (0x[0-9a-f]+),(OD_ABW|OD_CW|OD_A|OD_DT|OD_NORM)$", re.M)
+        def resident_arg(match):
+            slot, field = match.groups()
+            offset = "" if field == "OD_ABW" else f"    add rax,{field}-OD_ABW\n"
+            return (conditional + "    mov rax,[rsp]\n" + offset + f"    mov [rdi+{slot}],rax\n"
+                    + "%else\n" + match[0] + "\n%endif")
+        body, count = args.subn(resident_arg, body)
+        if count != (7 if batch else 5):
+            raise ValueError(f"Unexpected DeltaNet parameter argument count in {path.name}: {count}")
+        write(path, before + header + ":\n" + body)
