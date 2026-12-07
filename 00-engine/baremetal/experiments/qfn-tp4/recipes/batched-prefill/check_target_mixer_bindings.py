@@ -2,7 +2,7 @@
 import ctypes as ct
 
 
-def controls(fw):
+def controls(fw, mtp_layer="tr_slab+12"):
     driver = fw / "drivers/nvidia_ga10x"
     batch = (driver / "ga10x_batch_mixer.inc").read_text()
     hc = (driver / "ga10x_hc_input.inc").read_text()
@@ -70,8 +70,8 @@ red_submit_prepared:
              (driver/"ga10x_batch_sparse_attention.inc", "bp_dispatch", "attn", "[tr_slab+12]", 1),
              (driver/"ga10x_batch_ffn.inc", "bp_dispatch", "ffn", "[tr_slab+12]", 1),
              (fw/"target_layer0_forward.inc", "ffn_dispatch", "ffn", "r13d", 1),
-             (fw/"target_dn_forward.inc", "hc_decode_window", "attn", "[tr_slab+12]", 1),
-             (fw/"target_sparse_forward.inc", "hc_decode_mixer", "attn", "[tr_slab+12]", 1)]
+             (fw/"target_dn_forward.inc", "hc_decode_window", "attn", f"[{mtp_layer}]", 1),
+             (fw/"target_sparse_forward.inc", "hc_decode_mixer", "attn", f"[{mtp_layer}]", 1)]
     ordinary = driver / "ga10x_continuation_ops.inc"
     row_layer = "[fm_desc]" if "tt_finish_row:" in (driver/"ga10x_continuation.inc").read_text() else "[tr_slab+12]"
     ops = ordinary.read_text()

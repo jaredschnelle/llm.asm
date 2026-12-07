@@ -23,6 +23,13 @@ def check(image, nasm):
     begin = (driver / "verify_dma.inc").read_text().split("vf_begin:\n")[1]
     assert begin.index("call tt_preload_all") < begin.index("mov byte [wf_active],1")
     src = (driver / "ga10x_pair.inc").read_text()
+    mtp_source = driver / "mtp_prefill_target_dn.inc"
+    resident_mtp = mtp_source.exists() and "call tt_select_target_layer" in mtp_source.read_text()
+    mtp_layer = "fm_desc" if resident_mtp else "tr_slab+12"
+    selector = ""
+    if resident_mtp:
+        start = src.index("tt_select_target_layer:")
+        selector = "global tt_select_target_layer, fm_desc\n" + src[start:src.index("%endif", start)]
     code = src[src.index("; All four earlier preload receipts"):].split("tt_records: incbin", 1)[0]
     code += 'tt_records: incbin "build/tt_records.bin"\n'
     src = """
@@ -98,7 +105,7 @@ fm_desc: resd 1
 events: resb 48*4*TT_FIELDS*32
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .text
-""" + code
+""" + code + selector
     has_ple = "tt_ple_address:" in code
     if has_ple:
         src += "global tt_ple_address\n"
@@ -137,17 +144,17 @@ section .text
                 + "\n".join(setup) + "\n    call tt_bind_router\n    " + "\n".join(branch)
                 + f"\n    mov eax,1\n{failure_label}:\n    pop r13\n    ret\n")
     src += check_ordinary_expert_bindings.controls(fw)
-    mixer_code, mixers = check_target_mixer_bindings.controls(fw)
+    mixer_code, mixers = check_target_mixer_bindings.controls(fw, mtp_layer)
     src += mixer_code
-    sparse_code, sparse_sites = check_target_sparse_bindings.controls(fw)
+    sparse_code, sparse_sites = check_target_sparse_bindings.controls(fw, mtp_layer)
     src += sparse_code
     dn_sites = []
     if "tt_dn_params_address:" in code:
-        dn_code, dn_sites = check_target_deltanet_bindings.controls(fw)
+        dn_code, dn_sites = check_target_deltanet_bindings.controls(fw, mtp_layer)
         src += dn_code
     matrix_sites = []
     if "tt_dn_input_address:" in code:
-        matrix_code, matrix_sites = check_target_deltanet_bindings.matrix_controls(fw)
+        matrix_code, matrix_sites = check_target_deltanet_bindings.matrix_controls(fw, mtp_layer)
         src += matrix_code
     with TemporaryDirectory() as tmp:
         lib = assemble(fw, Path(tmp) / "guest", src, nasm)
@@ -162,6 +169,10 @@ section .text
     args = (ct.c_uint64 * 64)()
     lib.red_select(2)
     original = context.value
+    if resident_mtp:
+        selected = ct.c_uint32.in_dll(lib, "fm_desc")
+        selected.value = 0
+        assert not lib.tt_select_target_layer(0)
     assert not lib.tt_preload_all() and not reads.value and not lib.decode(args, 0)
     for rank in range(4):
         bases[rank] = (rank + 1) << 36
@@ -224,6 +235,14 @@ section .text
                      if matrix_sites else None)
     count = copies.value
     active.value = 1
+    if resident_mtp:
+        for layer in range(48):
+            selected.value = layer
+            assert lib.tt_select_target_layer(layer)
+            assert not lib.tt_select_target_layer((layer + 1) % 48)
+        for invalid in (48, 0xffffffff):
+            selected.value = invalid
+            assert not lib.tt_select_target_layer(invalid)
     assert lib.tt_preload_all() and copies.value == count and reads.value == 48
     for name, _, _ in map_sites:
         assert not getattr(lib,name)(args,48)

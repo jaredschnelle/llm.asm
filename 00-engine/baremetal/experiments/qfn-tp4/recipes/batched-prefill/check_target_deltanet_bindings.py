@@ -3,7 +3,7 @@ import ctypes as ct
 import re
 
 
-def controls(fw):
+def controls(fw, mtp_layer="tr_slab+12"):
     driver = fw / "drivers/nvidia_ga10x"
     constants = (driver / "ga10x_open_dn.inc").read_text()
     names = ("OD_CW", "OD_A", "OD_DT", "OD_NORM")
@@ -12,7 +12,7 @@ def controls(fw):
         assembly += re.search(rf"^%define {name}\s+\(.+\)$", constants, re.M)[0] + "\n"
     offsets = dict(OD_ABW=0, OD_CW=163840, OD_A=184320, OD_DT=184368, OD_NORM=184416)
     sites = []
-    paths = [(fw / "target_dn_forward.inc", "tr_slab+12"), (driver / "ga10x_batch_deltanet.inc", "bl_layer")]
+    paths = [(fw / "target_dn_forward.inc", mtp_layer), (driver / "ga10x_batch_deltanet.inc", "bl_layer")]
     ordinary = driver / "ga10x_feedback_dn.inc"
     if "call tt_dn_params_address" in ordinary.read_text():
         layer = "fm_desc" if "tt_finish_row:" in (driver/"ga10x_continuation.inc").read_text() else "tr_slab+12"
@@ -76,11 +76,11 @@ def check(lib, sites, layout, bases, sizes):
                 sparse_layer_rejections=rejected, missing_rank_rejections=len(sites))
 
 
-def matrix_controls(fw):
+def matrix_controls(fw, mtp_layer="tr_slab+12"):
     driver = fw / "drivers/nvidia_ga10x"
     specs = ((driver/"ga10x_batch_mixer.inc", "input", "bl_layer", "QFN_Q_BYTES"),
              (driver/"ga10x_batch_deltanet.inc", "output", "bl_layer", "1966080"),
-             (fw/"target_dn_forward.inc", "output", "tr_slab+12", "OUT_Q_BYTES"))
+             (fw/"target_dn_forward.inc", "output", mtp_layer, "OUT_Q_BYTES"))
     ordinary = driver / "ga10x_feedback_dn.inc"
     if "call tt_dn_output_address" in ordinary.read_text():
         layer = "fm_desc" if "tt_finish_row:" in (driver/"ga10x_continuation.inc").read_text() else "tr_slab+12"

@@ -1,0 +1,44 @@
+{
+  "prior": {
+    "s2_target_dn": {
+      "packet_loads": 48,
+      "layer_selections": 0,
+      "dense_rank_calls": 144,
+      "sparse_layers": 12,
+      "head_calls": 1
+    },
+    "s2_next_dn": {
+      "packet_loads": 48,
+      "layer_selections": 0,
+      "dense_rank_calls": 144,
+      "sparse_layers": 12,
+      "head_calls": 1
+    }
+  },
+  "current": {
+    "s2_target_dn": {
+      "packet_loads": 0,
+      "layer_selections": 48,
+      "dense_rank_calls": 144,
+      "sparse_layers": 12,
+      "head_calls": 1
+    },
+    "s2_next_dn": {
+      "packet_loads": 0,
+      "layer_selections": 48,
+      "dense_rank_calls": 144,
+      "sparse_layers": 12,
+      "head_calls": 1
+    }
+  },
+  "GPU_execution": false,
+  "efi_sha256": "75ecbb3a83e7d2c9e1a9d15dee9653195066c680e322a41f7e6d1847b015de5f",
+  "prior_efi_sha256": "5b36c1322fba148f9bd29da0970cc4c27a3cd52b214f9e65b9ba27498dee612b",
+  "prior_packet_bytes_per_opening": 2711224320,
+  "prior_packet_read_calls_per_opening": 5364,
+  "missing_preload_receipt_rejected": true,
+  "invalid_or_mismatched_layer_rejected": true,
+  "verification": "CPU emulation of the linked 16-output UEFI image ran the first and continuation target openings. It intercepted GPU work, packet I/O, acceptance and reply callbacks. The binary assembled with the symbol listing matched the staged EFI byte for byte. Both builds passed the four-rank host-side binding checks. The current build also exercised receipt, bounds and all 48 layer identity checks.",
+  "scope": "Counts cover the target layer packet loader only. Full prefill, both guest devices across both prompts, immutable transfers on hardware, correct resident logits, direct DMA and resident decode speed still require independent evidence.",
+  "resident_uefi_committed_tokens_per_second": null
+}

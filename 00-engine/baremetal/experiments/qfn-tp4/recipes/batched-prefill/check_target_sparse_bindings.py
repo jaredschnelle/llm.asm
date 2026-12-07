@@ -3,7 +3,7 @@ import ctypes as ct
 import re
 
 
-def controls(fw):
+def controls(fw, mtp_layer="tr_slab+12"):
     driver = fw / "drivers/nvidia_ga10x"
     # Expected slots and byte offsets in the Chevron kernel argument ABI.
     sites = [
@@ -43,6 +43,8 @@ section .text
         assert source.count(kernel+"\n") == 1
         block = source.split(kernel+"\n", 1)[1].split("qs_submit", 1)[0]
         layer = row_layer if path == ops else "tr_slab+12"
+        if path.name in ("target_sparse_forward.inc", "mtp_prefill_target_sparse_prepare.inc"):
+            layer = mtp_layer
         check = re.search(rf"%ifdef QFN_RESIDENT_TARGET_TRUNK\n(    mov ecx,\[{re.escape(layer)}\].*?)%else\n", block, re.S)
         if not check:
             raise ValueError(f"{path.name} kernel {kernel} has no weight binding")
@@ -67,7 +69,7 @@ section .text
 %endmacro
 %macro to_project_heads """ + macro + "%endmacro\n"
     for name, params in ((f"sparse_{len(sites)-1}", ",4,1"), ("draft_one", ",1"), ("draft_four", "")):
-        asm += (f"global {name}\n{name}:\n    mov [tr_slab+12],edi\n    to_project_heads S2_GATED{params}\n"
+        asm += (f"global {name}\n{name}:\n    mov [{mtp_layer}],edi\n    to_project_heads S2_GATED{params}\n"
                 "    mov eax,1\n    ret\n.failed:\n    xor eax,eax\n    ret\n")
     if has_ordinary:
         start = boundary.index("%macro bs_w8 ")

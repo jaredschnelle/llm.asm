@@ -1,4 +1,18 @@
 %ifdef QFN_RESIDENT_TARGET_TRUNK
+%ifdef S2_ACCEPT_STREAM
+; edi is the requested layer. fm_desc identifies it for every target kernel.
+; tt_ready is published after the final immutable target upload succeeds.
+tt_select_target_layer:
+    xor eax,eax
+    cmp byte [tt_ready],1
+    jne .done
+    cmp edi,48
+    jae .done
+    cmp edi,[fm_desc]
+    sete al
+.done:
+    ret
+%endif
 ; All four earlier preload receipts must exist. Visit each checked packet once
 ; and finish every rank's copies before reusing tr_slab for the next layer.
 tt_preload_all:

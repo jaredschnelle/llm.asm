@@ -22,3 +22,24 @@ ct_finish_common:
     load = "    mov edi,ebx\n    call tr_load\n    test eax,eax\n    jz .failed\n"
     source = once(source, load, "    cmp dword [rsp+16],0\n    je .layer_ready\n" + load + ".layer_ready:\n")
     write(continuation, once(source, "    pop rbx\n    ret\nct_layer:", "    pop rbx\n    add rsp,16\n    ret\nct_layer:"))
+
+
+def install_mtp(fw, driver, write):
+    """The accepted stream supplies live step controls and a layer ID for every opening."""
+    def replace_sites(path, old, new, count):
+        source = path.read_text()
+        if source.count(old) != count:
+            raise ValueError(f"Expected {count} resident decode sites in {path.name}")
+        write(path, source.replace(old, new))
+
+    # Diagnostic assemblies without the resident target still exercise the packet path.
+    load = "    call tr_load\n"
+    select = "%ifdef QFN_RESIDENT_TARGET_TRUNK\n    call tt_select_target_layer\n%else\n" + load + "%endif\n"
+    for name, count in (("mtp_prefill_target_dn", 2), ("mtp_prefill_next_dn", 1),
+                        ("mtp_prefill_target_sparse", 1), ("mtp_prefill_target_trunk", 1)):
+        replace_sites(driver / (name + ".inc"), load, select, count)
+
+    for path, count in ((fw / "target_dn_forward.inc", 3), (fw / "target_sparse_forward.inc", 3),
+                        (driver / "mtp_prefill_target_sparse_prepare.inc", 2),
+                        (driver / "ga10x_hc_input.inc", 1), (driver / "target_output_kernels.inc", 1)):
+        replace_sites(path, "    mov ecx,[tr_slab+12]\n", "    mov ecx,[fm_desc]\n", count)
