@@ -1,0 +1,28 @@
+{
+  "ranks_checked": 4,
+  "postload_scratch_weight_rejected": true,
+  "preloaded_and_activation_copy_controls_passed": true,
+  "physical_gpu_execution": false,
+  "scope": "Assembled EFI guard executed with modeled allocations and CPU buffers. A QEMU control performed one read per emulated model device. No assigned GPU and no decode.",
+  "strict_efi_sha256": "8089534866b1a9becb9ee3a2c86be4699b0e3957c3a02f8264e9e9d43d960bbf",
+  "verifier_tests_passed": 14,
+  "qmp_positive_control": {
+    "model": {
+      "rd_bytes": 4096,
+      "rd_operations": 1
+    },
+    "experts": {
+      "rd_bytes": 8192,
+      "rd_operations": 1
+    }
+  },
+  "checked_expert_transfers": 125685,
+  "coverage": [
+    "Copy-engine destination overlap with the selected immutable rank pool",
+    "Explicit qs_upload HC_W scratch reloads",
+    "Per-prompt requested bytes through both host upload helpers",
+    "Both model-device read counters over every strict boot"
+  ],
+  "complete_weight_source_classification": false,
+  "decode_executed": false
+}

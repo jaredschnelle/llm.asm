@@ -26,6 +26,8 @@ PHASE=(rb"QFN MTP PHASE prompt="+HEX+rb" prefill="+HEX+rb" warm="+HEX+rb" end="+
 READY=rb"VERIFY READY gpa="+HEX
 CAL=rb"FOUR calibration cycles="+HEX+rb" pm_ticks="+HEX
 DATA=rb"VERIFY DATA prompt="+HEX+rb" pos="+HEX+rb" depth="+HEX+rb" rank="+HEX+rb" rows="+HEX+rb" bytes="+HEX+rb" ticks="+HEX
+TRANSFER=rb"VERIFY TRANSFERS prompt="+HEX+rb" host_upload_bytes="+HEX
+REJECT=rb"VERIFY REJECT (immutable pool copy or invalid range|immutable scratch upload) bytes="+HEX
 TIME=rb"VERIFY TIME prompt="+HEX+rb" ticks="+HEX
 STOP=rb"VERIFY DIAGNOSTIC STOP prompt="+HEX+rb" ticks="+HEX
 FAIL=rb"(?:QFN BATCH FAILED|PAIR FAILED|REDUCE FAILED|m0> )"
@@ -144,6 +146,10 @@ class References:
                                 best,winning=value,candidate
                 if winning!=token: raise ValueError(f"Stock logits disagree with token {token} at prompt {case}, position {pos}")
 
+class ResidencyViolation(ValueError):
+    """The guest attempted a weight write or read model storage after preload."""
+
+
 def fields(guest):
     return tuple(int(v,16) for v in guest.match.groups())
 
@@ -235,8 +241,23 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
         markers.append(PREFILL_PASS)
         prefill_ticks = [[], []]
         expected_openings = config["projection_samples"]["opening_windows"]
+    audit = config.get("resident_transfer_audit", False)
+    if audit:
+        transfer_marker = len(markers)
+        markers += [TRANSFER,REJECT]
     while True:
         hit=guest.expect(markers,timeout=1200)
+        if audit and hit == transfer_marker + 1:
+            kind, count = guest.match.groups()
+            raise ResidencyViolation(f"Guest rejected {kind.decode()} of {int(count,16)} bytes after preload")
+        if audit and hit == transfer_marker:
+            case, count = fields(guest)
+            if case not in (0,1) or case != len(done) or "host_upload_bytes" in totals[case]:
+                raise ValueError("Duplicate or out-of-order transfer report")
+            # This also counts activations and zeros from host RAM. It is an upper
+            # bound on weight bytes sent through red_upload and pm_upload.
+            totals[case]["host_upload_bytes"] = count
+            continue
         if repetitions == 4 and hit == prefill_marker:
             case, rep, ticks, *tokens = fields(guest)
             tail = (config["length"]-1) // 512 * 512
@@ -303,6 +324,8 @@ def run_boot(guest,ram,config,refs,depth,events,target=None,on_prompt=None,on_ou
             case,ticks=fields(guest)
             if case not in (0,1) or case in done or any(k[0]==case for k in need):
                 raise ValueError("Premature or duplicate prompt completion")
+            if audit and "host_upload_bytes" not in totals[case]:
+                raise ValueError("Missing resident transfer report")
             if watch_inputs and input_cursor[case]!=repetitions*config["length"]:
                 raise ValueError("Incomplete MTP prefill input coverage")
             if sample is not None and sample[0][0]<=case:
@@ -446,7 +469,7 @@ def verify(guest,directory,serial,configuration):
                 save()
             try:
                 timing=run_boot(guest,ram,cfg,refs,49,events,on_prompt=completed_prompt,on_output=completed_output,
-                                on_ready=start_model_reads if cfg.get("mtp_reply_tokens", 512) < 512 else None)
+                                on_ready=start_model_reads if cfg.get("require_preloaded_experts") or cfg.get("mtp_reply_tokens", 512) < 512 else None)
             finally:
                 if "model_read_start" in current:
                     end_reads = model_reads(directory)
@@ -456,6 +479,13 @@ def verify(guest,directory,serial,configuration):
                         raise ValueError("Guest model device counters decreased during the boot")
                     current["model_read_delta"] = delta
                     save()
+            if cfg.get("require_preloaded_experts"):
+                if any(n for stats in current["model_read_delta"].values() for n in stats.values()):
+                    raise ResidencyViolation(f"Guest read model storage after preload: {current['model_read_delta']}")
+                current["model_storage_reads_verified_zero"] = True
+                # Numeric parity, protected pool destinations, and complete
+                # identification of weight transfers are independent claims.
+                current["all_immutable_weight_transfers_verified_zero"] = None
             failures=[event for event in events if event["mismatches"]]
             current.update(shards=len(events),failures=failures)
             if failures and len(current["prompts"])<2:
@@ -480,6 +510,8 @@ def verify(guest,directory,serial,configuration):
         if isinstance(exc,ProjectionMismatch):
             result["boots"][-1].update(status="failed")
             result["boots"][-1][exc.stage+"_failure"]=exc.details
+        elif isinstance(exc, ResidencyViolation):
+            result["boots"][-1].update(status="failed",residency_error=str(exc))
         elif result["boots"] and result["boots"][-1]["status"]=="running":
             result["boots"][-1]["status"]="interrupted"
         result.update(status="failed",error=str(exc))

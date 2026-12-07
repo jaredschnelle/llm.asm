@@ -251,6 +251,37 @@ class VerificationTest(unittest.TestCase):
 
     def test_smoke_protocol(self):
         self.boot(smoke_lines())
+    def test_resident_transfers(self):
+        lines = []
+        for line in smoke_lines():
+            match = re.search(v.TIME,line)
+            if match:
+                case = int(match[1],16)
+                lines.append(record(v.TRANSFER,case,128+case))
+            lines.append(line)
+        results = self.boot(lines,resident_transfer_audit=True)
+        self.assertEqual([r["host_upload_bytes"] for r in results],[128,129])
+        with self.assertRaisesRegex(ValueError,"Missing resident transfer"):
+            self.boot(smoke_lines(),resident_transfer_audit=True)
+        with self.assertRaisesRegex(ValueError,"immutable scratch upload of 8 bytes"):
+            self.boot(lines[:2]+[b"VERIFY REJECT immutable scratch upload bytes=0000000000000008"],
+                      resident_transfer_audit=True)
+
+    def test_full_resident_boot_rejects_model_device_reads(self):
+        def run(guest,ram,cfg,refs,depth,events,on_ready,**kwargs):
+            on_ready()
+            return [{},{}]
+        idle = {dev:dict(rd_bytes=0,rd_operations=0) for dev in ("model","experts")}
+        for dev in idle:
+            end = {**idle,dev:dict(rd_bytes=4096,rd_operations=1)}
+            with tempfile.TemporaryDirectory() as temp, patch.object(v,"GuestMemory"), patch.object(v,"References"), \
+                    patch.object(v,"run_boot",side_effect=run), patch.object(v,"model_reads",side_effect=[idle,end]):
+                directory=Path(temp)
+                config=directory/"verification.json"
+                config.write_text(json.dumps(dict(length=1094,outputs=2,atol=0,rtol=0,require_preloaded_experts=True)))
+                with self.assertRaisesRegex(ValueError,"read model storage after preload"):
+                    v.verify(Mock(),directory,directory/"serial",config)
+
     def test_completed_prompt_survives_guest_interruption(self):
         guest=Transcript(list(smoke_lines())[:7])
         with tempfile.TemporaryDirectory() as temp, patch.object(v,"GuestMemory") as ram, patch.object(v,"References") as ref:

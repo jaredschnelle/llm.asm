@@ -22,6 +22,10 @@ vf_begin:
     test eax,eax
     jz .bad
     lea rax,[vf_buffer]
+%ifdef QFN_RESIDENT_TRANSFER_AUDIT
+    mov qword [wf_upload_bytes],0
+    mov byte [wf_active],1
+%endif
     show64 vf_ready,rax
     call nl
     call read_key_dual
@@ -97,6 +101,12 @@ vf_finish:
     show32 vf_extra_words,[as_excess]
     call nl
 .summary:
+%endif
+%ifdef QFN_RESIDENT_TRANSFER_AUDIT
+    show32 wf_prompt,[bp_prompt_no]
+    show64 wf_upload,[wf_upload_bytes]
+    call nl
+    mov qword [wf_upload_bytes],0
 %endif
     show32 vf_time,[bp_prompt_no]
     show64 vf_ticks,[vf_forward]
@@ -302,4 +312,21 @@ vf_pf_seed: db " seed=",0
 vf_pf_first: db " first=",0
 vf_pf_second: db " second=",0
 vf_pf_third: db " third=",0
+%endif
+
+%ifdef QFN_RESIDENT_TRANSFER_AUDIT
+wf_reject_copy:
+    show64 wf_bad_copy,rdx
+    call nl
+    xor eax,eax
+    ret
+wf_reject_scratch:
+    show64 wf_bad_scratch,rdx
+    call nl
+    xor eax,eax
+    ret
+wf_bad_copy: db "VERIFY REJECT immutable pool copy or invalid range bytes=",0
+wf_bad_scratch: db "VERIFY REJECT immutable scratch upload bytes=",0
+wf_prompt: db "VERIFY TRANSFERS prompt=",0
+wf_upload: db " host_upload_bytes=",0
 %endif

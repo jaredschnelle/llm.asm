@@ -957,7 +957,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     opts += ["QFN_BATCH_"+s for s in "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK".split()]
     env=dict(os.environ,PATH=f"{ROOT}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
     if resident_experts:
-        opts.extend(("QFN_RESIDENT_EXPERTS", "QFN_RESIDENT_DRAFT_HEAD", "QFN_RESIDENT_TARGET_HEAD"))
+        opts.extend(("QFN_RESIDENT_EXPERTS", "QFN_RESIDENT_DRAFT_HEAD", "QFN_RESIDENT_TARGET_HEAD", "QFN_RESIDENT_TRANSFER_AUDIT"))
         from stage_resident_target_head import install as install_resident_target_head
         install_resident_target_head(fw, driver, write, once)
         # This prefill routine is inherited from the supplied staged image.
@@ -989,10 +989,38 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             write(pair, pair.read_text()+"\n"+(HERE/"resident_target_head.inc").read_text())
             target_head_bytes = 62080*(2560+2560//64+4) + (fw/"build/head_final.bin").stat().st_size
             resident_pool_bytes = [size+target_head_bytes for size in pool_bytes]
+            audit = (HERE/"resident_transfer_audit.inc").read_text()
+            sizes = ",".join(map(str, resident_pool_bytes))
+            write(pair, pair.read_text() + "\n%ifdef QFN_RESIDENT_TRANSFER_AUDIT\n" + audit
+                  + f"\nalign 8, db 0\nwf_rank_bytes: dq {sizes}\n%endif\n")
+            m2 = driver/"ga10x_m2.inc"
+            patch(m2, "m2_dma_copy:\n", """m2_dma_copy:
+    call wf_copy_allowed
+    test eax,eax
+    jnz .allowed
+    jmp wf_reject_copy
+.allowed:
+""")
+            for file, entry in (("ga10x_pair_reduce.inc","red_upload"),("mtp_prefill_mixer.inc","pm_upload")):
+                patch(driver/file, entry+":\n", entry+":\n    mov eax,edx\n    add [wf_upload_bytes],rax\n")
+            # At these call sites HC_W is explicitly the model weight argument.
+            # Do not infer the role of unrelated buffers from a numerical VA.
+            macro = driver/"ga10x_open_sparse.inc"
+            patch(macro, "%macro qs_upload 3\n", """%macro qs_upload 3
+    %ifidni %1,HC_W
+        cmp byte [wf_active],0
+        je %%allowed
+        mov edx,%3
+        call wf_reject_scratch
+        jmp .failed
+    %%allowed:
+    %endif
+""")
         state = fw/"state.inc"
         bounds = "\nreserve_align 8\nre_bound: resq 4\n"
         if resident_experts:
             bounds += "zh_bound: resq 4\nht_bound: resq 4\n"
+            bounds += "wf_upload_bytes: resq 1\nwf_active: resb 1\n"
         write(state, state.read_text() + bounds)
     efi=fw/"build/BOOTX64_BATCH.EFI"
     subprocess.run(["nasm","-Wall","-Werror",f"-I{BASE}/",*("-D"+o for o in opts),"-f","bin","loader.asm","-o",efi],cwd=fw,env=env,check=True)
@@ -1072,7 +1100,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                     **({"mtp_accepted_stream":True,"mtp_reply_budget":reply_budget} if accepted_stream else {}),
                     **archived_replies,
                     **({"projection_samples":sample_config} if sample_config else {}),
-                    **({"require_preloaded_experts":True, "expert_and_draft_head_pool_bytes":pool_bytes,
+                    **({"require_preloaded_experts":True, "resident_transfer_audit":True, "expert_and_draft_head_pool_bytes":pool_bytes,
                         "resident_weight_pool_bytes":resident_pool_bytes} if resident_experts else {}),
                     **({"resident_ple":True} if resident_ple else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
