@@ -94,6 +94,7 @@ reads: resd 1
 copies: resd 1
 layer: resd 1
 bl_layer: resd 1
+fm_desc: resd 1
 events: resb 48*4*TT_FIELDS*32
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .text

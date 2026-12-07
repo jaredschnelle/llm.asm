@@ -1,0 +1,19 @@
+{
+  "before_packet_load_calls": 48,
+  "after_packet_load_calls": 0,
+  "target_traversals": 1,
+  "moe_calls": 48,
+  "dense_rank_calls": 144,
+  "sparse_calls": 12,
+  "head_calls": 1,
+  "diagnostic_packet_calls": 47,
+  "missing_receipt_rejected": true,
+  "efi_sha256": "5b36c1322fba148f9bd29da0970cc4c27a3cd52b214f9e65b9ba27498dee612b",
+  "prior_efi_sha256": "bab54ba69fb332d631f22e74f066ae46549a44aabafe52f14d5ccf92ae6dc3ec",
+  "old_packet_bytes_per_ordinary_row": 2711224320,
+  "old_packet_read_calls_per_ordinary_row": 5364,
+  "resident_ordinary_trunk_packet_bytes_per_row": 0,
+  "validation": "Both NASM listings reproduced their corresponding EFIs byte for byte. Unicorn executed bp_decode_row and ct_finish with GPU submissions and packet I/O intercepted. Both followed the same 48-layer dispatch schedule. A separate diagnostic entry retained its 47 continuation packet fetches. Missing preload receipt exited before layer dispatch. Binding tests for both staged images passed. No physical run.",
+  "limitation": "This covers the ordinary row trunk packet reader. Prefill and MTP packet traffic, both guest model devices across actual prompts, and the supported UEFI driver mapping are separate pending gates.",
+  "uefi_resident_committed_tokens_per_second": null
+}

@@ -9,8 +9,14 @@ def controls(fw):
     moe = ops.split("ct_moe:\n")[1].split("%macro ct_lp_projection")[0]
     if "    call re_layer_base\n" not in moe:
         return ""
-    assert "    call ct_moe\n" in (driver / "ga10x_continuation.inc").read_text()
-    assert "    call ct_finish\n" in (driver / "ga10x_full_decode_row.inc").read_text()
+    continuation = (driver / "ga10x_continuation.inc").read_text()
+    row = (driver / "ga10x_full_decode_row.inc").read_text().split("bp_decode_row:\n", 1)[1]
+    assert "    call ct_moe\n" in continuation
+    if "tt_finish_row:" in continuation:
+        assert "    cmp byte [tt_ready],1\n    jne .failed\n" in row
+        assert "    call tt_finish_row\n" in row and "    call tr_load\n" not in row
+    else:
+        assert "    call ct_finish\n" in row
     assert "    call fm_load_jobs\n" not in moe
     assert "    mov rdi,RT_MAP\n" not in moe and "    mov rdi,RT_Q\n" not in moe
     setup = moe[moe.index("    mov edi,r12d\n    mov esi,r13d\n    call re_layer_base\n"):]

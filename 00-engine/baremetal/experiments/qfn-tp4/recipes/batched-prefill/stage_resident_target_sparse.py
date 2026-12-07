@@ -5,12 +5,12 @@ def install(fw, driver, write, once):
     def skip_upload(source, original):
         return once(source, original, "%ifndef QFN_RESIDENT_TARGET_TRUNK\n" + original + "%endif\n")
 
-    def bind(source, marker, original, field, slots, condition="%ifdef QFN_RESIDENT_TARGET_TRUNK"):
+    def bind(source, marker, original, field, slots, condition="%ifdef QFN_RESIDENT_TARGET_TRUNK", layer="[tr_slab+12]"):
         start = source.index(marker)
         before, after = source[:start], source[start:]
         # Limit replacement to the kernel's first matching argument sequence.
         pos = after.index(original)
-        args = f"    mov ecx,[tr_slab+12]\n    call tt_{field}_address\n    test rax,rax\n    jz .failed\n"
+        args = f"    mov ecx,{layer}\n    call tt_{field}_address\n    test rax,rax\n    jz .failed\n"
         for slot, offset in slots:
             if offset:
                 args += f"    lea rdx,[rax+{offset}]\n    mov [rdi+{slot}],rdx\n"
@@ -31,7 +31,7 @@ def install(fw, driver, write, once):
     path = driver / "ga10x_sparse_boundary.inc"
     source = once(path.read_text(), "%macro bs_w8 5\n", "%macro bs_w8 5-6\n")
     args = "    rec_ptr 0x160,HC_W\n    rec_ptr 0x168,HC_W+(%1*%2)\n"
-    source = once(source, args, "%if %0 = 6\n    mov ecx,[tr_slab+12]\n    call %6\n"
+    source = once(source, args, "%if %0 = 6\n    mov ecx,[fm_desc]\n    call %6\n"
                   "    test rax,rax\n    jz .failed\n    mov [rdi+0x160],rax\n"
                   "    lea rdx,[rax+(%1*%2)]\n    mov [rdi+0x168],rdx\n%else\n" + args + "%endif\n")
     write(path, source)
@@ -56,7 +56,7 @@ def install(fw, driver, write, once):
         ("bs_index", "QS_NORM+1024", "norm", "0x168", 1024),
     ):
         source = bind(source, "hc_launch " + kernel + ",", f"    rec_ptr {slot},{original}\n",
-                      field, [(slot, offset)])
+                      field, [(slot, offset)], layer="[fm_desc]")
     write(path, prefix + "ct_sparse:\n" + source + "ct_head:\n" + suffix)
 
     path = driver / "ga10x_batch_sparse.inc"

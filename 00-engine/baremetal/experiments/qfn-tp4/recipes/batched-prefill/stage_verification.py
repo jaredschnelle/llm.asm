@@ -1030,6 +1030,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             write(pair, pair.read_text() + "\n" + (HERE/"resident_target_trunk.inc").read_text())
             from stage_resident_target_ple import install as install_ple_projection
             install_ple_projection(fw, driver, write, once)
+            from stage_resident_decode_row import install as install_decode_row
+            install_decode_row(driver, write, once)
             ple_projection_bytes = trunk_layout["ple_projection_bytes_per_rank"]
             resident_pool_bytes = [size + target_head_bytes + draft_mixer_bytes + projection_bytes +
                                    fc_bytes + draft_output_bytes + ple_projection_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]

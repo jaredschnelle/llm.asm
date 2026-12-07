@@ -28,6 +28,7 @@ def controls(fw):
             (ops, "0x425303", "QS_NORM", {0x168:0}),
             (ops, "0x425304", "QS_NORM", {0x168:1024}),
         ]
+    row_layer = "fm_desc" if "tt_finish_row:" in (driver/"ga10x_continuation.inc").read_text() else "tr_slab+12"
     asm = """
 %define QSA_QBYTES (4096*2560)
 %define QS_OUT_BYTES (1536*2560)
@@ -41,10 +42,11 @@ section .text
         source = path.read_text()
         assert source.count(kernel+"\n") == 1
         block = source.split(kernel+"\n", 1)[1].split("qs_submit", 1)[0]
-        check = re.search(r"%ifdef QFN_RESIDENT_TARGET_TRUNK\n(    mov ecx,\[tr_slab\+12\].*?)%else\n", block, re.S)
+        layer = row_layer if path == ops else "tr_slab+12"
+        check = re.search(rf"%ifdef QFN_RESIDENT_TARGET_TRUNK\n(    mov ecx,\[{re.escape(layer)}\].*?)%else\n", block, re.S)
         if not check:
             raise ValueError(f"{path.name} kernel {kernel} has no weight binding")
-        asm += (f"global sparse_{i}\nsparse_{i}:\n    mov [tr_slab+12],edi\n    lea rdi,[sparse_args]\n"
+        asm += (f"global sparse_{i}\nsparse_{i}:\n    mov [{layer}],edi\n    lea rdi,[sparse_args]\n"
                 + check[1] + "    mov eax,1\n    ret\n.failed:\n    xor eax,eax\n    ret\n")
     macro = sites[-1][0].read_text().split("%macro to_project_heads ", 1)[1].split("%endmacro", 1)[0]
     # Assemble both sides of the shared output kernel macro unchanged.
@@ -72,7 +74,7 @@ section .text
         asm += boundary[start:boundary.index("%endmacro", start)] + "%endmacro\n"
         for kernel, field, delta in (("0x425301", "QS_QKV", 4096*2560), ("0x42530c", "QS_OUT", 1536*2560)):
             call, = re.findall(r"^    bs_w8 .*," + kernel + r",tt_\w+_address$", ordinary, re.M)
-            asm += (f"global sparse_{len(sites)}\nsparse_{len(sites)}:\n    mov [tr_slab+12],edi\n"
+            asm += (f"global sparse_{len(sites)}\nsparse_{len(sites)}:\n    mov [{row_layer}],edi\n"
                     + call + "\n    mov eax,1\n    ret\n.failed:\n    xor eax,eax\n    ret\n")
             sites.append((ops, kernel, field, {0x160:0, 0x168:delta}))
     assert "to_project_heads S2_GATED,4,1" in (driver/"mtp_prefill_target_output.inc").read_text()

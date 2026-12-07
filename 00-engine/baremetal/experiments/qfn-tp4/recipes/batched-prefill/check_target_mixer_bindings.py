@@ -73,6 +73,7 @@ red_submit_prepared:
              (fw/"target_dn_forward.inc", "hc_decode_window", "attn", "[tr_slab+12]", 1),
              (fw/"target_sparse_forward.inc", "hc_decode_mixer", "attn", "[tr_slab+12]", 1)]
     ordinary = driver / "ga10x_continuation_ops.inc"
+    row_layer = "[fm_desc]" if "tt_finish_row:" in (driver/"ga10x_continuation.inc").read_text() else "[tr_slab+12]"
     ops = ordinary.read_text()
     if "tt_ct_ffn:" in ops:
         src += ops[ops.index("ct_ffn:\n"):ops.index("ct_router:\n")]
@@ -80,16 +81,17 @@ red_submit_prepared:
     feedback = (driver / "ga10x_feedback_dn.inc").read_text()
     if "tt_dc_hc_mixer:" in feedback:
         src += feedback[feedback.index("dc_hc_mixer:\n"):feedback.index("dc_hc_window:\n")]
-        paths.append((ordinary, "dc_hc_mixer", "attn", "[tr_slab+12]", 1))
+        paths.append((ordinary, "dc_hc_mixer", "attn", row_layer, 1))
     if "tt_dc_window_with_matrix:" in feedback:
         src += "global dc_hc_window\n"
         src += feedback[feedback.index("dc_hc_window:\n"):feedback.index("dc_dn_rank:\n")]
-        paths.append((driver/"ga10x_feedback_dn.inc", "dc_hc_window", "attn", "[tr_slab+12]", 1))
+        paths.append((driver/"ga10x_feedback_dn.inc", "dc_hc_window", "attn", row_layer, 1))
     for i, (path, entry, field, layer, expected_sites) in enumerate(paths):
         instructions = f"    mov ecx,{layer}\n    call tt_{field}_address\n    call tt_{entry}\n"
         assert path.read_text().count(instructions) == expected_sites
+        memory_layer = layer if layer.startswith("[") else "[tr_slab+12]"
         src += (f"global mixer_{i}\nmixer_{i}:\n    push r13\n    mov r13d,edi\n"
-                "    mov [tr_slab+12],edi\n" + instructions + "    pop r13\n    ret\n")
+                f"    mov {memory_layer},edi\n" + instructions + "    pop r13\n    ret\n")
     return src, paths
 
 

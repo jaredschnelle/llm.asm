@@ -36,7 +36,8 @@ def install(fw, driver, write, once):
     for path in (fw / "target_dn_forward.inc", driver / "ga10x_feedback_dn.inc"):
         decode = skip_upload(path.read_text(), "    od_matrix 0,HC_W4\n    od_matrix 1,HC_W4+QFN_Q_BYTES\n")
         decode = skip_upload(decode, "    od_matrix 2,HC_W4\n    od_matrix 3,HC_W4+OUT_Q_BYTES\n")
-        write(path, matrix(decode, "output", "OUT_Q_BYTES", "[tr_slab+12]"))
+        layer = "[fm_desc]" if path.name == "ga10x_feedback_dn.inc" else "[tr_slab+12]"
+        write(path, matrix(decode, "output", "OUT_Q_BYTES", layer))
 
     # The original window entry is also called by the streamed diagnostic. Keep
     # its scratch matrix. Only the resident target entry resolves a model field.
@@ -47,8 +48,9 @@ def install(fw, driver, write, once):
         path = driver / filename
         before, window = path.read_text().split(name + ":\n", 1)
         window, after = window.split(end, 1)
+        layer = "[fm_desc]" if name == "dc_hc_window" else "[tr_slab+12]"
         entry = (f"    mov rax,HC_W\n    mov rdx,HC_W4\n    jmp {ready}\ntt_{name}:\n"
-                 "    push rax\n    mov ecx,[tr_slab+12]\n    call tt_dn_input_address\n"
+                 f"    push rax\n    mov ecx,{layer}\n    call tt_dn_input_address\n"
                  "    mov rdx,rax\n    pop rax\n    test rdx,rdx\n"
                  f"    jnz {ready}\n    xor eax,eax\n    ret\n{ready}:\n    push r14\n    mov r14,rdx\n")
         window = once(window, f"    mov rax,HC_W\ntt_{name}:\n", entry)

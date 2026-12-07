@@ -15,7 +15,8 @@ def controls(fw):
     paths = [(fw / "target_dn_forward.inc", "tr_slab+12"), (driver / "ga10x_batch_deltanet.inc", "bl_layer")]
     ordinary = driver / "ga10x_feedback_dn.inc"
     if "call tt_dn_params_address" in ordinary.read_text():
-        paths.append((ordinary, "tr_slab+12"))
+        layer = "fm_desc" if "tt_finish_row:" in (driver/"ga10x_continuation.inc").read_text() else "tr_slab+12"
+        paths.append((ordinary, layer))
     for path, layer in paths:
         text = path.read_text()
         start = text.index(f"    mov ecx,[{layer}]\n    call tt_dn_params_address\n")
@@ -82,7 +83,8 @@ def matrix_controls(fw):
              (fw/"target_dn_forward.inc", "output", "tr_slab+12", "OUT_Q_BYTES"))
     ordinary = driver / "ga10x_feedback_dn.inc"
     if "call tt_dn_output_address" in ordinary.read_text():
-        specs += ((ordinary, "output", "tr_slab+12", "OUT_Q_BYTES"),)
+        layer = "fm_desc" if "tt_finish_row:" in (driver/"ga10x_continuation.inc").read_text() else "tr_slab+12"
+        specs += ((ordinary, "output", layer, "OUT_Q_BYTES"),)
     asm = "%define OUT_Q_BYTES 1966080\n"
     sites = []
     for i, (path, field, layer, scale) in enumerate(specs):

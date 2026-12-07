@@ -200,13 +200,13 @@ def install_mixers(fw, driver, write, once):
     source = mixer_entry(feedback.read_text(), "dc_hc_mixer")
     write(feedback, window_entry(source, "dc_hc_window", "dc_hc_mixer"))
     use_resident(ordinary, "    qs_upload HC_W,[tr_slab+TR_ATTN_MIX],6894080\n",
-                 "dc_hc_mixer", "attn", "[tr_slab+12]")
+                 "dc_hc_mixer", "attn", "[fm_desc]")
     dispatch_with_base(ordinary, "ct_ffn", "tt_ct_ffn")
     use_resident(ordinary, ffn_upload, "ct_ffn", "ffn", "r13d")
     dn_upload = ("    mov rdi,HC_W\n    lea rsi,[od_desc]\n    add rsi,[r14]\n"
                  "    mov edx,hc_weights_end-hc_weights\n    call red_upload\n    test eax,eax\n    jz .failed\n")
     use_resident(fw / "target_dn_forward.inc", dn_upload, "hc_decode_window", "attn", "[tr_slab+12]")
-    use_resident(feedback, dn_upload, "dc_hc_window", "attn", "[tr_slab+12]")
+    use_resident(feedback, dn_upload, "dc_hc_window", "attn", "[fm_desc]")
     use_resident(fw / "target_sparse_forward.inc", "    qs_upload HC_W,[qs_mixer],6894080\n",
                  "hc_decode_mixer", "attn", "[tr_slab+12]")
 
@@ -237,6 +237,8 @@ def install_deltanet_parameters(fw, driver, write, once):
         body = once(body, ".done:\n    pop r15\n",
                     ".done:\n" + conditional + "    add rsp,16\n%endif\n    pop r15\n")
         layer = "[bl_layer]" if batch else "[tr_slab+12]"
+        if header == "dc_dn_rank":
+            layer = "[fm_desc]"
         lookup = (f"    mov ecx,{layer}\n    call tt_dn_params_address\n"
                   "    test rax,rax\n    jz .failed\n    mov [rsp],rax\n")
         if batch:
