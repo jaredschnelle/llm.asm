@@ -1014,6 +1014,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             write_guest_table(fw/"build", trunk_layout)
             install_router(fw, driver, write, once)
             install_mixers(fw, driver, write, once)
+            from stage_resident_target_sparse import install as install_target_sparse
+            install_target_sparse(fw, driver, write, once)
             write(pair, pair.read_text() + "\n" + (HERE/"resident_target_trunk.inc").read_text())
             resident_pool_bytes = [size + target_head_bytes + draft_mixer_bytes + projection_bytes +
                                    fc_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]
