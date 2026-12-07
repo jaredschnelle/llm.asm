@@ -88,5 +88,20 @@
   ],
   "owned_gpu_mapping": false,
   "resident_decode_tokens_per_second": null,
-  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/assigned-platform-NVPhUC"
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/assigned-platform-NVPhUC",
+  "ownership_entry_audit": {
+    "current_resident_efi": "9cbb99a53b7059a56154b36bb55760b0a92479b681fa7a9fa298d719b9840700",
+    "assigned_guest_path": "pma_post_exit initializes host metadata, binds the assigned PCI functions and reports identities. It returns before CPU RM startup. Its clock initialization currently occurs only on the no-device branch. resident_local_va_open is embedded but this entry does not call it.",
+    "latest_observed_uefi_map_status": null,
+    "linux_startup": "In pinned 57130a2, nvidia_init_module calls nv_caps_root_init before nv_module_init and rm_init_rm. A null root returns Linux -ENOENT from nv_caps_root_init and the outer initializer unwinds. osRmCapRegisterSys runs later inside the RM system constructor. Its null-root NV_ERR_NOT_SUPPORTED is a separate source-level conditional, never observed on the assigned guest.",
+    "linux_source": [
+      "kernel-open/nvidia/nv.c:721",
+      "kernel-open/nvidia/nv.c:787",
+      "kernel-open/nvidia/nv.c:872",
+      "kernel-open/nvidia/nv-caps.c:746",
+      "src/nvidia/src/kernel/core/system.c:644"
+    ],
+    "host_observation": "The running Linux driver is 610.43.02. The stock /proc/driver/nvidia/capabilities/mig/config and monitor entries exist on DHD.",
+    "next": "Integrate the genuine OS services and stock startup on the assigned guest path and capture its first actual return. Obtain a live RM client, device and address space in that instance before calling the same-device mapper. Another isolated PCI probe or allocation-size trial cannot establish this."
+  }
 }
