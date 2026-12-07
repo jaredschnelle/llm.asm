@@ -6,6 +6,18 @@ peer_backing_controls:
     push r13
     push r14
     push r15
+%ifdef QFN_RESIDENT_CAPACITY
+    xor r12d,r12d
+.find_rank:
+    mov edi,r12d
+    call ga10x_rank_pointer
+    cmp rdi,[active_ga10x_context]
+    je .target
+    inc r12d
+    cmp r12d,GA10X_RANKS
+    jb .find_rank
+    jmp .fail
+%else
     mov r12d,1
     mov edi,r12d
     call ga10x_rank_pointer
@@ -16,9 +28,36 @@ peer_backing_controls:
     call ga10x_rank_pointer
     cmp rdi,[active_ga10x_context]
     jne .ok
+%endif
 .target:
     show32 peer_placement_rank,r12d
     call nl
+%ifdef QFN_RESIDENT_CAPACITY
+    ; Report the original static region attributes for the host allocator.
+    xor r15d,r15d
+.region:
+    cmp r15d,[GPU_FIELD(m2_static_info+STATIC_REGION_COUNT)]
+    jae .regions_done
+    gpu_addr rdi,m2_static_info
+    mov esi,1600
+    mov edx,r15d
+    call static_region
+    test rax,rax
+    jz .fail
+    mov r13,rax
+    show64 rc_base,[r13]
+    show64 rc_limit,[r13+8]
+    show64 rc_reserved,[r13+16]
+    movzx ecx,byte [r13+30]
+    show32 rc_protected,ecx
+    show32 rc_tag,[r13+52]
+    call nl
+    inc r15d
+    jmp .region
+.regions_done:
+    xor r14d,r14d                     ; unrestricted RM placement only
+    mov r15d,65536                     ; known-good allocation size
+%else
     ; The host-exported free list supplies m2_vram_base/limit. No compute
     ; allocation exists yet. The single CPU is the only guest allocator.
     mov r13,[GPU_FIELD(m2_vram_cur)]
@@ -37,6 +76,7 @@ peer_backing_controls:
     xor r14d,r14d                     ; unrestricted, then same sizes in the 2 MiB slice
 .placement:
     mov r15d,8192
+%endif
 .size:
     show32 peer_placement_mode,r14d
     show64 peer_placement_request,r15
@@ -112,12 +152,29 @@ peer_backing_controls:
     ; The offline checker accepts only an explicit firmware refusal.
     say peer_placement_denied
 .next:
+%ifdef QFN_RESIDENT_CAPACITY
+    lea rax,[rc_requests]
+    mov ecx,r12d
+    shl ecx,4
+    add rax,rcx
+    cmp r15,65536
+    jne .after_control
+    mov r15,[rax]                     ; largest layer on this rank
+    jmp .size
+.after_control:
+    cmp r15,[rax]
+    jne .all_sizes
+    mov r15,[rax+8]                   ; all target and draft experts on this rank
+    jmp .size
+.all_sizes:
+%else
     cmp r15d,8192
     mov r15d,65536
     je .size
     inc r14d
     cmp r14d,2
     jb .placement
+%endif
     bts dword [peer_placement_finished],r12d
 .ok:
     mov eax,1
@@ -147,3 +204,14 @@ peer_placement_bad: db "QFN PEER backing control FAILED",13,10,0
 peer_placement_both: db "QFN PEER backing controls finished on both targets",13,10,0
 align 4, db 0
 peer_placement_finished: dd 0
+
+%ifdef QFN_RESIDENT_CAPACITY
+rc_base: db "QFN FB base=",0
+rc_limit: db " limit=",0
+rc_reserved: db " reserved=",0
+rc_protected: db " protected=",0
+rc_tag: db " tag=",0
+rc_complete: db "QFN four-rank VRAM capacity check complete",13,10,0
+align 8, db 0
+rc_requests: incbin "build/rc_requests.bin"
+%endif

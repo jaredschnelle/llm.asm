@@ -157,5 +157,32 @@
       }
     },
     "scope": "A software-emulated x86 guest issued one read per model device. Both counters also held steady between idle samples. The controller used simulated GPU completions. Resident hardware throughput and immutable-weight upload counters are pending."
+  },
+  "local_capacity_preparation": {
+    "sizes_after_64k_control_by_rank": [
+      [
+        325416960,
+        15945431040
+      ],
+      [
+        324910080,
+        15920593920
+      ],
+      [
+        324910080,
+        15920593920
+      ],
+      [
+        324910080,
+        15920593920
+      ]
+    ],
+    "efi_sha256": "21b79c48b8cce642461e6786e8e1a2c447b89ba0dad2bbc7a4a7b110be551f46",
+    "no_device_serial_sha256": "a8dafa57689e860c16d185da23d92891ecef698b3cb772c2d329176f4923052c",
+    "no_device_boots": 2,
+    "simulated_grant_and_refusal_cases": 12,
+    "simulated_free_failure_cases": 4,
+    "invalid_serial_controls": 6,
+    "physical_gpu_execution": false
   }
 }
