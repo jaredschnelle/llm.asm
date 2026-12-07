@@ -1,0 +1,46 @@
+{
+  "scope": "Single-vCPU OVMF under QEMU TCG, with no assigned GPU. The real OpenRM allocation routines managed synthetic frame numbers. UEFI Boot Services supplied their metadata.",
+  "source_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "openrm_sources": {
+    "phys_mem_allocator.c": "c0e20def59ed4be2dd0872e31b6a33a1e9915dce6d7548b66c6b8088d830c121",
+    "phys_mem_allocator_util.c": "eae51b40aec235b0462662349713674e3c4db69cfa7da93c28774e6d15596aa4",
+    "regmap.c": "eabd06190c26ebccb8c1347d51fe3fe0268ce062347d5a5609a0aa9566b926e1",
+    "numa.c": "fb32c20d64f7135475633faa8d079675b416729bad64c39f687a33b2ca86bb10"
+  },
+  "efi_sha256": "bc149dd5d0b1744950ef20c452b80448f73ebd2804312ce3485b62252b267e51",
+  "boots_passed": 2,
+  "synthetic_region_bytes_per_rank": 25769803776,
+  "frame_size": 65536,
+  "requested_bytes_by_rank": [
+    15988094976,
+    15963257856,
+    15963257856,
+    15963257856
+  ],
+  "unique_frames_checked_per_rank": [
+    243959,
+    243580,
+    243580,
+    243580
+  ],
+  "retired_frames_excluded_per_rank": 1,
+  "simultaneous_pools": 4,
+  "checks": [
+    "Stable repeated reserve",
+    "Refused resize on a live pool",
+    "No duplicate, out-of-region, or retired frames",
+    "Disjoint concurrent reservation within each heap",
+    "Failed overcapacity reservation preserved existing stats",
+    "Release restored baseline counters and freed all UEFI metadata"
+  ],
+  "console": [
+    "UEFI OpenRM PMA start",
+    "Rank frame list and release verified",
+    "Rank frame list and release verified",
+    "Rank frame list and release verified",
+    "Rank frame list and release verified",
+    "UEFI OpenRM PMA PASS"
+  ],
+  "physical_vram_allocated": false,
+  "decode_executed": false
+}

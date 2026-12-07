@@ -1,0 +1,78 @@
+"""Build the single-vCPU x86-64 UEFI PMA probe from an existing OpenRM and GNU-EFI tree."""
+import argparse
+import json
+from pathlib import Path
+import shlex
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+PMA = Path("src/kernel/gpu/mem_mgr/phys_mem_allocator")
+MODULES = ("phys_mem_allocator", "phys_mem_allocator_util", "regmap", "numa")
+# The probe never runs a Linux NUMA or hardware scrub service. Trap if the
+# allocator requests one, and treat an upstream assertion as a failed test.
+UNSUPPORTED = ("osAllocAcquirePage osAllocPagesNode osAllocReleasePage osCountTailPages "
+               "osGetNumaMemoryUsage osGetPageRefcount osGetPageShift osGetPageSize "
+               "osOfflinePageAtAddress osSchedule scrubCheck scrubCheckAndWaitForSize "
+               "scrubSubmitPages scrubWaitPages nvAssertFailedNoLog nvAssertOkFailedNoLog "
+               "nvCheckOkFailedNoLog").split()
+
+
+def build(root, efi, config_path, out):
+    out.mkdir(parents=True, exist_ok=True)
+    sizes = json.loads(config_path.read_bytes())["expert_and_draft_head_pool_bytes"]
+    if len(sizes) != 4 or any(type(n) is not int or not (12 << 30) < n < (24 << 30) for n in sizes):
+        raise ValueError("This fragmentation probe expects four model pools between 12 and 24 GiB")
+    constants = ", ".join(f"{n}ULL" for n in sizes)
+    (out/"rank_pool_sizes.h").write_text("static const NvU64 rankPoolBytes[4] = {" + constants + "};\n")
+    nv = root/"src/nvidia"
+    def run(*args):
+        subprocess.run(args, cwd=nv, check=True)
+    # Use the pinned driver's own configuration and include paths. The kernel
+    # module's high-half addressing is replaced by GNU-EFI's PIC ABI.
+    dry = subprocess.check_output(["make", "-Bns", "CC=cc", f"OUTPUTDIR={out}",
+                                  str(out/"phys_mem_allocator.o")], cwd=nv, text=True)
+    line, = [line for line in dry.splitlines() if " && cc " in line and " -c " in line]
+    args = iter(shlex.split(line.split(" && cc ", 1)[1].split(" && ", 1)[0]))
+    config = []
+    for arg in args:
+        if arg in ("-include", "-I", "-D"):
+            config.extend((arg, next(args)))
+        elif arg.startswith(("-I", "-D")):
+            config.append(arg)
+    common = ["-O2", "-ffreestanding", "-fpic", "-fno-stack-protector", "-fshort-wchar",
+              "-mno-red-zone", "-mgeneral-regs-only",
+              "-fno-strict-aliasing", "-Werror=implicit-function-declaration"]
+    objects = []
+    def compile_file(source, extra):
+        dest = out/(source.stem+".o")
+        run("cc", *common, *extra, "-c", source, "-o", dest)
+        objects.append(dest)
+    for name in MODULES:
+        compile_file(PMA/(name+".c"), config)
+    compile_file(HERE/"resident_pool.c", config)
+    compile_file(HERE/"pma_probe.c", [*config, "-I", out])
+    inc = efi/"include/efi"
+    compile_file(HERE/"efi_probe.c", ["-DGNU_EFI_USE_MS_ABI","-I",inc,"-I",inc/"x86_64"])
+    stubs = out/"probe_traps.c"
+    stubs.write_text("extern __attribute__((noreturn)) void probe_stop(const char *);\n" +
+                     "".join(f'void {name}(void) {{ probe_stop("{name}"); }}\n'
+                             for name in UNSUPPORTED) +
+                     'void nvDbg_Printf(const char *file, int line, const char *function, '
+                     'int level, const char *fmt, ...) { (void)fmt; }\n')
+    compile_file(stubs, [])
+    lib = efi/"lib"
+    image = out/"pma.so"
+    run("ld","-nostdlib","-shared","-Bsymbolic","--no-undefined",
+        "-T",lib/"elf_x86_64_efi.lds",lib/"crt0-efi-x86_64.o",*objects,
+        "-L",lib,"-lgnuefi","-o",image)
+    sections = [v for section in (".text",".sdata",".data",".dynamic",".dynsym",
+                                  ".rel",".rela",".reloc") for v in ("-j",section)]
+    run("objcopy",*sections,"--target=efi-app-x86_64",image,out/"BOOTX64.EFI")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("openrm", "gnu_efi_usr", "verification_json", "output"):
+        parser.add_argument(name,type=Path)
+    args = parser.parse_args()
+    build(args.openrm.resolve(),args.gnu_efi_usr.resolve(),args.verification_json.resolve(),args.output.resolve())
