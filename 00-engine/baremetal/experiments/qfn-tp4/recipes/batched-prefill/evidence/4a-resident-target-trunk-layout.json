@@ -1,0 +1,41 @@
+{
+  "scope": "Host-side staging and source tensor verification for all 48 target-layer packets of the matched UEFI image. Per-rank trunk offsets are relative to a future trunk region.",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/trunk-layout-CWQynp",
+  "efi_sha256": "38d882b13ba3f80a062e1d3febf96b5a1f08fa0a5716df105b6847f6387c43c5",
+  "layout_sha256": "1a4ee24e684f02ebdaf5e4ab9ec11c692d7ada60ce0b7ac24070bcf9c647a9ea",
+  "checks": {
+    "layers": 48,
+    "ranks": 4,
+    "verified_payload_bytes": 4868261376,
+    "verified_views": {
+      "ATTN_MIX": 192,
+      "FM_MIX": 192,
+      "FM_ROUTER": 192,
+      "DN_PARAMS": 144,
+      "DN_WEIGHTS": 144,
+      "QS_NORM": 48,
+      "QS_QKV": 48,
+      "QS_INDEX": 48,
+      "QS_OUT": 48
+    },
+    "planned_bytes_per_rank": 1217089536,
+    "physical_gpu_execution": false
+  },
+  "source_inputs": "qfn-hyper packed mixers, offline checkpoint routers, qfn-deltanet weights, Chevron opening traces, sparse norms and packed-sm86 sparse projection weights",
+  "negative_control": "The non-sm86 packing has the same sparse QKV shard length and fails the byte comparison on layer 3, rank 0.",
+  "existing_request_bytes": [
+    16204592640,
+    16179755520,
+    16179755520,
+    16179755520
+  ],
+  "planned_combined_weight_pool_bytes": [
+    17421682176,
+    17396845056,
+    17396845056,
+    17396845056
+  ],
+  "metadata": "The target layout excludes per-layer oracle tensors, cache snapshots, sequence state, and expert placement metadata. Activation and runtime buffers are additional.",
+  "runtime_followup": "Preload target tensors into a pool with these additional bytes, bind live prefill and decode kernels to the rank-local offsets and remove packet reads and immutable uploads after preload.",
+  "verified_uefi_resident_decode_tokens_per_second": null
+}

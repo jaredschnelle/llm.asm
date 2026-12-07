@@ -1129,6 +1129,10 @@ pma_data:
         shutil.copyfile(HERE/"prefill_cache_reference.py",reload/"prefill_cache_reference.py")
     if sample_config:
         shutil.copyfile(HERE/"projection_samples.py",reload/"projection_samples.py")
+    if resident_experts:
+        from resident_target_trunk import target_trunk_layout
+        trunk_layout = target_trunk_layout(fw/"build", out/"media/deltanet.vmdk")
+        write(reload/"resident-target-trunk.json", json.dumps(trunk_layout, indent=2)+"\n")
     tokens=(fw/"build/bp_ids.bin").read_bytes()
     archived_replies = {"mtp_reply_timing": True} if reply_timing else {}
     if prefill_repetitions == 4:
@@ -1150,7 +1154,8 @@ pma_data:
                     **archived_replies,
                     **({"projection_samples":sample_config} if sample_config else {}),
                     **({"require_preloaded_experts":True, "resident_transfer_audit":True, "expert_and_draft_head_pool_bytes":pool_bytes,
-                        "draft_mixer_bytes_per_rank":draft_mixer_bytes, "draft_projection_bytes_per_rank":projection_bytes, "draft_fc_bytes_per_rank":fc_bytes, "resident_weight_pool_bytes":resident_pool_bytes} if resident_experts else {}),
+                        "draft_mixer_bytes_per_rank":draft_mixer_bytes, "draft_projection_bytes_per_rank":projection_bytes, "draft_fc_bytes_per_rank":fc_bytes, "resident_weight_pool_bytes":resident_pool_bytes,
+                        "planned_target_trunk_bytes_per_rank":trunk_layout["bytes_per_rank"]} if resident_experts else {}),
                     **({"resident_ple":True} if resident_ple else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()
