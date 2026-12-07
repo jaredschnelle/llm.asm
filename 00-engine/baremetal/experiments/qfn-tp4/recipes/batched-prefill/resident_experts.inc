@@ -1,8 +1,7 @@
 ; After all four rank-local allocations are owned and mapped, call once per rank.
 ; edi = rank, rsi = allocation GPU VA, rdx = writable bytes. The caller keeps the
-; allocation and channel alive until boot ends. In the resident draft-head build,
-; the capacity includes the vocabulary weights and token map at the end of the
-; expert pool. Publish the rank only after both uploads complete.
+; allocation and channel alive until boot ends. The enabled vocabulary heads
+; follow the expert pool. Publish the rank only after every preload succeeds.
 re_preload_rank:
     push rbx
     push rbp
@@ -27,6 +26,9 @@ re_preload_rank:
     imul rax,VB_GROUP_BYTES
 %ifdef QFN_RESIDENT_DRAFT_HEAD
     add rax,ZH_SHARD_BYTES
+%endif
+%ifdef QFN_RESIDENT_TARGET_HEAD
+    add rax,HT_BYTES
 %endif
     cmp rdx,rax
     jb .failed
@@ -70,6 +72,16 @@ re_preload_rank:
     call zh_preload_weights
     test eax,eax
     jz .failed
+%ifdef QFN_RESIDENT_TARGET_HEAD
+    mov edi,r12d
+    lea rsi,[r14+ZH_SHARD_BYTES]
+    call ht_preload_rank
+    test eax,eax
+    jz .failed
+    lea rax,[ht_bound]
+    lea rcx,[r14+ZH_SHARD_BYTES]
+    mov [rax+r12*8],rcx
+%endif
     lea rax,[zh_bound]
     mov [rax+r12*8],r14
 %endif

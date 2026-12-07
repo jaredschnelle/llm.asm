@@ -19,7 +19,8 @@ UNSUPPORTED = ("osAllocAcquirePage osAllocPagesNode osAllocReleasePage osCountTa
 
 def build(root, efi, config_path, out):
     out.mkdir(parents=True, exist_ok=True)
-    sizes = json.loads(config_path.read_bytes())["expert_and_draft_head_pool_bytes"]
+    cfg = json.loads(config_path.read_bytes())
+    sizes = cfg["resident_weight_pool_bytes"] if "resident_weight_pool_bytes" in cfg else cfg["expert_and_draft_head_pool_bytes"]
     if len(sizes) != 4 or any(type(n) is not int or not (12 << 30) < n < (24 << 30) for n in sizes):
         raise ValueError("This fragmentation probe expects four model pools between 12 and 24 GiB")
     constants = ", ".join(f"{n}ULL" for n in sizes)

@@ -1,0 +1,66 @@
+{
+  "backend": "Staged EFI preload and GEMV parameters with Linux CUDA allocations and Chevron GEMV",
+  "rank_uuids": [
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+  ],
+  "preloaded_weight_bytes": 674201600,
+  "preload_block_reads": 1280,
+  "post_load_model_reads": 0,
+  "post_load_weight_upload_bytes": 0,
+  "gemv_launches": 8,
+  "rows_per_rank": [
+    1,
+    4
+  ],
+  "bitwise_matched_logits": 1241600,
+  "maps_and_mixers_bitwise_matched": 4,
+  "full_decode_executed": false,
+  "strict_efi_sha256": "62441abbbf2f953318821415928f5e66ac42fb9c10c0d6ee40e93d70c42e4001",
+  "runtime_library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "resident_pool_bytes_per_rank": [
+    16156645376,
+    16131808256,
+    16131808256,
+    16131808256
+  ],
+  "previous_vocabulary_gemv_launches_per_rank": 40,
+  "resident_vocabulary_gemv_launches_per_rank": 1,
+  "modeled_expert_dispatch": {
+    "checked_argument_writes": 200,
+    "missing_pool_argument_checks": 200,
+    "target_router_launches": 192,
+    "target_expert_kernel_launches": 384,
+    "target_job_readbacks": 0,
+    "target_expert_group_reads": 0,
+    "target_expert_uploads": 0,
+    "missing_rank_failures": 4,
+    "tested_startup_masks": 16,
+    "physical_execution": false
+  },
+  "modeled_expert_preload": {
+    "checked_layers": 49,
+    "checked_transfers": 125685,
+    "planned_bytes": 63707212800,
+    "repeated_transfers_on_rebind": 0,
+    "compared_model_staging_bytes": 3041280,
+    "linux_owners_sha256": "3014b85fc8eb9a5ed356cdad911fbe0a3351af92248203e2041930f9754487d3",
+    "preload_index_sha256": "d7554764b9d2bbc926daf66785cb282bfcfa9e6b997fc2c3284f76e5c93fedd4",
+    "physical_gpu_execution": false
+  },
+  "modeled_opening_draft_head": {
+    "rank_disk_bytes": 0,
+    "weight_upload_bytes": 0,
+    "preload_head_chunks": 652,
+    "disk_reads": 0,
+    "dispatches": 12,
+    "gathered_pairs": 4,
+    "checked_failures": 36,
+    "physical_execution": false
+  },
+  "host_restored": true,
+  "desktop_gpu_uuid_suffix": "6369",
+  "resident_uefi_committed_tokens_per_second": null
+}
