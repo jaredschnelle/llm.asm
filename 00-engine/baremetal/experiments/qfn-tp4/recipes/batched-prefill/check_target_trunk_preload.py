@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from check_prefill_gather import assemble
+import check_target_mixer_bindings
 
 
 def check(image, nasm):
@@ -77,7 +78,7 @@ tt_bound: resq 4
 active_ga10x_context: resq 1
 ga10x_state_begin: resb 1
 ga10x_state_end: resb 3
-tr_slab: resb 1
+tr_slab: resb 16
 tt_ready: resb 1
 wf_active: resb 1
 times (-($-$$) & 7) resb 1
@@ -101,6 +102,8 @@ section .text
         src += (f"global {name}\n{name}:\n    push r13\n    {layer_arg}\n"
                 + "\n".join(setup) + "\n    call tt_bind_router\n    " + "\n".join(branch)
                 + f"\n    mov eax,1\n{failure_label}:\n    pop r13\n    ret\n")
+    mixer_code, mixers = check_target_mixer_bindings.controls(fw)
+    src += mixer_code
     with TemporaryDirectory() as tmp:
         lib = assemble(fw, Path(tmp) / "guest", src, nasm)
     for bind in (lib.prefill, lib.decode):
@@ -148,6 +151,7 @@ section .text
                 assert bind(args, layer["layer"])
                 assert args[0x160 // 8] == ptr and args[0x168 // 8] == ptr + 528 * 2560
     assert list(actual) == expected
+    mixer_result = check_target_mixer_bindings.check(lib, mixers, layout, bases, sizes)
     count = copies.value
     active.value = 1
     assert lib.tt_preload_all() and copies.value == count and reads.value == 48
@@ -156,7 +160,7 @@ section .text
     assert not lib.decode(args, 0)
     return dict(packet_reads=reads.value, field_uploads=count, immutable_payload_bytes=payload,
                 router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
-                packet_and_upload_errors_rejected=True, physical_gpu_execution=False)
+                packet_and_upload_errors_rejected=True, mixer_control=mixer_result, physical_gpu_execution=False)
 
 
 if __name__ == "__main__":

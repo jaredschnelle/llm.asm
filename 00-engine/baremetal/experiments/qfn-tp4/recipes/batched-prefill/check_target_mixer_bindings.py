@@ -1,0 +1,103 @@
+"""Run the staged mixer dispatch bodies with host argument blocks at kernel launch."""
+import ctypes as ct
+
+
+def controls(fw):
+    driver = fw / "drivers/nvidia_ga10x"
+    batch = (driver / "ga10x_batch_mixer.inc").read_text()
+    hc = (driver / "ga10x_hc_input.inc").read_text()
+    src = """
+%define QFN_RESIDENT_TARGET_TRUNK 1
+%define HC_W 0x100000000
+%define BP_ROWS 512
+%define QFN_K 2560
+%define QFN_N 4096
+%define HC_INJ 4096
+%define HT_MIXER 0
+section .bss
+global mixer_down, mixer_up, mixer_launches
+mixer_down: resb 512
+mixer_up: resb 512
+mixer_other: resb 512
+mixer_launches: resd 1
+ht_bound: resq 4
+section .text
+%macro hc_launch 8
+    inc dword [mixer_launches]
+%ifidni %1,bp_down
+    lea rdi,[mixer_down]
+%elifidni %1,hc_down
+    lea rdi,[mixer_down]
+%elifidni %1,bp_up
+    lea rdi,[mixer_up]
+%elifidni %1,hc_up
+    lea rdi,[mixer_up]
+%else
+    lea rdi,[mixer_other]
+%endif
+    mov rbx,rdi
+%endmacro
+%macro qs_upload 3
+%endmacro
+%macro rec_ptr 2
+%endmacro
+%macro qs_submit 0
+%endmacro
+%macro bp_convert 4
+%endmacro
+%macro bp_tail_grid 3
+%endmacro
+%macro bp_select 3
+%endmacro
+%macro bp_large_shared 0
+%endmacro
+red_submit_prepared:
+    mov eax,1
+    ret
+"""
+    src += batch[batch.index("bp_dispatch:\n"):batch.index("bp_probe:\n")]
+    src += hc[hc.index("ffn_dispatch:\n"):hc.index("ffn_mixer:\n")]
+    src += hc[hc.index("hc_decode_mixer:\n"):hc.index("%macro hc_check ")]
+    paths = [(driver/"ga10x_batch_mixer.inc", "bp_dispatch", "attn", "0", 1),
+             (driver/"ga10x_batch_ple_gpu.inc", "bp_dispatch", "attn", "[tr_slab+12]", 3),
+             (driver/"ga10x_batch_sparse_attention.inc", "bp_dispatch", "attn", "[tr_slab+12]", 1),
+             (driver/"ga10x_batch_ffn.inc", "bp_dispatch", "ffn", "[tr_slab+12]", 1),
+             (fw/"target_layer0_forward.inc", "ffn_dispatch", "ffn", "r13d", 1),
+             (fw/"target_dn_forward.inc", "hc_decode_window", "attn", "[tr_slab+12]", 1),
+             (fw/"target_sparse_forward.inc", "hc_decode_mixer", "attn", "[tr_slab+12]", 1)]
+    for i, (path, entry, field, layer, expected_sites) in enumerate(paths):
+        instructions = f"    mov ecx,{layer}\n    call tt_{field}_address\n    call tt_{entry}\n"
+        assert path.read_text().count(instructions) == expected_sites
+        src += (f"global mixer_{i}\nmixer_{i}:\n    push r13\n    mov r13d,edi\n"
+                "    mov [tr_slab+12],edi\n" + instructions + "    pop r13\n    ret\n")
+    return src, paths
+
+
+def check(lib, paths, layout, bases, sizes):
+    down = (ct.c_uint64 * 64).in_dll(lib, "mixer_down")
+    up = (ct.c_uint64 * 64).in_dll(lib, "mixer_up")
+    launches = ct.c_uint32.in_dll(lib, "mixer_launches")
+    contrasts = 0
+    for i, (path, entry, field, layer_arg, _) in enumerate(paths):
+        run = getattr(lib, f"mixer_{i}")
+        run.argtypes = [ct.c_uint]
+        for rank in range(4):
+            lib.red_select(rank)
+            for row in layout["layers"]:
+                layer = row["layer"]
+                # The initial embedding mixer is specific to layer zero.
+                if layer_arg == "0" and layer:
+                    continue
+                value = row["weights"]["FM_MIX" if field == "ffn" else "ATTN_MIX"]
+                base = bases[rank] + sizes[rank] - layout["bytes_per_rank"] + value["rank_pool_offset"]
+                ct.memset(down, 0, ct.sizeof(down))
+                ct.memset(up, 0, ct.sizeof(up))
+                assert run(layer), (path.name, rank, layer)
+                actual = (down[44], down[45], up[44], up[45], up[49])
+                assert actual == tuple(base+n for n in (20480,3461120,3514880,6791680,0))
+                contrasts += 5
+        lib.red_select(4)
+        before = launches.value
+        assert not run(0) and launches.value == before
+    return dict(source_call_sites=sum(p[4] for p in paths), checked_mixer_weight_arguments=contrasts,
+                missing_context_dispatches_rejected=len(paths))

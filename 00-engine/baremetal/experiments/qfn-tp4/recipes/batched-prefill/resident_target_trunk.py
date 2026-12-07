@@ -124,3 +124,73 @@ def install_router(fw, driver, write, once):
     router = once(router, "    call red_submit_prepared\n    pop r12\n",
                   "    call red_submit_prepared\n.release:\n    pop r12\n")
     write(path, before + "tm_router:\n" + router)
+
+
+def install_mixers(fw, driver, write, once):
+    def variant(resident, original):
+        return "%ifdef QFN_RESIDENT_TARGET_TRUNK\n" + resident + "%else\n" + original + "%endif\n"
+
+    def dispatch_with_base(path, label, entry):
+        source = path.read_text()
+        start = source.index(label + ":\n")
+        end = source.index("    ret\n", start) + len("    ret\n")
+        body = source[start:end]
+        if re.search(r"\br14\b", body):
+            raise ValueError(f"{label} already uses the mixer base register")
+        body = once(body, label + ":\n", label + ":\n%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
+                    "    mov rax,HC_W\n" + entry + ":\n    test rax,rax\n    jz .no_base\n"
+                    "    push r14\n    mov r14,rax\n%endif\n")
+        body, count = re.subn(r"    rec_ptr (0x[0-9a-f]+),HC_W(\+\d+)?\n",
+                              lambda m: variant(f"    lea rax,[r14{m[2] or ''}]\n"
+                                                f"    mov [rdi+{m[1]}],rax\n", m[0]), body)
+        if count != 5:
+            raise ValueError(f"Expected five mixer weight arguments in {label}")
+        body = once(body, "    pop rbx\n    ret\n", "    pop rbx\n%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
+                    "    pop r14\n.no_base:\n%endif\n    ret\n")
+        write(path, source[:start] + body + source[end:])
+
+    def use_resident(path, upload, dispatch, field, layer, count=1):
+        # Only replace the matching upload and the dispatch that consumes it.
+        # Keep intervening guards and matrix preparation in the same order.
+        source = path.read_text()
+        if source.count(upload) != count:
+            raise ValueError(f"Unexpected {field} uploads in {path.name}")
+        parts = source.split(upload)
+        call = f"    call {dispatch}\n"
+        for i in range(1, len(parts)):
+            before, after = parts[i].split(call, 1)
+            resident = f"    mov ecx,{layer}\n    call tt_{field}_address\n    call tt_{dispatch}\n"
+            parts[i] = before + variant(resident, call) + after
+        write(path, ("%ifndef QFN_RESIDENT_TARGET_TRUNK\n" + upload + "%endif\n").join(parts))
+
+    batch = driver / "ga10x_batch_mixer.inc"
+    hc = driver / "ga10x_hc_input.inc"
+    dispatch_with_base(batch, "bp_dispatch", "tt_bp_dispatch")
+    dispatch_with_base(hc, "ffn_dispatch", "tt_ffn_dispatch")
+    source = hc.read_text()
+    mixer = "hc_decode_mixer:\n    push r14\n    mov r14,HC_W\n"
+    source = once(source, mixer, "hc_decode_mixer:\n" + variant(
+        "    mov rax,HC_W\ntt_hc_decode_mixer:\n    test rax,rax\n    jnz .bound\n"
+        "    ret\n.bound:\n    push r14\n    mov r14,rax\n", "    push r14\n    mov r14,HC_W\n"))
+    window = "hc_decode_window:\n    push rbx\n    push r12\n    call hc_decode_mixer\n"
+    source = once(source, window, "hc_decode_window:\n%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
+                  "    mov rax,HC_W\ntt_hc_decode_window:\n%endif\n    push rbx\n    push r12\n"
+                  + variant("    call tt_hc_decode_mixer\n", "    call hc_decode_mixer\n"))
+    write(hc, source)
+
+    ffn_upload = ("    mov rdi,HC_W\n    mov rsi,[rbx+8]\n    add rsi,rbx\n    mov edx,6894080\n"
+                  "    call red_upload\n    test eax,eax\n    jz .failed\n")
+    use_resident(fw / "target_layer0_forward.inc", ffn_upload, "ffn_dispatch", "ffn", "r13d")
+    dn_upload = ("    mov rdi,HC_W\n    lea rsi,[od_desc]\n    add rsi,[r14]\n"
+                 "    mov edx,hc_weights_end-hc_weights\n    call red_upload\n    test eax,eax\n    jz .failed\n")
+    use_resident(fw / "target_dn_forward.inc", dn_upload, "hc_decode_window", "attn", "[tr_slab+12]")
+    use_resident(fw / "target_sparse_forward.inc", "    qs_upload HC_W,[qs_mixer],6894080\n",
+                 "hc_decode_mixer", "attn", "[tr_slab+12]")
+
+    use_resident(batch, "    qs_upload HC_W,[hc_weights],hc_weights_end-hc_weights\n",
+                 "bp_dispatch", "attn", "0")
+    for name, field, count in (("ga10x_batch_ple_gpu.inc", "ATTN", 3),
+                               ("ga10x_batch_sparse_attention.inc", "ATTN", 1),
+                               ("ga10x_batch_ffn.inc", "FM", 1)):
+        use_resident(driver / name, f"    qs_upload HC_W,[tr_slab+TR_{field}_MIX],6894080\n",
+                     "bp_dispatch", "attn" if field == "ATTN" else "ffn", "[tr_slab+12]", count)

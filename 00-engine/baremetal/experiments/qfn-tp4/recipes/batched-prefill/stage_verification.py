@@ -1009,10 +1009,11 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                 raise ValueError("Unexpected draft FC matrix or norm size")
             fc_bytes = fc_weights + fc_norms + 256*4
             shutil.copyfile(HERE/"resident_draft_fc.inc",driver/"resident_draft_fc.inc")
-            from resident_target_trunk import install_router, target_trunk_layout, write_guest_table
+            from resident_target_trunk import install_mixers, install_router, target_trunk_layout, write_guest_table
             trunk_layout = target_trunk_layout(fw/"build", out/"media/deltanet.vmdk")
             write_guest_table(fw/"build", trunk_layout)
             install_router(fw, driver, write, once)
+            install_mixers(fw, driver, write, once)
             write(pair, pair.read_text() + "\n" + (HERE/"resident_target_trunk.inc").read_text())
             resident_pool_bytes = [size + target_head_bytes + draft_mixer_bytes + projection_bytes +
                                    fc_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]

@@ -1,0 +1,61 @@
+{
+  "scope": "Strict resident guest path. These checks exercise assembled mixer dispatch bodies with modeled launches; they do not time physical UEFI decode.",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/target-mixers-uzGSlL",
+  "efi_sha256": "42f547d6435cdbdd9f7f701ceb58b3d8e1b1a803e966c462c052d4c793911b1f",
+  "serial_sha256": "fb1433bfad591734af46f84bfc5bd40137cd8b9ac3e21f05b5f8c2aa678a6485",
+  "active_paths": [
+    "Target prefill attention, including layer zero, PLE transition and sparse layers",
+    "Target prefill FFN",
+    "Target four-row FFN",
+    "Target four-row DeltaNet and sparse attention mixers"
+  ],
+  "mixer_bytes_per_rank_per_layer_per_phase": 6894080,
+  "source_verification": "Layer zero embedded fixture is byte-identical to the 6,894,080-byte attention mixer in target packet zero.",
+  "staged_and_native_checks": {
+    "packet_reads": 48,
+    "field_uploads": 1056,
+    "immutable_payload_bytes": 4868261376,
+    "router_bindings_per_path": 192,
+    "router_paths": [
+      "prefill",
+      "decode"
+    ],
+    "second_preload_reads": 0,
+    "second_preload_uploads": 0,
+    "packet_and_upload_errors_rejected": true,
+    "mixer_control": {
+      "source_call_sites": 9,
+      "checked_mixer_weight_arguments": 5780,
+      "missing_context_dispatches_rejected": 7
+    },
+    "physical_gpu_execution": false
+  },
+  "expert_regression": {
+    "checked_argument_writes": 200,
+    "missing_pool_argument_checks": 200,
+    "target_router_launches": 192,
+    "target_expert_kernel_launches": 384,
+    "target_job_readbacks": 0,
+    "target_expert_group_reads": 0,
+    "target_expert_uploads": 0,
+    "missing_rank_failures": 4,
+    "tested_startup_masks": 16,
+    "physical_execution": false
+  },
+  "transfer_guard": {
+    "ranks_checked": 4,
+    "postload_scratch_weight_rejected": true,
+    "preloaded_and_activation_copy_controls_passed": true,
+    "physical_gpu_execution": false
+  },
+  "no_device_boots": 2,
+  "verifier_and_chain_tests": 15,
+  "guest_pe_tests": 3,
+  "host_status": "DHD physical service inactive; all five NVIDIA GPU bindings and desktop 6369 active; persistence on and power caps 225 W.",
+  "remaining": [
+    "Device-owned allocations and invocation of the rank preloader on DHD",
+    "Bind sparse attention projections and norms, DeltaNet matrices and parameters, and retain the CPU metadata needed to retire warm packet loads",
+    "Verify correct tokens and logits, both model-device counters, immutable uploads, and elapsed physical decode time"
+  ],
+  "resident_uefi_decode_tokens_per_second": null
+}

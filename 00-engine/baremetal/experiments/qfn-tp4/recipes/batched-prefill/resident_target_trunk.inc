@@ -98,11 +98,20 @@ tt_preload_all:
     mov eax,1
     ret
 
-; ecx = target layer, rdi = kernel argument buffer. Use the selected rank.
-; Bind the quantized router matrix followed by its contiguous scale array.
-tt_bind_router:
+; ecx = target layer, edx = weight field. Return the selected rank's device
+; address, or zero if the preload, selected context or field is invalid.
+tt_ffn_address:
+    mov edx,TT_FM_MIX
+    jmp tt_weight_address
+tt_attn_address:
+    mov edx,TT_ATTN_MIX
+tt_weight_address:
     cmp byte [tt_ready],1
     jne .bad
+    cmp ecx,48
+    jae .bad
+    cmp edx,TT_FIELDS
+    jae .bad
     mov r8,[active_ga10x_context]
     lea r9,[ga10x_state_begin]
     xor eax,eax
@@ -115,20 +124,32 @@ tt_bind_router:
     jb .rank
     jmp .bad
 .selected:
-    cmp ecx,48
-    jae .bad
-    imul ecx,TT_FIELDS*16
-    lea rdx,[tt_records+TT_FM_ROUTER*16]
+    imul ecx,TT_FIELDS
+    add ecx,edx
+    shl ecx,4
+    lea rdx,[tt_records]
+    cmp dword [rdx+rcx+12],0
+    je .bad
     mov edx,[rdx+rcx+8]
     lea rcx,[tt_bound]
     add rdx,[rcx+rax*8]
-    mov [rdi+0x160],rdx
-    add rdx,528*2560
-    mov [rdi+0x168],rdx
-    mov eax,1
+    mov rax,rdx
     ret
 .bad:
     xor eax,eax
+    ret
+
+; ecx = layer, rdi = kernel argument buffer.
+tt_bind_router:
+    mov edx,TT_FM_ROUTER
+    call tt_weight_address
+    test rax,rax
+    jz .done
+    mov [rdi+0x160],rax
+    add rax,528*2560
+    mov [rdi+0x168],rax
+    mov eax,1
+.done:
     ret
 
 align 4, db 0
