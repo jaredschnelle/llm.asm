@@ -1002,7 +1002,16 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     media=once((BASE/"tests/pair_media.sh").read_text(),"truncate -s 112M",f"truncate -s {mib}M")
     subprocess.run(["bash","-s","--",gsp,efi,iso],input=media,text=True,cwd=fw,env=env,check=True)
     reload=out/"reload"
-    overlay(parent/"reload",reload,{"ga10x-batch.iso","pair_3090.py","pair-window.sh"})
+    omit = {"ga10x-batch.iso", "pair_3090.py", "pair-window.sh"}
+    if resident_ple:
+        omit.add("table")
+    overlay(parent/"reload", reload, omit)
+    if resident_ple:
+        # Preserve an explicitly supplied parent table. Keep its link live across reboots.
+        parent_table = parent/"reload/table"
+        (reload/"table").symlink_to(parent_table if parent_table.is_symlink() or parent_table.exists()
+                                   else ROOT/"runs/ple-table.bin")
+        write(reload/"resident_ple_backing.py", (HERE/"resident_ple_backing.py").read_text())
     (reload/iso.name).symlink_to(iso)
     if target_trunk:
         shutil.copyfile(HERE/"prefill_target_trunk.py",reload/"prefill_target_trunk.py")
@@ -1095,6 +1104,10 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                     "    if not args.ple_table:\n"
                     "        parser.error('resident PLE image requires --ple-table')\n"
                     "    if args.ple_table and (not args.qfn")
+        runner=once(runner, "from pathlib import Path", "from pathlib import Path\nfrom resident_ple_backing import observe_ple_residency")
+        runner=once(runner, 'args.log.open("xb", buffering=0) as log:',
+                    'args.log.open("xb", buffering=0) as log, observe_ple_residency(args.ple_table, args.log) as table_path:')
+        runner=once(runner, 'mem-path={args.ple_table}', 'mem-path={table_path}')
     write(reload/"pair_3090.py",runner)
     window=(parent/"reload/pair-window.sh").read_text()
     if draft_head:

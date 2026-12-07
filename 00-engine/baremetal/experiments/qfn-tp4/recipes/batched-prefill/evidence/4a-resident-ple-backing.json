@@ -1,0 +1,49 @@
+{
+  "scope": "Two OVMF boots under TCG without assigned GPUs, plus the assembled PLE gather on DHD against Chevron references.",
+  "guest_boots": 2,
+  "guest_tokens_per_boot": 4,
+  "guest_bf16_words_verified_per_boot": 10240,
+  "host_residency_across_boots": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "full_prompt_gather": {
+    "prompt_tokens": [
+      1094,
+      1094
+    ],
+    "verified_bf16_words": 5601280,
+    "verified_row_lookups": 35008,
+    "shards_gathered": 128,
+    "shard_bounds_checked": 128,
+    "invalid_bindings_rejected": 4,
+    "matched_sha256": "0bc2ba012ec82a56d7ccf1c235841a75d57fb54d8d32fc3a8fdde95bbde2bdda",
+    "physical_gpu_execution": false
+  },
+  "host_residency_during_gather": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "guest_serial_sha256": "a54f6d3a1d021361d2025cfdab70cee5ffa18323569f70b29490ae103fe022aa",
+  "strict_efi_sha256": "62441abbbf2f953318821415928f5e66ac42fb9c10c0d6ee40e93d70c42e4001",
+  "physical_gpu_execution": false,
+  "decode_executed": false
+}
