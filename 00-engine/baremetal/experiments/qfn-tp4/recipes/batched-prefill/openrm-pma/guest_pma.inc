@@ -54,6 +54,10 @@ pma_post_exit:
     call guest_rm_bind_pci
     test eax,eax
     jnz .pci_failed
+    ; Stock PCI probe creates its RM event lock before device attachment.
+    call guest_rm_init_event_locks
+    test eax,eax
+    jnz .event_locks_failed
     push r12
     push r13
     xor r12d,r12d
@@ -72,6 +76,8 @@ pma_post_exit:
     jb .identity
     pop r13
     pop r12
+    call guest_rm_release_event_locks
+    say rm_event_locks_checked
     call portShutdown
     say rm_port_checked
     jmp .done
@@ -109,7 +115,18 @@ pma_post_exit:
     call hex
     call nl
     jmp halt
+.event_locks_failed:
+    sub rsp,16
+    mov [rsp],rax
+    call portShutdown
+    say rm_event_locks_failed
+    mov rax,[rsp]
+    add rsp,16
+    call hex
+    call nl
+    jmp halt
 .identity_failed:
+    call guest_rm_release_event_locks
     call portShutdown
     say rm_identity_failed
     jmp halt
@@ -136,6 +153,8 @@ pma_ready: db "QFN OpenRM metadata ready after ExitBootServices",13,10,0
 pma_checked: db "QFN no-device PMA control PASS peak host bytes=",0
 pma_failed: db "QFN PMA FAILED metadata control",13,10,0
 
+rm_event_locks_checked: db "QFN OpenRM assigned device event locks initialized and released",13,10,0
+rm_event_locks_failed: db "QFN OpenRM assigned device event lock setup status=",0
 rm_port_checked: db "QFN OpenRM assigned PCI probe stock NVPort initialized and released",13,10,0
 rm_port_failed: db "QFN OpenRM assigned PCI portInitialize status=",0
 rm_pci_ready: db "QFN OpenRM PCI probe BDF and ID=",0

@@ -81,7 +81,8 @@ def build_module(root, efi, sizes, out):
         compile_file(memory/"memory_unix_kernel_os.c", config)
         compile_file(HERE/"guest_os_memory.c", config)
         compile_file(HERE/"resident_local_va.c", config)
-        keep_exports(Path("arch/nvalloc/unix/src/osapi.c"), ["rm_is_supported_pci_device"])
+        keep_exports(Path("arch/nvalloc/unix/src/osapi.c"), ["rm_is_supported_pci_device",
+                     "rm_init_event_locks", "rm_destroy_event_locks"])
         compile_file(HERE/"guest_rm_pci.c", config)
         compile_file(HERE/"guest_chassis.c", config)
         compile_file(HERE/"guest_ovmf.c", [])
@@ -125,6 +126,7 @@ def build_module(root, efi, sizes, out):
                    "portInitialize", "portShutdown",
                    "resident_local_va_open", "resident_local_va_close",
                    "guest_rm_bind_pci", "guest_rm_pci_device", "guest_rm_pci_identity",
+                   "guest_rm_init_event_locks", "guest_rm_release_event_locks",
                    "os_pci_init_handle",
                    "os_pci_read_byte", "os_pci_read_word", "os_pci_read_dword",
                    "guest_rm_set_chassis", "nv_is_chassis_notebook", "guest_rm_ovmf_attribute",

@@ -26,8 +26,40 @@ _Static_assert(sizeof(GuestBarSizes) == 64, "Firmware BAR size record layout cha
 static struct {
     const GuestPciRecord *record;
     nv_state_t device;
+    nvidia_stack_t stack;
 } ranks[max_ranks];
 static NvU32 rank_count;
+static NvU32 event_lock_count;
+
+/* The boot CPU owns probe and teardown. Later per-device RM calls can use
+ * the same aligned NVIDIA stack while each registered device remains live. */
+void guest_rm_release_event_locks(void)
+{
+    while (event_lock_count) {
+        NvU32 i = --event_lock_count;
+        rm_destroy_event_locks(&ranks[i].stack, &ranks[i].device);
+        ranks[i].device.event_spinlock = NULL;
+    }
+}
+
+NV_STATUS guest_rm_init_event_locks(void)
+{
+    if (!rank_count || event_lock_count)
+        return NV_ERR_INVALID_STATE;
+
+    for (NvU32 i = 0; i < rank_count; ++i) {
+        nv_state_t *device = &ranks[i].device;
+        nvidia_stack_t *stack = &ranks[i].stack;
+        stack->size = sizeof(stack->stack);
+        stack->top = stack->stack + stack->size;
+        if (!rm_init_event_locks(stack, device)) {
+            guest_rm_release_event_locks();
+            return NV_ERR_NO_MEMORY;
+        }
+        ++event_lock_count;
+    }
+    return NV_OK;
+}
 
 nv_state_t *guest_rm_pci_device(NvU32 index)
 {

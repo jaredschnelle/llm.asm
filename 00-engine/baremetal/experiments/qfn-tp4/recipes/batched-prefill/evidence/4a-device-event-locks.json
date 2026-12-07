@@ -1,0 +1,39 @@
+{
+  "stage": "Per-device RM event lock setup and teardown in the assigned-device probe before rm_is_supported_device.",
+  "driver_source": "Pinned NVIDIA open-gpu-kernel-modules 57130a2702d565be81200ea2e114abcb0455e8bb, kernel-open/nvidia/nv-pci.c:2070 and nv.c:4006; src/nvidia/arch/nvalloc/unix/src/osapi.c:2741.",
+  "module_text_sha256": "ff0a72e8e477b132c358f3a64b247028f3f2a3adac8b87a30699070a942b736b",
+  "module_data_sha256": "44be07c7304bcfd2bb7332c70dbaa0b7c235db5a8da8569b9a1f073b52a99d25",
+  "module_comparison": "The rebuilt guest object, assigned-device diagnostic and production inference EFI have identical module text, data, relocations and symbol offsets.",
+  "inference_efi_sha256": "3ed4c1fc74163b8c979605d225ca66baae32d26d8e0fc6167075c83f56aba171",
+  "control": "Unicorn ran the linked vendor module under the guest allocation and synchronization services. Software PCI records supplied the input for 1 through 4 devices. Every metadata allocation was released. Fault injection targeted the guest CPU allocator during each rank in turn.",
+  "control_results": [
+    {
+      "devices": 1,
+      "successful_lifecycles": 2,
+      "failed_allocation_positions": 1,
+      "all_metadata_released": true
+    },
+    {
+      "devices": 2,
+      "successful_lifecycles": 2,
+      "failed_allocation_positions": 2,
+      "all_metadata_released": true
+    },
+    {
+      "devices": 3,
+      "successful_lifecycles": 2,
+      "failed_allocation_positions": 3,
+      "all_metadata_released": true
+    },
+    {
+      "devices": 4,
+      "successful_lifecycles": 2,
+      "failed_allocation_positions": 4,
+      "all_metadata_released": true
+    }
+  ],
+  "new_physical_runs": 0,
+  "device_attach": "rm_is_supported_device requires the live global resource manager and its HAL manager. Neither the coreInitializeRm startup nor the rm_is_supported_device or rm_init_private_state entry points are present in the production module. The guest mapper has no live device or address space yet.",
+  "observed_uefi_gpu_map_status": null,
+  "resident_uefi_committed_tokens_per_second": null
+}
