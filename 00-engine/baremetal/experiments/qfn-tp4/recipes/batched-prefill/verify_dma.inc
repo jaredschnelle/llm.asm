@@ -2,6 +2,16 @@
 ; All four copy engines map it, but only one rank may use it until the host ACK.
 ; vf_emit(rsi=source,edx=bytes,ecx=rank,r8d=layer,r9d=position,r10d=rows)
 vf_begin:
+%ifdef QFN_RESIDENT_EXPERTS
+    lea rdx,[re_bound]
+    xor ecx,ecx
+.check_experts:
+    cmp qword [rdx+rcx*8],0
+    je .missing_experts
+    inc ecx
+    cmp ecx,4
+    jb .check_experts
+%endif
     ; Fault in the arena outside the measured forward pass.
     lea rdi,[vf_buffer]
     mov eax,0x7fc0cafe
@@ -51,6 +61,15 @@ vf_begin:
 .bad:
     xor eax,eax
     ret
+%ifdef QFN_RESIDENT_EXPERTS
+.missing_experts:
+    show32 vf_missing_experts,ecx
+    call nl
+    xor eax,eax
+    ret
+vf_missing_experts: db "VERIFY missing preloaded expert pool rank=",0
+%endif
+
 vf_start:
 %ifdef S2_PHASE_CLOCK
     mov qword [vf_prefill_end],0

@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from check_target_layout import ROOT, image_symbols
 
 
-def compile_probe(guest, root, live=False):
+def compile_probe(guest, root, live=False, support_asm=""):
     fw = guest/"firmware"
     layer = (fw/"target_layer0_guest.inc").read_text()
     forward = (fw/"target_layer0_forward.inc").read_text()
@@ -140,7 +140,7 @@ vf_emit:
         data=data.replace(",tm_reference,fm_desc",",vf_depth,fm_desc").replace("td_seed_buffer: resb 205*32","")
         data=data.replace("rank: dd 0","vf_depth: dd 49\nrank: dd 0")
     asm,obj,lib = (root/n for n in ("probe.asm","probe.o","probe.so"))
-    asm.write_text(header+wrapper+compare+body+data)
+    asm.write_text(header+wrapper+compare+body+data+support_asm)
     env = dict(os.environ,LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
     subprocess.run([ROOT/"sysroot/usr/bin/nasm","-Wall","-Werror","-felf64",asm,"-o",obj],cwd=fw,env=env,check=True)
     subprocess.run(["cc","-shared","-Wl,-Bsymbolic",obj,"-o",lib],check=True)

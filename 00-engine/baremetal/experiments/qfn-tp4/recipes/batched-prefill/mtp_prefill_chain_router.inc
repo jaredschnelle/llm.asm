@@ -60,7 +60,16 @@
     rec_ptr 0x1a0,CT_WEIGHTS
     rec_ptr 0x1a8,CT_SHARED
     rec_ptr 0x1b8,CT_MAP
+%ifdef QFN_RESIDENT_EXPERTS
+    mov eax,r15d
+    mov ecx,48
+    lea rsi,[rdi+0x1c0]
+    call re_bind_kernel_arg
+    test eax,eax
+    jz .failed
+%else
     rec_ptr 0x1c0,BJ_GROUPS
+%endif
     xor eax,eax
     test r15d,r15d
     setz al

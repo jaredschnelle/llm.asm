@@ -95,6 +95,25 @@ re_layer_base:
 .done:
     ret
 
+%ifdef QFN_RESIDENT_EXPERTS
+; eax = rank, ecx = layer, rsi = kernel argument slot. Preserve the QMD in rdi.
+; A missing pool stops dispatch before the kernel can consume the argument.
+re_bind_kernel_arg:
+    push rdi
+    push rsi
+    mov edi,eax
+    mov esi,ecx
+    call re_layer_base
+    pop rsi
+    pop rdi
+    test rax,rax
+    jz .done
+    mov [rsi],rax
+    mov eax,1
+.done:
+    ret
+%endif
+
 align 4, db 0
 re_index: incbin "build/re_preload.bin"
 re_keys equ re_index+4*50*4

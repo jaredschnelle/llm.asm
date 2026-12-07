@@ -34,7 +34,11 @@ fj_window:
 .rank:
     mov edi,r15d
     call red_select
-%ifdef FW_VERIFY_EXPERT_WEIGHTS
+%ifdef QFN_RESIDENT_EXPERTS
+    ; Draft setup can reuse target workspace. Force its map and code to refresh.
+    lea rax,[bj_resident]
+    mov dword [rax+r15*4],-1
+%elifdef FW_VERIFY_EXPERT_WEIGHTS
     call fw_load_groups
     test eax,eax
     jz .failed
@@ -82,7 +86,16 @@ fj_window:
     mov r13d,[rbp+12]
     mov [rdi+0x160],r13d
     rec_ptr 0x168,FJ_MAP
+%ifdef QFN_RESIDENT_EXPERTS
+    mov eax,r15d
+    mov ecx,48
+    lea rsi,[rdi+0x170]
+    call re_bind_kernel_arg
+    test eax,eax
+    jz .failed
+%else
     rec_ptr 0x170,BJ_GROUPS
+%endif
     mov eax,[rbp+28]
     mov [rdi+0x188],eax
     mov r14d,[rbp+8]

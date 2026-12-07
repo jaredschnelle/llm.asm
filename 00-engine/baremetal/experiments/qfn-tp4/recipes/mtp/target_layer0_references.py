@@ -14,7 +14,7 @@ PINS = {
 }
 
 
-def forward(fw):
+def forward(fw, resident_experts=False):
     build = fw/"build"
     for name, digest in PINS.items():
         if hashlib.sha256((build/name).read_bytes()).hexdigest() != digest:
@@ -40,7 +40,16 @@ def forward(fw):
         raise ValueError("Unexpected four-row router launch")
     launch = router.decode().split("rt_dispatch:\n",1)[1].split("ga10x_expert_router:",1)[0]
     # Reuse the streamed batch expert arena, keeping post-prefill carry intact.
-    launch = launch.replace("rec_ptr 0x1c0,RT_GROUPS","rec_ptr 0x1c0,BJ_GROUPS")
+    if resident_experts:
+        call = "    call tm_jobs\n    test eax,eax\n    jz .failed\n"
+        if program.count(call) != 1 or program.count("    call rt_dispatch") != 1:
+            raise ValueError("Unexpected target expert dispatch")
+        program = program.replace(call, "").replace("    call rt_dispatch",
+            "    mov edi,r12d\n    mov esi,r13d\n    call re_layer_base\n    test rax,rax\n"
+            "    jz .failed\n    mov r15,rax\n    call rt_dispatch")
+        launch = launch.replace("rec_ptr 0x1c0,RT_GROUPS","rec_ptr 0x1c0,r15")
+    else:
+        launch = launch.replace("rec_ptr 0x1c0,RT_GROUPS","rec_ptr 0x1c0,BJ_GROUPS")
     program = program.replace("call rt_dispatch","call tm_router")
     (fw/"target_layer0_forward.inc").write_text("tm_layer:\n"+program+"tm_router:\n"+launch)
 

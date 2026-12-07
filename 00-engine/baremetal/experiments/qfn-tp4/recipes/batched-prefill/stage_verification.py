@@ -127,7 +127,9 @@ def install_resident_ple(fw, driver):
     write(state, state.read_text() + "\nreserve_align 8\nple_ram_base: resq 1\n")
 
 
-def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=None, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False, next_accept=False, accepted_stream=False, reply_archive=None, reply_timing=None, prefill_repetitions=1, resident_ple=False, reply_tokens=512):
+def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_fc=False, projection_capture=None, replay_library=None, mixer_weights=None, gather=False, verify_qsa=False, qkv_weights=None, replay_index=False, prepared=None, verify_cache=False, query_kernels=None, partial_kernels=None, combine_programs=None, verify_attention_projection=False, verify_attention_residual=False, ffn_weights=None, router_weights=None, expert_quant=False, expert_jobs=False, expert_weights=False, expert_gate=False, expert_down=None, expert_residual=False, draft_carry=False, final_mixer=None, draft_head=None, chain_projection=None, chain_mixer=False, chain_heads=False, chain_prepared=False, chain_exchange=False, chain_score=None, chain_combine=False, chain_output=False, chain_residual=False, chain_ffn=False, chain_router=False, chain_experts=None, chain_expert_residual=False, chain_carry=False, chain_final_mixer=False, chain_draft_head=False, second_chain_heads=False, second_chain_prepared=False, second_chain_exchange=False, second_chain_score=False, second_chain_combine=False, second_chain_output=False, second_chain_residual=False, second_chain_ffn=False, second_chain_router=False, second_chain_experts=False, second_chain_final_mixer=False, second_chain_draft_head=False, target_window=False, target_rows=None, target_dn=False, target_layer0=False, target_ple=False, target_prefix=False, target_history=None, target_sparse_projection=False, target_sparse_prepare=False, target_sparse_exchange=False, target_causal_score=False, target_attention_output=False, target_layer3=False, target_trunk_history=False, target_trunk=False, target_accept=False, accepted_projection=False, accepted_attention=False, accepted_prepared=False, accepted_exchange=False, accepted_score=False, accepted_output=False, accepted_residual=False, accepted_ffn=False, accepted_router=False, accepted_experts=False, accepted_expert_residual=False, accepted_final_mixer=False, accepted_head=False, followup_projection=False, followup_prepared=False, followup_exchange=False, followup_score=False, followup_output=False, followup_ffn=False, followup_router=False, followup_experts=False, followup_expert_residual=False, followup_final_mixer=False, followup_head=False, last_proposal=False, next_window=False, next_dn=False, next_layer0=False, next_ple=False, next_prefix=False, next_sparse=False, next_score=False, next_output=False, next_layer3=False, next_trunk=False, next_accept=False, accepted_stream=False, reply_archive=None, reply_timing=None, prefill_repetitions=1, resident_ple=False, reply_tokens=512, resident_experts=False):
+    if resident_experts and not (resident_ple and accepted_stream and draft_head):
+        raise ValueError("Resident expert dispatch requires the full speculative stream and host PLE")
     # Ordinary logit checks and speculative replies have independent lengths.
     if reply_timing is None:
         reply_timing = reply_archive is not None
@@ -601,7 +603,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         shutil.copyfile(HERE/"mtp_prefill_target_dn.inc",driver/"mtp_prefill_target_dn.inc")
     if target_layer0:
         from target_layer0_references import forward as expert_forward
-        expert_forward(fw)
+        expert_forward(fw, resident_experts=resident_experts)
         opts.append("S2_TARGET_LAYER0")
         shutil.copyfile(HERE.parent/"mtp/target_layer0_guest.inc",fw/"target_layer0_guest.inc")
     if target_ple:
@@ -953,6 +955,20 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     if outputs>2: opts.append(f"QFN_STREAM_OUTPUTS={outputs}")
     opts += ["QFN_BATCH_"+s for s in "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK".split()]
     env=dict(os.environ,PATH=f"{ROOT}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
+    if resident_experts:
+        opts.append("QFN_RESIDENT_EXPERTS")
+        # This prefill routine is inherited from the supplied staged image.
+        # Keep the layer map, slot count and kernel setup when removing the group uploads.
+        target = file("batch_experts")
+        text = target.read_text()
+        first = text.index("    xor ebx,ebx\n.group:", text.index("bj_load:"))
+        last = text.index("    qs_upload BJ_GU_CODE,", first)
+        if text[first:last].count("    call vb_group") != 1 or text[first:last].count("    call red_upload") != 1:
+            raise ValueError("unexpected target prefill expert loader")
+        text = text[:first] + text[last:]
+        write(target, once(text, "    rec_ptr 0x170,BJ_GROUPS",
+            "    mov eax,r13d\n    mov ecx,[bl_layer]\n    lea rsi,[rdi+0x170]\n"
+            "    call re_bind_kernel_arg\n    test eax,eax\n    jz .failed"))
     if target_dn:
         (fw/"build/s2_target_flags.json").write_text(json.dumps(opts))
     if resident_ple and draft_head:
@@ -1031,6 +1047,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                     **({"mtp_accepted_stream":True,"mtp_reply_budget":reply_budget} if accepted_stream else {}),
                     **archived_replies,
                     **({"projection_samples":sample_config} if sample_config else {}),
+                    **({"require_preloaded_experts":True} if resident_experts else {}),
                     **({"resident_ple":True} if resident_ple else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()

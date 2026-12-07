@@ -1,0 +1,28 @@
+{
+  "prompt_tokens": 1094,
+  "reply_budget": 16,
+  "guest_expert_mode": "require_preloaded_experts",
+  "efi_sha256": "9f2338676c675f9289b8064f341b1dbc52b18f618033d01b30d6f8e675ba9254",
+  "baseline_efi_sha256": "b89f11357a690122da0a7f1bae9a309871e399b651e323375ba475b7220fab8b",
+  "baseline_config_matches_with_image_root_normalized": true,
+  "modeled_gpu_calls": {
+    "checked_argument_writes": 200,
+    "missing_pool_argument_checks": 200,
+    "target_router_launches": 192,
+    "target_expert_kernel_launches": 384,
+    "target_job_readbacks": 0,
+    "target_expert_group_reads": 0,
+    "target_expert_uploads": 0,
+    "missing_rank_failures": 4,
+    "tested_startup_masks": 16,
+    "physical_execution": false
+  },
+  "allocation_source_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "allocation_sources": {
+    "mem_mgr/video_mem.c": "3536b603bc2f5fbb6623e5d7b94238f46a5a404e3e5b48bf9bc29266939f73f3",
+    "gpu/mem_mgr/mem_mgr.c": "1c6d45cb751ed64a1a01879da6002828645fc7d81ffd1ed2b67b3b55aa335fb4",
+    "gpu/mem_mgr/mem_mgr_gsp_client.c": "1e6259cf27e2c4499b5239ef987ad016a8cd9e4a6679b018038ac89e70a3dd16"
+  },
+  "linux_path": "Ordinary eligible local video allocations use _vidmemPmaAllocate and pmaAllocatePages. Region registration accounts for heap bounds, reserved regions, internal regions and blacklisted pages. Eligible requests can use noncontiguous physical backing.",
+  "next_dependency": "The UEFI backend needs supported allocator-owned local buffers mapped at stable rank-local GPU VAs before preload. Other immutable model weights and end-to-end upload accounting are pending."
+}

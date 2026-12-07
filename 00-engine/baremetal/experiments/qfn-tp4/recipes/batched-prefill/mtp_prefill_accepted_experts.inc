@@ -17,9 +17,15 @@
 .rank:
     mov edi,r15d
     call red_select
+%ifdef QFN_RESIDENT_EXPERTS
+    ; CT_JOBS already holds pointers emitted by the resident draft router.
+    lea rax,[bj_resident]
+    mov dword [rax+r15*4],-1
+%else
     call %2
     test eax,eax
     jz .failed
+%endif
 %if %3 == 1
     mov rdi,AD_OUT
     lea rsi,[ce_poison]
