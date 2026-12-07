@@ -26,10 +26,14 @@ def check(image, nasm):
     mtp_source = driver / "mtp_prefill_target_dn.inc"
     resident_mtp = mtp_source.exists() and "call tt_select_target_layer" in mtp_source.read_text()
     mtp_layer = "fm_desc" if resident_mtp else "tr_slab+12"
+    prefill_layer = "bl_layer" if "call tt_select_prefill_layer" in (driver/"ga10x_batch_mixer.inc").read_text() else "tr_slab+12"
     selector = ""
     if resident_mtp:
         start = src.index("tt_select_target_layer:")
         selector = "global tt_select_target_layer, fm_desc\n" + src[start:src.index("%endif", start)]
+    if prefill_layer == "bl_layer":
+        start = src.index("tt_select_prefill_layer:")
+        selector += "global tt_select_prefill_layer, bl_layer\n" + src[start:src.index("tt_select_target_layer:", start)]
     code = src[src.index("; All four earlier preload receipts"):].split("tt_records: incbin", 1)[0]
     code += 'tt_records: incbin "build/tt_records.bin"\n'
     src = """
@@ -144,9 +148,9 @@ section .text
                 + "\n".join(setup) + "\n    call tt_bind_router\n    " + "\n".join(branch)
                 + f"\n    mov eax,1\n{failure_label}:\n    pop r13\n    ret\n")
     src += check_ordinary_expert_bindings.controls(fw)
-    mixer_code, mixers = check_target_mixer_bindings.controls(fw, mtp_layer)
+    mixer_code, mixers = check_target_mixer_bindings.controls(fw, mtp_layer, prefill_layer)
     src += mixer_code
-    sparse_code, sparse_sites = check_target_sparse_bindings.controls(fw, mtp_layer)
+    sparse_code, sparse_sites = check_target_sparse_bindings.controls(fw, mtp_layer, prefill_layer)
     src += sparse_code
     dn_sites = []
     if "tt_dn_params_address:" in code:
@@ -169,6 +173,10 @@ section .text
     args = (ct.c_uint64 * 64)()
     lib.red_select(2)
     original = context.value
+    if prefill_layer == "bl_layer":
+        prefill_selected = u32("bl_layer")
+        prefill_selected.value = 91
+        assert not lib.tt_select_prefill_layer(0) and prefill_selected.value == 91
     if resident_mtp:
         selected = ct.c_uint32.in_dll(lib, "fm_desc")
         selected.value = 0
@@ -235,6 +243,11 @@ section .text
                      if matrix_sites else None)
     count = copies.value
     active.value = 1
+    if prefill_layer == "bl_layer":
+        for layer in (*range(48), 0, 2, 1):
+            assert lib.tt_select_prefill_layer(layer) and prefill_selected.value == layer
+        for invalid in (48, 0xffffffff):
+            assert not lib.tt_select_prefill_layer(invalid) and prefill_selected.value == 1
     if resident_mtp:
         for layer in range(48):
             selected.value = layer
@@ -251,7 +264,11 @@ section .text
     for name, _, _ in map_sites:
         assert not getattr(lib,name)(args,0)
     assert not lib.decode(args, 0)
-    return dict(packet_reads=reads.value, field_uploads=count, immutable_payload_bytes=payload,
+    # Each extended dense parameter shard holds two read-only initial prefill controls.
+    initial_controls = sum(4 * 8 for row in layout["layers"]
+                           if row["weights"].get("DN_PARAMS", {}).get("bytes_per_rank") == 184680)
+    return dict(packet_reads=reads.value, field_uploads=count, immutable_payload_bytes=payload-initial_controls,
+                prefill_control_bytes=initial_controls,
                 expert_map_bindings=48*4*len(map_sites), ordinary_decode_experts=ordinary, router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
                 packet_and_upload_errors_rejected=True, mixer_control=mixer_result, sparse_control=sparse_result,
                 deltanet_parameter_control=dn_result, deltanet_matrix_control=matrix_result, physical_gpu_execution=False)

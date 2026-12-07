@@ -24,13 +24,24 @@ ct_finish_common:
     write(continuation, once(source, "    pop rbx\n    ret\nct_layer:", "    pop rbx\n    add rsp,16\n    ret\nct_layer:"))
 
 
-def install_mtp(fw, driver, write):
-    """The accepted stream supplies live step controls and a layer ID for every opening."""
+def install_full_stream(fw, driver, write):
+    """Select resident target weights through prefill windows and successive MTP openings."""
     def replace_sites(path, old, new, count):
         source = path.read_text()
         if source.count(old) != count:
             raise ValueError(f"Expected {count} resident decode sites in {path.name}")
         write(path, source.replace(old, new))
+
+    # Capture the active layer at each prefill transition, including the reset to zero.
+    for name, count in (("ga10x_batch_mixer", 1), ("ga10x_batch_ple_gpu", 4),
+                        ("ga10x_batch_sparse_attention", 1)):
+        replace_sites(driver / (name + ".inc"), "    call tr_load", "    call tt_select_prefill_layer", count)
+
+    for name, count in (("ga10x_batch_ple_gpu", 3), ("ga10x_batch_ffn", 1),
+                        ("ga10x_batch_sparse_attention", 2), ("ga10x_batch_sparse", 2),
+                        ("ga10x_batch_qheads", 1), ("mtp_prefill_sparse_history", 1)):
+        replace_sites(driver / (name + ".inc"), "    mov ecx,[tr_slab+12]\n",
+                      "    mov ecx,[bl_layer]\n", count)
 
     # Diagnostic assemblies without the resident target still exercise the packet path.
     load = "    call tr_load\n"

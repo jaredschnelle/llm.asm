@@ -47,7 +47,9 @@ def check(image, nasm):
         source += "%define S2_TRUNK_HISTORY 1\n%define QFN_BATCH_TRUNK 1\n"
         source += macro(driver / "ga10x_batch_qheads.inc","bqh_cache_ptr")
         layers=(driver/"ga10x_batch_sparse_attention.inc").read_text().split("bsa_follow_layers:",1)[1]
-        assert "    inc dword [bl_layer]\n    mov edi,[bl_layer]\n    call tr_load" in layers
+        prefill = (driver/"ga10x_batch_mixer.inc").read_text()
+        select = "tt_select_prefill_layer" if "call tt_select_prefill_layer" in prefill else "tr_load"
+        assert f"    inc dword [bl_layer]\n    mov edi,[bl_layer]\n    call {select}" in layers
         assert "    and eax,3\n    cmp eax,3\n    jne .deltanet\n    call bp_sparse_entry" in layers
         assert "    call bqh_prepare" in (driver/"ga10x_batch_sparse.inc").read_text().split("bp_sparse_entry:",1)[1]
         assert "bqh_prepare:\n    call s2_retain_index" in (driver/"ga10x_batch_qheads.inc").read_text()
@@ -86,6 +88,7 @@ run:
     xor eax,eax
     pop rbp
     ret
+tt_select_prefill_layer:
 tr_load:
     mov [loaded_layer],edi
     mov eax,1

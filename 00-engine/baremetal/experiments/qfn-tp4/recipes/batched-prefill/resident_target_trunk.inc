@@ -1,5 +1,16 @@
 %ifdef QFN_RESIDENT_TARGET_TRUNK
 %ifdef S2_ACCEPT_STREAM
+; The prefill dispatcher supplies the layer it is starting, including resets between windows.
+tt_select_prefill_layer:
+    xor eax,eax
+    cmp byte [tt_ready],1
+    jne .done
+    cmp edi,48
+    jae .done
+    mov [bl_layer],edi
+    mov eax,1
+.done:
+    ret
 ; edi is the requested layer. fm_desc identifies it for every target kernel.
 ; tt_ready is published after the final immutable target upload succeeds.
 tt_select_target_layer:

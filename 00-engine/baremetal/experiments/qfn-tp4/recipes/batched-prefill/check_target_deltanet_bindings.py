@@ -6,11 +6,11 @@ import re
 def controls(fw, mtp_layer="tr_slab+12"):
     driver = fw / "drivers/nvidia_ga10x"
     constants = (driver / "ga10x_open_dn.inc").read_text()
-    names = ("OD_CW", "OD_A", "OD_DT", "OD_NORM")
+    names = ("OD_CW", "OD_A", "OD_DT", "OD_NORM", "OD_STEP", "OD_ACCEPT")
     assembly = "%define OD_ABW 0\n%define REC_W 163840\n%define DN_CW_BYTES 20480\n"
     for name in names:
         assembly += re.search(rf"^%define {name}\s+\(.+\)$", constants, re.M)[0] + "\n"
-    offsets = dict(OD_ABW=0, OD_CW=163840, OD_A=184320, OD_DT=184368, OD_NORM=184416)
+    offsets = dict(OD_ABW=0, OD_CW=163840, OD_A=184320, OD_DT=184368, OD_NORM=184416, OD_STEP=184672, OD_ACCEPT=184676)
     sites = []
     paths = [(fw / "target_dn_forward.inc", mtp_layer), (driver / "ga10x_batch_deltanet.inc", "bl_layer")]
     ordinary = driver / "ga10x_feedback_dn.inc"
@@ -23,7 +23,10 @@ def controls(fw, mtp_layer="tr_slab+12"):
         end = text.index("    mov [rsp],rax\n", start) + len("    mov [rsp],rax\n")
         setup = text[start:end]
         resident = text[end:text.index("%else", end)]
-        if layer == "bl_layer":
+        uses_initial_fields = layer == "bl_layer" and "add rax,OD_STEP-OD_ABW" in text
+        if uses_initial_fields:
+            assert not resident.strip()
+        elif layer == "bl_layer":
             assert "    mov rdi,OD_STEP\n    mov edx,8\n    call red_upload\n" in resident
             assert "tr_slab+TR_DN_PARAMS+(OD_STEP-OD_ABW)" in resident
         elif path == ordinary:
@@ -38,8 +41,11 @@ def controls(fw, mtp_layer="tr_slab+12"):
         pairs = re.findall(r"%ifdef QFN_RESIDENT_TARGET_TRUNK\n(    mov rax,\[rsp\]\n"
                            r"(?:    add rax,[^\n]+\n)?    mov \[rdi\+0x[0-9a-f]+\],rax\n)"
                            r"%else\n    rec_ptr (0x[0-9a-f]+),(OD_\w+)\n%endif", text)
-        assert len(pairs) == (7 if layer == "bl_layer" else 5)
-        assert set(field for _, _, field in pairs) == offsets.keys()
+        expected = set(offsets)
+        if not uses_initial_fields:
+            expected -= {"OD_STEP", "OD_ACCEPT"}
+        assert len(pairs) == (11 if uses_initial_fields else 7 if layer == "bl_layer" else 5)
+        assert set(field for _, _, field in pairs) == expected
         for args, slot, field in pairs:
             ident = f"dn_parameter_{len(sites)}"
             assembly += (f"global {ident}\n{ident}:\n    sub rsp,16\n    mov [{layer}],esi\n"

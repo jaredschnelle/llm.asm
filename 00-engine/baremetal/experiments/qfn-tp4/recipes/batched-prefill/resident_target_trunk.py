@@ -15,10 +15,11 @@ def _weight_fields(sparse):
         out = 2560 * (1536 + 24)
         return fields + [("QS_NORM", 1536, 0), ("QS_QKV", qkv, qkv),
                          ("QS_INDEX", 640 * 2560 * 2, 0), ("QS_OUT", out, out)]
-    # Each rank's parameter bundle ends with two mutable 32-bit sequence fields.
+    # Preserve the archived prefill step and accepted width with their rank's parameters.
+    # Rolling decode keeps its live control words in separate storage.
     params = 163840 + 20480 + 48 + 48 + 256
     matrices = 5406720 + 2027520
-    return fields + [("DN_PARAMS", params, params + 8),
+    return fields + [("DN_PARAMS", params + 8, params + 8),
                      ("DN_WEIGHTS", matrices, matrices)]
 
 
@@ -241,11 +242,8 @@ def install_deltanet_parameters(fw, driver, write, once):
             layer = "[fm_desc]"
         lookup = (f"    mov ecx,{layer}\n    call tt_dn_params_address\n"
                   "    test rax,rax\n    jz .failed\n    mov [rsp],rax\n")
-        if batch:
-            controls = ("    imul esi,ebp,184680\n"
-                        "    lea rax,[tr_slab+TR_DN_PARAMS+(OD_STEP-OD_ABW)]\n    add rsi,rax\n")
-        elif header == "dc_dn_rank" or upload + transfer + "    qs_upload OD_STEP," in body:
-            # The rolling decoder supplies both sequence fields immediately afterwards.
+        if batch or header == "dc_dn_rank" or upload + transfer + "    qs_upload OD_STEP," in body:
+            # Prefill binds its read-only initial fields directly. Rolling decode supplies live fields.
             controls = ""
         else:
             controls = "    lea rsi,[od_desc+(OD_STEP-OD_ABW)]\n    add rsi,[r14+8]\n"
@@ -253,14 +251,17 @@ def install_deltanet_parameters(fw, driver, write, once):
             controls += "    mov rdi,OD_STEP\n    mov edx,8\n" + transfer
         body = once(body, upload + transfer,
                     conditional + lookup + controls + "%else\n" + upload + transfer + "%endif\n")
-        args = re.compile(r"^    rec_ptr (0x[0-9a-f]+),(OD_ABW|OD_CW|OD_A|OD_DT|OD_NORM)$", re.M)
+        fields = "OD_ABW|OD_CW|OD_A|OD_DT|OD_NORM"
+        if batch:
+            fields += "|OD_STEP|OD_ACCEPT"
+        args = re.compile(rf"^    rec_ptr (0x[0-9a-f]+),({fields})$", re.M)
         def resident_arg(match):
             slot, field = match.groups()
             offset = "" if field == "OD_ABW" else f"    add rax,{field}-OD_ABW\n"
             return (conditional + "    mov rax,[rsp]\n" + offset + f"    mov [rdi+{slot}],rax\n"
                     + "%else\n" + match[0] + "\n%endif")
         body, count = args.subn(resident_arg, body)
-        if count != (7 if batch else 5):
+        if count != (11 if batch else 5):
             raise ValueError(f"Unexpected DeltaNet parameter argument count in {path.name}: {count}")
         write(path, before + header + ":\n" + body)
 

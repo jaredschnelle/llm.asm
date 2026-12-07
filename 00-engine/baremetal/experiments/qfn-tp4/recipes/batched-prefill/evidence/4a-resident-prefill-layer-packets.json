@@ -1,0 +1,52 @@
+{
+  "efi_sha256": "f9e5285072ba0ac3d79d4008b452fb4d2800cb51e50bf69f51e07d7f37e20f94",
+  "prior_efi_sha256": "75ecbb3a83e7d2c9e1a9d15dee9653195066c680e322a41f7e6d1847b015de5f",
+  "verification": "NASM listings reproduced both production EFIs byte-for-byte. Counts cover emitted instructions in the full-stream prefill dispatcher and its packet-consuming kernels. Driver-level read counters for a full hardware run are pending.",
+  "prior_prefill_instructions": {
+    "call tr_load": 6,
+    "lea rax,[tr_slab+TR_DN_PARAMS+(OD_STEP-OD_ABW)]": 1,
+    "mov ecx,[tr_slab+12]": 10
+  },
+  "updated_prefill_instructions": {
+    "call tt_select_prefill_layer": 6
+  },
+  "source_bytes_for_48_packets": 2711224320,
+  "archived_initial_prefill_control_pairs": {
+    "(1, 0)": 144
+  },
+  "prefill_control_bytes": 1152,
+  "kernel_binding_controls": {
+    "sites": 21,
+    "verified_argument_writes": 3024,
+    "sparse_layer_rejections": 1008,
+    "missing_rank_rejections": 21
+  },
+  "linux_cuda_control": {
+    "backend": "Linux CUDA allocations and transfers; staged EFI packet reader and target preloader",
+    "rank_uuids": [
+      "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+      "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+      "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+      "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+    ],
+    "allocated_pool_bytes": [
+      17443231232,
+      17418394112,
+      17418394112,
+      17418394112
+    ],
+    "checked_layer_packets": 48,
+    "packet_read_calls": 5364,
+    "verified_transfers": 1252,
+    "verified_payload_bytes": 4938389888,
+    "preload_seconds_including_host_hashing": 8.143525767000028,
+    "warm_preload_runs": 2,
+    "warm_preload_reads": 0,
+    "warm_preload_uploads": 0,
+    "freed_pools": 4,
+    "decoded_tokens": 0
+  },
+  "restored": true,
+  "scope": "Linux allocated and freed all four rank pools and verified each uploaded range by GPU readback. The target trunk and replicated PLE projection were populated. No inference ran. UEFI still needs the supported CPU-RM device and local GPU address space; this whitelist audit does not measure all post-preload I/O across two prompts.",
+  "resident_uefi_committed_tokens_per_second": null
+}

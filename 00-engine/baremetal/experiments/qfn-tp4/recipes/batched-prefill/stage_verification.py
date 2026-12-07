@@ -1033,8 +1033,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             from stage_resident_decode_row import install as install_decode_row
             install_decode_row(driver, write, once)
             if accepted_stream and next_trunk:
-                from stage_resident_decode_row import install_mtp
-                install_mtp(fw, driver, write)
+                from stage_resident_decode_row import install_full_stream
+                install_full_stream(fw, driver, write)
             ple_projection_bytes = trunk_layout["ple_projection_bytes_per_rank"]
             resident_pool_bytes = [size + target_head_bytes + draft_mixer_bytes + projection_bytes +
                                    fc_bytes + draft_output_bytes + ple_projection_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]

@@ -2,7 +2,7 @@
 import ctypes as ct
 
 
-def controls(fw, mtp_layer="tr_slab+12"):
+def controls(fw, mtp_layer="tr_slab+12", prefill_layer="tr_slab+12"):
     driver = fw / "drivers/nvidia_ga10x"
     batch = (driver / "ga10x_batch_mixer.inc").read_text()
     hc = (driver / "ga10x_hc_input.inc").read_text()
@@ -66,9 +66,9 @@ red_submit_prepared:
     if "tt_hc_window_with_matrix:" in hc:
         src += "global tt_hc_window_with_matrix, hc_decode_window\n"
     paths = [(driver/"ga10x_batch_mixer.inc", "bp_dispatch", "attn", "0", 1),
-             (driver/"ga10x_batch_ple_gpu.inc", "bp_dispatch", "attn", "[tr_slab+12]", 3),
-             (driver/"ga10x_batch_sparse_attention.inc", "bp_dispatch", "attn", "[tr_slab+12]", 1),
-             (driver/"ga10x_batch_ffn.inc", "bp_dispatch", "ffn", "[tr_slab+12]", 1),
+             (driver/"ga10x_batch_ple_gpu.inc", "bp_dispatch", "attn", f"[{prefill_layer}]", 3),
+             (driver/"ga10x_batch_sparse_attention.inc", "bp_dispatch", "attn", f"[{prefill_layer}]", 1),
+             (driver/"ga10x_batch_ffn.inc", "bp_dispatch", "ffn", f"[{prefill_layer}]", 1),
              (fw/"target_layer0_forward.inc", "ffn_dispatch", "ffn", "r13d", 1),
              (fw/"target_dn_forward.inc", "hc_decode_window", "attn", f"[{mtp_layer}]", 1),
              (fw/"target_sparse_forward.inc", "hc_decode_mixer", "attn", f"[{mtp_layer}]", 1)]

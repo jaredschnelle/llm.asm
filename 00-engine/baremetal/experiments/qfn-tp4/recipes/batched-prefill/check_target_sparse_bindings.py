@@ -3,7 +3,7 @@ import ctypes as ct
 import re
 
 
-def controls(fw, mtp_layer="tr_slab+12"):
+def controls(fw, mtp_layer="tr_slab+12", prefill_layer="tr_slab+12"):
     driver = fw / "drivers/nvidia_ga10x"
     # Expected slots and byte offsets in the Chevron kernel argument ABI.
     sites = [
@@ -42,7 +42,7 @@ section .text
         source = path.read_text()
         assert source.count(kernel+"\n") == 1
         block = source.split(kernel+"\n", 1)[1].split("qs_submit", 1)[0]
-        layer = row_layer if path == ops else "tr_slab+12"
+        layer = row_layer if path == ops else prefill_layer
         if path.name in ("target_sparse_forward.inc", "mtp_prefill_target_sparse_prepare.inc"):
             layer = mtp_layer
         check = re.search(rf"%ifdef QFN_RESIDENT_TARGET_TRUNK\n(    mov ecx,\[{re.escape(layer)}\].*?)%else\n", block, re.S)
