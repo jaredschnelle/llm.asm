@@ -17,11 +17,17 @@ pv_window:
     push rbp
     push r12
     push r13
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    push r14
+%endif
     push r15
     xor r15d,r15d
 .rank:
     mov edi,r15d
     call red_select
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    dp_bind .failed
+%else
     imul eax,r15d,PV_WEIGHT
     lea rsi,[pv_weights]
     add rsi,rax
@@ -38,6 +44,7 @@ pv_window:
     test eax,eax
     jz .failed
 %endif
+%endif
     lea rbp,[pv_plan]
 .chunk:
     lea rax,[pv_plan_end]
@@ -52,7 +59,11 @@ pv_window:
     cmp r15d,[rbp+8]
     jne .skip
     mov r13d,[rbp+12]
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    pc_w8a8 [rbp+16],[r14],[r14+8],[rbp+24],0x505601,4096
+%else
     pc_w8a8 [rbp+16],PC_EMBED_WEIGHT,PC_EMBED_WEIGHT+PV_QBYTES,[rbp+24],0x505601,4096
+%endif
 %ifdef PI_REPLAY_INDEX
     ; GEMM reads the gathered BF16 rows directly. The FP32 QKV block remains live.
     hc_launch bp_sindex,bp_sindex_end,BP_SINDEX_REGS,BP_SINDEX_SHARED+1024,10,1,128,0x504901
@@ -61,7 +72,11 @@ pv_window:
     shr eax,5
     mov [rbx+13*4],eax
     mov [rdi+0x10],eax
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    rec_ptr 0x160,[r14+16]
+%else
     rec_ptr 0x160,PI_WEIGHT
+%endif
     mov qword [rdi+0x168],0
     mov dword [rdi+0x170],PC_WIDTH
     mov dword [rdi+0x174],640
@@ -89,6 +104,9 @@ pv_window:
     xor eax,eax
 .done:
     pop r15
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    pop r14
+%endif
     pop r13
     pop r12
     pop rbp

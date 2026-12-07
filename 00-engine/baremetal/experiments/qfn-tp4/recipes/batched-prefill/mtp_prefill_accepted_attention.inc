@@ -32,6 +32,7 @@
     call pm_upload
     test eax,eax
     jz .failed
+%ifndef QFN_RESIDENT_DRAFT_PROJECTIONS
     imul eax,r15d,PV_WEIGHT
     lea rsi,[pv_weights]
     add rsi,rax
@@ -46,8 +47,14 @@
     call pm_upload
     test eax,eax
     jz .failed
+%endif
     ma_mixer AA_MIX,%4,%2,%3,AA_INJ,AA_X,AA_XH,AA_PART,AA_HH,AA_RINV
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    dp_bind .failed
+    ma_project_heads AA_X,AA_QY,AA_IY,%3,%4,zh_gemv,zh_gemv_end,[r14],[r14+8],[r14+16]
+%else
     ma_project_heads AA_X,AA_QY,AA_IY,%3,%4,zh_gemv,zh_gemv_end
+%endif
     zh_sample AA_INJ,%3*16,%5+0,PW_LENGTH
     zh_sample AA_X,%3*5120,%5+1,PW_LENGTH
     zh_sample AA_QY,%3*16384,%5+2,PW_LENGTH

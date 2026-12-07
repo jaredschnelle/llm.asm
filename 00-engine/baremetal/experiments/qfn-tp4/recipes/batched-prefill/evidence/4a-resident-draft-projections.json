@@ -1,0 +1,87 @@
+{
+  "rank_uuids": [
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+  ],
+  "preload_bytes": 55705600,
+  "checked_preload_failures": 2,
+  "postload_projection_weight_upload_bytes": 0,
+  "projection_values_bitwise_matched": 227328,
+  "gemv_launches": 48,
+  "cases_by_row_count": {
+    "1": 16,
+    "4": 8
+  },
+  "backend": "Assembled UEFI preload and projection arguments, Linux CUDA, pinned Chevron GEMVs and archived prompt outputs.",
+  "resident_uefi_decode_tokens_per_second": null,
+  "efi_sha256": "e758a2c432f2be51f63057ad878e86c34e50d405952f81f1d650128feb520800",
+  "rank_pool_bytes": [
+    16191254016,
+    16166416896,
+    16166416896,
+    16166416896
+  ],
+  "full_prompt_prefill_host_replay": {
+    "length": 1094,
+    "uploads": 0,
+    "quantizations": 24,
+    "matrix_submissions": 24,
+    "index_uploads": 0,
+    "index_submissions": 24,
+    "retried_failures": 3,
+    "physical_execution": false
+  },
+  "decode_host_replays": {
+    "first": {
+      "rank_weight_uploads": 0,
+      "kernel_dispatches": 8,
+      "checked_endpoints": 8,
+      "checked_failures": 16,
+      "physical_execution": false
+    },
+    "second": {
+      "rank_weight_uploads": 0,
+      "kernel_dispatches": 8,
+      "checked_endpoints": 8,
+      "checked_failures": 16,
+      "physical_execution": false
+    },
+    "accepted": {
+      "rank_weight_uploads": 0,
+      "kernel_dispatches": 20,
+      "checked_endpoints": 16,
+      "checked_failures": 36,
+      "physical_execution": false
+    },
+    "following": {
+      "rank_weight_uploads": 0,
+      "kernel_dispatches": 20,
+      "checked_endpoints": 16,
+      "checked_failures": 36,
+      "physical_execution": false
+    }
+  },
+  "chevron_library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "stock_references": {
+    "chain_mixer": "24deb45380cd0c3c4a9baca1f4fb0b02220a495fc0fb28eb17c1a59ebd66c73e",
+    "chain_heads": "79815a154f59c8760364d1ccbefa25a470bf0bef0dc7faa877b0b85819cbe4c9",
+    "accepted_attention": "7128ce2709e2917a60cd09744dc21ef8ad86c04e28f4c0af27b3bfb56f0c9e24"
+  },
+  "no_gpu_ovmf_boots": 2,
+  "ple": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "host_restoration": "All five devices on original drivers, 225 W with persistence enabled, desktop 6369 connected, display manager active and no compute clients."
+}

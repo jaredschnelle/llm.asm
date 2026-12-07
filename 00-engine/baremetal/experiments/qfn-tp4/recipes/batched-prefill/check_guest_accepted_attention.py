@@ -1,11 +1,11 @@
 """Run the assembled four-row attention mixer and projection descriptors for each rank."""
 import ctypes as ct
 import json
-from pathlib import Path
 import struct
 
 from check_guest_chain_mixer import exercise, mixer_storage, WEIGHTS_SHA
 from check_guest_draft_head import HOST_CALLS
+from check_guest_chain_heads import projection_storage
 from check_guest_final_mixer import check_launch
 from check_guest_target_dn import image_symbols
 
@@ -51,9 +51,6 @@ vf_depth: resd 1
 vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
-    weights = json.loads((Path(__file__).resolve().parent.parent / "mtp/attention-weights.json").read_bytes())
-    projection_uploads = [[(v["MA_QW"],10649600,weights[f"MTP-r{rank}-qkv.bin"]["sha256"]),
-                (v["MA_IW"],3276800,weights["MTP-index.bin"]["sha256"])] for rank in range(4)]
     outputs={tag+i:(v[name],rows*width) for i,(name,width) in enumerate(
         (("AA_INJ",16),("AA_X",5120),("AA_QY",16384),("AA_IY",2560)))}
     assert v["MA_QW"]+10649600<=v["MA_IW"] and v["MA_IW"]+3276800<=v["AA_MIX"]
@@ -72,11 +69,11 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         if slot==3:
             assert (regs,shared,shape)==(40,4096,(160,1,1,256,1,1))
             assert struct.unpack_from("<QQI4xQI4xQII",packet,0x160)==(
-                v["MA_QW"],v["MA_QW"]+4096*2560,2560,v["AA_X"],2560,v["AA_QY"],4096,rows)
+                projection_args[rank][0],projection_args[rank][0]+4096*2560,2560,v["AA_X"],2560,v["AA_QY"],4096,rows)
         else:
             assert (regs,shared,shape)==(44,4096,(256,1,1,40,1,1))
             assert struct.unpack_from("<QI4xQI4xQII",packet,0x160)==(
-                v["MA_IW"],2560,v["AA_X"],2560,v["AA_IY"],640,rows)
+                projection_args[rank][1],2560,v["AA_X"],2560,v["AA_IY"],640,rows)
 
     success = 1
     if followup:
@@ -93,6 +90,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
             '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_attention.inc"', body)
         success = 17
     wrapper,mixers,mixer_uploads=mixer_storage(fw,wrapper,0,v["AA_MIX"],WEIGHTS_SHA)
+    wrapper,projection_args,projection_uploads=projection_storage(fw,wrapper,v["MA_QW"],v["MA_IW"])
     uploads = [mix + projections for mix,projections in zip(mixer_uploads,projection_uploads)]
     return exercise(image,nasm,wrapper,uploads,5,[outputs]*4,check_kernel,success=success)
 

@@ -31,6 +31,9 @@ re_preload_rank:
     add rax,HT_BYTES
 %ifdef QFN_RESIDENT_DRAFT_MIXERS
     add rax,DM_BYTES
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    add rax,DP_BYTES
+%endif
 %endif
 %endif
     cmp rdx,rax
@@ -86,6 +89,13 @@ re_preload_rank:
     call dm_preload_rank
     test eax,eax
     jz .failed
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    mov edi,r12d
+    lea rsi,[r14+ZH_SHARD_BYTES+HT_BYTES+DM_BYTES]
+    call dp_preload_rank
+    test eax,eax
+    jz .failed
+%endif
 %endif
     lea rax,[ht_bound]
     lea rcx,[r14+ZH_SHARD_BYTES]

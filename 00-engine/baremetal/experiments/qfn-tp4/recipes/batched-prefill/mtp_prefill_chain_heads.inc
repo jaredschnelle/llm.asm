@@ -21,6 +21,7 @@
 .rank:
     mov edi,r15d
     call red_select
+%ifndef QFN_RESIDENT_DRAFT_PROJECTIONS
     imul eax,r15d,PV_WEIGHT
     lea rsi,[pv_weights]
     add rsi,rax
@@ -35,7 +36,13 @@
     call pm_upload
     test eax,eax
     jz .failed
+%endif
+%ifdef QFN_RESIDENT_DRAFT_PROJECTIONS
+    dp_bind .failed
+    ma_project_heads CM_X,CQ_QY,CQ_IY,1,%3,zh_gemv,zh_gemv_end,[r14],[r14+8],[r14+16]
+%else
     ma_project_heads CM_X,CQ_QY,CQ_IY,1,%3,zh_gemv,zh_gemv_end
+%endif
     zh_sample CQ_QY,16384,108,%2
     zh_sample CQ_IY,2560,109,%2
     inc r15d

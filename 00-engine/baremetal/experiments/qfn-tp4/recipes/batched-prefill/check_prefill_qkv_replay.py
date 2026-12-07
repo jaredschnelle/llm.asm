@@ -9,6 +9,7 @@ import struct
 import tempfile
 
 from check_prefill_gather import assemble
+from check_guest_chain_heads import projection_storage
 from check_projection_replay import QMD_CONTROL, macro
 
 X, OUT, WEIGHT, PACK, SCALE=(i<<32 for i in range(32,37))
@@ -63,6 +64,7 @@ code: resq 1
 set_rank: resq 1
 copy_to_bank: resq 1
 launch: resq 1
+wf_upload_bytes: resq 1
 vf_buffer: resb PC_DMA_BYTES
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
@@ -86,6 +88,7 @@ def check(image,capture,nasm):
         src+=macro(driver/file,name)
     upload=(driver/"mtp_prefill_mixer.inc").read_text().split("pm_upload:\n",1)[1].split("\n    ret\n",1)[0]
     src+=QMD_CONTROL+"\nsection .text\npm_upload:\n"+upload+"\n    ret\n"+WRAPPER
+    src,addresses,weight_uploads=projection_storage(fw,src,WEIGHT,WEIGHT+WEIGHT_BYTES)
     select_type=ct.CFUNCTYPE(None,ct.c_uint32)
     copy_type=ct.CFUNCTYPE(ct.c_int,ct.c_uint64,ct.c_uint64,ct.c_uint32)
     launch_type=ct.CFUNCTYPE(ct.c_int)
@@ -105,11 +108,12 @@ def check(image,capture,nasm):
             index_tiles={(t["rank"],t["position"]):t for t in report["prefill_index"]["tiles"]} if index else {}
             expected=[]
             for rank in range(4):
-                for off in range(0,WEIGHT_BYTES,CAPACITY):
-                    expected.append(("upload",rank,off,min(CAPACITY,WEIGHT_BYTES-off)))
-                if index:
-                    for off in range(0,index_bytes,CAPACITY):
-                        expected.append(("index_upload",rank,WEIGHT_BYTES+off,min(CAPACITY,index_bytes-off)))
+                if weight_uploads[rank]:
+                    for off in range(0,WEIGHT_BYTES,CAPACITY):
+                        expected.append(("upload",rank,off,min(CAPACITY,WEIGHT_BYTES-off)))
+                    if index:
+                        for off in range(0,index_bytes,CAPACITY):
+                            expected.append(("index_upload",rank,WEIGHT_BYTES+off,min(CAPACITY,index_bytes-off)))
                 for t in tiles:
                     if t["rank"]==rank and t["position"]//512==start//512:
                         for op in t["launches"]:
@@ -158,11 +162,11 @@ def check(image,capture,nasm):
                         name,regs,shared="bp_sindex",96,18432
                         # The stock ABI aligns the destination pointer to 8 bytes.
                         fmt="<QQIIQI4xQII"
-                        args=(WEIGHT+WEIGHT_BYTES,0,2560,640,X+pos*5120,2560,OUT+512*16384+pos*2560,640,n)
+                        args=(addresses[rank][1],0,2560,640,X+pos*5120,2560,OUT+512*16384+pos*2560,640,n)
                     else:
                         assert kind=="matmul" and (struct.unpack_from("<I",data,68)[0]>>18)&63==26
                         name,regs,shared,fmt="bp_router",230,102400,"<QQIIQQQII"
-                        args=(WEIGHT,WEIGHT+QBYTES,2560,4096,PACK,SCALE,OUT+pos*16384,4096,n)
+                        args=(addresses[rank][0],addresses[rank][0]+QBYTES,2560,4096,PACK,SCALE,OUT+pos*16384,4096,n)
                     assert struct.unpack_from(fmt,data,0x260)==args
                     size,r,s=(ct.c_uint32*3).in_dll(lib,"metadata")
                     code=ct.string_at(ct.c_void_p.in_dll(lib,"code").value,size)

@@ -51,10 +51,10 @@
     qs_submit
 %endmacro
 
-%macro ma_project_heads 5-7 mp_gemv,mp_gemv_end
+%macro ma_project_heads 5-10 mp_gemv,mp_gemv_end,MA_QW,MA_QW+4096*2560,MA_IW
     hc_launch %6,%7,40,4096,256,1,160,%5+4
-    rec_ptr 0x160,MA_QW
-    rec_ptr 0x168,MA_QW+4096*2560
+    rec_ptr 0x160,%8
+    rec_ptr 0x168,%9
     mov dword [rdi+0x170],2560
     rec_ptr 0x178,%1
     mov dword [rdi+0x180],2560
@@ -64,7 +64,7 @@
     mov [rdi+0x194],eax
     qs_submit
     hc_launch gate_sass,gate_sass_end,44,4096,40,1,256,%5+5
-    rec_ptr 0x160,MA_IW
+    rec_ptr 0x160,%10
     mov dword [rdi+0x168],2560
     rec_ptr 0x170,%1
     mov dword [rdi+0x178],2560
