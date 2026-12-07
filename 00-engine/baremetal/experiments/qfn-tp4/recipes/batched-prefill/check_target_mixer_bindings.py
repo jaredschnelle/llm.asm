@@ -81,6 +81,10 @@ red_submit_prepared:
     if "tt_dc_hc_mixer:" in feedback:
         src += feedback[feedback.index("dc_hc_mixer:\n"):feedback.index("dc_hc_window:\n")]
         paths.append((ordinary, "dc_hc_mixer", "attn", "[tr_slab+12]", 1))
+    if "tt_dc_window_with_matrix:" in feedback:
+        src += "global dc_hc_window\n"
+        src += feedback[feedback.index("dc_hc_window:\n"):feedback.index("dc_dn_rank:\n")]
+        paths.append((driver/"ga10x_feedback_dn.inc", "dc_hc_window", "attn", "[tr_slab+12]", 1))
     for i, (path, entry, field, layer, expected_sites) in enumerate(paths):
         instructions = f"    mov ecx,{layer}\n    call tt_{field}_address\n    call tt_{entry}\n"
         assert path.read_text().count(instructions) == expected_sites
@@ -111,7 +115,7 @@ def check(lib, paths, layout, bases, sizes):
                 ct.memset(down, 0, ct.sizeof(down))
                 ct.memset(up, 0, ct.sizeof(up))
                 matrix = row["weights"].get("DN_WEIGHTS")
-                measures_window = bound_window and entry == "hc_decode_window"
+                measures_window = bound_window and entry in ("hc_decode_window", "dc_hc_window")
                 if measures_window and matrix is None:
                     before = launches.value
                     assert not run(layer) and launches.value == before
@@ -120,6 +124,8 @@ def check(lib, paths, layout, bases, sizes):
                 if measures_window:
                     ptr = bases[rank] + sizes[rank] - layout["bytes_per_rank"] + matrix["rank_pool_offset"]
                     assert tuple(matrix_args[44:46]) == (ptr, ptr + 5242880)
+                    rows = ct.c_uint32.from_buffer(matrix_args, 0x194).value
+                    assert rows == (1 if entry == "dc_hc_window" else 4)
                     matrix_checks += 2
                 actual = (down[44], down[45], up[44], up[45], up[49])
                 assert actual == tuple(base+n for n in (20480,3461120,3514880,6791680,0))
@@ -131,5 +137,9 @@ def check(lib, paths, layout, bases, sizes):
         # The existing window diagnostic still takes its matrix from scratch.
         assert lib.hc_decode_window()
         assert tuple(matrix_args[44:46]) == (1 << 33, (1 << 33) + 5242880)
+    if hasattr(lib, "dc_hc_window"):
+        assert lib.dc_hc_window()
+        assert tuple(matrix_args[44:46]) == (1 << 33, (1 << 33) + 5242880)
+        assert ct.c_uint32.from_buffer(matrix_args, 0x194).value == 1
     return dict(decode_window_matrix_arguments=matrix_checks, source_call_sites=sum(p[4] for p in paths), checked_mixer_weight_arguments=contrasts,
                 missing_context_dispatches_rejected=len(paths))

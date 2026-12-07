@@ -12,8 +12,11 @@ def controls(fw):
         assembly += re.search(rf"^%define {name}\s+\(.+\)$", constants, re.M)[0] + "\n"
     offsets = dict(OD_ABW=0, OD_CW=163840, OD_A=184320, OD_DT=184368, OD_NORM=184416)
     sites = []
-    for path, layer in ((fw / "target_dn_forward.inc", "tr_slab+12"),
-                        (driver / "ga10x_batch_deltanet.inc", "bl_layer")):
+    paths = [(fw / "target_dn_forward.inc", "tr_slab+12"), (driver / "ga10x_batch_deltanet.inc", "bl_layer")]
+    ordinary = driver / "ga10x_feedback_dn.inc"
+    if "call tt_dn_params_address" in ordinary.read_text():
+        paths.append((ordinary, "tr_slab+12"))
+    for path, layer in paths:
         text = path.read_text()
         start = text.index(f"    mov ecx,[{layer}]\n    call tt_dn_params_address\n")
         end = text.index("    mov [rsp],rax\n", start) + len("    mov [rsp],rax\n")
@@ -22,6 +25,10 @@ def controls(fw):
         if layer == "bl_layer":
             assert "    mov rdi,OD_STEP\n    mov edx,8\n    call red_upload\n" in resident
             assert "tr_slab+TR_DN_PARAMS+(OD_STEP-OD_ABW)" in resident
+        elif path == ordinary:
+            assert "call red_upload" not in resident
+            assert ("%endif\n    mov rdi,OD_STEP\n    lea rsi,[dc_step]\n"
+                    "    mov edx,8\n    call red_upload\n") in text[end:]
         elif re.search(r"%endif\n    qs_upload OD_STEP,\[[^]]+\],8", text[end:]):
             assert "call red_upload" not in resident
         else:
@@ -73,6 +80,9 @@ def matrix_controls(fw):
     specs = ((driver/"ga10x_batch_mixer.inc", "input", "bl_layer", "QFN_Q_BYTES"),
              (driver/"ga10x_batch_deltanet.inc", "output", "bl_layer", "1966080"),
              (fw/"target_dn_forward.inc", "output", "tr_slab+12", "OUT_Q_BYTES"))
+    ordinary = driver / "ga10x_feedback_dn.inc"
+    if "call tt_dn_output_address" in ordinary.read_text():
+        specs += ((ordinary, "output", "tr_slab+12", "OUT_Q_BYTES"),)
     asm = "%define OUT_Q_BYTES 1966080\n"
     sites = []
     for i, (path, field, layer, scale) in enumerate(specs):

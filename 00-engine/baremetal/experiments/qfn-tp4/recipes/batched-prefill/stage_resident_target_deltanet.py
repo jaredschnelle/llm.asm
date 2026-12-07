@@ -1,4 +1,4 @@
-"""Bind the target DeltaNet projection matrices in prefill and four-row decode."""
+"""Bind the target DeltaNet projection matrices in prefill and both decode paths."""
 
 
 def install(fw, driver, write, once):
@@ -33,25 +33,28 @@ def install(fw, driver, write, once):
     batch = skip_upload(path.read_text(), upload)
     write(path, matrix(batch, "output", "1966080", "[bl_layer]"))
 
-    path = fw / "target_dn_forward.inc"
-    decode = skip_upload(path.read_text(), "    od_matrix 0,HC_W4\n    od_matrix 1,HC_W4+QFN_Q_BYTES\n")
-    decode = skip_upload(decode, "    od_matrix 2,HC_W4\n    od_matrix 3,HC_W4+OUT_Q_BYTES\n")
-    write(path, matrix(decode, "output", "OUT_Q_BYTES", "[tr_slab+12]"))
+    for path in (fw / "target_dn_forward.inc", driver / "ga10x_feedback_dn.inc"):
+        decode = skip_upload(path.read_text(), "    od_matrix 0,HC_W4\n    od_matrix 1,HC_W4+QFN_Q_BYTES\n")
+        decode = skip_upload(decode, "    od_matrix 2,HC_W4\n    od_matrix 3,HC_W4+OUT_Q_BYTES\n")
+        write(path, matrix(decode, "output", "OUT_Q_BYTES", "[tr_slab+12]"))
 
     # The original window entry is also called by the streamed diagnostic. Keep
     # its scratch matrix. Only the resident target entry resolves a model field.
-    path = driver / "ga10x_hc_input.inc"
-    before, window = path.read_text().split("hc_decode_window:\n", 1)
-    window, after = window.split("%macro hc_check ", 1)
-    entry = ("    mov rax,HC_W\n    mov rdx,HC_W4\n    jmp tt_hc_window_with_matrix\n"
-             "tt_hc_decode_window:\n    push rax\n    mov ecx,[tr_slab+12]\n"
-             "    call tt_dn_input_address\n    mov rdx,rax\n    pop rax\n"
-             "    test rdx,rdx\n    jnz tt_hc_window_with_matrix\n    xor eax,eax\n    ret\n"
-             "tt_hc_window_with_matrix:\n    push r14\n    mov r14,rdx\n")
-    window = once(window, "    mov rax,HC_W\ntt_hc_decode_window:\n", entry)
-    args = "    rec_ptr 0x160,HC_W4\n    rec_ptr 0x168,HC_W4+QFN_Q_BYTES\n"
-    window = once(window, args, if_resident("    mov [rdi+0x160],r14\n"
-                                           "    lea rax,[r14+QFN_Q_BYTES]\n    mov [rdi+0x168],rax\n", args))
-    window = once(window, "    pop rbx\n    ret\n", "    pop rbx\n%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
-                  "    pop r14\n%endif\n    ret\n")
-    write(path, before + "hc_decode_window:\n" + window + "%macro hc_check " + after)
+    for filename, name, ready, end in (
+        ("ga10x_hc_input.inc", "hc_decode_window", "tt_hc_window_with_matrix", "%macro hc_check "),
+        ("ga10x_feedback_dn.inc", "dc_hc_window", "tt_dc_window_with_matrix", "dc_dn_rank:"),
+    ):
+        path = driver / filename
+        before, window = path.read_text().split(name + ":\n", 1)
+        window, after = window.split(end, 1)
+        entry = (f"    mov rax,HC_W\n    mov rdx,HC_W4\n    jmp {ready}\ntt_{name}:\n"
+                 "    push rax\n    mov ecx,[tr_slab+12]\n    call tt_dn_input_address\n"
+                 "    mov rdx,rax\n    pop rax\n    test rdx,rdx\n"
+                 f"    jnz {ready}\n    xor eax,eax\n    ret\n{ready}:\n    push r14\n    mov r14,rdx\n")
+        window = once(window, f"    mov rax,HC_W\ntt_{name}:\n", entry)
+        args = "    rec_ptr 0x160,HC_W4\n    rec_ptr 0x168,HC_W4+QFN_Q_BYTES\n"
+        window = once(window, args, if_resident("    mov [rdi+0x160],r14\n"
+                                               "    lea rax,[r14+QFN_Q_BYTES]\n    mov [rdi+0x168],rax\n", args))
+        window = once(window, "    pop rbx\n    ret\n", "    pop rbx\n%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
+                      "    pop r14\n%endif\n    ret\n")
+        write(path, before + name + ":\n" + window + end + after)

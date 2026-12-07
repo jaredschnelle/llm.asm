@@ -1,0 +1,43 @@
+{
+  "path": "One-row target DeltaNet. bp_decode_row enters dc_dn_rank for layer zero and ct_finish enters it for subsequent dense layers.",
+  "verified": "Both assembled binaries matched their respective staged EFI. dc_dn_rank previously contained seven red_upload call sites. The resident build contains one, for the eight-byte mutable step and acceptance record. The four-row window still requests four rows and the ordinary window requests one.",
+  "previous_efi": "eec57a707720e89e93834375ed971c4b4f1845190da2c4ad3844ee020cc963fd",
+  "current_efi": "9cbb99a53b7059a56154b36bb55760b0a92479b681fa7a9fa298d719b9840700",
+  "unchanged_streaming_efi": "846eefd0a8f884cacd392988768f1147a100df71ae9f4397b5f66a241fdcaceb",
+  "dense_layers": 36,
+  "ranks": 4,
+  "eliminated_scheduled_immutable_bytes_per_four_rank_target_traversal": 2089870848,
+  "field_bytes_per_dense_rank_layer": {
+    "DN_PARAMS": 184672,
+    "DN_WEIGHTS": 7434240,
+    "ATTN_MIX": 6894080
+  },
+  "modeled_matrix_argument_control": {
+    "kernel_sites": 4,
+    "verified_arguments": 1152,
+    "sparse_rejections": 192,
+    "missing_rank_rejections": 4
+  },
+  "modeled_parameter_argument_control": {
+    "sites": 17,
+    "verified_argument_writes": 2448,
+    "sparse_layer_rejections": 816,
+    "missing_rank_rejections": 17
+  },
+  "modeled_mixer_window_control": {
+    "decode_window_matrix_arguments": 576,
+    "source_call_sites": 12,
+    "checked_mixer_weight_arguments": 8180,
+    "missing_context_dispatches_rejected": 10
+  },
+  "other_known_traffic": {
+    "site": "bp_prepare_row_rank uploads the immutable PLE GPU projection weights at the prefill-to-ordinary-decode transition, once per rank per invocation. The PLE ngram table lives separately in system RAM.",
+    "bytes_per_rank": 17039360,
+    "bytes_across_four_ranks": 68157440
+  },
+  "measurements": {
+    "hardware_uefi_decode": null,
+    "postpreload_device_reads": null,
+    "postpreload_weight_upload_bytes": null
+  }
+}

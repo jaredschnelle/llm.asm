@@ -178,18 +178,23 @@ def install_mixers(fw, driver, write, once):
             "    ret\n.bound:\n    push r14\n    mov r14,rax\n", original))
 
     source = mixer_entry(source, "hc_decode_mixer")
-    window = "hc_decode_window:\n    push rbx\n    push r12\n    call hc_decode_mixer\n"
-    source = once(source, window, "hc_decode_window:\n%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
-                  "    mov rax,HC_W\ntt_hc_decode_window:\n%endif\n    push rbx\n    push r12\n"
-                  + variant("    call tt_hc_decode_mixer\n", "    call hc_decode_mixer\n"))
-    write(hc, source)
+    def window_entry(source, window, mixer):
+        header = window + ":\n"
+        prologue = "    push rbx\n    push r12\n"
+        call = f"    call {mixer}\n"
+        return once(source, header + prologue + call, header + "%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
+                    + f"    mov rax,HC_W\ntt_{window}:\n%endif\n" + prologue
+                    + variant(f"    call tt_{mixer}\n", call))
+
+    write(hc, window_entry(source, "hc_decode_window", "hc_decode_mixer"))
 
     ffn_upload = ("    mov rdi,HC_W\n    mov rsi,[rbx+8]\n    add rsi,rbx\n    mov edx,6894080\n"
                   "    call red_upload\n    test eax,eax\n    jz .failed\n")
     use_resident(fw / "target_layer0_forward.inc", ffn_upload, "ffn_dispatch", "ffn", "r13d")
     ordinary = driver / "ga10x_continuation_ops.inc"
     feedback = driver / "ga10x_feedback_dn.inc"
-    write(feedback, mixer_entry(feedback.read_text(), "dc_hc_mixer"))
+    source = mixer_entry(feedback.read_text(), "dc_hc_mixer")
+    write(feedback, window_entry(source, "dc_hc_window", "dc_hc_mixer"))
     use_resident(ordinary, "    qs_upload HC_W,[tr_slab+TR_ATTN_MIX],6894080\n",
                  "dc_hc_mixer", "attn", "[tr_slab+12]")
     dispatch_with_base(ordinary, "ct_ffn", "tt_ct_ffn")
@@ -197,6 +202,7 @@ def install_mixers(fw, driver, write, once):
     dn_upload = ("    mov rdi,HC_W\n    lea rsi,[od_desc]\n    add rsi,[r14]\n"
                  "    mov edx,hc_weights_end-hc_weights\n    call red_upload\n    test eax,eax\n    jz .failed\n")
     use_resident(fw / "target_dn_forward.inc", dn_upload, "hc_decode_window", "attn", "[tr_slab+12]")
+    use_resident(feedback, dn_upload, "dc_hc_window", "attn", "[tr_slab+12]")
     use_resident(fw / "target_sparse_forward.inc", "    qs_upload HC_W,[qs_mixer],6894080\n",
                  "hc_decode_mixer", "attn", "[tr_slab+12]")
 
@@ -217,6 +223,7 @@ def install_deltanet_parameters(fw, driver, write, once):
     transfer = "    call red_upload\n    test eax,eax\n    jz .failed\n"
     for batch, path, header, upload in (
         (False, fw/"target_dn_forward.inc", "td_forward", decode_upload),
+        (False, driver/"ga10x_feedback_dn.inc", "dc_dn_rank", decode_upload),
         (True, driver/"ga10x_batch_deltanet.inc", "bd_forward", batch_upload),
     ):
         before, body = path.read_text().split(header + ":\n")
@@ -231,7 +238,7 @@ def install_deltanet_parameters(fw, driver, write, once):
         if batch:
             controls = ("    imul esi,ebp,184680\n"
                         "    lea rax,[tr_slab+TR_DN_PARAMS+(OD_STEP-OD_ABW)]\n    add rsi,rax\n")
-        elif upload + transfer + "    qs_upload OD_STEP," in body:
+        elif header == "dc_dn_rank" or upload + transfer + "    qs_upload OD_STEP," in body:
             # The rolling decoder supplies both sequence fields immediately afterwards.
             controls = ""
         else:
