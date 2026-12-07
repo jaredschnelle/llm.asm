@@ -3,6 +3,7 @@
 #include "core/printf.h"
 #include "os-interface.h"
 
+extern int guest_system_children_control(void);
 extern void probe_message(const char *text);
 extern __attribute__((noreturn)) void probe_stop(const char *reason);
 
@@ -65,8 +66,9 @@ int guest_logger_control(void)
     portSyncRwLockReleaseWrite(rw);
     portSyncRwLockAcquireWrite(rw);
     portSyncRwLockReleaseWrite(rw);
+    int children_ok = guest_system_children_control();
     nvDbgDestroy();
     NVLOG_DESTROY();
-    return nvlogInitCount == 0 && !NvLogLogger.mainLock &&
+    return children_ok && nvlogInitCount == 0 && !NvLogLogger.mainLock &&
            !NvLogLogger.buffersLock && !NvLogLogger.flushCbsLock;
 }

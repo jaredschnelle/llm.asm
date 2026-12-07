@@ -114,6 +114,7 @@ int guest_port_object_control(void)
     portShutdown();
     if (!ok || portIsInitialized() || !guest_metadata_empty())
         return 0;
+    probe_message("QFN OpenRM first three system children PASS");
     probe_message("QFN stock NVLOG lock and cleanup PASS");
     probe_message("QFN OpenRM TLS and debug lock lifecycle PASS");
     return 1;

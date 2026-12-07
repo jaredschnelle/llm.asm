@@ -88,6 +88,18 @@ def build_module(root, efi, sizes, out):
         compile_file(Path("generated/g_object_nvoc.c"), config)
         compile_file(Path("src/libraries/nvoc/src/runtime.c"), config)
         compile_file(HERE/"guest_object.c", config)
+        for source in ("generated/g_hal_mgr_nvoc.c", "src/kernel/core/hal_mgr.c",
+                       "generated/g_platform_nvoc.c", "src/kernel/platform/platform.c",
+                       "src/kernel/platform/nbsi/nbsi_init.c",
+                       "generated/g_hypervisor_nvoc.c",
+                       "src/kernel/virtualization/hypervisor/hypervisor.c",
+                       "src/kernel/virtualization/hypervisor/hyperv/hyperv.c",
+                       "src/kernel/virtualization/hypervisor/kvm/kvm.c",
+                       "src/kernel/virtualization/hypervisor/vmware/vmware.c",
+                       "src/kernel/virtualization/hypervisor/xen/xen.c",
+                       "arch/nvalloc/unix/src/asm/x86/nv_cpuid.c"):
+            compile_file(Path(source), config)
+        compile_file(HERE/"guest_system_children.c", config)
     else:
         inc = efi/"include/efi"
         compile_file(HERE/"efi_probe.c", ["-DGNU_EFI_USE_MS_ABI","-I",inc,"-I",inc/"x86_64"])

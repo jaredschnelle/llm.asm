@@ -1,0 +1,49 @@
+{
+  "scope": "No-device OVMF controls for the first three dynamic children listed by R610 sysConstruct_IMPL. The test uses a generic NVOC Object parent.",
+  "openrm_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-system-final-PkNU2P",
+  "verification_efi_sha256": "38d882b13ba3f80a062e1d3febf96b5a1f08fa0a5716df105b6847f6387c43c5",
+  "module_elf_sha256": "b02cf8f11c60f7dbdce2a3cd97aff4ea72ac4505a63f1fd6300489d9b521a605",
+  "unresolved_elf_symbols": 0,
+  "serial_sha256": "b8a724238d77a150d97c95a30b6fc0f92e58f6d61304367c28985732cc8a9a87",
+  "stock_children_in_creation_order": [
+    "OBJHALMGR",
+    "OBJPFM",
+    "OBJHYPERVISOR"
+  ],
+  "control_checks": [
+    "Initial HAL table entries are null",
+    "Stock NBSI initial OS count, hashes, source masks, and empty platform caches",
+    "Stock hypervisor constructor leaves detection pending",
+    "Typed casts, parent links, sibling order, and deletion in reverse order",
+    "Guest OS allocation arena reclaimed after driver runtime teardown"
+  ],
+  "serial_marker_counts": {
+    "QFN OpenRM first three system children PASS": 2,
+    "QFN stock NVLOG lock and cleanup PASS": 2,
+    "QFN no-device PMA control PASS": 2,
+    "Rank frame list and release verified": 8,
+    "QFN LIVE PLE PASS 4 tokens": 2,
+    "requires exactly four GA102 devices, found 0000000000000000": 2
+  },
+  "ple": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "standalone_four_rank_pma_control": "passed",
+  "unit_tests_passed": 18,
+  "host_checks": "Five NVIDIA driver bindings, persistence enabled, 225 W each, 6369 boot display active, systemd test service inactive, no compute processes",
+  "next_driver_step": "sysConstruct_IMPL needs real static configuration and the special OBJOS creation path, including constructObjOS/osInitObjOS and osRmCapRegisterSys, before bringing up a device-owned heap.",
+  "full_global_system_tested": false,
+  "physical_vram_allocated_by_this_control": false,
+  "resident_uefi_decode_tokens_per_second": null
+}
