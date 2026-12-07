@@ -66,3 +66,55 @@ def check(lib, sites, layout, bases, sizes):
         assert not bind(args, 0) and not any(args)
     return dict(sites=len(sites), verified_argument_writes=passed,
                 sparse_layer_rejections=rejected, missing_rank_rejections=len(sites))
+
+
+def matrix_controls(fw):
+    driver = fw / "drivers/nvidia_ga10x"
+    specs = ((driver/"ga10x_batch_mixer.inc", "input", "bl_layer", "QFN_Q_BYTES"),
+             (driver/"ga10x_batch_deltanet.inc", "output", "bl_layer", "1966080"),
+             (fw/"target_dn_forward.inc", "output", "tr_slab+12", "OUT_Q_BYTES"))
+    asm = "%define OUT_Q_BYTES 1966080\n"
+    sites = []
+    for i, (path, field, layer, scale) in enumerate(specs):
+        text = path.read_text()
+        start = text.index(f"    mov ecx,[{layer}]\n    call tt_dn_{field}_address\n")
+        body = text[start:text.index("%else\n", start)]
+        assert "    test rax,rax\n    jz .failed\n" in body
+        assert f"    lea rdx,[rax+{scale}]\n" in body
+        name = f"dn_matrix_{i}"
+        asm += (f"global {name}\n{name}:\n    mov [{layer}],esi\n" + body +
+                "    mov eax,1\n    ret\n.failed:\n    xor eax,eax\n    ret\n")
+        sites.append((name, field))
+    return asm, sites
+
+
+def check_matrices(lib, sites, layout, bases, sizes):
+    args = (ct.c_uint64 * 64)()
+    checked = rejected = 0
+    for name, field in sites:
+        bind = getattr(lib, name)
+        bind.argtypes = [ct.c_void_p, ct.c_uint]
+        for rank in range(4):
+            lib.red_select(rank)
+            base = bases[rank] + sizes[rank] - layout["bytes_per_rank"]
+            for row in layout["layers"]:
+                ct.memset(args, 0, ct.sizeof(args))
+                weights = row["weights"].get("DN_WEIGHTS")
+                if weights is None:
+                    assert not bind(args, row["layer"]) and not any(args)
+                    rejected += 1
+                else:
+                    assert bind(args, row["layer"])
+                    start = base + weights["rank_pool_offset"]
+                    qbytes = 5242880
+                    if field == "output":
+                        start += 5406720
+                        qbytes = 1966080
+                    assert tuple(args[44:46]) == (start, start + qbytes)
+                    assert sum(bool(arg) for arg in args) == 2
+                    checked += 2
+        lib.red_select(4)
+        ct.memset(args, 0, ct.sizeof(args))
+        assert not bind(args, 0) and not any(args)
+    return dict(kernel_sites=len(sites), verified_arguments=checked, sparse_rejections=rejected,
+                missing_rank_rejections=len(sites))

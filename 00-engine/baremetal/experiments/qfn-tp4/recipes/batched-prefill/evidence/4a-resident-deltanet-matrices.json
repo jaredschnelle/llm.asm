@@ -1,0 +1,31 @@
+{
+  "scope": "The strict target batched prefill and four-row decode kernels take both DeltaNet packed projection matrices and their scales directly from the selected rank and layer in the immutable trunk allocation.",
+  "source_verification": {
+    "rank_matrix_views": 288,
+    "checked_source_bytes": 1070530560,
+    "sha256_in_layer_rank_order": "caca2408c7e6af77c8becd32995cbff83ae9630fac34a9d6e2d5fffe6d116444",
+    "reference_directory": "/mnt/llm-experiments/staging/qfn-deltanet-F3nKRn"
+  },
+  "removed_immutable_upload_bytes_per_complete_traversal": 1070530560,
+  "assembled_checks": {
+    "prefill_input_prefill_output_decode_output": {
+      "kernel_sites": 3,
+      "verified_arguments": 864,
+      "sparse_rejections": 144,
+      "missing_rank_rejections": 3
+    },
+    "decode_input_pointer_checks": 288,
+    "original_window_diagnostic_scratch_address_verified": true
+  },
+  "uefi_controls": {
+    "software_only_boot_count": 2,
+    "ple_checks": 2,
+    "strict_image_sha256": "21e0bbbb055d7f5101088de4392bf5acdc38af144f9bf512dd5f6788c3bab96e",
+    "serial_sha256": "25dbf0b59c28777b014e5bb9c6fd86b9b959d260545d43fd4e85098a301dd126",
+    "streaming_image_unchanged_sha256": "846eefd0a8f884cacd392988768f1147a100df71ae9f4397b5f66a241fdcaceb"
+  },
+  "runtime_limit": "Address checks used modeled allocations. Actual owner-backed UEFI allocation, mapping and verified transfer are outstanding. Live packet metadata still requires the disk until the post-preload selection path is implemented.",
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/dn-matrices-Oyuhy4",
+  "physical_gpu_execution": false,
+  "resident_decode_tokens_per_second": null
+}

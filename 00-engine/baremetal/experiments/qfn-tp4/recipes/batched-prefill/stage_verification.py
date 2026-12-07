@@ -1020,6 +1020,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             install_router(fw, driver, write, once)
             install_mixers(fw, driver, write, once)
             install_deltanet_parameters(fw, driver, write, once)
+            from stage_resident_target_deltanet import install as install_deltanet_matrices
+            install_deltanet_matrices(fw, driver, write, once)
             from stage_resident_target_sparse import install as install_target_sparse
             install_target_sparse(fw, driver, write, once)
             write(pair, pair.read_text() + "\n" + (HERE/"resident_target_trunk.inc").read_text())

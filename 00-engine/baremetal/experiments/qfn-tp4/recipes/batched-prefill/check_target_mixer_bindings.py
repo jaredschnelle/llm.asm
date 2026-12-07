@@ -9,6 +9,7 @@ def controls(fw):
     src = """
 %define QFN_RESIDENT_TARGET_TRUNK 1
 %define HC_W 0x100000000
+%define HC_W4 0x200000000
 %define BP_ROWS 512
 %define QFN_K 2560
 %define QFN_N 4096
@@ -18,6 +19,8 @@ section .bss
 global mixer_down, mixer_up, mixer_launches
 mixer_down: resb 512
 mixer_up: resb 512
+global dn_window_args
+dn_window_args: resb 512
 mixer_other: resb 512
 mixer_launches: resd 1
 ht_bound: resq 4
@@ -32,6 +35,8 @@ section .text
     lea rdi,[mixer_up]
 %elifidni %1,hc_up
     lea rdi,[mixer_up]
+%elifidni %1,out_w4_code
+    lea rdi,[dn_window_args]
 %else
     lea rdi,[mixer_other]
 %endif
@@ -58,6 +63,8 @@ red_submit_prepared:
     src += batch[batch.index("bp_dispatch:\n"):batch.index("bp_probe:\n")]
     src += hc[hc.index("ffn_dispatch:\n"):hc.index("ffn_mixer:\n")]
     src += hc[hc.index("hc_decode_mixer:\n"):hc.index("%macro hc_check ")]
+    if "tt_hc_window_with_matrix:" in hc:
+        src += "global tt_hc_window_with_matrix, hc_decode_window\n"
     paths = [(driver/"ga10x_batch_mixer.inc", "bp_dispatch", "attn", "0", 1),
              (driver/"ga10x_batch_ple_gpu.inc", "bp_dispatch", "attn", "[tr_slab+12]", 3),
              (driver/"ga10x_batch_sparse_attention.inc", "bp_dispatch", "attn", "[tr_slab+12]", 1),
@@ -77,7 +84,9 @@ def check(lib, paths, layout, bases, sizes):
     down = (ct.c_uint64 * 64).in_dll(lib, "mixer_down")
     up = (ct.c_uint64 * 64).in_dll(lib, "mixer_up")
     launches = ct.c_uint32.in_dll(lib, "mixer_launches")
-    contrasts = 0
+    matrix_args = (ct.c_uint64 * 64).in_dll(lib, "dn_window_args")
+    matrix_checks = contrasts = 0
+    bound_window = hasattr(lib, "tt_hc_window_with_matrix")
     for i, (path, entry, field, layer_arg, _) in enumerate(paths):
         run = getattr(lib, f"mixer_{i}")
         run.argtypes = [ct.c_uint]
@@ -92,12 +101,26 @@ def check(lib, paths, layout, bases, sizes):
                 base = bases[rank] + sizes[rank] - layout["bytes_per_rank"] + value["rank_pool_offset"]
                 ct.memset(down, 0, ct.sizeof(down))
                 ct.memset(up, 0, ct.sizeof(up))
+                matrix = row["weights"].get("DN_WEIGHTS")
+                measures_window = bound_window and entry == "hc_decode_window"
+                if measures_window and matrix is None:
+                    before = launches.value
+                    assert not run(layer) and launches.value == before
+                    continue
                 assert run(layer), (path.name, rank, layer)
+                if measures_window:
+                    ptr = bases[rank] + sizes[rank] - layout["bytes_per_rank"] + matrix["rank_pool_offset"]
+                    assert tuple(matrix_args[44:46]) == (ptr, ptr + 5242880)
+                    matrix_checks += 2
                 actual = (down[44], down[45], up[44], up[45], up[49])
                 assert actual == tuple(base+n for n in (20480,3461120,3514880,6791680,0))
                 contrasts += 5
         lib.red_select(4)
         before = launches.value
         assert not run(0) and launches.value == before
-    return dict(source_call_sites=sum(p[4] for p in paths), checked_mixer_weight_arguments=contrasts,
+    if bound_window:
+        # The existing window diagnostic still takes its matrix from scratch.
+        assert lib.hc_decode_window()
+        assert tuple(matrix_args[44:46]) == (1 << 33, (1 << 33) + 5242880)
+    return dict(decode_window_matrix_arguments=matrix_checks, source_call_sites=sum(p[4] for p in paths), checked_mixer_weight_arguments=contrasts,
                 missing_context_dispatches_rejected=len(paths))
