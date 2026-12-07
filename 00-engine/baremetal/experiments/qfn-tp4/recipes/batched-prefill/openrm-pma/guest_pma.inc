@@ -16,10 +16,38 @@ pma_post_exit:
     test eax,eax
     jz .failed
     say pma_ready
+    call edge_clock_sample
+    mov rdi,rax
+    mov esi,edx
+    lea rdx,[edge_tsc]
+    call guest_clock_init
+    test eax,eax
+    jz .clock_failed
+    sub rsp,16
+    call os_get_monotonic_time_ns_hr
+    mov [rsp],rax
+    call edge_clock_sample
+    mov esi,edx
+    mov rdi,[rsp]
+    add rsp,16
+    call guest_clock_check
+    test rax,rax
+    jz .clock_failed
+    push rax
+    say port_clock_ready
+    pop rax
+    call hex
+    call nl
     ; No simulated region is registered on a machine with an assigned card.
     mov ecx,[ga102_count]
     test ecx,ecx
     jz .no_device
+    ; The assigned-device probe takes its own reference to the stock CPU
+    ; runtime and releases it before returning to the inference loader.
+    call portInitialize
+    test eax,eax
+    jnz .port_failed
+    mov ecx,[ga102_count]
     lea rdi,[pci_list]
     lea rsi,[bar_lengths]
     mov edx,[pci_count]
@@ -44,30 +72,10 @@ pma_post_exit:
     jb .identity
     pop r13
     pop r12
+    call portShutdown
+    say rm_port_checked
     jmp .done
 .no_device:
-    call edge_clock_sample
-    mov rdi,rax
-    mov esi,edx
-    lea rdx,[edge_tsc]
-    call guest_clock_init
-    test eax,eax
-    jz .clock_failed
-    sub rsp,16
-    call os_get_monotonic_time_ns_hr
-    mov [rsp],rax
-    call edge_clock_sample
-    mov esi,edx
-    mov rdi,[rsp]
-    add rsp,16
-    call guest_clock_check
-    test rax,rax
-    jz .clock_failed
-    push rax
-    say port_clock_ready
-    pop rax
-    call hex
-    call nl
     call guest_port_object_control
     test eax,eax
     jz .object_failed
@@ -84,14 +92,25 @@ pma_post_exit:
 .done:
     leave
     ret
-.pci_failed:
+.port_failed:
     push rax
-    say rm_pci_failed
+    say rm_port_failed
     pop rax
     call hex
     call nl
     jmp halt
+.pci_failed:
+    sub rsp,16
+    mov [rsp],rax
+    call portShutdown
+    say rm_pci_failed
+    mov rax,[rsp]
+    add rsp,16
+    call hex
+    call nl
+    jmp halt
 .identity_failed:
+    call portShutdown
     say rm_identity_failed
     jmp halt
 .clock_failed:
@@ -117,6 +136,8 @@ pma_ready: db "QFN OpenRM metadata ready after ExitBootServices",13,10,0
 pma_checked: db "QFN no-device PMA control PASS peak host bytes=",0
 pma_failed: db "QFN PMA FAILED metadata control",13,10,0
 
+rm_port_checked: db "QFN OpenRM assigned PCI probe stock NVPort initialized and released",13,10,0
+rm_port_failed: db "QFN OpenRM assigned PCI portInitialize status=",0
 rm_pci_ready: db "QFN OpenRM PCI probe BDF and ID=",0
 rm_pci_failed: db "QFN OpenRM PCI probe status=",0
 rm_identity_failed: db "QFN OpenRM PCI lookup failed",13,10,0

@@ -122,6 +122,7 @@ def build_module(root, efi, sizes, out):
         image = out/"guest.elf"
         entries = ("guest_metadata_init", "guest_metadata_control", "guest_port_object_control",
                    "guest_clock_init", "os_get_monotonic_time_ns_hr", "guest_clock_check",
+                   "portInitialize", "portShutdown",
                    "resident_local_va_open", "resident_local_va_close",
                    "guest_rm_bind_pci", "guest_rm_pci_device", "guest_rm_pci_identity",
                    "os_pci_init_handle",

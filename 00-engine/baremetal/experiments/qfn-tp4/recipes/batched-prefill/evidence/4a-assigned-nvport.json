@@ -1,0 +1,32 @@
+{
+  "scope": "The assigned-GPU entry now calibrates the monotonic clock and takes a reference to the genuine NVPort runtime for PCI discovery. The module releases that reference on exit. coreInitializeRm uses portInitialize as its first library call.",
+  "run": "pair-vfio-qOvfp8",
+  "invocation": "71113696b6874ca29bf4512665413e90",
+  "hardware": {
+    "headless_uuid": "8c4c",
+    "host_pci": "0000:81:00.0",
+    "guest_pci": "0000:00:05.0",
+    "boots": 2
+  },
+  "guest_clock_elapsed_ns": [
+    50009611,
+    50007971
+  ],
+  "stock_portInitialize_status_by_boot": [
+    0,
+    0
+  ],
+  "status_observation": "The PCI branch is reachable only when portInitialize returns NV_OK. Both serial transcripts identify the card and confirm return from portShutdown.",
+  "driver_startup": "The full CPU resource server, GPU heap, client and virtual address space are still unavailable in the assigned guest.",
+  "no_device_controls": 2,
+  "production_efi_sha256": "c2c54c8abd58b47a58d72525ddf101b3d3a310475526d3bb2852ab081bc4d008",
+  "diagnostic_iso_sha256": "d4889f05a752fc8be5a554bef46b6675b0b70fbef5555b502d9dd5fe6efc36db",
+  "shared_cpu_module_text_sha256": "4d3564adc886d243b2ebcc478ce59076cfacde48c3b5d74c64f81e1ba94ee3c6",
+  "shared_cpu_module_data_sha256": "2db2cfe37eedbd0c2571877d0cc0abc360c08414fdbc316b2f0340b2d4a85551",
+  "serial_sha256": "a828f5d7bd6b360cfebf76b8c4198d0d97ab5d46af50e2132aacccc12b2b0baa",
+  "host_restoration": "All five original NVIDIA PCI bindings and power/persistence settings verified. GPU 6369 was connected as the boot display, GDM active, no compute clients, same boot ID and original image selector.",
+  "next": "Connect the stock resource-server startup to genuine guest OS services. A one-card owned local allocation, GPU VA, data round trip and release remain the next hardware milestone.",
+  "hardware_uefi_mapped_va": null,
+  "uefi_gpu_round_trip": null,
+  "resident_committed_tokens_per_second": null
+}
