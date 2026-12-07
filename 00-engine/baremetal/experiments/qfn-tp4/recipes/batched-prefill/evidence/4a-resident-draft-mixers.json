@@ -1,0 +1,61 @@
+{
+  "ranks": 4,
+  "tensors_per_rank": 3,
+  "preload_bytes": 82728960,
+  "postload_weight_upload_bytes": 0,
+  "launch_packets_checked": 144,
+  "complete_tensor_readbacks": 24,
+  "scope": "Four Linux CUDA allocations, actual EFI preload and launch packet construction. Kernels were inspected, not executed. No UEFI decode rate.",
+  "efi_sha256": "cac03bfce29a756ad468c815913933623428be9d3ed9a39c0a8ec7cf41c9632d",
+  "weights_sha256": {
+    "pm": "b477b9e60203f6b395978e5773dfcb64c62a171ecac05ab33c344965ed683d9d",
+    "pf": "8aabf5563d8540f3c1dac6e0a48d0186fcce1cba6bbc1a7631dbf745696ae569",
+    "zm": "6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
+  },
+  "rank_pool_bytes": [
+    16177327616,
+    16152490496,
+    16152490496,
+    16152490496
+  ],
+  "full_prompt_prefill_host_replay": {
+    "attn": {
+      "clear-down": 24,
+      "clear-squares": 16,
+      "down": 16,
+      "fx": 32,
+      "mid": 16,
+      "up": 16
+    },
+    "ffn": {
+      "clear-down": 24,
+      "clear-squares": 16,
+      "down": 16,
+      "fx": 32,
+      "mid": 16,
+      "up": 16
+    }
+  },
+  "single_row_chain_cases_checked": 6,
+  "chain_weight_uploads_after_preload": 0,
+  "four_row_accepted_attention_projection_uploads": 8,
+  "four_row_accepted_attention_mixer_uploads": 0,
+  "four_row_accepted_ffn_mixer_uploads": 0,
+  "four_row_accepted_final_mixer_uploads": 0,
+  "no_gpu_ovmf_boots": 2,
+  "ple": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "host_restoration": "Five GPUs on original drivers with 225 W and persistence on. Desktop 6369 connected. No compute clients.",
+  "resident_uefi_decode_tokens_per_second": null
+}

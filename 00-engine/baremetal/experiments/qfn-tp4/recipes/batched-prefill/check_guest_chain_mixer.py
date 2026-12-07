@@ -103,6 +103,23 @@ def exercise(image,nasm,wrapper,uploads,kernels,buffers,check_launch,second=Fals
                         checked_failures=len(failures),physical_execution=False)
 
 
+def mixer_storage(fw, wrapper, slot, scratch, digest):
+    size = 6894080
+    config = json.loads((fw.parent/"reload/verification.json").read_bytes())
+    if "draft_mixer_bytes_per_rank" not in config:
+        return wrapper, [scratch]*4, [[(scratch, size, digest)] for _ in range(4)]
+    # Distinct simulated target-head addresses make a wrong rank or slot observable.
+    heads = [(rank+1) << 36 for rank in range(4)]
+    head_bytes = 62080*(2560+40+4) + (fw/"build/head_final.bin").stat().st_size
+    weights = [head + head_bytes + slot*size for head in heads]
+    source = fw/"drivers/nvidia_ga10x/mtp_prefill_mixer.inc"
+    definitions = ("%define QFN_RESIDENT_DRAFT_MIXERS 1\n" + f"HT_BYTES equ {head_bytes}\n"
+                   + f"DM_BYTES_PER_MIXER equ {size}\n" + macro(source,"dm_bind")
+                   + macro(source,"dm_weight_ptr"))
+    wrapper += "\nsection .rodata\nalign 8\nht_bound: dq " + ",".join(map(str,heads)) + "\n"
+    return definitions + wrapper, weights, [[] for _ in heads]
+
+
 def check(image,nasm,ffn=False,second=False):
     fw=image/"firmware"
     programs=[(fw/"build"/f"hc_{k}.sass").read_bytes() for k in ("down","mid","up")]
@@ -131,9 +148,9 @@ def check(image,nasm,ffn=False,second=False):
 pf_weights: incbin "build/pf_weights.bin"
 pm_weights: incbin""")
     buffers={depth:(injection,16),depth+1:(x,5120),depth+2:(xh,5120)}
-    uploads=[[(weight,6894080,pin)] for _ in range(4)]
+    wrapper,weights,uploads=mixer_storage(fw,wrapper,int(ffn),weight,pin)
     def launch(rank,slot,desc):
-        check_launch(desc,slot,programs,weight,residual,part,hh,inv,injection,x,xh)
+        check_launch(desc,slot,programs,weights[rank],residual,part,hh,inv,injection,x,xh)
     return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,launch,second)
 
 
@@ -194,9 +211,10 @@ pm_weights: incbin""")
             success=29
         first=243
     pin="6a0c5706a3cb7163e7a04627a111d272b8845292ed5e88c2dabb06b43a73d2aa"
+    wrapper,weights,uploads=mixer_storage(fw,wrapper,2,weight,pin)
     def launch(rank,slot,desc):
-        check_launch(desc,slot,programs,weight,residual,part,hh,inv,0,x,xh)
-    return exercise(image,nasm,wrapper,[[(weight,6894080,pin)]]*4,3,[{first:(x,5120),first+1:(xh,5120)}]*4,launch,second,success=success)
+        check_launch(desc,slot,programs,weights[rank],residual,part,hh,inv,0,x,xh)
+    return exercise(image,nasm,wrapper,uploads,3,[{first:(x,5120),first+1:(xh,5120)}]*4,launch,second,success=success)
 
 
 if __name__=="__main__":

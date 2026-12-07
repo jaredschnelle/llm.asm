@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import struct
 
-from check_guest_chain_mixer import exercise, WEIGHTS_SHA
+from check_guest_chain_mixer import exercise, mixer_storage, WEIGHTS_SHA
 from check_guest_draft_head import HOST_CALLS
 from check_guest_final_mixer import check_launch
 from check_guest_target_dn import image_symbols
@@ -52,8 +52,7 @@ vf_buffer: resq 1
 section .note.GNU-stack noalloc noexec nowrite progbits
 """
     weights = json.loads((Path(__file__).resolve().parent.parent / "mtp/attention-weights.json").read_bytes())
-    uploads = [[(v["AA_MIX"],6894080,WEIGHTS_SHA),
-                (v["MA_QW"],10649600,weights[f"MTP-r{rank}-qkv.bin"]["sha256"]),
+    projection_uploads = [[(v["MA_QW"],10649600,weights[f"MTP-r{rank}-qkv.bin"]["sha256"]),
                 (v["MA_IW"],3276800,weights["MTP-index.bin"]["sha256"])] for rank in range(4)]
     outputs={tag+i:(v[name],rows*width) for i,(name,width) in enumerate(
         (("AA_INJ",16),("AA_X",5120),("AA_QY",16384),("AA_IY",2560)))}
@@ -64,7 +63,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 
     def check_kernel(rank,slot,packet):
         if slot<3:
-            check_launch(packet,slot,binaries,v["AA_MIX"],v["ZC_SUM" if followup else "AP_SUM"],v["AA_PART"],v["AA_HH"],v["AA_RINV"],
+            check_launch(packet,slot,binaries,mixers[rank],v["ZC_SUM" if followup else "AP_SUM"],v["AA_PART"],v["AA_HH"],v["AA_RINV"],
                          v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=rows)
             return
         code, size, regs, shared = struct.unpack_from("<QIII",packet,0x30)
@@ -93,6 +92,8 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         wrapper = "%define S2_ACCEPTED_PREPARED 1\n" + wrapper.replace(
             '%include "drivers/nvidia_ga10x/mtp_prefill_accepted_attention.inc"', body)
         success = 17
+    wrapper,mixers,mixer_uploads=mixer_storage(fw,wrapper,0,v["AA_MIX"],WEIGHTS_SHA)
+    uploads = [mix + projections for mix,projections in zip(mixer_uploads,projection_uploads)]
     return exercise(image,nasm,wrapper,uploads,5,[outputs]*4,check_kernel,success=success)
 
 
@@ -140,9 +141,9 @@ section .note.GNU-stack noalloc noexec nowrite progbits
     if next_router:
         wrapper="%define S2_FOLLOWUP_ROUTER 1\n%macro chain_router_run 7\n%1:\n mov eax,17\n ret\n%endmacro\n"+wrapper
     def kernel(rank, slot, desc):
-        check_launch(desc,slot,kernel_data,v["AA_MIX"],v["ZC_SUM" if followup else "AP_SUM"],v["AA_PART"],v["AA_HH"],
+        check_launch(desc,slot,kernel_data,mixers[rank],v["ZC_SUM" if followup else "AP_SUM"],v["AA_PART"],v["AA_HH"],
                      v["AA_RINV"],v["AA_INJ"],v["AA_X"],v["AA_XH"],rows=rows)
-    uploads=[[(v["AA_MIX"],6894080,WEIGHT_HASH)] for _ in range(4)]
+    wrapper,mixers,uploads=mixer_storage(build.parent,wrapper,1,v["AA_MIX"],WEIGHT_HASH)
     buffers={tag:(v["AA_INJ"],rows*16),tag+1:(v["AA_X"],rows*5120),tag+2:(v["AA_XH"],rows*5120)}
     return exercise(image,nasm,wrapper,uploads,3,[buffers]*4,kernel,success=17 if next_router else 1)
 
@@ -192,7 +193,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
     def launch(rank, slot, desc):
         if slot:
-            check_launch(desc,slot-1,inputs,v["AA_MIX"],v["AP_SUM"],v["AA_PART"],v["AA_HH"],
+            check_launch(desc,slot-1,inputs,mixers[rank],v["AP_SUM"],v["AA_PART"],v["AA_HH"],
                          v["AA_RINV"],0,v["AA_X"],v["AA_XH"],rows=4)
             return
         ptr,n,regs,shared = struct.unpack_from("<QIII",desc,0x30)
@@ -200,7 +201,6 @@ section .note.GNU-stack noalloc noexec nowrite progbits
         assert (regs,shared)==(10,0) and struct.unpack_from("<6I",desc)==(512,1,1,20,1,1)
         assert struct.unpack_from("<3Qi",desc,0x160)==(v["EC_CARRY"],v["AP_SUM"],v["S2_ACCEPT"]+28,3)
 
-    uploads = [[(v["AA_MIX"],6894080,DRAFT_SHA)] for _ in range(4)]
     buffers = {207:(v["EC_CARRY"],40960),208:(v["AA_X"],20480),209:(v["AA_XH"],20480)}
     success=1
     if "S2_ACCEPTED_HEAD" in flags:
@@ -209,4 +209,5 @@ section .note.GNU-stack noalloc noexec nowrite progbits
                             "s2_accepted_draft_head:\n    mov eax,19\n    ret")
         wrapper="%define S2_ACCEPTED_HEAD 1\n"+wrapper.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_final.inc"',final)
         success=19
+    wrapper,mixers,uploads=mixer_storage(build.parent,wrapper,2,v["AA_MIX"],DRAFT_SHA)
     return exercise(image,nasm,wrapper,uploads,4,[buffers]*4,launch,success=success)

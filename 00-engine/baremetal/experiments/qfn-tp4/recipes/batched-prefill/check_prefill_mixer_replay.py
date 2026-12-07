@@ -108,6 +108,7 @@ code: resq 1
 metadata: resd 3
 vf_buffer: resb PC_DMA_BYTES
 literal_slot: resq 1
+wf_upload_bytes: resq 1
 bp_prompt_no: resd 1
 bp_position: resd 1
 on_copy: resq 1
@@ -116,13 +117,15 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 """
 
 
-def expected(tiles, weights, base=BASE, full_prompt=False):
+def expected(tiles, weights, base=BASE, full_prompt=False, resident_weight=None):
     def copies(dst, data, name):
         for off in range(0,len(data),DMA):
             chunk=data[off:off+DMA]
             yield (name,dst+off,len(chunk),hashlib.sha256(chunk).digest())
     w=base["PC_EMBED_WEIGHT"]
-    if tiles:
+    if resident_weight is not None:
+        w=resident_weight
+    elif tiles:
         yield from copies(w,weights,"weights")
     for tile in tiles:
         n,off=tile["rows"],tile["position"] if full_prompt else tile["position"]%512
@@ -181,9 +184,22 @@ def check(image,capture,nasm,ffn=False):
     for sym in ("rec_ptr","rec_launch_shape"):
         src+=macro(driver/"ga10x_dn_rec.inc",sym)
     src+=macro(driver/"ga10x_batch_mixer.inc","bp_large_shared")
+    resident_weights = [None]*4
+    wrapper = WRAPPER
+    if "draft_mixer_bytes_per_rank" in config:
+        heads = [(rank+1) << 36 for rank in range(4)]
+        head_bytes = 62080*(2560+40+4) + (fw/"build/head_final.bin").stat().st_size
+        resident_weights = [head + head_bytes + int(ffn)*len(weights) for head in heads]
+        src += f"%define QFN_RESIDENT_DRAFT_MIXERS 1\nHT_BYTES equ {head_bytes}\n"
+        # Preloads are covered by the CUDA allocation check. This control only
+        # exercises the production batched mixer after those allocations are bound.
+        wrapper += "\nsection .rodata\nalign 8\nht_bound: dq " + ",".join(map(str,heads)) + "\n"
+        wrapper += "zm_weights: db 0\n"
+        if not ffn:
+            wrapper += "pf_weights: db 0\n"
     with TemporaryDirectory() as tmp:
         tmp=Path(tmp)
-        (tmp/"test.asm").write_text(src+WRAPPER)
+        (tmp/"test.asm").write_text(src+wrapper)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",tmp/"test.asm","-o",tmp/"test.o"],cwd=fw,check=True)
         subprocess.run(["cc","-shared","-Wl,-Bsymbolic",tmp/"test.o","-o",tmp/"test.so"],check=True)
         lib=ct.CDLL(str(tmp/"test.so"))
@@ -270,7 +286,7 @@ def check(image,capture,nasm,ffn=False):
                         tiles=[t for t in v["prefill_mixer"]["tiles"]
                                if t["rank"]==rank and t["position"]//512==pos//512]
                     key=(case,pos,rank)
-                    events=list(expected(tiles,weights,layout,ffn))
+                    events=list(expected(tiles,weights,layout,ffn,resident_weights[rank]))
                     jobs[key]=events
                     labels=invoke(key,events)
                     counts.update(labels)
