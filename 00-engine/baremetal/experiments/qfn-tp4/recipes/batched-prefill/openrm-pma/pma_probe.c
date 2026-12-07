@@ -6,6 +6,7 @@ extern void probe_free(void *data);
 extern void probe_message(const char *text);
 extern __attribute__((noreturn)) void probe_stop(const char *text);
 
+#ifndef QFN_GUEST_VENDOR_MEMORY
 void *portMemAllocNonPaged(NvLength n) { return probe_alloc(n); }
 void portMemFree(void *data) { probe_free(data); }
 
@@ -25,6 +26,8 @@ void *portMemCopy(void *dst, NvLength capacity, const void *src, NvLength n)
         ((NvU8 *)dst)[i] = ((const NvU8 *)src)[i];
     return dst;
 }
+
+#endif
 
 /* Only this application's single thread calls PMA. Check lock transitions. */
 static void lock_change(void *p, int old, int next)

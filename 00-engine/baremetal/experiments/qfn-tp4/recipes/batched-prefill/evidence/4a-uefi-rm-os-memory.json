@@ -1,0 +1,59 @@
+{
+  "scope": "CPU memory services used by the no-device OpenRM object and PMA controls in the strict inference guest.",
+  "source_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "stock_memory_sources": {
+    "memory_tracking.c": "ea97af10550e0e4ca3f9dd6003f9eabe6496f76d46da143ccd5a3dfeda725cd8",
+    "memory_unix_kernel_os.c": "c32de8ee6199767bb8c99dc529eec1c9aa73c2e6366634639a803ab79962372c"
+  },
+  "os_memory_services": [
+    "os_alloc_mem",
+    "os_free_mem",
+    "os_mem_copy",
+    "os_mem_set",
+    "os_mem_cmp"
+  ],
+  "efi_sha256": "e2ced1a9d01fd39205e1bffdb8f098beffecc3313ae3b6cee41ad29d42aa7f07",
+  "serial_sha256": "47ef4b778908d61e578b0862422bc1459fdbf358387fd7fb547f95a331c9e7e2",
+  "no_device_boots": 2,
+  "object_tree_boots": 2,
+  "no_device_pma_peak_bytes": [
+    11693936,
+    11693936
+  ],
+  "native_object_and_pma_cycles": 2,
+  "standalone_control": 1,
+  "gpu_assigned": false,
+  "resident_uefi_decode_tokens_per_second": null,
+  "stock_core_build": {
+    "compiled_objects": 1055,
+    "core_bytes": 19610432,
+    "compiler_options": "-mcmodel=small -fpie -mgeneral-regs-only -mno-red-zone -mindirect-branch=thunk -ffunction-sections -fdata-sections",
+    "kernel_core_sha256": "ee059d6558d0981d97d598f4719df3a776204c0f821ddb07c6a106697218c295",
+    "reference_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-core-QPPMQv",
+    "scope": "Relocatable build of the pinned stock core. Counts are external symbols with retained relocations at partial link, including conditional paths. The core has not run on hardware.",
+    "retained_symbol_counts": {
+      "memory_port": 9,
+      "heap": 186,
+      "manager": 195,
+      "attach": 310
+    },
+    "allocator_lifecycle_symbols": [
+      "os_acquire_spinlock",
+      "os_alloc_mem",
+      "os_alloc_spinlock",
+      "os_free_mem",
+      "os_free_spinlock",
+      "os_mem_cmp",
+      "os_mem_copy",
+      "os_mem_set",
+      "os_release_spinlock"
+    ]
+  },
+  "checks": [
+    "Paged and nonpaged allocations, fill, compare and copy through the stock NVPort dispatch table",
+    "NVOC allocation failure and retry with NVPort tracking locks live",
+    "Two separate NVPort initialization and shutdown cycles per inference boot, with complete CPU metadata arena reclamation after each.",
+    "Both no-device boots retained the complete PLE backing in RAM."
+  ],
+  "outstanding": "The single-vCPU PMA fixture supplies its checked locks. Stock platform synchronization, live GPU and MemoryManager initialization, and physical heap ownership are pending."
+}

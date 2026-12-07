@@ -44,6 +44,8 @@ def build_module(root, efi, sizes, out):
     common = ["-O2", "-ffreestanding", "-fpic", "-fno-stack-protector", "-fshort-wchar",
               "-mno-red-zone", "-mgeneral-regs-only",
               "-fno-strict-aliasing", "-Werror=implicit-function-declaration"]
+    if efi is None:
+        common += ["-ffunction-sections", "-fdata-sections"]
     objects = []
     def compile_file(source, extra):
         dest = out/(source.stem+".o")
@@ -52,9 +54,14 @@ def build_module(root, efi, sizes, out):
     for name in MODULES:
         compile_file(PMA/(name+".c"), config)
     compile_file(HERE/"resident_pool.c", config)
-    compile_file(HERE/"pma_probe.c", [*config, "-I", out])
+    probe_options = ["-DQFN_GUEST_VENDOR_MEMORY"] if efi is None else []
+    compile_file(HERE/"pma_probe.c", [*config, "-I", out, *probe_options])
     if efi is None:
         compile_file(HERE/"guest_metadata.c", [])
+        memory = Path("src/libraries/nvport/memory")
+        compile_file(memory/"memory_tracking.c", config)
+        compile_file(memory/"memory_unix_kernel_os.c", config)
+        compile_file(HERE/"guest_os_memory.c", config)
         compile_file(Path("generated/g_object_nvoc.c"), config)
         compile_file(Path("src/libraries/nvoc/src/runtime.c"), config)
         compile_file(HERE/"guest_object.c", config)
@@ -72,7 +79,9 @@ def build_module(root, efi, sizes, out):
         # All references must resolve within the two sections. The NASM stage
         # below checks the same distance in the final inference PE.
         image = out/"guest.elf"
-        run("ld", "-nostdlib", "-pie", "--no-dynamic-linker", "--no-undefined", "-z", "text",
+        entries = ("guest_metadata_init", "guest_metadata_control", "guest_port_object_control")
+        roots = [arg for entry in entries for arg in ("-u", entry)]
+        run("ld", "--gc-sections", *roots, "-nostdlib", "-pie", "--no-dynamic-linker", "--no-undefined", "-z", "text",
             "-T", HERE/"guest_layout.ld", *objects, "-o", image)
         relocs = subprocess.check_output(["readelf","-Wr",image],text=True,env={**os.environ,"LC_ALL":"C"})
         offsets = {}
@@ -88,7 +97,6 @@ def build_module(root, efi, sizes, out):
         data_bytes = (out/"pma-data.bin").stat().st_size
         pairs = relative_pointers(relocs,text_bytes,data_start,data_bytes)
         (out/"pma-pe.inc").write_text(pe_include(pairs,data_start,data_bytes))
-        entries = ("guest_metadata_init", "guest_metadata_control", "guest_object_control")
         (out/"pma-symbols.inc").write_text("".join(f"{e} equ pma_text + {offsets[e]}\n" for e in entries)
                                             +f"PMA_DATA_OFFSET equ {offsets['pma_data_start']}\n")
         return

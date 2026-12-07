@@ -90,24 +90,38 @@ void probe_free(void *ptr)
  * the live allocator. Release all reserved metadata before returning. */
 int guest_test_full_arena(int (*check)(void))
 {
-    if (!first || live || !check)
+    if (!first || !check)
+        return 0;
+    /* NVPort itself owns tracking locks at this point. Reserve the remaining
+     * free tail and leave every existing allocation intact. */
+    Block *tail = first;
+    while (tail && tail->used)
+        tail = tail->next;
+    if (!tail || tail->next)
         return 0;
     size_t previous_peak = peak;
-    void *space = probe_alloc(capacity);
+    size_t previous_live = live;
+    size_t free_bytes = tail->size;
+    void *space = probe_alloc(free_bytes);
     if (!space)
         return 0;
     int passed = check();
     probe_free(space);
-    peak = previous_peak;  /* Exclude the deliberate exhaustion from PMA usage. */
-    return passed && !live && first->size == capacity && first->next == NULL;
+    peak = previous_peak;
+    return passed && live == previous_live && !tail->used && tail->size == free_bytes;
 }
 
-extern int check_pma(void);
+int guest_metadata_empty(void)
+{
+    return first && !live && !first->used && !first->next && first->size == capacity;
+}
+
+extern int guest_port_pma_control(void);
 
 size_t guest_metadata_control(void)
 {
-    if (!first || !check_pma() || live || first->used || first->next ||
-        first->size != capacity || probe_alloc(SIZE_MAX) || probe_alloc(capacity + 1))
+    if (!guest_metadata_empty() || !guest_port_pma_control() ||
+        probe_alloc(SIZE_MAX) || probe_alloc(capacity + 1))
         return 0;
     /* Reuse the coalesced space, including its last usable byte. */
     size_t measured = peak;
