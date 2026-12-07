@@ -30,6 +30,11 @@ peer_backing_controls:
     jne .ok
 %endif
 .target:
+%ifdef QFN_OWNER_RANK
+    test r12d,r12d                    ; the VM contains exactly one GPU
+    jnz .fail
+    mov r12d,QFN_OWNER_RANK            ; the model's original four-card rank
+%endif
     show32 peer_placement_rank,r12d
     call nl
 %ifdef QFN_RESIDENT_CAPACITY
@@ -86,6 +91,15 @@ peer_backing_controls:
     call m2_zero
     mov dword [GPU_FIELD(m2_params)],M2_H_CLIENT
     mov dword [GPU_FIELD(m2_params+24)],(2 << 27) | (1 << 23)
+%ifdef QFN_OWNER_RANK
+    ; Keep the established 64 KiB control. Larger handles permit disjoint
+    ; physical backing, default page size and cached coherency (R610 nvos.h).
+    ; This compares the CUDA attr field only. The guest only frees the handle.
+    cmp r15,65536
+    je .configured
+    mov dword [GPU_FIELD(m2_params+24)],(3 << 27) | (1 << 29)
+.configured:
+%endif
     mov [GPU_FIELD(m2_params+64)],r15
     mov dword [GPU_FIELD(m2_params+120)],-1
     test r14d,r14d
@@ -125,6 +139,10 @@ peer_backing_controls:
     lea rcx,[rax-1]
     cmp rcx,[rdx+32+88]
     jne .bad_object
+%ifdef QFN_OWNER_RANK
+    cmp r15,65536
+    jne .got                          ; an opaque handle needs no physical offset
+%endif
     mov rcx,[rdx+32+80]
     test ecx,4095
     jnz .bad_object
@@ -211,7 +229,11 @@ rc_limit: db " limit=",0
 rc_reserved: db " reserved=",0
 rc_protected: db " protected=",0
 rc_tag: db " tag=",0
+%ifdef QFN_OWNER_RANK
+rc_complete: db "QFN one-card VRAM allocation check complete",13,10,0
+%else
 rc_complete: db "QFN four-rank VRAM capacity check complete",13,10,0
+%endif
 align 8, db 0
 rc_requests: incbin "build/rc_requests.bin"
 %endif

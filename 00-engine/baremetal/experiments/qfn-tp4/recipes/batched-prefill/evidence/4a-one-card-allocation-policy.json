@@ -1,0 +1,184 @@
+{
+  "scope": "Driver-chosen local allocation. The UEFI test frees every successful handle without dereferencing its reported offset. The Linux control maps local allocations and verifies both ends via CUDA.",
+  "archive": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/local-owner-trace-VvtRjr",
+  "physical_gpu": "0000:81:00.0 (8c4c)",
+  "rank": 1,
+  "linux": {
+    "trials": [
+      {
+        "requested": 65536,
+        "allocated": 2097152,
+        "minimum_granularity": 2097152,
+        "verified_first_and_last_bytes_each": 65536
+      },
+      {
+        "requested": 17400838656,
+        "allocated": 17402167296,
+        "minimum_granularity": 2097152,
+        "verified_first_and_last_bytes_each": 65536
+      }
+    ],
+    "driver": "610.43.02",
+    "allocation_class": "NV01_MEMORY_LOCAL_USER (0x40)",
+    "rm_status": 0,
+    "request_attr": "0x38000000",
+    "request_flags": "0x1c101",
+    "source_ioctl_counts": {
+      "create nvidiactl 0xc030462b": 2,
+      "grant-local-access nvidia-uvm 0x49": 2,
+      "grant-local-access nvidia-uvm 0x21": 2,
+      "unmap nvidia-uvm 0x22": 2,
+      "release nvidiactl 0xc0104629": 2
+    },
+    "trace_sha256": "1c4f8e9d66b21a0190ae01ce63d78147404480169adfbfe10890814893449cf5",
+    "trial_log_sha256": "6e62e5f0340d8c575ec56881df585d57915f22353654b2b532d8124cd92ede2b",
+    "note": "The public CUDA VMM trace registers a range and maps an external allocation at cuMemSetAccess. Only this card was granted access."
+  },
+  "uefi": {
+    "invocation": "826e831ddc904cc8aaa399410f018ea9",
+    "run": "pair-vfio-nIDqf6",
+    "boot_id": "e1d8e075-15c8-4e93-83f4-33488cc71232",
+    "iso_sha256": "7f249f4fd0e7bcb5fe5070ed94399b6568bda800f70aea4b618dc4d77a42d742",
+    "serial_sha256": "cecc6db2f6ee1e720e8957af1e3403433285c82847b59def285ee025caff1708",
+    "trials": [
+      [
+        {
+          "rank": 1,
+          "regions": [
+            {
+              "base": 0,
+              "limit": 100925439,
+              "reserved": 100925440,
+              "protected": 0,
+              "tag": 0
+            },
+            {
+              "base": 100925440,
+              "limit": 25495273471,
+              "reserved": 0,
+              "protected": 0,
+              "tag": 0
+            },
+            {
+              "base": 25495273472,
+              "limit": 25544949759,
+              "reserved": 49676288,
+              "protected": 0,
+              "tag": 5
+            },
+            {
+              "base": 25544949760,
+              "limit": 25545408511,
+              "reserved": 458752,
+              "protected": 0,
+              "tag": 4
+            },
+            {
+              "base": 25545408512,
+              "limit": 25769803775,
+              "reserved": 224395264,
+              "protected": 0,
+              "tag": 1
+            }
+          ],
+          "requests": [
+            {
+              "requested": 65536,
+              "granted": 65536,
+              "released": true,
+              "offset": 25495863296
+            },
+            {
+              "requested": 2097152,
+              "granted": 2097152,
+              "released": true
+            },
+            {
+              "requested": 17402167296,
+              "rm_status": 81
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "rank": 1,
+          "regions": [
+            {
+              "base": 0,
+              "limit": 100925439,
+              "reserved": 100925440,
+              "protected": 0,
+              "tag": 0
+            },
+            {
+              "base": 100925440,
+              "limit": 25495273471,
+              "reserved": 0,
+              "protected": 0,
+              "tag": 0
+            },
+            {
+              "base": 25495273472,
+              "limit": 25544949759,
+              "reserved": 49676288,
+              "protected": 0,
+              "tag": 5
+            },
+            {
+              "base": 25544949760,
+              "limit": 25545408511,
+              "reserved": 458752,
+              "protected": 0,
+              "tag": 4
+            },
+            {
+              "base": 25545408512,
+              "limit": 25769803775,
+              "reserved": 224395264,
+              "protected": 0,
+              "tag": 1
+            }
+          ],
+          "requests": [
+            {
+              "requested": 65536,
+              "granted": 65536,
+              "released": true,
+              "offset": 25495863296
+            },
+            {
+              "requested": 2097152,
+              "granted": 2097152,
+              "released": true
+            },
+            {
+              "requested": 17402167296,
+              "rm_status": 81
+            }
+          ]
+        }
+      ]
+    ],
+    "large_request_attr": "0x38000000",
+    "large_request_flags": 0,
+    "control_request_attr": "0x10800000",
+    "scope": "The two larger requests change the memory attribute to allow noncontiguous physical backing, default page size and cached coherency. Lifetime and other allocation flags remain the UEFI defaults. GPU VA mapping and data movement were not exercised in this UEFI run."
+  },
+  "first_attempt": {
+    "invocation": "18b56d8fba4441c89771336f1b19a9f2",
+    "run": "pair-vfio-Gz4fCh",
+    "outcome": "Unrelated GPU 8bb7 was inaccessible at discovery, before rank 1 was tested. The scoped recovery reboot restored all five cards. The revised runner presents only 8c4c to the guest."
+  },
+  "restored": true,
+  "physical_resident_decode_tokens_per_second": null,
+  "next_step": "Use the live 2 MiB local handle to exercise a same-device driver-managed mapping and a guarded transfer. Linux's large local allocation goes through the CPU resource manager. Complete the stock device-owned heap before retrying the rank-sized native allocation.",
+  "stock_source": "R610 src/nvidia/src/kernel/mem_mgr/video_mem.c: vidmemConstruct_IMPL selects the initialized PMA path, then the guest-facing resource is conveyed using NV_RM_RPC_ALLOC_VIDMEM. The Linux userspace syscall trace does not trace individual internal calls.",
+  "restoration": {
+    "gpu_count": 5,
+    "persistence": "Enabled",
+    "power_limit_watts": 225,
+    "desktop_gpu": "6369 connected and boot display",
+    "journal_sha256": "5781c637177d019cb8902566f0e47bfcc0692013efe21e12849b9fbd9335f0ac"
+  }
+}

@@ -9,17 +9,19 @@ REGION = rb"QFN FB base=" + H + rb" limit=" + H + rb" reserved=" + H + rb" prote
 GRANT = rb"QFN PEER backing offset=" + H + rb" size=" + H
 
 
-def check(serial, requests):
-    parts = serial.split(END)
+def check(serial, requests, owner_rank=None):
+    end = END if owner_rank is None else b"QFN one-card VRAM allocation check complete"
+    parts = serial.split(end)
     if len(requests) != 4 or len(parts) != 3 or b"PAIR FAILED" in serial or b"backing control FAILED" in serial:
         raise ValueError("incomplete four-rank capacity test")
     boots = []
     for boot in parts[:-1]:
         sections = re.split(RANK, boot)
-        if [int(n,16) for n in sections[1::2]] != list(range(4)):
+        expected_ranks = list(range(4)) if owner_rank is None else [owner_rank]
+        if [int(n,16) for n in sections[1::2]] != expected_ranks:
             raise ValueError("unexpected rank order")
         ranks = []
-        for rank, section in enumerate(sections[2::2]):
+        for rank, section in zip(expected_ranks,sections[2::2]):
             items = re.split(REQUEST, section)
             region_values = [tuple(int(v,16) for v in row) for row in re.findall(REGION, items[0])]
             if not region_values or len(region_values)>16:
@@ -38,9 +40,13 @@ def check(serial, requests):
                 statuses = re.findall(rb"fn=(?:0000000000000067 res|0000000000000040 rmSt)=" + H,text)
                 if len(grants)==1 and released==1 and not refused and not statuses:
                     offset,length = (int(v,16) for v in grants[0])
-                    if length < requested or length%4096 or offset%4096 or offset+length >= 1<<64:
+                    needs_offset = owner_rank is None or requested == 65536
+                    if length < requested or length%4096 or (needs_offset and (offset%4096 or offset+length >= 1<<64)):
                         raise ValueError("invalid backing grant")
-                    results.append(dict(requested=requested, granted=length, offset=offset, released=True))
+                    grant = dict(requested=requested, granted=length, released=True)
+                    if needs_offset:
+                        grant["offset"] = offset
+                    results.append(grant)
                 elif refused==1 and len(statuses)==1 and not grants and not released:
                     status = int(statuses[0],16)
                     if status in (0,0xdeadbeef) or requested==65536:
