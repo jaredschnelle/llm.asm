@@ -1028,8 +1028,11 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             from stage_resident_target_sparse import install as install_target_sparse
             install_target_sparse(fw, driver, write, once)
             write(pair, pair.read_text() + "\n" + (HERE/"resident_target_trunk.inc").read_text())
+            from stage_resident_target_ple import install as install_ple_projection
+            install_ple_projection(fw, driver, write, once)
+            ple_projection_bytes = trunk_layout["ple_projection_bytes_per_rank"]
             resident_pool_bytes = [size + target_head_bytes + draft_mixer_bytes + projection_bytes +
-                                   fc_bytes + draft_output_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]
+                                   fc_bytes + draft_output_bytes + ple_projection_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]
             pma = HERE/"openrm-pma"
             openrm = ROOT/"inputs/open-gpu-kernel-modules-57130a2702d565be81200ea2e114abcb0455e8bb"
             subprocess.run([sys.executable, "-B", pma/"build_guest.py", openrm, fw/"build",
@@ -1182,7 +1185,7 @@ pma_data:
                     **({"projection_samples":sample_config} if sample_config else {}),
                     **({"require_preloaded_experts":True, "resident_transfer_audit":True, "expert_and_draft_head_pool_bytes":pool_bytes,
                         "draft_mixer_bytes_per_rank":draft_mixer_bytes, "draft_projection_bytes_per_rank":projection_bytes, "draft_fc_bytes_per_rank":fc_bytes, "draft_output_bytes_per_rank":draft_output_bytes, "resident_weight_pool_bytes":resident_pool_bytes,
-                        "target_trunk_bytes_per_rank":trunk_layout["bytes_per_rank"]} if resident_experts else {}),
+                        "ple_projection_bytes_per_rank":ple_projection_bytes, "target_trunk_bytes_per_rank":trunk_layout["bytes_per_rank"]} if resident_experts else {}),
                     **({"resident_ple":True} if resident_ple else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()

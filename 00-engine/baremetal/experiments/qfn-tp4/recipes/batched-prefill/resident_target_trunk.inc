@@ -23,7 +23,7 @@ tt_preload_all:
     jz .failed
     lea rcx,[wf_rank_bytes]
     mov rcx,[rcx+r12*8]
-    cmp rcx,TT_BYTES
+    cmp rcx,TT_BYTES+TT_PLE_BYTES
     jb .failed
     add rax,rcx
     jc .failed
@@ -74,6 +74,23 @@ tt_preload_all:
     inc r13d
     cmp r13d,48
     jb .layer
+    ; The replicated PLE projection bundle immediately precedes the trunk.
+    ; Copy it before opening the transfer audit or publishing the pools.
+    xor r12d,r12d
+.ple:
+    mov edi,r12d
+    call red_select
+    lea rax,[tt_bound]
+    mov rdi,[rax+r12*8]
+    sub rdi,TT_PLE_BYTES
+    lea rsi,[lp_weights]
+    mov edx,TT_PLE_BYTES
+    call pm_upload
+    test eax,eax
+    jz .failed
+    inc r12d
+    cmp r12d,4
+    jb .ple
     mov byte [tt_ready],1
     mov eax,1
     jmp .done
@@ -132,12 +149,38 @@ tt_attn_address:
     mov edx,TT_ATTN_MIX
 ; On success r8d identifies the selected rank.
 tt_weight_address:
-    cmp byte [tt_ready],1
-    jne .bad
     cmp ecx,48
     jae .bad
     cmp edx,TT_FIELDS
     jae .bad
+    call tt_selected_base
+    test rax,rax
+    jz .bad
+    imul ecx,TT_FIELDS
+    add ecx,edx
+    shl ecx,4
+    lea rdx,[tt_records]
+    cmp dword [rdx+rcx+12],0
+    je .bad
+    mov edx,[rdx+rcx+8]
+    add rax,rdx
+    ret
+.bad:
+    xor eax,eax
+    ret
+
+tt_ple_address:
+    call tt_selected_base
+    test rax,rax
+    jz .done
+    sub rax,TT_PLE_BYTES
+.done:
+    ret
+
+; Return the selected rank's trunk base in rax and its rank in r8d.
+tt_selected_base:
+    cmp byte [tt_ready],1
+    jne .bad
     mov r8,[active_ga10x_context]
     lea r9,[ga10x_state_begin]
     xor eax,eax
@@ -151,16 +194,8 @@ tt_weight_address:
     jmp .bad
 .selected:
     mov r8d,eax
-    imul ecx,TT_FIELDS
-    add ecx,edx
-    shl ecx,4
-    lea rdx,[tt_records]
-    cmp dword [rdx+rcx+12],0
-    je .bad
-    mov edx,[rdx+rcx+8]
-    lea rcx,[tt_bound]
-    add rdx,[rcx+rax*8]
-    mov rax,rdx
+    lea r9,[tt_bound]
+    mov rax,[r9+rax*8]
     ret
 .bad:
     xor eax,eax

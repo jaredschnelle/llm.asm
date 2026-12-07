@@ -76,7 +76,10 @@ def target_trunk_layout(build, disk):
                                 rank_pool_offset=cursor, bytes_per_rank=count)
             cursor += count
         layout.append(dict(layer=layer, packet_sector=lba, packet_crc32=f"{crc:08x}", weights=fields))
-    return dict(format_version=1, alignment=512, bytes_per_rank=(cursor + 511) & ~511,
+    ple_bytes = (build / "ple_weights.bin").stat().st_size
+    if ple_bytes != 17039360:
+        raise ValueError("Unexpected PLE projection, norm and convolution bundle size")
+    return dict(format_version=1, alignment=512, ple_projection_bytes_per_rank=ple_bytes, bytes_per_rank=(cursor + 511) & ~511,
                 layers=layout)
 
 
@@ -96,6 +99,7 @@ def write_guest_table(build, layout):
                                      field["rank_pool_offset"], field["bytes_per_rank"]))
     (build / "tt_records.bin").write_bytes(table)
     constants = [f"%define TT_BYTES {layout['bytes_per_rank']}", f"%define TT_FIELDS {len(names)}"]
+    constants.append(f"%define TT_PLE_BYTES {layout['ple_projection_bytes_per_rank']}")
     constants.extend(f"%define TT_{name} {i}" for i, name in enumerate(names))
     (build / "tt_constants.inc").write_text("\n".join(constants) + "\n")
 

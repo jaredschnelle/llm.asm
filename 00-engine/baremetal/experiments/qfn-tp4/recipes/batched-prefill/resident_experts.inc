@@ -40,7 +40,7 @@ re_preload_rank:
 %endif
 %ifdef QFN_RESIDENT_TARGET_TRUNK
 %include "build/tt_constants.inc"
-    add rax,TT_BYTES
+    add rax,TT_BYTES+TT_PLE_BYTES
 %endif
 %endif
 %endif

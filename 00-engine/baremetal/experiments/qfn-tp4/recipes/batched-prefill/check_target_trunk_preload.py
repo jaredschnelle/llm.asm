@@ -84,7 +84,9 @@ tt_bound: resq 4
 active_ga10x_context: resq 1
 ga10x_state_begin: resb 1
 ga10x_state_end: resb 3
+global tr_slab, lp_weights
 tr_slab: resb 16
+lp_weights: resb 1
 tt_ready: resb 1
 wf_active: resb 1
 times (-($-$$) & 7) resb 1
@@ -96,6 +98,9 @@ events: resb 48*4*TT_FIELDS*32
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .text
 """ + code
+    has_ple = "tt_ple_address:" in code
+    if has_ple:
+        src += "global tt_ple_address\n"
     map_sites = []
     if "tt_expert_map_address:" in code:
         src = "%define BJ_MAX_GROUPS 642\n" + src
@@ -195,6 +200,19 @@ section .text
                 assert args[pointer//8] == base + layer["weights"]["FM_MAPS"]["rank_pool_offset"]
                 i = 50*rank + layer["layer"]
                 assert ct.c_uint32.from_buffer(args, count_offset).value == starts[i+1]-starts[i]
+    if has_ple:
+        bundle = layout["ple_projection_bytes_per_rank"]
+        lib.tt_ple_address.restype = ct.c_uint64
+        blob = ct.addressof(ct.c_char.in_dll(lib, "lp_weights"))
+        slab = ct.addressof(ct.c_char.in_dll(lib, "tr_slab"))
+        for rank in range(4):
+            lib.red_select(rank)
+            base = bases[rank] + sizes[rank] - layout["bytes_per_rank"] - bundle
+            assert lib.tt_ple_address() == base
+            expected.extend((47, (bundle << 32) | rank, base, blob - slab))
+            payload += bundle
+        lib.red_select(4)
+        assert not lib.tt_ple_address()
     assert list(actual) == expected
     ordinary = check_ordinary_expert_bindings.check(lib, fw, layout, bases, sizes)
     mixer_result = check_target_mixer_bindings.check(lib, mixers, layout, bases, sizes)

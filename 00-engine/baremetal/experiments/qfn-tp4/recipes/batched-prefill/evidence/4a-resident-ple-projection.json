@@ -1,0 +1,44 @@
+{
+  "backend": "Linux CUDA allocations and transfers; staged EFI packet reader and target preloader",
+  "rank_uuids": [
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+  ],
+  "allocated_pool_bytes": [
+    17443231232,
+    17418394112,
+    17418394112,
+    17418394112
+  ],
+  "checked_layer_packets": 48,
+  "packet_read_calls": 5364,
+  "verified_transfers": 1252,
+  "verified_payload_bytes": 4938388736,
+  "preload_seconds_including_host_hashing": 7.979695084999548,
+  "warm_preload_runs": 2,
+  "warm_preload_reads": 0,
+  "warm_preload_uploads": 0,
+  "freed_pools": 4,
+  "decoded_tokens": 0,
+  "efi_sha256": "bab54ba69fb332d631f22e74f066ae46549a44aabafe52f14d5ccf92ae6dc3ec",
+  "phase": "4A",
+  "resident_ple_kernel_arguments_verified_in_efi": {
+    "lp_dispatch": 0,
+    "ct_ple_dispatch": 8,
+    "bl_window": 8,
+    "tp_forward": 8
+  },
+  "projection_bundle_bytes_per_rank": 17039360,
+  "ple_ngram_location": "system RAM",
+  "streaming_efi_sha256": "846eefd0a8f884cacd392988768f1147a100df71ae9f4397b5f66a241fdcaceb",
+  "restoration": {
+    "unchanged_bus_uuids_persistence_power": true,
+    "nvidia_bound_devices": 5,
+    "compute_contexts_after": 0,
+    "display_6369_connected": true,
+    "gdm_active": true
+  },
+  "uefi_resident_decode_tokens_per_second": null
+}
