@@ -36,5 +36,19 @@
     "elapsed_s": 173.604558623,
     "tokens_s": 0.06912260884841868,
     "guest_expert_read_bytes": 30274075648
+  },
+  "boot2_prompt_b_delivery": {
+    "boot": 2,
+    "prompt": "B",
+    "verified_tokens": 512,
+    "boundary": "Host receipt of first to last committed token via guest serial",
+    "interval_tokens": 511,
+    "elapsed_s": 6459.222221973,
+    "tokens_s": 0.07911169215725057,
+    "poll_interval_s": 0.25,
+    "completed_utc": "2026-12-07T03:04:01.951540+00:00",
+    "measurement_sha256": "5f4b0f16b8bf59aa943f8f3a3abd1049aebe0aeb0dd11a63501f93a0ba744ec6",
+    "guest_serial_sha256": "bee37a5598b4eef55947b981c3cc7e1587014287e5de5266373ec13581d84726",
+    "weight_placement": "Streaming weights during decode"
   }
 }

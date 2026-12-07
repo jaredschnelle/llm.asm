@@ -51,6 +51,30 @@
       "ordinary_logit_dma_bytes": 1986560,
       "max_logit_abs_error": 0,
       "verified_diagnostic_tensors": 2020
+    },
+    {
+      "boot": 2,
+      "prompt": "B",
+      "matched_reply_tokens": 512,
+      "reply_ids_i32le_sha256": "a3730dbf900dd633cf28d611496aee6da5c08d734ea68f001e19fa3aa2e1fd84",
+      "completed_serial_segment_sha256": "3dbf7f45547f7611acfa5a1fd2ed61c90030fd94f14d9cc67a0ba9da295d0d97",
+      "ordinary_logit_positions": [
+        1093,
+        1094
+      ],
+      "bit_identical_logit_shards": 8,
+      "ordinary_logit_dma_bytes": 1986560,
+      "max_logit_abs_error": 0,
+      "verified_diagnostic_tensors": 2020
     }
-  ]
+  ],
+  "host_restoration": {
+    "passed": true,
+    "headless_gpu_and_audio_drivers_restored": 4,
+    "display_manager": "active",
+    "desktop_gpu_uuid_suffix": "6369",
+    "card_count": 5,
+    "power_limit_w_per_gpu": 225,
+    "persistence_enabled_all": true
+  }
 }
