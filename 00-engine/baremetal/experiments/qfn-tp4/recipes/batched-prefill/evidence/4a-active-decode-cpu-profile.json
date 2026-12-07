@@ -1,0 +1,40 @@
+{
+  "run": "pair-vfio-f91Wnh",
+  "invocation": "3aa8c4c6dcad4a0bbda88dc109452382",
+  "boot": 2,
+  "prompt": "B",
+  "efi_sha256": "88b60b42b33a332a156a0be82fca3a4e975306e3738110296e171e3427e424f6",
+  "method": "Read-only randomized samples of the guest CPU instruction pointer during continuous MTP3 decode. Resolved against an independently reassembled, byte-identical EFI image. The second sample checked each wait return address against the direct call instruction and resampled the registers to discard races.",
+  "instruction_profile": {
+    "elapsed_s": 92.23750938600278,
+    "samples": 228,
+    "first_verified_prefix": 180,
+    "last_verified_prefix": 185,
+    "capture_sha256": "c2e80234cf5062182b660952c6de268af11c04fd64bc96d4014c035b008a626a",
+    "guest_instruction_samples": {
+      "m2_wait_u64.spin": 188,
+      "tr_load.crc": 23,
+      "vb_read.wait": 10,
+      "hd_load.crc": 6,
+      "red_upload.next": 1
+    }
+  },
+  "wait_caller_profile": {
+    "elapsed_s": 72.342730811004,
+    "samples": 175,
+    "first_verified_prefix": 187,
+    "last_verified_prefix": 190,
+    "capture_sha256": "d1c47fb486bc06aee5ed2fa335ff234c856fc422afde7050fee2266af81a97d1",
+    "guest_instruction_samples": {
+      "m2_wait_u64.spin": 135,
+      "tr_load.crc": 28,
+      "vb_read.wait": 6,
+      "hd_load.crc": 4,
+      "red_upload.next": 2
+    },
+    "semaphore_wait_callers": {
+      "unresolved": 135
+    }
+  },
+  "scope": "Guest CPU wall-time samples. A semaphore wait includes outstanding GPU work and submission/completion latency. These samples do not measure SM utilization or kernel execution time."
+}
