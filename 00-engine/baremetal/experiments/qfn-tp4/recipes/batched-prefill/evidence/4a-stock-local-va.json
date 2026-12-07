@@ -1,0 +1,54 @@
+{
+  "pinned_rm": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "hardware_uefi": {
+    "local_gpu_va": null,
+    "gpu_round_trip": null,
+    "resident_committed_tokens_s": null,
+    "blocking_dependency": "The inference guest needs a running CPU RM with a registered device, client, private address space and a local allocation visible to that same CPU resource server. A GSP-only allocation receipt cannot be passed as a CPU client handle."
+  },
+  "shared_mapping_implementation": {
+    "file": "openrm-pma/resident_local_va.c",
+    "guest_object_sha256": "4172fa84ca58b78dcf51474a6977691a8ae4ad70a078ad984f63685c1e5cb50a",
+    "ownership": "The mapper owns the virtual reservation and its mapping. The caller owns the device-local allocation and address space until the mapper closes.",
+    "uefi_build": "The staged inference PE embeds both entry points. Its text, data, relocation macros and exported symbols match the guest module used to link the Linux control."
+  },
+  "linux_live_rm": {
+    "gpu": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "pci": "0000:81:00.0",
+    "bytes": 2097152,
+    "driver_reserved_va": "0x120000000",
+    "driver_returned_va": "0x120000000",
+    "driver_status": {
+      "reserve": 0,
+      "map": 0,
+      "unmap": 0,
+      "free": 0
+    },
+    "calls": {
+      "reserve": 1,
+      "map": 1,
+      "unmap": 1,
+      "free": 1
+    },
+    "classes": [
+      "FERMI_VASPACE_A",
+      "NV01_MEMORY_LOCAL_USER",
+      "NV50_MEMORY_VIRTUAL"
+    ],
+    "transport": "Same guest object code calling an RM_API function table backed by same-device stock Linux RM ioctls. No UVM range registration. This test exercised mapping and teardown only.",
+    "logs_sha256": {
+      "shared-verified.log": "d33367605740f60171d3681d9f65e2c44af7e6a54f054277123610736677039e",
+      "retry.log": "cf48cf9d1400317143c6f65089872c0496da6f0699e841b31b831ca966ac36a6",
+      "mapfail.log": "eea14c4bcb3d19a4d88ff328a9b37bca462e8caeb546fb2dcf58c318920188b3"
+    }
+  },
+  "retry_controls": "Injected failures before Linux unmap and reservation release preserved retry state. Each real operation ran once. An injected map failure released the live reservation and retained the original error.",
+  "emulated_uefi": {
+    "boots": 2,
+    "assigned_gpus": 0,
+    "live_ple_prompt_tokens_per_boot": 4,
+    "host_ram_backing": "The host reboot removed the tmpfs backing. Restored the table from the checked model source, compared the full copy byte by byte, padded it to 64 GiB and atomically repointed the expired link. Both guest boots used that RAM table."
+  },
+  "host": "All five NVIDIA bindings and power limits verified. The boot display GPU ending in 6369 stayed connected, and the physical handoff service was inactive.",
+  "archive": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-local-va-vTof3O"
+}
