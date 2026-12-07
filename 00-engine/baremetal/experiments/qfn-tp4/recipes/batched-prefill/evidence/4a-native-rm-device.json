@@ -1,0 +1,43 @@
+{
+  "scope": "Native UEFI discovery of the PCI device for the stock CPU resource manager. This is the PCI support predicate and OS device descriptor stage of probe.",
+  "openrm_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "functions": [
+    "rm_is_supported_pci_device",
+    "guest_rm_bind_pci",
+    "os_pci_init_handle",
+    "os_pci_read_dword"
+  ],
+  "driver_input": "The assigned PCI identity, subsystem fields, OS handle and firmware-reported BAR0 base and size populate nv_state_t before GPU driver attachment. OS configuration reads are scoped to the enumerated guest devices.",
+  "card": {
+    "uuid": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "host": "0000:81:00.0",
+    "guest": "0000:00:05.0",
+    "pci_id": "10de:2204"
+  },
+  "physical": {
+    "invocation": "46e032873d574f1ba535699dd9454e22",
+    "host_boot_id": "e1d8e075-15c8-4e93-83f4-33488cc71232",
+    "run": "pair-vfio-4T7H4G",
+    "receipts": [
+      "00000028220410DE",
+      "00000028220410DE"
+    ],
+    "iso_sha256": "c88dc6b26aa2703cc7703c6e145bfd35ab5ceebeaa2a952693bfac76d6f60c27",
+    "serial_sha256": "2744cfa915e9b4044bc5053f540614d282559cbc076e0805ddd49cac4f2405e8",
+    "host_restored": true,
+    "original_selection_restored": true
+  },
+  "controls": {
+    "full_inference_image_no_gpu_boots": 2,
+    "pci_only_image_no_gpu_boots": 2,
+    "guest_text_sha256": "95a76a54b36ce435a4c530aafdcbae66a4d1ff5796fb231795cacfb992200459",
+    "guest_data_sha256": "ca74b6bb0b5f6b736d2ffc4ae30d0119c76dcfb902115018e88898090197a92a",
+    "host_config_cases": "PASS duplicate BDF and unsupported GPU rollback, retry, rank lookup, PCI read widths and bounds"
+  },
+  "next": "Provide the stock coreInitializeRm global resource server and OS services before calling rm_is_supported_device and rm_init_private_state with the discovered device. This PCI result does not allocate a CPU-RM client or address space.",
+  "native_cpu_rm_handle": null,
+  "native_owned_gpu_va": null,
+  "native_mapped_gpu_round_trip": null,
+  "resident_uefi_committed_tokens_per_second": null,
+  "archive": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-device-bind-ioQhpv"
+}

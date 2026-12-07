@@ -17,8 +17,35 @@ pma_post_exit:
     jz .failed
     say pma_ready
     ; No simulated region is registered on a machine with an assigned card.
-    cmp dword [ga102_count],0
-    jne .done
+    mov ecx,[ga102_count]
+    test ecx,ecx
+    jz .no_device
+    lea rdi,[pci_list]
+    lea rsi,[bar_lengths]
+    mov edx,[pci_count]
+    call guest_rm_bind_pci
+    test eax,eax
+    jnz .pci_failed
+    push r12
+    push r13
+    xor r12d,r12d
+.identity:
+    mov edi,r12d
+    call guest_rm_pci_identity
+    test rax,rax
+    jz .identity_failed
+    mov r13,rax
+    say rm_pci_ready
+    mov rax,r13
+    call hex
+    call nl
+    inc r12d
+    cmp r12d,[ga102_count]
+    jb .identity
+    pop r13
+    pop r12
+    jmp .done
+.no_device:
     call edge_clock_sample
     mov rdi,rax
     mov esi,edx
@@ -57,6 +84,16 @@ pma_post_exit:
 .done:
     leave
     ret
+.pci_failed:
+    push rax
+    say rm_pci_failed
+    pop rax
+    call hex
+    call nl
+    jmp halt
+.identity_failed:
+    say rm_identity_failed
+    jmp halt
 .clock_failed:
     say port_clock_failed
     jmp halt
@@ -79,3 +116,7 @@ object_failed: db "QFN OpenRM object tree FAILED",13,10,0
 pma_ready: db "QFN OpenRM metadata ready after ExitBootServices",13,10,0
 pma_checked: db "QFN no-device PMA control PASS peak host bytes=",0
 pma_failed: db "QFN PMA FAILED metadata control",13,10,0
+
+rm_pci_ready: db "QFN OpenRM PCI probe BDF and ID=",0
+rm_pci_failed: db "QFN OpenRM PCI probe status=",0
+rm_identity_failed: db "QFN OpenRM PCI lookup failed",13,10,0
