@@ -1,0 +1,30 @@
+{
+  "scope": "Full strict inference EFI under OVMF/TCG on DHD with zero assigned GPUs. The OpenRM PMA managed synthetic frame numbers after ExitBootServices. Its host metadata used memory owned by the inference image.",
+  "source_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "strict_efi_sha256": "c33f7ac106b4481e282807d1989b7fc7554d3b04b1ec6792707d56a0d1fe4847",
+  "serial_sha256": "1af7a344c86000f98d4d224a22ebcac97ae011b51a0c2ff78437fa265b50fa76",
+  "boots_passed": 2,
+  "pool_bytes_per_rank": [
+    16156645376,
+    16131808256,
+    16131808256,
+    16131808256
+  ],
+  "simultaneous_synthetic_pools": 4,
+  "metadata_arena_bytes": 33554432,
+  "peak_metadata_bytes_per_boot": [
+    11664608,
+    11664608
+  ],
+  "pma_text_bytes": 57856,
+  "checks": [
+    "Used the actual inference PE and its post-boot stack and memory mappings",
+    "Each boot excluded retired frames, checked allocation failures and multiple concurrent reservations, then returned the four pools",
+    "Coalesced the entire guest metadata arena and reused its last usable byte",
+    "The same guest boots completed their PLE check with all PLE payload pages in system RAM",
+    "The standalone pre-exit EFI control still passed",
+    "The metadata arena passed 12,000 seeded native allocation/free operations under ASan and UBSan"
+  ],
+  "physical_vram_allocated": false,
+  "decode_executed": false
+}

@@ -10,6 +10,7 @@ import shlex
 import shutil
 import struct
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
@@ -989,6 +990,26 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             write(pair, pair.read_text()+"\n"+(HERE/"resident_target_head.inc").read_text())
             target_head_bytes = 62080*(2560+2560//64+4) + (fw/"build/head_final.bin").stat().st_size
             resident_pool_bytes = [size+target_head_bytes for size in pool_bytes]
+            pma = HERE/"openrm-pma"
+            openrm = ROOT/"inputs/open-gpu-kernel-modules-57130a2702d565be81200ea2e114abcb0455e8bb"
+            subprocess.run([sys.executable, "-B", pma/"build_guest.py", openrm, fw/"build",
+                            *map(str, resident_pool_bytes)], check=True)
+            loader = fw/"loader.asm"
+            write(fw/"guest_pma.inc",(pma/"guest_pma.inc").read_text())
+            patch(loader, "    call init_allocator\n", "    call init_allocator\n    call pma_post_exit\n")
+            patch(loader, '%include "tests/shared.inc"\n', """%include "tests/shared.inc"
+%include "guest_pma.inc"
+align 4096, db 0
+pma_text: incbin "build/pma-text.bin"
+""")
+            patch(loader, "    dq PREFERRED_BASE+entry\n", """    dq PREFERRED_BASE+entry
+align 64, db 0
+pma_data: incbin "build/pma-data.bin"
+%if pma_data - pma_text != PMA_DATA_OFFSET
+    %error "OpenRM code/data layout differs from the linked guest module"
+%endif
+""")
+
             audit = (HERE/"resident_transfer_audit.inc").read_text()
             sizes = ",".join(map(str, resident_pool_bytes))
             write(pair, pair.read_text() + "\n%ifdef QFN_RESIDENT_TRANSFER_AUDIT\n" + audit
@@ -1021,6 +1042,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         if resident_experts:
             bounds += "zh_bound: resq 4\nht_bound: resq 4\n"
             bounds += "wf_upload_bytes: resq 1\nwf_active: resb 1\n"
+            bounds += "reserve_align 4096\npma_arena: resb PMA_ARENA_BYTES\n"
         write(state, state.read_text() + bounds)
     efi=fw/"build/BOOTX64_BATCH.EFI"
     subprocess.run(["nasm","-Wall","-Werror",f"-I{BASE}/",*("-D"+o for o in opts),"-f","bin","loader.asm","-o",efi],cwd=fw,env=env,check=True)
@@ -1127,6 +1149,20 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                 if guest.proc.wait(timeout=10): raise RuntimeError("QEMU shutdown failed")
                 return
 """+anchor)
+    if resident_experts:
+        marker = '    guest.expect_exact(b"ExitBootServices OK")'
+        runner = once(runner, marker, marker + """
+    if not hardware:
+        errors = [b"QFN PMA FAILED", b"m0> "]
+        for milestone in ([b"QFN OpenRM metadata ready after ExitBootServices"]
+                          + [b"Rank frame list and release verified"] * 4):
+            if guest.expect_exact([milestone, *errors], timeout=60):
+                raise RuntimeError("Guest PMA initialization or release failed")
+        if guest.expect([rb"QFN no-device PMA control PASS peak host bytes=([0-9A-F]{16})", *errors], timeout=60):
+            raise RuntimeError("Missing guest PMA completion")
+        if not 0 < int(guest.match.group(1),16) <= 32 << 20:
+            raise ValueError("Invalid peak PMA metadata usage")
+""")
     if resident_ple:
         runner=once(runner, "    if args.ple_table and (not args.qfn",
                     "    if not args.ple_table:\n"

@@ -30,7 +30,7 @@ TRANSFER=rb"VERIFY TRANSFERS prompt="+HEX+rb" host_upload_bytes="+HEX
 REJECT=rb"VERIFY REJECT (immutable pool copy or invalid range|immutable scratch upload) bytes="+HEX
 TIME=rb"VERIFY TIME prompt="+HEX+rb" ticks="+HEX
 STOP=rb"VERIFY DIAGNOSTIC STOP prompt="+HEX+rb" ticks="+HEX
-FAIL=rb"(?:QFN BATCH FAILED|PAIR FAILED|REDUCE FAILED|m0> )"
+FAIL=rb"(?:QFN PMA FAILED|QFN BATCH FAILED|PAIR FAILED|REDUCE FAILED|m0> )"
 CONFIG_KEYS=("length","outputs")
 FINISH=b"VERIFY COMPLETE"
 PREFILL_INPUTS=rb"MTP PREFILL INPUTS prompt="+HEX+rb" pos="+HEX+rb" rows="+HEX

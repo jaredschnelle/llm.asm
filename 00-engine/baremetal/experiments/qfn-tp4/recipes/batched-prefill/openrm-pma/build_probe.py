@@ -17,10 +17,8 @@ UNSUPPORTED = ("osAllocAcquirePage osAllocPagesNode osAllocReleasePage osCountTa
                "nvCheckOkFailedNoLog").split()
 
 
-def build(root, efi, config_path, out):
+def build_module(root, efi, sizes, out):
     out.mkdir(parents=True, exist_ok=True)
-    cfg = json.loads(config_path.read_bytes())
-    sizes = cfg["resident_weight_pool_bytes"] if "resident_weight_pool_bytes" in cfg else cfg["expert_and_draft_head_pool_bytes"]
     if len(sizes) != 4 or any(type(n) is not int or not (12 << 30) < n < (24 << 30) for n in sizes):
         raise ValueError("This fragmentation probe expects four model pools between 12 and 24 GiB")
     constants = ", ".join(f"{n}ULL" for n in sizes)
@@ -52,8 +50,11 @@ def build(root, efi, config_path, out):
         compile_file(PMA/(name+".c"), config)
     compile_file(HERE/"resident_pool.c", config)
     compile_file(HERE/"pma_probe.c", [*config, "-I", out])
-    inc = efi/"include/efi"
-    compile_file(HERE/"efi_probe.c", ["-DGNU_EFI_USE_MS_ABI","-I",inc,"-I",inc/"x86_64"])
+    if efi is None:
+        compile_file(HERE/"guest_metadata.c", [])
+    else:
+        inc = efi/"include/efi"
+        compile_file(HERE/"efi_probe.c", ["-DGNU_EFI_USE_MS_ABI","-I",inc,"-I",inc/"x86_64"])
     stubs = out/"probe_traps.c"
     stubs.write_text("extern __attribute__((noreturn)) void probe_stop(const char *);\n" +
                      "".join(f'void {name}(void) {{ probe_stop("{name}"); }}\n'
@@ -61,6 +62,27 @@ def build(root, efi, config_path, out):
                      'void nvDbg_Printf(const char *file, int line, const char *function, '
                      'int level, const char *fmt, ...) { (void)fmt; }\n')
     compile_file(stubs, [])
+    if efi is None:
+        # All references must resolve within the two sections. The NASM stage
+        # below checks the same distance in the final inference PE.
+        image = out/"guest.elf"
+        run("ld", "-nostdlib", "-pie", "--no-dynamic-linker", "--no-undefined", "-z", "text",
+            "-T", HERE/"guest_layout.ld", *objects, "-o", image)
+        relocs = subprocess.check_output(["readelf","-Wr",image],text=True)
+        if "There are no relocations" not in relocs:
+            raise ValueError("Guest module requires runtime relocations")
+        offsets = {}
+        symbols = subprocess.check_output(["nm","-n",image],text=True)
+        for line in symbols.splitlines():
+            word = line.split()
+            if len(word)==3:
+                offsets[word[2]]=int(word[0],16)
+        for name in ("text","data"):
+            run("objcopy","-O","binary","-j",".guest_"+name,image,out/("pma-"+name+".bin"))
+        entries = ("guest_metadata_init", "guest_metadata_control")
+        (out/"pma-symbols.inc").write_text("".join(f"{e} equ pma_text + {offsets[e]}\n" for e in entries)
+                                            +f"PMA_DATA_OFFSET equ {offsets['pma_data_start']}\n")
+        return
     lib = efi/"lib"
     image = out/"pma.so"
     run("ld","-nostdlib","-shared","-Bsymbolic","--no-undefined",
@@ -69,6 +91,12 @@ def build(root, efi, config_path, out):
     sections = [v for section in (".text",".sdata",".data",".dynamic",".dynsym",
                                   ".rel",".rela",".reloc") for v in ("-j",section)]
     run("objcopy",*sections,"--target=efi-app-x86_64",image,out/"BOOTX64.EFI")
+
+
+def build(root, efi, config_path, out):
+    cfg = json.loads(config_path.read_bytes())
+    sizes = cfg["resident_weight_pool_bytes"] if "resident_weight_pool_bytes" in cfg else cfg["expert_and_draft_head_pool_bytes"]
+    build_module(root, efi, sizes, out)
 
 
 if __name__ == "__main__":
