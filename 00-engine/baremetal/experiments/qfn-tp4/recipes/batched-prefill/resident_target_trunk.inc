@@ -130,6 +130,7 @@ tt_ffn_address:
     jmp tt_weight_address
 tt_attn_address:
     mov edx,TT_ATTN_MIX
+; On success r8d identifies the selected rank.
 tt_weight_address:
     cmp byte [tt_ready],1
     jne .bad
@@ -149,6 +150,7 @@ tt_weight_address:
     jb .rank
     jmp .bad
 .selected:
+    mov r8d,eax
     imul ecx,TT_FIELDS
     add ecx,edx
     shl ecx,4
@@ -159,6 +161,29 @@ tt_weight_address:
     lea rcx,[tt_bound]
     add rdx,[rcx+rax*8]
     mov rax,rdx
+    ret
+.bad:
+    xor eax,eax
+    ret
+
+; ecx = layer. Return the permanent forward-map VA and local slot count in
+; rax and edx. The 50 offsets per rank cover 48 target layers, draft and end.
+tt_expert_map_address:
+    push rcx
+    mov edx,TT_FM_MAPS
+    call tt_weight_address
+    pop rcx
+    test rax,rax
+    jz .done
+    imul r8d,50
+    add r8d,ecx
+    lea r9,[re_index]
+    mov edx,[r9+r8*4+4]
+    sub edx,[r9+r8*4]
+    jbe .bad
+    cmp edx,BJ_MAX_GROUPS
+    ja .bad
+.done:
     ret
 .bad:
     xor eax,eax

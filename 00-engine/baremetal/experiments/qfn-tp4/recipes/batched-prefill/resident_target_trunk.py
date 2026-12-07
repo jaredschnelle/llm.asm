@@ -8,7 +8,8 @@ def _weight_fields(sparse):
     # Sizes and source strides follow the QFNTRNK1 packet written by trunk_media.
     # A zero stride denotes a tensor replicated across ranks.
     fields = [("ATTN_MIX", 6894080, 0), ("FM_MIX", 6894080, 0),
-              ("FM_ROUTER", 528 * (2560 + 40), 0)]
+              ("FM_ROUTER", 528 * (2560 + 40), 0),
+              ("FM_MAPS", 2565 * 4, (1 + 2565 + 642) * 4)]
     if sparse:
         qkv = 4096 * (2560 + 40)
         out = 2560 * (1536 + 24)
@@ -63,7 +64,9 @@ def target_trunk_layout(build, disk):
                           and not key.startswith("DN_" if sparse else "QS_")]
         fields = {}
         for name, count, stride in _weight_fields(sparse):
-            start = offsets[name]
+            # The map record starts with the rank-local count. The kernel takes
+            # only the forward map, and the expert preload index holds the count.
+            start = offsets[name] + (4 if name == "FM_MAPS" else 0)
             # Fields for the two layer types overlap. Only use this packet's boundaries.
             end = min((offset for offset in active_offsets if offset > start), default=size)
             if start < 512 or start + 3 * stride + count > min(size, end):
@@ -79,7 +82,7 @@ def target_trunk_layout(build, disk):
 
 def write_guest_table(build, layout):
     """Emit fixed-width records for the guest packet reader and kernel arguments."""
-    names = ("ATTN_MIX", "FM_MIX", "FM_ROUTER", "DN_PARAMS", "DN_WEIGHTS",
+    names = ("ATTN_MIX", "FM_MIX", "FM_ROUTER", "FM_MAPS", "DN_PARAMS", "DN_WEIGHTS",
              "QS_NORM", "QS_QKV", "QS_INDEX", "QS_OUT")
     table = bytearray()
     for layer in layout["layers"]:
@@ -237,3 +240,33 @@ def install_deltanet_parameters(fw, driver, write, once):
         if count != (7 if batch else 5):
             raise ValueError(f"Unexpected DeltaNet parameter argument count in {path.name}: {count}")
         write(path, before + header + ":\n" + body)
+
+
+def install_expert_maps(fw, driver, write, once):
+    """The resident preload supplies the map to both target routing kernels."""
+    batch = driver / "ga10x_batch_experts.inc"
+    s = batch.read_text()
+    first = s.index("    imul eax,r13d,(1+VB_GROUPS+BJ_MAX_GROUPS)*4", s.index("bj_load:"))
+    last = s.index("    qs_upload BJ_GU_CODE,", first)
+    if s[first:last].count("    qs_upload BJ_MAP,") != 1:
+        raise ValueError("Unexpected resident prefill expert map loader")
+    s = s[:first] + s[last:]
+    s = once(s, "    rec_ptr 0x168,BJ_MAP\n",
+             "    mov ecx,[bl_layer]\n    call tt_expert_map_address\n"
+             "    test rax,rax\n    jz .failed\n"
+             "    mov [rdi+0x168],rax\n    mov [rdi+0x188],edx\n")
+    s = once(s, "    lea rsi,[bj_ndev]\n    mov eax,[rsi+r13*4]\n    mov [rdi+0x188],eax\n", "")
+    write(batch, once(s, "bj_ndev: times 4 dd 0\n", ""))
+
+    decode = fw / "target_layer0_forward.inc"
+    s = decode.read_text()
+    if "    call tm_jobs\n" in s:
+        raise ValueError("The streaming job loader still needs the CPU placement table")
+    s = once(s, "    imul eax,r12d,FM_MAP_BYTES\n    mov r14,[rbx+24]\n"
+             "    add r14,rbx\n    add r14,rax\n", "")
+    s = once(s, "    mov rdi,RT_MAP\n    lea rsi,[r14+4]\n    mov edx,VB_GROUPS*4\n"
+             "    call red_upload\n    test eax,eax\n    jz .failed\n", "")
+    s = once(s, "    rec_ptr 0x1b8,RT_MAP\n", "    mov ecx,r13d\n    call tt_expert_map_address\n"
+             "    test rax,rax\n    jz .release\n"
+             "    mov [rdi+0x1b8],rax\n    mov [rdi+0x1d8],edx\n")
+    write(decode, once(s, "    mov eax,[r14]\n    mov [rdi+0x1d8],eax\n", ""))

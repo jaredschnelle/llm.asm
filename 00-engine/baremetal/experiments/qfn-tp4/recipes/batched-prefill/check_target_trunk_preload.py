@@ -2,6 +2,7 @@
 import argparse
 import ctypes as ct
 import json
+import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -94,6 +95,28 @@ events: resb 48*4*TT_FIELDS*32
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .text
 """ + code
+    map_sites = []
+    if "tt_expert_map_address:" in code:
+        src = "%define BJ_MAX_GROUPS 642\n" + src
+        src += 'align 4\nre_index: incbin "build/re_preload.bin",0,800\n'
+        for name, path, layer_arg, pointer, count in (
+            ("map_prefill", driver/"ga10x_batch_experts.inc", "mov [bl_layer],esi", 0x168, 0x188),
+            ("map_decode", fw/"target_layer0_forward.inc", "mov r13d,esi", 0x1b8, 0x1d8),
+        ):
+            text = path.read_text()
+            marker = "    call tt_expert_map_address\n"
+            assert text.count(marker) == 1
+            before, after = text.split(marker)
+            setup = before.splitlines()[-1]
+            check, fail, store_map, store_count = after.splitlines()[:4]
+            assert check.strip() == "test rax,rax" and fail.strip().startswith("jz .")
+            assert store_map.strip() == f"mov [rdi+{pointer:#x}],rax"
+            assert store_count.strip() == f"mov [rdi+{count:#x}],edx"
+            src += (f"global {name}\n{name}:\n    push r13\n    {layer_arg}\n{setup}\n" + marker
+                    + "\n".join((check,fail,store_map,store_count,"    mov eax,1",
+                                 fail.split()[-1]+":","    pop r13","    ret","")))
+            map_sites.append((name,pointer,count))
+        starts = struct.unpack("<200I", (fw/"build/re_preload.bin").read_bytes()[:800])
     controls = [("prefill", driver / "ga10x_batch_router.inc", "mov [bl_layer],esi"),
                 ("decode", fw / "target_layer0_forward.inc", "mov r13d,esi")]
     for name, path, layer_arg in controls:
@@ -120,7 +143,7 @@ section .text
         src += matrix_code
     with TemporaryDirectory() as tmp:
         lib = assemble(fw, Path(tmp) / "guest", src, nasm)
-    for bind in (lib.prefill, lib.decode):
+    for bind in (lib.prefill, lib.decode, *(getattr(lib, name) for name, _, _ in map_sites)):
         bind.argtypes = [ct.c_void_p, ct.c_uint]
     u32 = lambda name: ct.c_uint32.in_dll(lib, name)
     bases = (ct.c_uint64 * 4).in_dll(lib, "re_bound")
@@ -164,6 +187,12 @@ section .text
                 ct.memset(args, 0, ct.sizeof(args))
                 assert bind(args, layer["layer"])
                 assert args[0x160 // 8] == ptr and args[0x168 // 8] == ptr + 528 * 2560
+            for name, pointer, count_offset in map_sites:
+                ct.memset(args, 0, ct.sizeof(args))
+                assert getattr(lib,name)(args, layer["layer"])
+                assert args[pointer//8] == base + layer["weights"]["FM_MAPS"]["rank_pool_offset"]
+                i = 50*rank + layer["layer"]
+                assert ct.c_uint32.from_buffer(args, count_offset).value == starts[i+1]-starts[i]
     assert list(actual) == expected
     mixer_result = check_target_mixer_bindings.check(lib, mixers, layout, bases, sizes)
     sparse_result = check_target_sparse_bindings.check(lib, sparse_sites, layout, bases, sizes)
@@ -174,11 +203,15 @@ section .text
     count = copies.value
     active.value = 1
     assert lib.tt_preload_all() and copies.value == count and reads.value == 48
+    for name, _, _ in map_sites:
+        assert not getattr(lib,name)(args,48)
     assert not lib.prefill(args, 48)
     context.value = 0
+    for name, _, _ in map_sites:
+        assert not getattr(lib,name)(args,0)
     assert not lib.decode(args, 0)
     return dict(packet_reads=reads.value, field_uploads=count, immutable_payload_bytes=payload,
-                router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
+                expert_map_bindings=48*4*len(map_sites), router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
                 packet_and_upload_errors_rejected=True, mixer_control=mixer_result, sparse_control=sparse_result,
                 deltanet_parameter_control=dn_result, deltanet_matrix_control=matrix_result, physical_gpu_execution=False)
 

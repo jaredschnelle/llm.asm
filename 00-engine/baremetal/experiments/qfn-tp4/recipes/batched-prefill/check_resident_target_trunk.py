@@ -5,6 +5,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import shlex
+import struct
 
 
 def check(image, mixers, routers, deltanet, sparse, norms, trace):
@@ -22,6 +23,10 @@ def check(image, mixers, routers, deltanet, sparse, norms, trace):
             length += int(sectors) * 512
     bounds.append(length)
 
+    if any("FM_MAPS" in row["weights"] for row in layout["layers"]):
+        preload = (image / "firmware/build/re_preload.bin").read_bytes()
+        starts = struct.unpack_from("<200I", preload)
+        keys = memoryview(preload)[800:]
     counts = Counter()
     payload = 0
     ends = [0] * 4
@@ -45,9 +50,12 @@ def check(image, mixers, routers, deltanet, sparse, norms, trace):
                                           for name in ("ab", "conv", "A", "dt", "norm")],
                                DN_WEIGHTS=[deltanet / f"{prefix}-dn_{name}.bin"
                                            for name in ("in", "out")])
+            if "FM_MAPS" in row["weights"]:
+                sources["FM_MAPS"] = []
             if set(sources) != set(row["weights"]):
                 raise ValueError(f"Incomplete source coverage for {tag}")
-            for name, paths in sources.items():
+            for name in row["weights"]:
+                paths = sources[name]
                 field = row["weights"][name]
                 src = field["disk_byte_offset"] + rank * field["rank_source_stride"]
                 dst, size = field["rank_pool_offset"], field["bytes_per_rank"]
@@ -61,7 +69,15 @@ def check(image, mixers, routers, deltanet, sparse, norms, trace):
                 with path.open("rb") as packet:
                     packet.seek(skip + src - bounds[index])
                     actual = packet.read(size)
-                expected = b"".join(p.read_bytes() for p in paths)
+                if name == "FM_MAPS":
+                    begin, end = starts[rank*50 + layer:rank*50 + layer + 2]
+                    groups = struct.unpack_from(f"<{end-begin}H", keys, begin*2)
+                    forward = [-1] * 2565
+                    for slot, group in enumerate(groups):
+                        forward[group] = slot
+                    expected = struct.pack("<2565i", *forward)
+                else:
+                    expected = b"".join(p.read_bytes() for p in paths)
                 if len(expected) != size or actual != expected:
                     raise ValueError(f"{tag} rank {rank} {name} differs from {paths}")
                 payload += size

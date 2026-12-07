@@ -1,0 +1,57 @@
+{
+  "scope": "The UEFI preloader copies each target layer\u2019s rank-local global-to-local expert map into the same permanent allocation as its other target weights. Prefill and ordinary decode bind the map directly as a kernel argument and obtain the local expert count from the verified preload index.",
+  "layers": 48,
+  "ranks": 4,
+  "forward_map_bytes_per_rank_per_layer": 10260,
+  "forward_map_bytes_per_full_traversal": 1969920,
+  "comparisons": "Reconstructed each of the 192 forward maps independently from the stored ordered expert keys and checked every slot, including non-owned experts. The assembled kernel argument tests use modeled rank addresses, exercising both map pointers and local counts for both execution paths.",
+  "source": {
+    "layers": 48,
+    "ranks": 4,
+    "verified_payload_bytes": 4870231296,
+    "verified_views": {
+      "ATTN_MIX": 192,
+      "FM_MIX": 192,
+      "FM_ROUTER": 192,
+      "FM_MAPS": 192,
+      "DN_PARAMS": 144,
+      "DN_WEIGHTS": 144,
+      "QS_NORM": 48,
+      "QS_QKV": 48,
+      "QS_INDEX": 48,
+      "QS_OUT": 48
+    },
+    "planned_bytes_per_rank": 1217605632,
+    "physical_gpu_execution": false
+  },
+  "modeled_kernel_argument_checks": 384,
+  "modeled_second_preload_reads": 0,
+  "modeled_second_preload_uploads": 0,
+  "resident_image_sha256": "052e896d98c6950793ef96739768139633e08a3b010f1d214567691b83b7101a",
+  "unchanged_streaming_image_sha256": "846eefd0a8f884cacd392988768f1147a100df71ae9f4397b5f66a241fdcaceb",
+  "software_only_boots": 2,
+  "ple_control": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "archive": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/routing-maps-2cgTsW",
+  "driver_status": "Source review of the pinned driver: osRmCapRegisterSys returns NV_ERR_NOT_SUPPORTED (0x56) if its OS capability registry root is absent. sysConstruct_IMPL logs a registration failure and continues. This conditional source result is distinct from the earlier offline trace stopping on an unresolved import. No UEFI registration status or GPU address was measured in this run.",
+  "driver_source": [
+    "src/nvidia/arch/nvalloc/unix/src/os.c:5107",
+    "src/nvidia/src/kernel/core/system.c:644",
+    "kernel-open/nvidia/nv.c:789"
+  ],
+  "next": "Establish supported driver-owned mapping and finish the remaining per-layer packet metadata so tr_load can avoid model-device reads after preload.",
+  "post_preload_model_device_reads_on_hardware": null,
+  "post_preload_immutable_upload_bytes_on_hardware": null,
+  "resident_decode_tokens_per_second": null
+}
