@@ -1,0 +1,40 @@
+{
+  "run": "pair-vfio-f91Wnh",
+  "invocation": "3aa8c4c6dcad4a0bbda88dc109452382",
+  "iso_sha256": "9ba5abf34236ac0cd8d0490f70dc65a8888a8b75b94b3eccbbd8ea6a7891e5c6",
+  "method": "DHD wall-clock checks of verified serial reply prefixes during continuous decode. Elapsed time includes guest weight reads, computation and token publication.",
+  "dedicated_phase_benchmark": false,
+  "intervals": [
+    {
+      "boot": 1,
+      "prompt": "B",
+      "start_host_time": "2026-12-06T15:53:20-05:00",
+      "start_verified_tokens": 34,
+      "end_host_time": "2026-12-06T17:33:28-05:00",
+      "end_verified_tokens": 497,
+      "delta_tokens": 463,
+      "elapsed_s": 6008.0,
+      "tokens_s": 0.07706391478029294
+    },
+    {
+      "boot": 2,
+      "prompt": "A",
+      "start_host_time": "2026-12-06T18:03:23-05:00",
+      "start_verified_tokens": 37,
+      "end_host_time": "2026-12-06T19:53:25-05:00",
+      "end_verified_tokens": 494,
+      "delta_tokens": 457,
+      "elapsed_s": 6602.0,
+      "tokens_s": 0.06922144804604666
+    }
+  ],
+  "independent_guest_block_sample": {
+    "boot": 1,
+    "prompt": "A",
+    "source": "4a-live-reply-block-reads.json",
+    "delta_tokens": 12,
+    "elapsed_s": 173.604558623,
+    "tokens_s": 0.06912260884841868,
+    "guest_expert_read_bytes": 30274075648
+  }
+}

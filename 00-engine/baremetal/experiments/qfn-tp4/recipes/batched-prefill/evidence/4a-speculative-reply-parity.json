@@ -36,6 +36,21 @@
       "ordinary_logit_dma_bytes": 1986560,
       "max_logit_abs_error": 0,
       "verified_diagnostic_tensors": 2020
+    },
+    {
+      "boot": 2,
+      "prompt": "A",
+      "matched_reply_tokens": 512,
+      "reply_ids_i32le_sha256": "1505133058c303d0456785f4db680eca7b61ab491b85d4c677ea238ca04fec94",
+      "completed_serial_segment_sha256": "feadb4a035d3951fc01d9f39d798bf403807c5e2dbf8f865f658447d4af0869d",
+      "ordinary_logit_positions": [
+        1093,
+        1094
+      ],
+      "bit_identical_logit_shards": 8,
+      "ordinary_logit_dma_bytes": 1986560,
+      "max_logit_abs_error": 0,
+      "verified_diagnostic_tensors": 2020
     }
   ]
 }
