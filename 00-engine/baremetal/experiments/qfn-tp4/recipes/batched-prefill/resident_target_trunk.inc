@@ -1,0 +1,139 @@
+%ifdef QFN_RESIDENT_TARGET_TRUNK
+; All four earlier preload receipts must exist. Visit each checked packet once
+; and finish every rank's copies before reusing tr_slab for the next layer.
+tt_preload_all:
+    cmp byte [tt_ready],1
+    je .ready
+    cmp byte [wf_active],0
+    jne .unavailable
+    cmp qword [active_ga10x_context],0
+    je .unavailable
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    push qword [active_ga10x_context]
+    xor r12d,r12d
+.bases:
+    lea rax,[re_bound]
+    mov rax,[rax+r12*8]
+    test rax,rax
+    jz .failed
+    lea rcx,[wf_rank_bytes]
+    mov rcx,[rcx+r12*8]
+    cmp rcx,TT_BYTES
+    jb .failed
+    add rax,rcx
+    jc .failed
+    sub rax,TT_BYTES
+    lea rcx,[tt_bound]
+    mov [rcx+r12*8],rax
+    inc r12d
+    cmp r12d,4
+    jb .bases
+    xor r13d,r13d
+.layer:
+    mov edi,r13d
+    call tr_load
+    test eax,eax
+    jz .failed
+    xor r12d,r12d
+.rank:
+    mov edi,r12d
+    call red_select
+    lea rax,[tt_bound]
+    mov rbp,[rax+r12*8]
+    imul eax,r13d,TT_FIELDS*16
+    lea r14,[tt_records]
+    add r14,rax
+    mov r15d,TT_FIELDS
+.field:
+    mov edx,[r14+12]
+    test edx,edx
+    jz .next
+    mov edi,[r14+8]
+    add rdi,rbp
+    mov eax,[r14+4]
+    imul rax,r12
+    mov ecx,[r14]
+    lea rsi,[tr_slab]
+    add rsi,rcx
+    add rsi,rax
+    call pm_upload
+    test eax,eax
+    jz .failed
+.next:
+    add r14,16
+    dec r15d
+    jnz .field
+    inc r12d
+    cmp r12d,4
+    jb .rank
+    inc r13d
+    cmp r13d,48
+    jb .layer
+    mov byte [tt_ready],1
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop rdi
+    push rax
+    call ga10x_select
+    pop rax
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+.unavailable:
+    xor eax,eax
+    ret
+.ready:
+    mov eax,1
+    ret
+
+; ecx = target layer, rdi = kernel argument buffer. Use the selected rank.
+; Bind the quantized router matrix followed by its contiguous scale array.
+tt_bind_router:
+    cmp byte [tt_ready],1
+    jne .bad
+    mov r8,[active_ga10x_context]
+    lea r9,[ga10x_state_begin]
+    xor eax,eax
+.rank:
+    cmp r8,r9
+    je .selected
+    inc eax
+    add r9,ga10x_state_end-ga10x_state_begin
+    cmp eax,4
+    jb .rank
+    jmp .bad
+.selected:
+    cmp ecx,48
+    jae .bad
+    imul ecx,TT_FIELDS*16
+    lea rdx,[tt_records+TT_FM_ROUTER*16]
+    mov edx,[rdx+rcx+8]
+    lea rcx,[tt_bound]
+    add rdx,[rcx+rax*8]
+    mov [rdi+0x160],rdx
+    add rdx,528*2560
+    mov [rdi+0x168],rdx
+    mov eax,1
+    ret
+.bad:
+    xor eax,eax
+    ret
+
+align 4, db 0
+tt_records: incbin "build/tt_records.bin"
+%if ($-tt_records) != 48*TT_FIELDS*16
+%error "Incorrect target trunk record count"
+%endif
+%endif

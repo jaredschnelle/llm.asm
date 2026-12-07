@@ -72,6 +72,55 @@ def target_trunk_layout(build, disk):
             fields[name] = dict(disk_byte_offset=lba * 512 + start, rank_source_stride=stride,
                                 rank_pool_offset=cursor, bytes_per_rank=count)
             cursor += count
-        layout.append(dict(layer=layer, packet_crc32=f"{crc:08x}", weights=fields))
+        layout.append(dict(layer=layer, packet_sector=lba, packet_crc32=f"{crc:08x}", weights=fields))
     return dict(format_version=1, alignment=512, bytes_per_rank=(cursor + 511) & ~511,
                 layers=layout)
+
+
+def write_guest_table(build, layout):
+    """Emit fixed-width records for the guest packet reader and kernel arguments."""
+    names = ("ATTN_MIX", "FM_MIX", "FM_ROUTER", "DN_PARAMS", "DN_WEIGHTS",
+             "QS_NORM", "QS_QKV", "QS_INDEX", "QS_OUT")
+    table = bytearray()
+    for layer in layout["layers"]:
+        for name in names:
+            field = layer["weights"].get(name)
+            if field is None:
+                table.extend(bytes(16))
+                continue
+            offset = field["disk_byte_offset"] - layer["packet_sector"] * 512
+            table.extend(struct.pack("<4I", offset, field["rank_source_stride"],
+                                     field["rank_pool_offset"], field["bytes_per_rank"]))
+    (build / "tt_records.bin").write_bytes(table)
+    constants = [f"%define TT_BYTES {layout['bytes_per_rank']}", f"%define TT_FIELDS {len(names)}"]
+    constants.extend(f"%define TT_{name} {i}" for i, name in enumerate(names))
+    (build / "tt_constants.inc").write_text("\n".join(constants) + "\n")
+
+
+def install_router(fw, driver, write, once):
+    # Leave the streaming entry points intact for replay and extracted controls.
+    def gate(resident, streamed):
+        return ("%ifdef QFN_RESIDENT_TARGET_TRUNK\n" + resident + "%else\n" + streamed +
+                "%endif\n")
+
+    path = driver / "ga10x_batch_router.inc"
+    text = path.read_text()
+    upload = "    qs_upload BT_W,[tr_slab+TR_FM_ROUTER],BT_WEIGHT_BYTES+BT_WEIGHT_BYTES/64\n"
+    pointers = "    rec_ptr 0x160,BT_W\n    rec_ptr 0x168,BT_S\n"
+    text = once(text, upload, "%ifndef QFN_RESIDENT_TARGET_TRUNK\n" + upload + "%endif\n")
+    write(path, once(text, pointers, gate("    mov ecx,[bl_layer]\n    call tt_bind_router\n"
+                                         "    test eax,eax\n    jz .failed\n", pointers)))
+
+    path = fw / "target_layer0_forward.inc"
+    text = path.read_text()
+    upload = ("    mov rdi,RT_Q\n    mov rsi,[rbx+16]\n    add rsi,rbx\n"
+              "    mov edx,528*2560+528*2560/64\n    call red_upload\n"
+              "    test eax,eax\n    jz .failed\n")
+    text = once(text, upload, "%ifndef QFN_RESIDENT_TARGET_TRUNK\n" + upload + "%endif\n")
+    before, router = text.split("tm_router:\n")
+    pointers = "    rec_ptr 0x160,RT_Q\n    rec_ptr 0x168,RT_S\n"
+    router = once(router, pointers, gate("    mov ecx,r13d\n    call tt_bind_router\n"
+                                        "    test eax,eax\n    jz .release\n", pointers))
+    router = once(router, "    call red_submit_prepared\n    pop r12\n",
+                  "    call red_submit_prepared\n.release:\n    pop r12\n")
+    write(path, before + "tm_router:\n" + router)

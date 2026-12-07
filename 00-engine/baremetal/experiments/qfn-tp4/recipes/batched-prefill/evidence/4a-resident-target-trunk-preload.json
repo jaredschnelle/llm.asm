@@ -1,0 +1,68 @@
+{
+  "scope": "The strict UEFI build reserves the target trunk after the previous immutable allocations. A native harness executes the assembled packet traversal and both router argument paths with modeled reads and copy submissions. Two no-device OVMF boots validate startup; they cannot run physical transfers or decode.",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/trunk-preload-final-lAI1oz",
+  "efi_sha256": "1750b8cfb7fad37dc57a5b2d164f4a800dd8211243846dc706a121fa5cce7a87",
+  "serial_sha256": "e3f19c26895a70bd76a79b9a6c7f53f2fe4fc2d10bb83150052f69c16c7f59cd",
+  "packed_trunk_table_sha256": "d1d3c9b9301676e75dfb7d94d6caddfe659dfcc714b0cf23d8d3e3dc03001af6",
+  "weight_pool_request_bytes": [
+    17421682176,
+    17396845056,
+    17396845056,
+    17396845056
+  ],
+  "preload_control": {
+    "packet_reads": 48,
+    "field_uploads": 1056,
+    "immutable_payload_bytes": 4868261376,
+    "router_bindings_per_path": 192,
+    "router_paths": [
+      "prefill",
+      "decode"
+    ],
+    "second_preload_reads": 0,
+    "second_preload_uploads": 0,
+    "packet_and_upload_errors_rejected": true,
+    "physical_gpu_execution": false
+  },
+  "source_crosscheck": {
+    "layers": 48,
+    "ranks": 4,
+    "verified_payload_bytes": 4868261376,
+    "verified_views": {
+      "ATTN_MIX": 192,
+      "FM_MIX": 192,
+      "FM_ROUTER": 192,
+      "DN_PARAMS": 144,
+      "DN_WEIGHTS": 144,
+      "QS_NORM": 48,
+      "QS_QKV": 48,
+      "QS_INDEX": 48,
+      "QS_OUT": 48
+    },
+    "planned_bytes_per_rank": 1217089536,
+    "physical_gpu_execution": false
+  },
+  "guest_packet_loading": "tr_load validates the recorded packet CRC once per layer during preload. The four rank transfers complete before the next layer overwrites tr_slab.",
+  "no_device_boots": 2,
+  "expert_dispatch": {
+    "checked_argument_writes": 200,
+    "missing_pool_argument_checks": 200,
+    "target_router_launches": 192,
+    "target_expert_kernel_launches": 384,
+    "target_job_readbacks": 0,
+    "target_expert_group_reads": 0,
+    "target_expert_uploads": 0,
+    "missing_rank_failures": 4,
+    "tested_startup_masks": 16,
+    "physical_execution": false
+  },
+  "verifier_and_chain_tests": 15,
+  "transfer_guard": "Four modeled ranks reject overlapping writes after preload, with a separate activation-copy positive control.",
+  "host_state": "DHD physical service inactive, five correctly bound GPUs with persistence enabled at 225 W, desktop 6369 connected.",
+  "pending": [
+    "A physical stock driver-owned local allocation for each rank and a call to re_preload_rank for every allocation.",
+    "Other target weight consumers still read tr_slab or upload scratch. Bind them in place and keep only the CPU metadata needed in steady state.",
+    "Run a correct short resident decode with both device counters, immutable transfer checks and separated timings."
+  ],
+  "physical_uefi_resident_decode_tokens_per_second": null
+}

@@ -1,0 +1,169 @@
+"""Execute the staged target preload and router binding with CPU-side copy events."""
+import argparse
+import ctypes as ct
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check_prefill_gather import assemble
+
+
+def check(image, nasm):
+    fw = image / "firmware"
+    layout = json.loads((image / "reload/resident-target-trunk.json").read_bytes())
+    sizes = json.loads((image / "reload/verification.json").read_bytes())["resident_weight_pool_bytes"]
+    driver = fw / "drivers/nvidia_ga10x"
+    flags = json.loads((fw / "build/s2_target_flags.json").read_bytes())
+    assert "QFN_RESIDENT_TARGET_TRUNK" in flags
+    begin = (driver / "verify_dma.inc").read_text().split("vf_begin:\n")[1]
+    assert begin.index("call tt_preload_all") < begin.index("mov byte [wf_active],1")
+    src = (driver / "ga10x_pair.inc").read_text()
+    code = src[src.index("; All four earlier preload receipts"):].split("tt_records: incbin", 1)[0]
+    code += 'tt_records: incbin "build/tt_records.bin"\n'
+    src = """
+default rel
+%include "build/tt_constants.inc"
+section .text
+global tt_preload_all, tt_bind_router, red_select
+tr_load:
+    inc dword [reads]
+    mov [layer],edi
+    cmp edi,[bad_layer]
+    je fail
+    mov eax,1
+    ret
+red_select:
+    mov eax,edi
+    lea rdi,[ga10x_state_begin]
+    add rdi,rax
+ga10x_select:
+    mov [active_ga10x_context],rdi
+    ret
+pm_upload:
+    mov ecx,[copies]
+    cmp ecx,[bad_copy]
+    je fail
+    cmp ecx,4*48*TT_FIELDS
+    jae fail
+    imul rax,rcx,32
+    lea r8,[events]
+    add r8,rax
+    mov eax,[layer]
+    mov [r8],rax
+    lea rax,[ga10x_state_begin]
+    mov r9,[active_ga10x_context]
+    sub r9,rax
+    mov [r8+8],r9d
+    mov [r8+12],edx
+    mov [r8+16],rdi
+    lea rax,[tr_slab]
+    sub rsi,rax
+    mov [r8+24],rsi
+    inc dword [copies]
+    mov eax,1
+    ret
+fail:
+    xor eax,eax
+    ret
+section .data
+global wf_rank_bytes, bad_layer, bad_copy
+wf_rank_bytes: dq """ + ",".join(map(str, sizes)) + """
+bad_layer: dd -1
+bad_copy: dd -1
+section .bss
+global re_bound, active_ga10x_context, tt_ready, wf_active, reads, copies, events
+re_bound: resq 4
+tt_bound: resq 4
+active_ga10x_context: resq 1
+ga10x_state_begin: resb 1
+ga10x_state_end: resb 3
+tr_slab: resb 1
+tt_ready: resb 1
+wf_active: resb 1
+times (-($-$$) & 7) resb 1
+reads: resd 1
+copies: resd 1
+layer: resd 1
+bl_layer: resd 1
+events: resb 48*4*TT_FIELDS*32
+section .note.GNU-stack noalloc noexec nowrite progbits
+section .text
+""" + code
+    controls = [("prefill", driver / "ga10x_batch_router.inc", "mov [bl_layer],esi"),
+                ("decode", fw / "target_layer0_forward.inc", "mov r13d,esi")]
+    for name, path, layer_arg in controls:
+        text = path.read_text()
+        head, tail = text.split("    call tt_bind_router\n")
+        setup = head[head.rindex("%ifdef QFN_RESIDENT_TARGET_TRUNK\n"):].splitlines()[1:]
+        branch = tail[:tail.index("%else")].strip().splitlines()
+        assert len(branch) == 2 and branch[0] == "test eax,eax"
+        failure_label = branch[1].strip().split("jz ")[1]
+        src += (f"global {name}\n{name}:\n    push r13\n    {layer_arg}\n"
+                + "\n".join(setup) + "\n    call tt_bind_router\n    " + "\n".join(branch)
+                + f"\n    mov eax,1\n{failure_label}:\n    pop r13\n    ret\n")
+    with TemporaryDirectory() as tmp:
+        lib = assemble(fw, Path(tmp) / "guest", src, nasm)
+    for bind in (lib.prefill, lib.decode):
+        bind.argtypes = [ct.c_void_p, ct.c_uint]
+    u32 = lambda name: ct.c_uint32.in_dll(lib, name)
+    bases = (ct.c_uint64 * 4).in_dll(lib, "re_bound")
+    reads, copies = u32("reads"), u32("copies")
+    ready = ct.c_uint8.in_dll(lib, "tt_ready")
+    active = ct.c_uint8.in_dll(lib, "wf_active")
+    context = ct.c_uint64.in_dll(lib, "active_ga10x_context")
+    args = (ct.c_uint64 * 64)()
+    lib.red_select(2)
+    original = context.value
+    assert not lib.tt_preload_all() and not reads.value and not lib.decode(args, 0)
+    for rank in range(4):
+        bases[rank] = (rank + 1) << 36
+    active.value = 1
+    assert not lib.tt_preload_all() and not reads.value
+    active.value = 0
+    u32("bad_layer").value = 2
+    assert not lib.tt_preload_all() and reads.value == 3 and not ready.value and context.value == original
+    u32("bad_layer").value = 0xffffffff
+    copies.value = reads.value = 0
+    u32("bad_copy").value = 19
+    assert not lib.tt_preload_all() and copies.value == 19 and not ready.value and context.value == original
+    u32("bad_copy").value = 0xffffffff
+    copies.value = reads.value = 0
+    assert lib.tt_preload_all() and ready.value and reads.value == 48 and context.value == original
+    actual = (ct.c_uint64 * (copies.value * 4)).in_dll(lib, "events")
+    expected = []
+    payload = 0
+    for layer in layout["layers"]:
+        for rank in range(4):
+            base = bases[rank] + sizes[rank] - layout["bytes_per_rank"]
+            for w in layer["weights"].values():
+                count = w["bytes_per_rank"]
+                payload += count
+                packet_offset = w["disk_byte_offset"] - 512 * layer["packet_sector"]
+                expected.extend((layer["layer"], (count << 32) | rank, base + w["rank_pool_offset"],
+                                 packet_offset + rank * w["rank_source_stride"]))
+            lib.red_select(rank)
+            ptr = base + layer["weights"]["FM_ROUTER"]["rank_pool_offset"]
+            for bind in (lib.prefill, lib.decode):
+                ct.memset(args, 0, ct.sizeof(args))
+                assert bind(args, layer["layer"])
+                assert args[0x160 // 8] == ptr and args[0x168 // 8] == ptr + 528 * 2560
+    assert list(actual) == expected
+    count = copies.value
+    active.value = 1
+    assert lib.tt_preload_all() and copies.value == count and reads.value == 48
+    assert not lib.prefill(args, 48)
+    context.value = 0
+    assert not lib.decode(args, 0)
+    return dict(packet_reads=reads.value, field_uploads=count, immutable_payload_bytes=payload,
+                router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
+                packet_and_upload_errors_rejected=True, physical_gpu_execution=False)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("image", type=Path)
+    p.add_argument("nasm", type=Path)
+    args = p.parse_args()
+    if not __debug__:
+        p.error("Run with assertions enabled")
+    print(json.dumps(check(args.image.resolve(), args.nasm.resolve()), indent=2))

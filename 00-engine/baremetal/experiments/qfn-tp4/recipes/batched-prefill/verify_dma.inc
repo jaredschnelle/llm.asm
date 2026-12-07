@@ -12,6 +12,11 @@ vf_begin:
     cmp ecx,4
     jb .check_experts
 %endif
+%ifdef QFN_RESIDENT_TARGET_TRUNK
+    call tt_preload_all
+    test eax,eax
+    jz .bad
+%endif
     ; Fault in the arena outside the measured forward pass.
     lea rdi,[vf_buffer]
     mov eax,0x7fc0cafe
