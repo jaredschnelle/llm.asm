@@ -1,0 +1,92 @@
+{
+  "scope": "Read the native firmware and CPU platform state in the assigned Q35 KVM guest. Replay these readings into the unchanged stock CPU driver startup offline to locate its next OS dependency.",
+  "physical": {
+    "gpu": "8c4c",
+    "host_bdf": "0000:81:00.0",
+    "guest_bdf": "0000:00:05.0",
+    "guest_boot_count": 2,
+    "invocation": "9ce17113cc4248ea8ce8a03aefd869a1",
+    "session": "pair-vfio-fUbjaM",
+    "os_driver_module_matches_inference": {
+      "pma-text.bin": "1b4de3d9f7204bd16c8ca6291a872b59d5cbe2dd24a96319c9c81d3064cc9645",
+      "pma-data.bin": "2db2cfe37eedbd0c2571877d0cc0abc360c08414fdbc316b2f0340b2d4a85551"
+    },
+    "diagnostic_iso_sha256": "e2b0ce4fce08ac07826ec749471267ba917fb356ca48999461632649f841b6f8",
+    "serial_sha256": "e1fbf080fede70a985bf4e545a624096b4d58c1e6759974f5715036ba3556c6d",
+    "firmware_and_cpu": [
+      {
+        "firmware_status": 0,
+        "matched_databases": 3,
+        "firmware_attribute": 0,
+        "cpu_vendor": "AuthenticAMD",
+        "hypervisor": "KVMKVMKVM",
+        "maximum_extended_leaf": "0x80000022",
+        "amd_encryption_capabilities": 0,
+        "chassis": 1,
+        "stock_flags": {
+          "os_cc_enabled": 0,
+          "os_cc_sev_snp_enabled": 0,
+          "os_cc_sme_enabled": 0,
+          "os_cc_snp_vtom_enabled": 0,
+          "os_cc_tdx_enabled": 0
+        }
+      },
+      {
+        "firmware_status": 0,
+        "matched_databases": 3,
+        "firmware_attribute": 0,
+        "cpu_vendor": "AuthenticAMD",
+        "hypervisor": "KVMKVMKVM",
+        "maximum_extended_leaf": "0x80000022",
+        "amd_encryption_capabilities": 0,
+        "chassis": 1,
+        "stock_flags": {
+          "os_cc_enabled": 0,
+          "os_cc_sev_snp_enabled": 0,
+          "os_cc_sme_enabled": 0,
+          "os_cc_snp_vtom_enabled": 0,
+          "os_cc_tdx_enabled": 0
+        }
+      }
+    ],
+    "driver_and_power_restoration": true,
+    "desktop_connector_and_gdm_restored": true,
+    "original_selector_restored": true
+  },
+  "cpu_startup_replay": {
+    "stock_image_sha256": "9c69727dc9cd895f55c5513f7da553ce580001117652b0b6aec8290cb19d93a7",
+    "entered": [
+      "coreInitializeRm",
+      "portInitialize",
+      "portMemInitialize",
+      "portInitialize",
+      "portInitialize",
+      "portInitialize",
+      "__nvoc_objCreate_OBJSYS",
+      "sysConstruct_IMPL",
+      "osInitSystemStaticConfig",
+      "nv_is_chassis_notebook",
+      "nv_acpi_is_battery_present",
+      "constructObjOS",
+      "osRmCapRegisterSys"
+    ],
+    "next_missing": {
+      "binding": "nvidia_caps_root",
+      "access": "data",
+      "source": "osRmCapRegisterSys+0x13",
+      "address": "0x70047000"
+    },
+    "returned_driver_status": null,
+    "hardware_gpu_access": false,
+    "interpretation": "The replay observed the five platform inputs from the two matching boots before continuing into constructObjOS and osRmCapRegisterSys. The simulated CPU halted at the unresolved Linux OS capability registry root."
+  },
+  "next": "Identify the supported OS registration backend used by osRmCapRegisterSys and its initialization and lifetime before continuing stock resource-server startup. The Linux module creates its root with os_nv_cap_init. The assigned UEFI run measured platform inputs and PCI discovery only.",
+  "reference": [
+    "kernel-open/nvidia/nv.c nv_detect_conf_compute_platform and nv_caps_init",
+    "https://docs.kernel.org/virt/kvm/x86/cpuid.html",
+    "https://docs.kernel.org/arch/x86/amd-memory-encryption.html"
+  ],
+  "owned_gpu_mapping": false,
+  "resident_decode_tokens_per_second": null,
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/assigned-platform-NVPhUC"
+}
