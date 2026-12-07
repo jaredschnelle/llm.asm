@@ -1015,6 +1015,8 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             subprocess.run([sys.executable, "-B", pma/"build_guest.py", openrm, fw/"build",
                             *map(str, resident_pool_bytes)], check=True)
             loader = fw/"loader.asm"
+            clock_include = "ga10x_pm_clock.inc"
+            write(driver/clock_include, (HERE.parents[3]/DRIVER/clock_include).read_text())
             write(fw/"guest_pma.inc",(pma/"guest_pma.inc").read_text())
             patch(loader, "    call init_allocator\n", "    call init_allocator\n    call pma_post_exit\n")
             patch(loader, '%include "tests/shared.inc"\n', """%include "tests/shared.inc"
@@ -1178,8 +1180,11 @@ pma_data:
         marker = '    guest.expect_exact(b"ExitBootServices OK")'
         runner = once(runner, marker, marker + """
     if not hardware:
-        errors = [b"QFN PMA FAILED", b"m0> "]
-        for milestone in ([b"QFN OpenRM metadata ready after ExitBootServices"]
+        errors = [b"QFN PMA FAILED", b"QFN OpenRM clock FAILED", b"QFN OpenRM object tree FAILED", b"m0> "]
+        for milestone in ([b"QFN OpenRM metadata ready after ExitBootServices",
+                           b"QFN OpenRM clock PASS elapsed ns=",
+                           b"QFN OpenRM object tree PASS after ExitBootServices",
+                           b"QFN stock NVPort CPU memory PASS after ExitBootServices"]
                           + [b"Rank frame list and release verified"] * 4):
             if guest.expect_exact([milestone, *errors], timeout=60):
                 raise RuntimeError("Guest PMA initialization or release failed")

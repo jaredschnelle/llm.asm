@@ -1,5 +1,6 @@
 %include "build/pma-symbols.inc"
 %include "build/pma-pe.inc"
+%include "drivers/nvidia_ga10x/ga10x_pm_clock.inc"
 %define PMA_ARENA_BYTES (32 << 20)
 
 ; The existing loader has exited boot services, selected its own stack and
@@ -18,6 +19,28 @@ pma_post_exit:
     ; No simulated region is registered on a machine with an assigned card.
     cmp dword [ga102_count],0
     jne .done
+    call edge_clock_sample
+    mov rdi,rax
+    mov esi,edx
+    lea rdx,[edge_tsc]
+    call guest_clock_init
+    test eax,eax
+    jz .clock_failed
+    sub rsp,16
+    call os_get_monotonic_time_ns_hr
+    mov [rsp],rax
+    call edge_clock_sample
+    mov esi,edx
+    mov rdi,[rsp]
+    add rsp,16
+    call guest_clock_check
+    test rax,rax
+    jz .clock_failed
+    push rax
+    say port_clock_ready
+    pop rax
+    call hex
+    call nl
     call guest_port_object_control
     test eax,eax
     jz .object_failed
@@ -34,6 +57,9 @@ pma_post_exit:
 .done:
     leave
     ret
+.clock_failed:
+    say port_clock_failed
+    jmp halt
 .object_failed:
     say object_failed
     jmp halt
@@ -45,6 +71,8 @@ pma_console_line:
     call puts
     jmp nl
 
+port_clock_failed: db "QFN OpenRM clock FAILED",13,10,0
+port_clock_ready: db "QFN OpenRM clock PASS elapsed ns=",0
 port_ready: db "QFN stock NVPort CPU memory PASS after ExitBootServices",13,10,0
 object_ready: db "QFN OpenRM object tree PASS after ExitBootServices",13,10,0
 object_failed: db "QFN OpenRM object tree FAILED",13,10,0

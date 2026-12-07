@@ -13,32 +13,19 @@ edge_tsc:
     lfence
     ret
 
+%include "drivers/nvidia_ga10x/ga10x_pm_clock.inc"
+
 ; Print a calibration pair. The runner converts cycles using the ACPI PM timer.
 edge_calibrate:
-    mov dx,[timer_port]
-    test dx,dx
-    jz .bad
-    in eax,dx
-    mov r9d,eax
-    call edge_tsc
-    mov r10,rax
-    mov dx,[timer_port]
-.wait:
-    in eax,dx
-    sub eax,r9d
-    and eax,0xffffff
-    cmp eax,178978                      ; 50 ms at 3.579545 MHz
-    jb .wait
-    mov r9d,eax
-    call edge_tsc
-    sub rax,r10
+    call edge_clock_sample
+    test rax,rax
+    jz .done
+    mov r9d,edx
     show64 edge_cal_cycles,rax
     show32 edge_cal_ticks,r9d
     call nl
     mov eax,1
-    ret
-.bad:
-    xor eax,eax
+.done:
     ret
 
 ; ebx = directed edge; edi = 0 initialize source, 1 poison destination,

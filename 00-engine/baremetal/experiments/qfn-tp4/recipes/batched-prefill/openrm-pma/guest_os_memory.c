@@ -75,20 +75,24 @@ int guest_port_object_control(void)
     if (!check_nested_spinlocks(0))
         return 0;
     probe_message("Nested spinlocks preserved disabled IRQs");
-    portSyncInitialize();
-    portMemInitialize();
-    int ok = check_buffers() && guest_object_control();
-    portMemShutdown(NV_FALSE);
-    portSyncShutdown();
-    return ok && guest_metadata_empty();
+    if (portIsInitialized() || portInitialize() != NV_OK)
+        return 0;
+    /* A second client must share the stock port and leave the first live. */
+    if (portInitialize() != NV_OK) {
+        portShutdown();
+        return 0;
+    }
+    portShutdown();
+    int ok = portIsInitialized() && check_buffers() && guest_object_control();
+    portShutdown();
+    return ok && !portIsInitialized() && guest_metadata_empty();
 }
 
 int guest_port_pma_control(void)
 {
-    portSyncInitialize();
-    portMemInitialize();
+    if (portIsInitialized() || portInitialize() != NV_OK)
+        return 0;
     int ok = check_pma();
-    portMemShutdown(NV_FALSE);
-    portSyncShutdown();
-    return ok && guest_metadata_empty();
+    portShutdown();
+    return ok && !portIsInitialized() && guest_metadata_empty();
 }

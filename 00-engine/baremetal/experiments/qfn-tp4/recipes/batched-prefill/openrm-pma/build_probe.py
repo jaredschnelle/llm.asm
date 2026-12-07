@@ -73,6 +73,11 @@ def build_module(root, efi, sizes, out):
         compile_file(memory/"memory_tracking.c", config)
         compile_file(memory/"memory_unix_kernel_os.c", config)
         compile_file(HERE/"guest_os_memory.c", config)
+        compile_file(HERE/"guest_os_clock.c", config)
+        nvport = Path("src/libraries/nvport")
+        for source in ("core/core.c", "cpu/cpu_common.c", "crypto/crypto_random_xorshift.c",
+                       "time/time_unix_kernel_os.c"):
+            compile_file(nvport/source, config)
         compile_file(Path("generated/g_object_nvoc.c"), config)
         compile_file(Path("src/libraries/nvoc/src/runtime.c"), config)
         compile_file(HERE/"guest_object.c", config)
@@ -90,7 +95,8 @@ def build_module(root, efi, sizes, out):
         # All references must resolve within the two sections. The NASM stage
         # below checks the same distance in the final inference PE.
         image = out/"guest.elf"
-        entries = ("guest_metadata_init", "guest_metadata_control", "guest_port_object_control")
+        entries = ("guest_metadata_init", "guest_metadata_control", "guest_port_object_control",
+                   "guest_clock_init", "os_get_monotonic_time_ns_hr", "guest_clock_check")
         roots = [arg for entry in entries for arg in ("-u", entry)]
         run("ld", "--gc-sections", *roots, "-nostdlib", "-pie", "--no-dynamic-linker", "--no-undefined", "-z", "text",
             "-T", HERE/"guest_layout.ld", *objects, "-o", image)

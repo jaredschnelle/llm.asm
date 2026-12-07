@@ -1,0 +1,98 @@
+{
+  "scope": "CPU-side stock NVPort startup inside the UEFI inference image in OVMF on DHD; no cards assigned.",
+  "openrm_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/nvport-runtime-ui16BM",
+  "partial_link_archive": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-startup-lZVt9m",
+  "efi_sha256": "fc1641efddf8b7869da2fae08bfe53ebf7ec20d61f3d413b4b2cf0a43d262eec",
+  "serial_sha256": "2e27669a596cea57d533873a07a43e9776423ab7720010914c8f4b05b6d4a246",
+  "full_port_startup": "portInitialize and portShutdown dispatch to the stock sync, memory, CPU and PRNG components. Nested clients share the runtime until the last shutdown.",
+  "os_symbols_retained_by_port_startup": [
+    "os_acquire_spinlock",
+    "os_alloc_mem",
+    "os_alloc_spinlock",
+    "os_free_mem",
+    "os_free_spinlock",
+    "os_get_monotonic_time_ns_hr",
+    "os_mem_set",
+    "os_release_spinlock"
+  ],
+  "separate_entry_point_partial_links": {
+    "port": {
+      "entry_points": [
+        "portInitialize",
+        "portShutdown"
+      ],
+      "external_symbols_with_relocations": 8
+    },
+    "cpu": {
+      "entry_points": [
+        "portCpuInitialize",
+        "portCpuShutdown"
+      ],
+      "external_symbols_with_relocations": 0
+    },
+    "crypto": {
+      "entry_points": [
+        "portCryptoInitialize",
+        "portCryptoShutdown"
+      ],
+      "external_symbols_with_relocations": 1
+    },
+    "private": {
+      "entry_points": [
+        "RmInitPrivateState",
+        "RmFreePrivateState"
+      ],
+      "external_symbols_with_relocations": 186
+    },
+    "register": {
+      "entry_points": [
+        "gpumgrRegisterGpuId",
+        "gpumgrUnregisterGpuId"
+      ],
+      "external_symbols_with_relocations": 185
+    },
+    "global": {
+      "entry_points": [
+        "RmInitRm",
+        "RmShutdownRm"
+      ],
+      "external_symbols_with_relocations": 203
+    },
+    "adapter": {
+      "entry_points": [
+        "RmInitAdapter"
+      ],
+      "external_symbols_with_relocations": 294
+    }
+  },
+  "partial_link_scope": "Static link reachability includes conditional callees; counts do not describe calls executed on GA102.",
+  "no_device_boots": 2,
+  "clock_crosscheck_elapsed_ns": [
+    50033942,
+    50043816
+  ],
+  "pma_peak_bytes_by_boot": [
+    11694304,
+    11694304
+  ],
+  "ple": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "controls": [
+    "Both post-exit boots passed clock sampling, nested runtime lifetime, object creation, allocation failure, four synthetic PMA rank pools and complete arena recovery.",
+    "Native clock test covered zero and overflowing calibration input, repeat initialization, counter wrap and 30 days at 3 GHz.",
+    "Assembled current shared clock source in the inference image and checked the staged parent calibration path."
+  ],
+  "physical_resident_uefi_decode_tokens_per_second": null
+}
