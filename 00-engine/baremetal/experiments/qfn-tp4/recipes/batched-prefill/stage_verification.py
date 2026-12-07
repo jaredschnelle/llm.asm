@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import struct
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -956,7 +957,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     opts += ["QFN_BATCH_"+s for s in "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK".split()]
     env=dict(os.environ,PATH=f"{ROOT}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
     if resident_experts:
-        opts.append("QFN_RESIDENT_EXPERTS")
+        opts.extend(("QFN_RESIDENT_EXPERTS", "QFN_RESIDENT_DRAFT_HEAD"))
         # This prefill routine is inherited from the supplied staged image.
         # Keep the layer map, slot count and kernel setup when removing the group uploads.
         target = file("batch_experts")
@@ -973,11 +974,20 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
         (fw/"build/s2_target_flags.json").write_text(json.dumps(opts))
     if resident_ple and draft_head:
         from plan_expert_residency import plan
-        plan(out, fw/"build/re_preload.bin")
+        expert_layout = plan(out, fw/"build/re_preload.bin")
+        if resident_experts:
+            extents = list(struct.iter_unpack("<4I", (fw/"build/zh_extents.bin").read_bytes()))
+            if len(extents) != 4:
+                raise ValueError("Expected four resident draft vocabulary shards")
+            pool_bytes = [size + weights + mapping for size, (_, weights, _, mapping)
+                          in zip(expert_layout["expert_bytes_by_rank"], extents)]
         pair = driver/"ga10x_pair.inc"
         write(pair, pair.read_text() + "\n" + (HERE/"resident_experts.inc").read_text())
         state = fw/"state.inc"
-        write(state, state.read_text() + "\nreserve_align 8\nre_bound: resq 4\n")
+        bounds = "\nreserve_align 8\nre_bound: resq 4\n"
+        if resident_experts:
+            bounds += "zh_bound: resq 4\n"
+        write(state, state.read_text() + bounds)
     efi=fw/"build/BOOTX64_BATCH.EFI"
     subprocess.run(["nasm","-Wall","-Werror",f"-I{BASE}/",*("-D"+o for o in opts),"-f","bin","loader.asm","-o",efi],cwd=fw,env=env,check=True)
     gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")
@@ -1047,7 +1057,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                     **({"mtp_accepted_stream":True,"mtp_reply_budget":reply_budget} if accepted_stream else {}),
                     **archived_replies,
                     **({"projection_samples":sample_config} if sample_config else {}),
-                    **({"require_preloaded_experts":True} if resident_experts else {}),
+                    **({"require_preloaded_experts":True, "expert_and_draft_head_pool_bytes":pool_bytes} if resident_experts else {}),
                     **({"resident_ple":True} if resident_ple else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))
     runner=(parent/"reload/pair_3090.py").read_text()

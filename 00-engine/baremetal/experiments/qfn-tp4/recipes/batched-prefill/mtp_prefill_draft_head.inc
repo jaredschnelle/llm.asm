@@ -1,6 +1,9 @@
 ; Compute the first draft proposal from the final mixer BF16 vector.
 %define ZH_W ((ZM_XH+5120+255)&~255)
-%define ZH_MAP (ZH_W+42598400)
+%define ZH_WEIGHT_BYTES 42598400
+%define ZH_TOKEN_MAP_BYTES 65536
+%define ZH_SHARD_BYTES (ZH_WEIGHT_BYTES+ZH_TOKEN_MAP_BYTES)
+%define ZH_MAP (ZH_W+ZH_WEIGHT_BYTES)
 %define ZH_LOG (ZH_MAP+65536)
 %define ZH_PAIR (ZH_LOG+65536)
 %define ZH_ALL (ZH_PAIR+256)
@@ -32,7 +35,7 @@
 %endif
 
 ; Load this rank’s balanced vocabulary shard and token map from the guest disk.
-%macro zh_load_weights 0
+%macro zh_copy_weights 1
     mov eax,r15d
     shl eax,4
     lea rbp,[zh_extents]
@@ -40,7 +43,16 @@
     mov r12d,[rbp]
     mov r13d,[rbp+4]
     add r13d,[rbp+12]
-    mov r14,ZH_W
+%ifdef QFN_RESIDENT_DRAFT_HEAD
+    cmp dword [rbp+4],ZH_WEIGHT_BYTES
+    jne .failed
+    cmp dword [rbp+12],ZH_TOKEN_MAP_BYTES
+    jne .failed
+    lea eax,[r12+ZH_WEIGHT_BYTES/512]
+    cmp eax,[rbp+8]
+    jne .failed
+%endif
+    mov r14,%1
 %%chunk:
     mov ebx,262144
     cmp r13d,ebx
@@ -64,6 +76,51 @@
     jnz %%chunk
 %endmacro
 
+%ifdef QFN_RESIDENT_DRAFT_HEAD
+; edi = rank, rsi = owned GPU VA of the head shard. The caller selected the rank.
+zh_preload_weights:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r15d,edi
+    zh_copy_weights rsi
+    mov eax,1
+    jmp .done
+.failed:
+    xor eax,eax
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+%endif
+
+%macro zh_load_weights 0
+%ifdef QFN_RESIDENT_DRAFT_HEAD
+    lea rax,[zh_bound]
+    mov r14,[rax+r15*8]
+    test r14,r14
+    jz .failed
+%else
+    zh_copy_weights ZH_W
+%endif
+%endmacro
+
+%macro zh_weight_arg 2
+%ifdef QFN_RESIDENT_DRAFT_HEAD
+    lea rax,[r14+%2]
+    mov [rdi+%1],rax
+%else
+    rec_ptr %1,ZH_W+%2
+%endif
+%endmacro
+
 ; Optional operands select a successor and a two-proposal destination in live state.
 %macro balanced_head 4-6
 %if %0 == 6
@@ -85,8 +142,8 @@
     zh_load_weights
 
     hc_launch zh_gemv,zh_gemv_end,40,4096,1024,1,64,%4+1
-    rec_ptr 0x160,ZH_W
-    rec_ptr 0x168,ZH_W+16384*2560
+    zh_weight_arg 0x160,0
+    zh_weight_arg 0x168,16384*2560
     mov dword [rdi+0x170],2560
     rec_ptr 0x178,ZM_X
     mov dword [rdi+0x180],2560
@@ -98,7 +155,7 @@
     rec_ptr 0x160,ZH_LOG
     mov dword [rdi+0x168],16384
     rec_ptr 0x170,ZH_PAIR
-    rec_ptr 0x178,ZH_MAP
+    zh_weight_arg 0x178,ZH_WEIGHT_BYTES
     qs_submit
 %if %0 == 6
     zh_sample ZH_PAIR,8,%2,%3

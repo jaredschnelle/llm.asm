@@ -1,5 +1,5 @@
 %include "build/cq_dispatch.inc"
-; The balanced head reloads ZH_W at the start of each new prompt.
+; QKV/index projection scratch shares ZH_W. Resident vocabulary weights live in the rank pool.
 %define MA_QW ZH_W
 %define MA_IW (MA_QW+PV_WEIGHT)
 %define CQ_QY (CM_XH+5120)

@@ -1,0 +1,84 @@
+{
+  "scope": "Assembled guest with modeled GPU dispatch and transfers. No physical decode or throughput measurement.",
+  "strict_efi_sha256": "0e8eb2801c0e3c48e2aae5770e33a4758310a4a3b29b6ae755be486e05737784",
+  "unchanged_streaming_efi_sha256": "b89f11357a690122da0a7f1bae9a309871e399b651e323375ba475b7220fab8b",
+  "expert_and_draft_head_pool_bytes": [
+    15988094976,
+    15963257856,
+    15963257856,
+    15963257856
+  ],
+  "draft_head_bytes_per_rank": 42663936,
+  "per_entry": {
+    "opening": {
+      "rank_disk_bytes": 0,
+      "weight_upload_bytes": 0,
+      "preload_head_chunks": 652,
+      "disk_reads": 0,
+      "dispatches": 12,
+      "gathered_pairs": 4,
+      "checked_failures": 36,
+      "physical_execution": false
+    },
+    "second": {
+      "rank_disk_bytes": 0,
+      "weight_upload_bytes": 0,
+      "preload_head_chunks": 652,
+      "disk_reads": 0,
+      "dispatches": 12,
+      "gathered_pairs": 4,
+      "checked_failures": 36,
+      "physical_execution": false
+    },
+    "third": {
+      "rank_disk_bytes": 0,
+      "weight_upload_bytes": 0,
+      "preload_head_chunks": 652,
+      "disk_reads": 0,
+      "dispatches": 12,
+      "gathered_pairs": 4,
+      "checked_failures": 40,
+      "physical_execution": false
+    },
+    "accepted": {
+      "rank_disk_bytes": 0,
+      "weight_upload_bytes": 0,
+      "preload_head_chunks": 652,
+      "disk_reads": 0,
+      "dispatches": 16,
+      "gathered_pairs": 16,
+      "checked_failures": 40,
+      "physical_execution": false
+    },
+    "following": {
+      "rank_disk_bytes": 0,
+      "weight_upload_bytes": 0,
+      "preload_head_chunks": 652,
+      "disk_reads": 0,
+      "dispatches": 12,
+      "gathered_pairs": 4,
+      "checked_failures": 36,
+      "physical_execution": false
+    },
+    "last": {
+      "rank_disk_bytes": 0,
+      "weight_upload_bytes": 0,
+      "preload_head_chunks": 652,
+      "disk_reads": 0,
+      "dispatches": 12,
+      "gathered_pairs": 4,
+      "checked_failures": 36,
+      "physical_execution": false
+    }
+  },
+  "streaming_opening": {
+    "rank_disk_bytes": 42663936,
+    "weight_upload_bytes": 170655744,
+    "preload_head_chunks": 0,
+    "disk_reads": 652,
+    "dispatches": 12,
+    "gathered_pairs": 4,
+    "checked_failures": 56,
+    "physical_execution": false
+  }
+}

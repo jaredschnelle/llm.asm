@@ -22,8 +22,8 @@ s2_accepted_draft_head:
     call red_select
     zh_load_weights
     hc_launch zh_gemv,zh_gemv_end,40,4096,1024,1,64,0x414801
-    rec_ptr 0x160,ZH_W
-    rec_ptr 0x168,ZH_W+16384*2560
+    zh_weight_arg 0x160,0
+    zh_weight_arg 0x168,16384*2560
     mov dword [rdi+0x170],2560
     rec_ptr 0x178,AA_X
     mov dword [rdi+0x180],2560
@@ -35,7 +35,7 @@ s2_accepted_draft_head:
     rec_ptr 0x160,AH_LOG
     mov dword [rdi+0x168],16384
     rec_ptr 0x170,AH_PAIR
-    rec_ptr 0x178,ZH_MAP
+    zh_weight_arg 0x178,ZH_WEIGHT_BYTES
     qs_submit
     zh_sample AH_PAIR,32,210,PW_LENGTH
     mov rdi,0x1100000000

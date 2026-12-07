@@ -106,10 +106,63 @@ section .text
 """
 
 
+def preload_heads(lib, build, spans, sentinel):
+    """Check the real combined allocation walk with modeled expert and head transfers."""
+    table = struct.unpack_from("<200I", (build/"re_preload.bin").read_bytes())
+    head_bound = (ct.c_uint64 * 4).in_dll(lib, "zh_bound")
+    expert_bound = (ct.c_uint64 * 4).in_dll(lib, "re_bound")
+    callback = ct.c_void_p.in_dll(lib, "callback")
+    lib.re_preload_rank.argtypes = [ct.c_uint, ct.c_uint64, ct.c_uint64]
+    addresses, total_chunks = [], 0
+    for rank, (sector, weights, _, mapping) in enumerate(spans):
+        base = (rank + 1) << 36
+        expert_bytes = (table[rank*50+49] - table[rank*50]) * 506880
+        head = base + expert_bytes
+        capacity = expert_bytes + weights + mapping
+        plan = [(0, rank, 0, 0)]
+        for offset in range(0, weights+mapping, 262144):
+            size = min(262144, weights+mapping-offset)
+            plan.extend([(1, sector+offset//512, size, 0),
+                         (2, head+offset, ct.addressof(sentinel), size)])
+        events = []
+        failure = None
+
+        @CALL
+        def event(kind, a, b, c):
+            if kind == 0:
+                events.append((0, a, 0, 0))
+            elif kind == 1:
+                events.append((1, a, b, 0))
+            else:
+                events.append((kind, a, b, c))
+            if len(events) == failure:
+                return 0
+            return ct.addressof(sentinel) if kind == 1 else 1
+
+        callback.value = ct.cast(event, ct.c_void_p).value
+        assert lib.re_preload_rank(rank, base, capacity-1) == 0 and not events
+        for failure in (2, len(plan)):
+            events.clear()
+            assert lib.re_preload_rank(rank, base, capacity) == 0
+            assert events == plan[:failure] and head_bound[rank] == expert_bound[rank] == 0
+        failure = None
+        events.clear()
+        assert lib.re_preload_rank(rank, base, capacity) == 1
+        assert events == plan and head_bound[rank] == head and expert_bound[rank] == base
+        events.clear()
+        assert lib.re_preload_rank(rank, base, capacity) == 1 and not events
+        assert lib.re_preload_rank(rank, base+256, capacity) == 0 and not events
+        addresses.append(head)
+        total_chunks += (len(plan)-1)//2
+    return addresses, total_chunks
+
+
 def check(image,nasm,chained=False,*,second=False,accepted=False,following=False,last=False):
     fw=image/"firmware"
     build=fw/"build"
     config=json.loads((image/"reload/verification.json").read_bytes())
+    flag_file=build/"s2_target_flags.json"
+    resident_head=flag_file.exists() and "QFN_RESIDENT_DRAFT_HEAD" in json.loads(flag_file.read_bytes())
     length=config["length"]
     resident=config["projection_samples"].get("second_chain_draft_head",False)
     if second and not (chained and resident):
@@ -244,15 +297,40 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
         body=(driver/"mtp_prefill_accepted_head.inc").read_text().rsplit("%ifdef S2_FOLLOWUP_PROJECTION",1)[0]
         body+="s2_project_next_draft:\n    mov eax,23\n    ret\n"
         source="%define S2_FOLLOWUP_PROJECTION 1\n"+source.replace('%include "drivers/nvidia_ga10x/mtp_prefill_accepted_head.inc"',body)
+    if resident_head:
+        pair_source=(fw/"drivers/nvidia_ga10x/ga10x_pair.inc").read_text()
+        loader=pair_source[pair_source.index("re_preload_rank:"):pair_source.index("re_upload_group:")]
+        source="%define QFN_RESIDENT_DRAFT_HEAD 1\n"+source+"""
+section .bss
+global zh_bound,re_bound,callback
+zh_bound: resq 4
+re_bound: resq 4
+section .text
+global re_preload_rank
+%define VB_GROUP_BYTES 506880
+%define VB_GROUPS 2565
+vb_group:
+re_upload_group:
+    mov eax,1
+    ret
+""" + loader
     with TemporaryDirectory() as tmp:
         lib=assemble(fw,Path(tmp)/"head",source,nasm)
         lib.run.argtypes=[CALL,ct.c_int]
+        addresses, preload_chunks = preload_heads(lib, build, spans, sentinel) if resident_head else ([], 0)
+        if resident_head:
+            bound=(ct.c_uint64*4).in_dll(lib,"zh_bound")
+            bound[0]=0
+            reached=[]
+            record=CALL(lambda tag,a,b,c: reached.append((tag,a)) or 1)
+            assert lib.run(record,49)==0 and reached==[(0,0)]
+            bound[0]=addresses[0]
         def run(failure=None,depth=49):
             calls=[];samples=[];errors=[]
             plan=[]
             for rank,(sector,w,_,m) in enumerate(spans):
                 plan.append((0,rank,0,0))
-                for off in range(0,w+m,262144):
+                for off in range(0,0 if resident_head else w+m,262144):
                     size=min(w+m-off,262144)
                     plan.extend([(1,rank,sector+off//512,size),(2,rank,weight+off,size)])
                 plan.extend([(3,rank,0,0),(3,rank,1,0)])
@@ -269,7 +347,7 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
                     index=len(calls)
                     kind,rank,target,size=plan[index]
                     calls.append(kind)
-                    assert event==kind
+                    assert event==kind,(event,kind,a,b,c)
                     if kind==0: assert a==rank
                     elif kind==1: assert (a,b)==(target,size)
                     elif kind==2:
@@ -281,13 +359,18 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
                         ptr,n,reg,shared=struct.unpack_from("<QIII",desc,0x30)
                         assert struct.unpack_from("<6I",desc)==shapes[target] and (reg,shared)==regs[target]
                         assert ct.string_at(ptr,n)==programs[target]
-                        assert all(struct.unpack_from("<Q",desc,k)[0]==v for k,v in pointers[target].items())
+                        expected_ptrs=pointers[target].copy()
+                        if resident_head and target==0:
+                            expected_ptrs.update({0x160:addresses[rank],0x168:addresses[rank]+16384*2560})
+                        if resident_head and target==1:
+                            expected_ptrs[0x178]=addresses[rank]+42598400
+                        assert all(struct.unpack_from("<Q",desc,k)[0]==v for k,v in expected_ptrs.items())
                         assert all(struct.unpack_from("<I",desc,k)[0]==v for k,v in ints[target].items())
                     elif kind==4:
                         assert (a,b)==buffers[target] and c==((rank<<32)|(target<<24)|(pos<<8)|1)
                         samples.append((pos,target,rank))
                     elif kind==5:
-                        assert (a,b)==(pair,len(pairs[rank]))
+                        assert (a,b)==(pair,len(pairs[rank])),(a,b,pair,len(pairs[rank]))
                         ct.memmove(c,pairs[rank],b)
                     if index==failure:return 0
                     return ct.addressof(sentinel) if kind==1 else 1
@@ -305,10 +388,14 @@ def check(image,nasm,chained=False,*,second=False,accepted=False,following=False
         for rank in range(4):
             for kind in range(1,6):
                 ix=[i for i,x in enumerate(plan) if x[:2]==(kind,rank)]
-                failed.extend(sorted({ix[0],ix[-1]}) if kind==1 else
-                              sorted({ix[0],ix[-2],ix[-1]}) if kind==2 else ix)
+                if kind in (1,2) and ix:
+                    failed.extend(sorted(set(ix[:1]+ix[-2:])))
+                else:
+                    failed.extend(ix)
         for i in failed:run(i)
-    return samples,dict(rank_disk_bytes=42663936,disk_reads=sum(p[0]==1 for p in plan),dispatches=4*len(programs),
+    return samples,dict(rank_disk_bytes=sum(p[3] for p in plan if p[:2]==(1,0)),
+                        weight_upload_bytes=sum(p[3] for p in plan if p[0]==2 and p[2]!=table),
+                        preload_head_chunks=preload_chunks,disk_reads=sum(p[0]==1 for p in plan),dispatches=4*len(programs),
                         gathered_pairs=sum(map(len,pairs))//8,checked_failures=len(failed),physical_execution=False)
 
 

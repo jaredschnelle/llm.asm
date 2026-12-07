@@ -1,6 +1,8 @@
 ; After all four rank-local allocations are owned and mapped, call once per rank.
 ; edi = rank, rsi = allocation GPU VA, rdx = writable bytes. The caller keeps the
-; allocation and channel alive until boot ends. Initialization is single-threaded.
+; allocation and channel alive until boot ends. In the resident draft-head build,
+; the capacity includes the vocabulary weights and token map at the end of the
+; expert pool. Publish the rank only after both uploads complete.
 re_preload_rank:
     push rbx
     push rbp
@@ -23,6 +25,9 @@ re_preload_rank:
     mov eax,[r15+49*4]
     sub eax,ebx
     imul rax,VB_GROUP_BYTES
+%ifdef QFN_RESIDENT_DRAFT_HEAD
+    add rax,ZH_SHARD_BYTES
+%endif
     cmp rdx,rax
     jb .failed
     add rax,rsi
@@ -58,6 +63,16 @@ re_preload_rank:
     inc ebp
     cmp ebp,49
     jb .layer
+%ifdef QFN_RESIDENT_DRAFT_HEAD
+    ; The draft weights and token map immediately follow this rank's last expert.
+    mov edi,r12d
+    mov rsi,r14
+    call zh_preload_weights
+    test eax,eax
+    jz .failed
+    lea rax,[zh_bound]
+    mov [rax+r12*8],r14
+%endif
     lea rax,[re_bound]
     mov [rax+r12*8],r13
 .ok:
