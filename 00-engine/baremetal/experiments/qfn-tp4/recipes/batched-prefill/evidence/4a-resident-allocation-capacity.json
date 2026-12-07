@@ -1,0 +1,496 @@
+{
+  "run": "pair-vfio-LxTaa2",
+  "invocation": "6797ba858a85407caf80d91e6691c57a",
+  "iso_sha256": "7647a1bab1271feb05415987ce9d776301ce1b6356eb4c617caa5e690efc65b3",
+  "host_boot_id": "95e77aba-7119-4548-a549-b3a22537b7f1",
+  "scope": "Independent local allocation sizes, each released before the next. No GPU mappings, transfers or decode timings.",
+  "earlier_attempt": {
+    "run": "pair-vfio-gTA32P",
+    "invocation": "c344450bc3be401e8125567eb3cfec0a",
+    "iso_sha256": "7647a1bab1271feb05415987ce9d776301ce1b6356eb4c617caa5e690efc65b3",
+    "host_boot_id": "f8cf89b1-861a-4fb4-a877-350f1bcf7499",
+    "serial_sha256": "2d12a90e9b36c6601bc91617ccc7b6523db23c1a03004691b6b15eeb7472b01c",
+    "logical_rank": 0,
+    "missing_gpu_suffix": "8bb7",
+    "outcome": "Guest stopped at initial framebuffer discovery, before any allocation request. The scoped Linux recovery reboot restored five GPUs before the fresh trial."
+  },
+  "serial_sha256": "bd62e559c9081e3bcdf956972ce0f5e497626402d7e884cfd12d43270f49decd",
+  "parser_output_sha256": "04ff1c1a55afb83d8eb7c9025c0c174e67d7237b0807c1d5eff343ed15406586",
+  "request_table_sha256": "664779f23a3db09eeadb5f1a9ffd2c8faa602b396c1ec5f7746f6ed2f520fe98",
+  "rank_placement": [
+    "0\t0000:00:05.0\t0000:c2:00.0",
+    "1\t0000:00:06.0\t0000:81:00.0",
+    "2\t0000:00:07.0\t0000:83:00.0",
+    "3\t0000:00:08.0\t0000:82:00.0"
+  ],
+  "source_status": {
+    "value": 81,
+    "name": "NV_ERR_NO_MEMORY",
+    "header": "R610 src/common/sdk/nvidia/inc/nvstatuscodes.h"
+  },
+  "trials": [
+    {
+      "boot": 1,
+      "rank": 0,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 325416960,
+          "rm_status": 81
+        },
+        {
+          "requested": 15945431040,
+          "rm_status": 81
+        }
+      ]
+    },
+    {
+      "boot": 1,
+      "rank": 1,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 324910080,
+          "rm_status": 81
+        },
+        {
+          "requested": 15920593920,
+          "rm_status": 81
+        }
+      ]
+    },
+    {
+      "boot": 1,
+      "rank": 2,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 324910080,
+          "rm_status": 81
+        },
+        {
+          "requested": 15920593920,
+          "rm_status": 81
+        }
+      ]
+    },
+    {
+      "boot": 1,
+      "rank": 3,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 324910080,
+          "rm_status": 81
+        },
+        {
+          "requested": 15920593920,
+          "rm_status": 81
+        }
+      ]
+    },
+    {
+      "boot": 2,
+      "rank": 0,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 325416960,
+          "rm_status": 81
+        },
+        {
+          "requested": 15945431040,
+          "rm_status": 81
+        }
+      ]
+    },
+    {
+      "boot": 2,
+      "rank": 1,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 324910080,
+          "rm_status": 81
+        },
+        {
+          "requested": 15920593920,
+          "rm_status": 81
+        }
+      ]
+    },
+    {
+      "boot": 2,
+      "rank": 2,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 324910080,
+          "rm_status": 81
+        },
+        {
+          "requested": 15920593920,
+          "rm_status": 81
+        }
+      ]
+    },
+    {
+      "boot": 2,
+      "rank": 3,
+      "regions": [
+        {
+          "base": 0,
+          "limit": 100925439,
+          "reserved": 100925440,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 100925440,
+          "limit": 25495273471,
+          "reserved": 0,
+          "protected": 0,
+          "tag": 0
+        },
+        {
+          "base": 25495273472,
+          "limit": 25544949759,
+          "reserved": 49676288,
+          "protected": 0,
+          "tag": 5
+        },
+        {
+          "base": 25544949760,
+          "limit": 25545408511,
+          "reserved": 458752,
+          "protected": 0,
+          "tag": 4
+        },
+        {
+          "base": 25545408512,
+          "limit": 25769803775,
+          "reserved": 224395264,
+          "protected": 0,
+          "tag": 1
+        }
+      ],
+      "requests": [
+        {
+          "requested": 65536,
+          "granted": 65536,
+          "offset": 25495863296,
+          "released": true
+        },
+        {
+          "requested": 324910080,
+          "rm_status": 81
+        },
+        {
+          "requested": 15920593920,
+          "rm_status": 81
+        }
+      ]
+    }
+  ],
+  "host_restoration": {
+    "passed": true,
+    "gpu_count": 5,
+    "persistence": "Enabled",
+    "power_limit_w": 225,
+    "desktop_gpu_suffix": "6369"
+  }
+}
