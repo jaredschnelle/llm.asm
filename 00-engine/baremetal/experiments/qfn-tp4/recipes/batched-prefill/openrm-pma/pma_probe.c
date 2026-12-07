@@ -27,8 +27,6 @@ void *portMemCopy(void *dst, NvLength capacity, const void *src, NvLength n)
     return dst;
 }
 
-#endif
-
 /* Only this application's single thread calls PMA. Check lock transitions. */
 static void lock_change(void *p, int old, int next)
 {
@@ -42,14 +40,12 @@ static void lock_change(void *p, int old, int next)
     NV_STATUS prefix##Initialize(Type *p) { *(int *)p = 0; return NV_OK; }   \
     void prefix##Destroy(Type *p) { lock_change(p, 0, 0); }
 
-#ifndef QFN_GUEST_VENDOR_MEMORY
 NvLength portSyncSpinlockSize = sizeof(int);
 NvLength portSyncMutexSize = sizeof(int);
 NvLength portSyncRwLockSize = sizeof(int);
 PROBE_LOCK(PORT_SPINLOCK, portSyncSpinlock)
 void portSyncSpinlockAcquire(PORT_SPINLOCK *p) { lock_change(p, 0, 1); }
 void portSyncSpinlockRelease(PORT_SPINLOCK *p) { lock_change(p, 1, 0); }
-#endif
 
 PROBE_LOCK(PORT_MUTEX, portSyncMutex)
 PROBE_LOCK(PORT_RWLOCK, portSyncRwLock)
@@ -72,6 +68,8 @@ void portSyncRwLockReleaseRead(PORT_RWLOCK *p)
         probe_stop("PMA read lock underflow");
     --*state;
 }
+
+#endif
 
 /* This diagnostic owns a synthetic region and never touches a GPU. */
 int check_pma(void)

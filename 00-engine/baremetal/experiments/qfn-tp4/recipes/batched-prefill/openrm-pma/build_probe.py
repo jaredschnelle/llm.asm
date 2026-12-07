@@ -67,12 +67,11 @@ def build_module(root, efi, sizes, out):
     compile_file(HERE/"pma_probe.c", [*config, "-I", out, *probe_options])
     compile_file(HERE/"guest_os_spinlock.c", config)
     if efi is None:
-        # Keep the stock spinlock implementation. The PMA control still
-        # supplies its own single-threaded mutex and read/write lock.
-        operations = ("Size", "Initialize", "Create", "Destroy", "Acquire", "Release")
-        keep_exports(Path("src/libraries/nvport/sync/sync_unix_kernel_os.c"),
-                     ["portSyncInitialize", "portSyncShutdown",
-                      *("portSyncSpinlock" + action for action in operations)])
+        compile_file(Path("src/libraries/nvport/sync/sync_unix_kernel_os.c"), config)
+        compile_file(Path("src/kernel/diagnostics/nvlog.c"), config)
+        keep_exports(Path("arch/nvalloc/unix/src/os.c"), ["osDeleteRecordForCrashLog"])
+        compile_file(HERE/"guest_os_locks.c", config)
+        compile_file(HERE/"guest_logger.c", config)
         keep_exports(Path("src/kernel/diagnostics/nvlog_printf.c"), ["nvDbgInit", "nvDbgDestroy"])
         compile_file(Path("src/libraries/tls/tls.c"), config)
         compile_file(Path("src/libraries/containers/map.c"), config)

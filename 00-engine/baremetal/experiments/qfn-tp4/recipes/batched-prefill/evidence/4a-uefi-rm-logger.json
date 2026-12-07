@@ -1,0 +1,55 @@
+{
+  "scope": "Stock RM logging startup and teardown in the DHD UEFI inference image on a single guest vCPU with no assigned GPU.",
+  "openrm_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-nvlog-final-2L1QGh",
+  "verification_efi_sha256": "d7ca527e7d371ca555035b1cf2b4408c5370852855b80c0fa1aa0e6f9bca3e61",
+  "serial_sha256": "a116ad8152590a7e18ce21f4594ef48c06ec94d9b07af3843aa597d0ab7d3eef",
+  "stock_nvlog_source_sha256": "03c9b5a1d79ded64b53f2fd069d2e20a9ecb889ec6f89f1d18ff851482c1c624",
+  "linked_functions": [
+    "nvlogInit",
+    "nvlogDestroy",
+    "nvDbgInit",
+    "nvDbgDestroy",
+    "portSyncMutexCreate",
+    "portSyncRwLockCreate",
+    "portSyncSpinlockCreate",
+    "os_acquire_rwlock_write",
+    "os_acquire_rwlock_read",
+    "os_cond_acquire_rwlock_write",
+    "os_cond_acquire_rwlock_read",
+    "os_acquire_mutex",
+    "os_cond_acquire_mutex"
+  ],
+  "no_device_boots": 2,
+  "ple": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "guest_controls": [
+    "NVLOG_INIT allocated the stock logger locks. nvDbgInit ran with this logger active. The first NVLOG_DESTROY of two clients preserved its locks; the final one cleared all three after nvDbgDestroy.",
+    "Exclusive and shared acquisition, busy conditional failures, acquisition after release and cleanup were checked on the actual logger locks. The stock object, TLS and PMA checks recovered the whole guest CPU metadata arena."
+  ],
+  "native_concurrency": {
+    "runs": 3,
+    "workers_per_run": 4,
+    "mutex_visits_per_run": 40000,
+    "exclusive_updates_per_run": 20000,
+    "shared_consistency_checks_per_run": 20000,
+    "other_checks": "Two coexisting readers blocked an exclusive try. Allocator failure and an already-held mutex were checked."
+  },
+  "limits": "Guest waits poll in passive context. Contention was tested with Linux threads using the same compiled object. No guest scheduler, crash collector, physical GPU attach or decode was exercised.",
+  "next_child_link": {
+    "entry": "__nvoc_objCreate_OBJHALMGR",
+    "remaining_relocations": []
+  },
+  "resident_uefi_decode_tokens_per_second": null
+}

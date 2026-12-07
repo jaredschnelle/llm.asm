@@ -10,6 +10,7 @@ extern void probe_free(void *pointer);
 extern int guest_metadata_empty(void);
 extern int check_pma(void);
 extern int guest_object_control(void);
+extern int guest_logger_control(void);
 extern int check_nested_spinlocks(int interrupts_enabled);
 extern void probe_message(const char *text);
 
@@ -109,10 +110,11 @@ int guest_port_object_control(void)
         return 0;
     }
     portShutdown();
-    int ok = portIsInitialized() && check_tls_and_debug() && check_buffers() && guest_object_control();
+    int ok = portIsInitialized() && guest_logger_control() && check_tls_and_debug() && check_buffers() && guest_object_control();
     portShutdown();
     if (!ok || portIsInitialized() || !guest_metadata_empty())
         return 0;
+    probe_message("QFN stock NVLOG lock and cleanup PASS");
     probe_message("QFN OpenRM TLS and debug lock lifecycle PASS");
     return 1;
 }
