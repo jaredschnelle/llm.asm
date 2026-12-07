@@ -67,7 +67,12 @@ def install(fw, driver, write, once):
     path = driver / "target_output_kernels.inc"
     source = once(path.read_text(), "%macro to_project_heads 1-2 4\n", "%macro to_project_heads 1-3 4,0\n")
     # Draft call sites share this kernel but have their own output weights.
-    write(path, matrix(source, "%macro to_project_heads ", "HC_W", "QS_OUT_BYTES", "sparse_out", "%if %3"))
+    source = matrix(source, "%macro to_project_heads ", "HC_W", "QS_OUT_BYTES", "sparse_out", "%if %3 = 1")
+    source = once(source, "%else\n    rec_ptr 0x160,HC_W\n    rec_ptr 0x168,HC_W+QS_OUT_BYTES\n",
+                  "%elif %3 = 2\n    call do_active_args\n    test rax,rax\n    jz .failed\n"
+                  "    mov rdx,[rax]\n    mov [rdi+0x160],rdx\n    mov rdx,[rax+8]\n"
+                  "    mov [rdi+0x168],rdx\n%else\n    rec_ptr 0x160,HC_W\n    rec_ptr 0x168,HC_W+QS_OUT_BYTES\n")
+    write(path, source)
     path = driver / "mtp_prefill_target_output.inc"
     source = skip_upload(path.read_text(), ranked_upload("r15d","QS_OUT_BYTES+QS_OUT_BYTES/64",
                                                          "OUT","HC_W","pm_upload"))

@@ -35,6 +35,9 @@ re_preload_rank:
     add rax,DP_BYTES
 %ifdef QFN_RESIDENT_DRAFT_FC
     add rax,FC_BYTES
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    add rax,DO_BYTES
+%endif
 %ifdef QFN_RESIDENT_TARGET_TRUNK
 %include "build/tt_constants.inc"
     add rax,TT_BYTES
@@ -108,6 +111,13 @@ re_preload_rank:
     call fc_preload_rank
     test eax,eax
     jz .failed
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    mov edi,r12d
+    lea rsi,[r14+ZH_SHARD_BYTES+HT_BYTES+DM_BYTES+DP_BYTES+FC_BYTES]
+    call do_preload_rank
+    test eax,eax
+    jz .failed
+%endif
 %endif
 %endif
 %endif

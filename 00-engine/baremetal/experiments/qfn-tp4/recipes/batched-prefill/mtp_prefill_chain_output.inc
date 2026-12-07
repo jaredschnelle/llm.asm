@@ -8,11 +8,20 @@
 %macro chained_output 2-3
 %1:
     push rbx
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    push r14
+%endif
     push r15
     xor r15d,r15d
 .rank:
     mov edi,r15d
     call red_select
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    call do_active_args
+    test rax,rax
+    jz .failed
+    mov r14,rax
+%else
     imul eax,r15d,PO_WEIGHT
     lea rsi,[po_weights]
     add rsi,rax
@@ -21,9 +30,15 @@
     call pm_upload
     test eax,eax
     jz .failed
+%endif
     hc_launch zh_gemv,zh_gemv_end,40,4096,160,1,160,0x434f01
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    rec_ptr 0x160,[r14]
+    rec_ptr 0x168,[r14+8]
+%else
     rec_ptr 0x160,CO_W
     rec_ptr 0x168,CO_W+PO_QBYTES
+%endif
     mov dword [rdi+0x170],1536
     rec_ptr 0x178,CB_OUT
     mov dword [rdi+0x180],1536
@@ -45,6 +60,9 @@
     xor eax,eax
 .done:
     pop r15
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    pop r14
+%endif
     pop rbx
     ret
 %endmacro

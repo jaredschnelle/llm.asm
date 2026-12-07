@@ -15,6 +15,9 @@ s2_project_accepted_attention:
     jz .failed
     to_combine_heads S2_ALL_PARTS,S2_GATED,AA_QY
     zh_sample S2_GATED,4*1536*2,195,PW_LENGTH
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    to_project_heads S2_GATED,4,2
+%else
     imul eax,r15d,PO_WEIGHT
     lea rsi,[po_weights]
     add rsi,rax
@@ -24,6 +27,7 @@ s2_project_accepted_attention:
     test eax,eax
     jz .failed
     to_project_heads S2_GATED
+%endif
     zh_sample OD_PART,4*2560*4,196,PW_LENGTH
     inc r15d
     cmp r15d,4
@@ -114,6 +118,9 @@ nx_project_output:
     jb .producer
     to_combine_heads S2_ALL_PARTS,S2_GATED,AA_QY,1
     zh_sample S2_GATED,1536*2,230,PW_LENGTH
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    to_project_heads S2_GATED,1,2
+%else
     imul eax,r15d,PO_WEIGHT
     lea rsi,[po_weights]
     add rsi,rax
@@ -123,6 +130,7 @@ nx_project_output:
     test eax,eax
     jz .done
     to_project_heads S2_GATED,1
+%endif
     zh_sample OD_PART,2560*4,231,PW_LENGTH
     inc r15d
     cmp r15d,4

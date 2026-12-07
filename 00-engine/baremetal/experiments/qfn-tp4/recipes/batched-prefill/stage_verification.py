@@ -958,7 +958,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     opts += ["QFN_BATCH_"+s for s in "QUANT PROJECTION DELTANET RESIDUAL FFN ROUTER EXPERTS TWO_CHUNKS FULL_PROMPTS PLE_INPUTS PLE_GPU LAYER1_DN LAYER1_FFN LAYER1_EXPERTS STREAM SPARSE_ENTRY SPARSE_PREP SPARSE_ATTN TRUNK".split()]
     env=dict(os.environ,PATH=f"{ROOT}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
     if resident_experts:
-        opts.extend(("QFN_RESIDENT_EXPERTS", "QFN_RESIDENT_DRAFT_HEAD", "QFN_RESIDENT_TARGET_HEAD", "QFN_RESIDENT_DRAFT_MIXERS", "QFN_RESIDENT_DRAFT_PROJECTIONS", "QFN_RESIDENT_DRAFT_FC", "QFN_RESIDENT_TARGET_TRUNK", "QFN_RESIDENT_TRANSFER_AUDIT"))
+        opts.extend(("QFN_RESIDENT_EXPERTS", "QFN_RESIDENT_DRAFT_HEAD", "QFN_RESIDENT_TARGET_HEAD", "QFN_RESIDENT_DRAFT_MIXERS", "QFN_RESIDENT_DRAFT_PROJECTIONS", "QFN_RESIDENT_DRAFT_FC", "QFN_RESIDENT_DRAFT_OUTPUT", "QFN_RESIDENT_TARGET_TRUNK", "QFN_RESIDENT_TRANSFER_AUDIT"))
         from stage_resident_target_head import install as install_resident_target_head
         install_resident_target_head(fw, driver, write, once)
         # This prefill routine is inherited from the supplied staged image.
@@ -1009,6 +1009,10 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
                 raise ValueError("Unexpected draft FC matrix or norm size")
             fc_bytes = fc_weights + fc_norms + 256*4
             shutil.copyfile(HERE/"resident_draft_fc.inc",driver/"resident_draft_fc.inc")
+            draft_output_bytes = 1536*(2560+2560//64)
+            if (fw/"build/po_weights.bin").stat().st_size != 4*draft_output_bytes:
+                raise ValueError("Unexpected draft output projection geometry")
+            write(pair, pair.read_text() + "\n" + (HERE/"resident_draft_output.inc").read_text())
             from resident_target_trunk import install_mixers, install_router, target_trunk_layout, write_guest_table
             trunk_layout = target_trunk_layout(fw/"build", out/"media/deltanet.vmdk")
             write_guest_table(fw/"build", trunk_layout)
@@ -1018,7 +1022,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             install_target_sparse(fw, driver, write, once)
             write(pair, pair.read_text() + "\n" + (HERE/"resident_target_trunk.inc").read_text())
             resident_pool_bytes = [size + target_head_bytes + draft_mixer_bytes + projection_bytes +
-                                   fc_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]
+                                   fc_bytes + draft_output_bytes + trunk_layout["bytes_per_rank"] for size in pool_bytes]
             pma = HERE/"openrm-pma"
             openrm = ROOT/"inputs/open-gpu-kernel-modules-57130a2702d565be81200ea2e114abcb0455e8bb"
             subprocess.run([sys.executable, "-B", pma/"build_guest.py", openrm, fw/"build",
@@ -1076,7 +1080,7 @@ pma_data:
         state = fw/"state.inc"
         bounds = "\nreserve_align 8\nre_bound: resq 4\n"
         if resident_experts:
-            bounds += "zh_bound: resq 4\nht_bound: resq 4\ndp_rank_args: resq 3*4\nfc_rank_args: resq 7*4\n"
+            bounds += "zh_bound: resq 4\nht_bound: resq 4\ndp_rank_args: resq 3*4\nfc_rank_args: resq 7*4\ndo_bound: resq 4*2\n"
             bounds += "tt_bound: resq 4\ntt_ready: resb 1\nreserve_align 8\n"
             bounds += "wf_upload_bytes: resq 1\nwf_active: resb 1\n"
             bounds += "reserve_align 4096\npma_arena: resb PMA_ARENA_BYTES\n"
@@ -1162,7 +1166,7 @@ pma_data:
                     **archived_replies,
                     **({"projection_samples":sample_config} if sample_config else {}),
                     **({"require_preloaded_experts":True, "resident_transfer_audit":True, "expert_and_draft_head_pool_bytes":pool_bytes,
-                        "draft_mixer_bytes_per_rank":draft_mixer_bytes, "draft_projection_bytes_per_rank":projection_bytes, "draft_fc_bytes_per_rank":fc_bytes, "resident_weight_pool_bytes":resident_pool_bytes,
+                        "draft_mixer_bytes_per_rank":draft_mixer_bytes, "draft_projection_bytes_per_rank":projection_bytes, "draft_fc_bytes_per_rank":fc_bytes, "draft_output_bytes_per_rank":draft_output_bytes, "resident_weight_pool_bytes":resident_pool_bytes,
                         "target_trunk_bytes_per_rank":trunk_layout["bytes_per_rank"]} if resident_experts else {}),
                     **({"resident_ple":True} if resident_ple else {}),
                     atol=atol,rtol=rtol,stop_on_logit_mismatch=True,prompt_sha256=prompts,library_sha256="32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae")))

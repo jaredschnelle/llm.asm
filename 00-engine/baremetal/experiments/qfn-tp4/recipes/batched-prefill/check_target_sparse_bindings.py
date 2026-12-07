@@ -59,7 +59,8 @@ section .text
                 "    mov eax,1\n    ret\n.failed:\n    xor eax,eax\n    ret\n")
     assert "to_project_heads S2_GATED,4,1" in (driver/"mtp_prefill_target_output.inc").read_text()
     accepted = (driver/"mtp_prefill_accepted_output.inc").read_text()
-    assert re.findall(r"^    to_project_heads (.*)$", accepted, re.M) == ["S2_GATED", "S2_GATED,1"]
+    assert re.findall(r"^    to_project_heads (.*)$", accepted, re.M) == [
+        "S2_GATED,4,2", "S2_GATED", "S2_GATED,1,2", "S2_GATED,1"]
     return asm, sites
 
 

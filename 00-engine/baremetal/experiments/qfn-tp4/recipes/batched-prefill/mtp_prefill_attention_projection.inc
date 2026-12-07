@@ -13,11 +13,20 @@ po_window:
     push rbp
     push r12
     push r13
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    push r14
+%endif
     push r15
     xor r15d,r15d
 .rank:
     mov edi,r15d
     call red_select
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    call do_active_args
+    test rax,rax
+    jz .failed
+    mov r14,rax
+%else
     imul eax,r15d,PO_WEIGHT
     lea rsi,[po_weights]
     add rsi,rax
@@ -26,6 +35,7 @@ po_window:
     call pm_upload
     test eax,eax
     jz .failed
+%endif
     lea rbp,[po_plan]
 .operation:
     lea rax,[po_plan_end]
@@ -42,10 +52,18 @@ po_window:
     mov r13d,[rbp+12]
     cmp dword [rbp+16],1
     je .gemm
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    pc_w8a8 [rbp+24],[r14],[r14+8],[rbp+32],0x504f01,PC_WIDTH,PO_INPUT_WIDTH
+%else
     pc_w8a8 [rbp+24],PC_EMBED_WEIGHT,PC_EMBED_WEIGHT+PO_QBYTES,[rbp+32],0x504f01,PC_WIDTH,PO_INPUT_WIDTH
+%endif
     jmp .skip
 .gemm:
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    pc_gemm_rows [rbp+24],[r14],[r14+8],[rbp+32],PO_INPUT_WIDTH,0x504f03
+%else
     pc_gemm_rows [rbp+24],PC_EMBED_WEIGHT,PC_EMBED_WEIGHT+PO_QBYTES,[rbp+32],PO_INPUT_WIDTH,0x504f03
+%endif
 .skip:
     add rbp,40
     jmp .operation
@@ -59,6 +77,9 @@ po_window:
     xor eax,eax
 .done:
     pop r15
+%ifdef QFN_RESIDENT_DRAFT_OUTPUT
+    pop r14
+%endif
     pop r13
     pop r12
     pop rbp
