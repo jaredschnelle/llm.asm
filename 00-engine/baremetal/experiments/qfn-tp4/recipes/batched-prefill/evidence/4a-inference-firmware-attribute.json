@@ -1,0 +1,50 @@
+{
+  "scope": "Read the active platform attribute inside the resident inference image before ExitBootServices, using the stock OVMF services on two independent Q35 software-only boots.",
+  "database_identity": "Matched the complete PEI PCD factory database archived by PcdPeim in its second database HOB, and the complete DXE PCD raw section through the firmware volume protocol. Read the live UINT64 by its generated token after verification.",
+  "database_sha256": {
+    "PEI": "68e67de1cfd7f2311089e992b4a298899ba0e95a3b0f8120d81b118d38663893",
+    "DXE": "9d43f7aa3f71212e5c6266de1f35ab0010e0dba1c496e22f3f1704cf81e0794d"
+  },
+  "stock_firmware_sha256": "ad23261d43116abc3747d59a7837fbf578c9586a8993f4eeba064cd07eccb083",
+  "inference_iso_sha256": "c0431bec2f9f19a880528c36dc3f02892636dddf2798c55ae52008f31ee4736f",
+  "serial_sha256": "ffc5e7929f6a869ccc93992590b537bc9be718bac506cbd8f7294a81e3e74c52",
+  "boots": [
+    {
+      "efi_status": 0,
+      "matched_databases": 3,
+      "guest_attribute": 0
+    },
+    {
+      "efi_status": 0,
+      "matched_databases": 3,
+      "guest_attribute": 0
+    }
+  ],
+  "ple_control_passes": 2,
+  "host_ple_memory": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "negative_control": {
+    "method": "Changed one byte of the expected PEI reference in a standalone diagnostic and booted the original unmodified firmware.",
+    "receipt": {
+      "status": "800000000000001a",
+      "matched": "0000000000000002",
+      "attribute": "ffffffffffffffff"
+    }
+  },
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-efi-platform-S4Heli",
+  "assigned_gpu_count": 0,
+  "driver_owned_uefi_gpu_mapping_verified": false,
+  "resident_decode_tokens_per_second": null,
+  "next_step": "Measure the attribute in the assigned guest and resolve the remaining CPU RM platform flags from their actual inputs. An unencrypted guest attribute alone does not establish host memory encryption or all five Linux driver flags."
+}

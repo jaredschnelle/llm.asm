@@ -1036,7 +1036,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             write(driver/clock_include, (HERE.parents[3]/DRIVER/clock_include).read_text())
             write(fw/"guest_pma.inc",(pma/"guest_pma.inc").read_text())
             patch(loader, "    call discover_acpi\n",
-                  "    call rm_capture_chassis\n    call guest_rm_begin_acpi\n"
+                  "    call rm_capture_chassis\n    call rm_capture_ovmf_attribute\n    call guest_rm_begin_acpi\n"
                   "    call discover_acpi\n    call rm_report_battery\n")
             discovery = fw/"discovery.inc"
             patch(discovery, "    call check_sdt\n    mov eax,[rsi]",

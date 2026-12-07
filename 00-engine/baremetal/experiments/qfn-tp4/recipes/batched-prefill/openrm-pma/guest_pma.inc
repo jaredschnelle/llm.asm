@@ -216,3 +216,67 @@ rm_report_battery:
 
 rm_no_battery: db "QFN OpenRM ACPI battery absent, definition blocks=",0
 rm_unknown_battery: db "QFN OpenRM ACPI battery query requires AML evaluation",13,10,0
+
+; Sample the firmware configuration before ExitBootServices. Retain only its
+; value and EFI status. All EFI interfaces and table pointers stay on stack.
+rm_capture_ovmf_attribute:
+    push rbp
+    mov rbp,rsp
+    and rsp,-16
+    sub rsp,48
+    xor esi,esi
+    mov rax,[system_table]
+    mov rcx,[rax+104]                 ; NumberOfTableEntries
+    mov rdx,[rax+112]                 ; ConfigurationTable
+    mov r8,[rm_hob_list_guid]
+    mov r9,[rm_hob_list_guid+8]
+.find_hobs:
+    test rcx,rcx
+    jz .capture
+    cmp [rdx],r8
+    jne .next_table
+    cmp [rdx+8],r9
+    jne .next_table
+    mov rsi,[rdx+16]
+    jmp .capture
+.next_table:
+    add rdx,24
+    dec rcx
+    jmp .find_hobs
+.capture:
+    mov rax,[bs]
+    mov rcx,[rax+312]                 ; LocateHandleBuffer
+    mov [rsp],rcx
+    mov rcx,[rax+152]                 ; HandleProtocol
+    mov [rsp+8],rcx
+    mov rcx,[rax+72]                  ; FreePool
+    mov [rsp+16],rcx
+    mov rcx,[rax+320]                 ; LocateProtocol
+    mov [rsp+24],rcx
+    mov rdi,rsp
+    lea rdx,[rm_cc_attribute]
+    lea rcx,[rsp+32]
+    call guest_rm_ovmf_attribute
+    mov [rm_cc_status],rax
+    say rm_cc_status_label
+    mov rax,[rm_cc_status]
+    call hex
+    say rm_cc_database_label
+    mov eax,[rsp+32]
+    call hex
+    say rm_cc_value_label
+    mov rax,[rm_cc_attribute]
+    call hex
+    call nl
+    leave
+    ret
+
+align 8
+rm_cc_attribute: dq -1
+rm_cc_status: dq -1
+rm_hob_list_guid: dd 0x7739f24c
+                  dw 0x93d7,0x11d4
+                  db 0x9a,0x3a,0x00,0x90,0x27,0x3f,0xc1,0x4d
+rm_cc_status_label: db "QFN OVMF guest attribute status=",0
+rm_cc_database_label: db " matched=",0
+rm_cc_value_label: db " value=",0
