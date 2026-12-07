@@ -72,6 +72,11 @@ red_submit_prepared:
              (fw/"target_layer0_forward.inc", "ffn_dispatch", "ffn", "r13d", 1),
              (fw/"target_dn_forward.inc", "hc_decode_window", "attn", "[tr_slab+12]", 1),
              (fw/"target_sparse_forward.inc", "hc_decode_mixer", "attn", "[tr_slab+12]", 1)]
+    ordinary = driver / "ga10x_continuation_ops.inc"
+    ops = ordinary.read_text()
+    if "tt_ct_ffn:" in ops:
+        src += ops[ops.index("ct_ffn:\n"):ops.index("ct_router:\n")]
+        paths.append((ordinary, "ct_ffn", "ffn", "r13d", 1))
     for i, (path, entry, field, layer, expected_sites) in enumerate(paths):
         instructions = f"    mov ecx,{layer}\n    call tt_{field}_address\n    call tt_{entry}\n"
         assert path.read_text().count(instructions) == expected_sites

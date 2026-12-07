@@ -184,6 +184,9 @@ def install_mixers(fw, driver, write, once):
     ffn_upload = ("    mov rdi,HC_W\n    mov rsi,[rbx+8]\n    add rsi,rbx\n    mov edx,6894080\n"
                   "    call red_upload\n    test eax,eax\n    jz .failed\n")
     use_resident(fw / "target_layer0_forward.inc", ffn_upload, "ffn_dispatch", "ffn", "r13d")
+    ordinary = driver / "ga10x_continuation_ops.inc"
+    dispatch_with_base(ordinary, "ct_ffn", "tt_ct_ffn")
+    use_resident(ordinary, ffn_upload, "ct_ffn", "ffn", "r13d")
     dn_upload = ("    mov rdi,HC_W\n    lea rsi,[od_desc]\n    add rsi,[r14]\n"
                  "    mov edx,hc_weights_end-hc_weights\n    call red_upload\n    test eax,eax\n    jz .failed\n")
     use_resident(fw / "target_dn_forward.inc", dn_upload, "hc_decode_window", "attn", "[tr_slab+12]")
@@ -270,3 +273,29 @@ def install_expert_maps(fw, driver, write, once):
              "    test rax,rax\n    jz .release\n"
              "    mov [rdi+0x1b8],rax\n    mov [rdi+0x1d8],edx\n")
     write(decode, once(s, "    mov eax,[r14]\n    mov [rdi+0x1d8],eax\n", ""))
+
+
+def install_ordinary_experts(driver, write, once):
+    """Route one-row expert jobs to the preloaded shards on their selected rank."""
+    path = driver / "ga10x_continuation_ops.inc"
+    s = path.read_text()
+    first = s.index("    imul eax,r12d,FM_MAP_BYTES\n", s.index("ct_moe:\n"))
+    last = s.index("    mov rdi,RT_CNT\n", first)
+    uploads = s[first:last]
+    if uploads.count("    call red_upload\n") != 2 or any(
+        line not in uploads for line in ("    mov rdi,RT_Q\n", "    mov rdi,RT_MAP\n")
+    ):
+        raise ValueError("Unexpected one-row router or placement upload")
+    s = s[:first] + ("    mov edi,r12d\n    mov esi,r13d\n    call re_layer_base\n"
+                     "    test rax,rax\n    jz .failed\n    mov r14,rax\n") + s[last:]
+    s = once(s, "    call fm_load_jobs\n    test eax,eax\n    jz .failed\n", "")
+    before, body = s.split("ct_router:\n")
+    body, after = body.split("ct_expert:\n")
+    body = once(body, "    rec_ptr 0x160,RT_Q\n    rec_ptr 0x168,RT_S\n",
+                "    mov ecx,r13d\n    call tt_bind_router\n    test eax,eax\n    jz .done\n")
+    body = once(body, "    rec_ptr 0x1b8,RT_MAP\n    rec_ptr 0x1c0,RT_GROUPS\n"
+                "    mov eax,[r14]\n    mov [rdi+0x1d8],eax\n",
+                "    mov ecx,r13d\n    call tt_expert_map_address\n    test rax,rax\n    jz .done\n"
+                "    mov [rdi+0x1b8],rax\n    mov [rdi+0x1d8],edx\n    rec_ptr 0x1c0,r14\n")
+    body = once(body, "    call red_submit_prepared\n", "    call red_submit_prepared\n.done:\n")
+    write(path, before + "ct_router:\n" + body + "ct_expert:\n" + after)

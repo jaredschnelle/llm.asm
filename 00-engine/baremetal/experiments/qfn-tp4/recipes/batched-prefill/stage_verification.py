@@ -1018,9 +1018,10 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             trunk_layout = target_trunk_layout(fw/"build", out/"media/deltanet.vmdk")
             write_guest_table(fw/"build", trunk_layout)
             install_router(fw, driver, write, once)
-            from resident_target_trunk import install_expert_maps
+            from resident_target_trunk import install_expert_maps, install_ordinary_experts
             install_expert_maps(fw, driver, write, once)
             install_mixers(fw, driver, write, once)
+            install_ordinary_experts(driver, write, once)
             install_deltanet_parameters(fw, driver, write, once)
             from stage_resident_target_deltanet import install as install_deltanet_matrices
             install_deltanet_matrices(fw, driver, write, once)

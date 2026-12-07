@@ -1,5 +1,5 @@
 {
-  "scope": "The UEFI preloader copies each target layer\u2019s rank-local global-to-local expert map into the same permanent allocation as its other target weights. Prefill and ordinary decode bind the map directly as a kernel argument and obtain the local expert count from the verified preload index.",
+  "scope": "The UEFI preloader copies each target layer\u2019s rank-local global-to-local expert map into the same permanent allocation as its other target weights. Prefill and the four-row target verification path (tm_router) bind the map directly as a kernel argument and obtain the local expert count from the verified preload index.",
   "layers": 48,
   "ranks": 4,
   "forward_map_bytes_per_rank_per_layer": 10260,

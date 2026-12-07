@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from check_prefill_gather import assemble
+import check_ordinary_expert_bindings
 import check_target_deltanet_bindings
 import check_target_mixer_bindings
 import check_target_sparse_bindings
@@ -129,6 +130,7 @@ section .text
         src += (f"global {name}\n{name}:\n    push r13\n    {layer_arg}\n"
                 + "\n".join(setup) + "\n    call tt_bind_router\n    " + "\n".join(branch)
                 + f"\n    mov eax,1\n{failure_label}:\n    pop r13\n    ret\n")
+    src += check_ordinary_expert_bindings.controls(fw)
     mixer_code, mixers = check_target_mixer_bindings.controls(fw)
     src += mixer_code
     sparse_code, sparse_sites = check_target_sparse_bindings.controls(fw)
@@ -194,6 +196,7 @@ section .text
                 i = 50*rank + layer["layer"]
                 assert ct.c_uint32.from_buffer(args, count_offset).value == starts[i+1]-starts[i]
     assert list(actual) == expected
+    ordinary = check_ordinary_expert_bindings.check(lib, fw, layout, bases, sizes)
     mixer_result = check_target_mixer_bindings.check(lib, mixers, layout, bases, sizes)
     sparse_result = check_target_sparse_bindings.check(lib, sparse_sites, layout, bases, sizes)
     dn_result = (check_target_deltanet_bindings.check(lib, dn_sites, layout, bases, sizes)
@@ -211,7 +214,7 @@ section .text
         assert not getattr(lib,name)(args,0)
     assert not lib.decode(args, 0)
     return dict(packet_reads=reads.value, field_uploads=count, immutable_payload_bytes=payload,
-                expert_map_bindings=48*4*len(map_sites), router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
+                expert_map_bindings=48*4*len(map_sites), ordinary_decode_experts=ordinary, router_bindings_per_path=48*4, router_paths=["prefill", "decode"], second_preload_reads=0, second_preload_uploads=0,
                 packet_and_upload_errors_rejected=True, mixer_control=mixer_result, sparse_control=sparse_result,
                 deltanet_parameter_control=dn_result, deltanet_matrix_control=matrix_result, physical_gpu_execution=False)
 
