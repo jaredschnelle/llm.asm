@@ -1,0 +1,230 @@
+{
+  "openrm_commit": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "sources": {
+    "src/kernel/gpu/mem_mgr/mem_mgr.c": "1c6d45cb751ed64a1a01879da6002828645fc7d81ffd1ed2b67b3b55aa335fb4",
+    "src/kernel/gpu/mem_mgr/mem_mgr_regions.c": "7d105c089b04d1d69caf5f0961ac433a94f90f9f3fcb334df0bb9fed86c47238",
+    "src/kernel/gpu/mem_mgr/mem_mgr_gsp_client.c": "1e6259cf27e2c4499b5239ef987ad016a8cd9e4a6679b018038ac89e70a3dd16",
+    "src/kernel/gpu/mem_mgr/heap.c": "33fe47bbc39bc4c6e8ee30919d37d1c430c35d0f1061bf70ec49ab95526682bf",
+    "src/kernel/gpu/mem_mgr/objheap.c": "9332911eaed5dbd590cbc8edfd274b56045e3c7ac977474b770d298026b89929",
+    "src/kernel/gpu/mem_mgr/mem_scrub.c": "b5413963f33ad3241d650887bbefb588febd899aa7dc89d2bd7c015f6fecc4ad",
+    "src/kernel/gpu/mem_mgr/phys_mem_allocator/phys_mem_allocator.c": "c0e20def59ed4be2dd0872e31b6a33a1e9915dce6d7548b66c6b8088d830c121",
+    "src/kernel/gpu/mem_mgr/phys_mem_allocator/phys_mem_allocator_util.c": "eae51b40aec235b0462662349713674e3c4db69cfa7da93c28774e6d15596aa4",
+    "src/kernel/gpu/mem_mgr/phys_mem_allocator/regmap.c": "eabd06190c26ebccb8c1347d51fe3fe0268ce062347d5a5609a0aa9566b926e1",
+    "src/kernel/gpu/mem_mgr/phys_mem_allocator/numa.c": "fb32c20d64f7135475633faa8d079675b416729bad64c39f687a33b2ca86bb10",
+    "generated/g_mem_mgr_nvoc.c": "2b9cc4bba544a1040a19017091ff34bedb8912ac66936961baab04c6728d7901",
+    "generated/g_mem_mgr_nvoc.h": "b7d3319e4f7ff1be4514de289268b6d98cbe98ccd2f7ece4fb38ef7db52ecc00",
+    "src/kernel/gpu/mem_mgr/arch/ampere/mem_mgr_ga100.c": "1d2861d532108959e4cf54b53a4ca7ab85eb7dfa7e04aae5ddd1c61acaf1bf8d",
+    "src/kernel/gpu/mem_mgr/arch/maxwell/mem_mgr_gm107.c": "b105ef571d5f0ace71a155e0ef126b736031f228e958267352a84aba7f950758",
+    "src/kernel/gpu/gpu_gspclient.c": "f3eac819a82707b00815a2a7c65774375a62c78345a6a7f5820196dc2acf1ae5"
+  },
+  "referenced_external_symbols": {
+    "memmgrInitBaseFbRegions_FWCLIENT": [
+      "gpuGetGspStaticInfo",
+      "nvAssertFailedNoLog",
+      "nvDbg_Printf"
+    ],
+    "memmgrCreateHeap_IMPL": [
+      "__nvoc_objCreate_Heap",
+      "btreeInsert",
+      "btreeUnlink",
+      "ceutilsMemset_IMPL",
+      "ceutilsServiceInterrupts_IMPL",
+      "ceutilsUpdateProgress_IMPL",
+      "gpuEngineGetGpu",
+      "gpuIsCCFeatureEnabled_IMPL",
+      "gpuIsInstInSysBootByAcrEnabled_IMPL",
+      "gpushareddataWriteFinish_INTERNAL",
+      "gpushareddataWriteStart_INTERNAL",
+      "hypervisorIsVgxHyper_IMPL",
+      "kbusIsStaticBar1Enabled_IMPL",
+      "kmemsysPostHeapCreate_KERNEL",
+      "kmigmgrIsMIGEnabled_IMPL",
+      "memUtilsInitFBAllocInfo",
+      "memdescAddRef",
+      "memdescAlloc",
+      "memdescCreate",
+      "memdescDescribe",
+      "memdescDestroy",
+      "memdescSetFlag",
+      "memdescSetPte",
+      "memmgrAllocResources_IMPL",
+      "nvAssertFailedNoLog",
+      "nvAssertOkFailedNoLog",
+      "nvCheckFailedNoLog",
+      "nvCheckOkFailedNoLog",
+      "nvDbg_Printf",
+      "osAllocAcquirePage",
+      "osAllocPagesNode",
+      "osAllocReleasePage",
+      "osCountTailPages",
+      "osGetPageRefcount",
+      "osGetPageShift",
+      "osGetPageSize",
+      "osNumaMemblockSize",
+      "osNumaOnliningEnabled",
+      "osOfflinePageAtAddress",
+      "osReadRegistryDword",
+      "osSchedule",
+      "portMemAllocNonPaged",
+      "portMemCopy",
+      "portMemFree",
+      "portMemSet",
+      "portSyncMutexAcquire",
+      "portSyncMutexDestroy",
+      "portSyncMutexInitialize",
+      "portSyncMutexRelease",
+      "portSyncMutexSize",
+      "portSyncRwLockAcquireRead",
+      "portSyncRwLockDestroy",
+      "portSyncRwLockInitialize",
+      "portSyncRwLockReleaseRead",
+      "portSyncRwLockSize",
+      "portSyncSpinlockAcquire",
+      "portSyncSpinlockDestroy",
+      "portSyncSpinlockInitialize",
+      "portSyncSpinlockRelease",
+      "portSyncSpinlockSize",
+      "rmDeviceGpuLockIsOwner",
+      "rmGpuLockIsOwner",
+      "sec2utilsMemset_IMPL",
+      "sec2utilsServiceInterrupts_IMPL",
+      "sec2utilsUpdateProgress_IMPL",
+      "timeoutCheck",
+      "timeoutSet",
+      "vgpuGetCallingContextGfid",
+      "vidmemAllocResources"
+    ],
+    "memmgrPmaRegisterRegions_IMPL": [
+      "ceutilsMemset_IMPL",
+      "ceutilsServiceInterrupts_IMPL",
+      "ceutilsUpdateProgress_IMPL",
+      "memdescCreate",
+      "memdescDescribe",
+      "memdescDestroy",
+      "memdescSetFlag",
+      "nvAssertFailedNoLog",
+      "nvAssertOkFailedNoLog",
+      "nvCheckFailedNoLog",
+      "nvCheckOkFailedNoLog",
+      "nvDbg_Printf",
+      "osAllocAcquirePage",
+      "osAllocPagesNode",
+      "osAllocReleasePage",
+      "osCountTailPages",
+      "osGetPageRefcount",
+      "osGetPageShift",
+      "osGetPageSize",
+      "osOfflinePageAtAddress",
+      "osSchedule",
+      "portMemAllocNonPaged",
+      "portMemCopy",
+      "portMemFree",
+      "portMemSet",
+      "portSyncMutexAcquire",
+      "portSyncMutexDestroy",
+      "portSyncMutexRelease",
+      "portSyncRwLockAcquireRead",
+      "portSyncRwLockDestroy",
+      "portSyncRwLockReleaseRead",
+      "portSyncSpinlockAcquire",
+      "portSyncSpinlockDestroy",
+      "portSyncSpinlockRelease",
+      "rmDeviceGpuLockIsOwner",
+      "rmGpuLockIsOwner",
+      "sec2utilsMemset_IMPL",
+      "sec2utilsServiceInterrupts_IMPL",
+      "sec2utilsUpdateProgress_IMPL",
+      "timeoutCheck",
+      "timeoutSet"
+    ]
+  },
+  "scope": "Compile and relocatable link of pinned unmodified source, no OS or HAL stubs. Only direct unresolved references in retained sections are listed. Runtime object dispatch can add prerequisites. No GPU attached, heap acquired, or inference timed.",
+  "linux_read_only_inventory": {
+    "driver": "610.43.02",
+    "rank_results": [
+      {
+        "uuid": "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+        "retired_sbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retired_dbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retirement_pending": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "row_remap": {
+          "status": 3,
+          "name": "Not Supported"
+        }
+      },
+      {
+        "uuid": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+        "retired_sbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retired_dbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retirement_pending": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "row_remap": {
+          "status": 3,
+          "name": "Not Supported"
+        }
+      },
+      {
+        "uuid": "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+        "retired_sbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retired_dbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retirement_pending": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "row_remap": {
+          "status": 3,
+          "name": "Not Supported"
+        }
+      },
+      {
+        "uuid": "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c",
+        "retired_sbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retired_dbe": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "retirement_pending": {
+          "status": 3,
+          "name": "Not Supported"
+        },
+        "row_remap": {
+          "status": 3,
+          "name": "Not Supported"
+        }
+      }
+    ]
+  },
+  "upstream_findings": [
+    "The GA102 generated dispatch selects the GM107 heap retirement collector and GA100 offlined-page reader. The reader checks the GPU retirement property and firmware-supported capability before asking the device for its retired pages.",
+    "The pinned CPU-RM build resolves memmgrEccScrubInProgress to false and memmgrScrubInternalRegions to a no-op. Other allocation and scrub services called by the full memory manager have separate lifetimes and resource dependencies.",
+    "memmgrCreateHeap constructs the global heap, initializes PMA, calls heapInit and registers regions, applies firmware reservations and blacklisting, then calls kmemsysPostHeapCreate. Isolated region registration is only an intermediate operation.",
+    "All sixteen selected NVML queries returned NVML_ERROR_NOT_SUPPORTED on Linux. They did not establish that a page list was empty or determine the firmware capabilities of a subsequent UEFI boot."
+  ],
+  "commands_and_output_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/owner-link-FGjz8N"
+}
