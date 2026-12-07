@@ -1,0 +1,65 @@
+{
+  "scope": "Find the first missing guest OS binding reached by the stock R610 CPU resource manager and verify the firmware implementation of that binding.",
+  "stock_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "stock_os_reference": "kernel-open/nvidia/nv.c, nv_is_chassis_notebook",
+  "efi_protocol": "EFI_SMBIOS_PROTOCOL.GetNext, type 3, enclosure type in byte 5, masked to 7 bits",
+  "uefi_control": {
+    "execution": "Two OVMF x86-64 boots with no GPU passed through. The production inference EFI captured the enclosure type before ExitBootServices.",
+    "enclosure_types": [
+      1,
+      1
+    ],
+    "ple_control_passes": 2,
+    "iso_sha256": "fe8f8ee946f54d6445518da14ce8c59474aa319e6027ee985e5c437ecdb46f31",
+    "serial_sha256": "9dddb6aa6822771b5417aebeac9c1a4e85d9567f4854d4f20a9bdaa245ff0466",
+    "module_sha256": {
+      "pma-text.bin": "fa8e63e441a2fe9593c5ad868d26e06e80d61b3a97177b88f5cb957f6b6badcf",
+      "pma-data.bin": "9754f2dc276b56a728c4e3d9387bfc1aca08e6ec710f67cc02f1de375a7f6571",
+      "pma-pe.inc": "c46dd95d70d223e5eeea47ffa578316287064c679be688517d6766ab02844cc5",
+      "pma-symbols.inc": "d130200c03f89ad64082962b7789b860b8aa4b386955c87d00c9fa176cc9462d"
+    }
+  },
+  "cpu_driver_diagnostic": {
+    "execution": "Unicorn 2.1.4 executes linked stock coreInitializeRm and compiled guest OS functions with a 32 MiB metadata arena. Missing symbols resolve to unmapped guard pages. The second run received enclosure type 1 from the UEFI control. GPU hardware and its firmware are outside this diagnostic.",
+    "before": {
+      "binding": "nv_is_chassis_notebook",
+      "access": "fetch",
+      "source": "osInitSystemStaticConfig+0x15",
+      "address": "0x70037000"
+    },
+    "after": {
+      "binding": "nv_acpi_is_battery_present",
+      "access": "fetch",
+      "source": "osInitSystemStaticConfig+0x65",
+      "address": "0x70011000"
+    },
+    "entered_after": [
+      "coreInitializeRm",
+      "portInitialize",
+      "portMemInitialize",
+      "portInitialize",
+      "portInitialize",
+      "portInitialize",
+      "__nvoc_objCreate_OBJSYS",
+      "sysConstruct_IMPL",
+      "osInitSystemStaticConfig",
+      "nv_is_chassis_notebook"
+    ],
+    "coreInitializeRm_returned_status": null,
+    "completed": false,
+    "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-core-start-txAx1w"
+  },
+  "chassis_unit_controls": {
+    "0": 0,
+    "8": 0,
+    "9": 1,
+    "10": 1,
+    "11": 0,
+    "137": 1,
+    "138": 1
+  },
+  "next_platform_service": "Stock nv_acpi_is_battery_present at osInitSystemStaticConfig+0x65. The Linux implementation walks ACPI devices and evaluates available battery information methods. Obtain the actual firmware answer before continuing startup.",
+  "physical_gpu_test": false,
+  "driver_owned_uefi_gpu_round_trip": false,
+  "resident_decode_tokens_per_second": null
+}

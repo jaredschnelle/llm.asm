@@ -1031,6 +1031,7 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
             clock_include = "ga10x_pm_clock.inc"
             write(driver/clock_include, (HERE.parents[3]/DRIVER/clock_include).read_text())
             write(fw/"guest_pma.inc",(pma/"guest_pma.inc").read_text())
+            patch(loader, "    call discover_acpi\n", "    call rm_capture_chassis\n    call discover_acpi\n")
             patch(loader, "    call init_allocator\n", "    call init_allocator\n    call pma_post_exit\n")
             patch(loader, '%include "tests/shared.inc"\n', """%include "tests/shared.inc"
 %include "guest_pma.inc"

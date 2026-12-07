@@ -120,3 +120,60 @@ pma_failed: db "QFN PMA FAILED metadata control",13,10,0
 rm_pci_ready: db "QFN OpenRM PCI probe BDF and ID=",0
 rm_pci_failed: db "QFN OpenRM PCI probe status=",0
 rm_identity_failed: db "QFN OpenRM PCI lookup failed",13,10,0
+
+; Capture the system enclosure type while EFI_SMBIOS_PROTOCOL is live.
+; No protocol or table pointer crosses ExitBootServices.
+rm_capture_chassis:
+    push rbp
+    mov rbp,rsp
+    and rsp,-16
+    sub rsp,32
+    mov word [rsp],0xfffe             ; SMBIOS_HANDLE_PI_RESERVED
+    mov byte [rsp+2],3                ; system enclosure
+    mov qword [rsp+8],0               ; protocol interface
+    mov qword [rsp+16],0              ; record
+    lea rdi,[rm_smbios_protocol_guid]
+    xor esi,esi
+    lea rdx,[rsp+8]
+    boot_call 320                     ; LocateProtocol
+    test rax,rax
+    jnz .absent
+    mov rdi,[rsp+8]
+    test rdi,rdi
+    jz .absent
+    mov rax,[rdi+24]                  ; GetNext
+    lea rsi,[rsp]
+    lea rdx,[rsp+2]
+    lea rcx,[rsp+16]
+    xor r8d,r8d                       ; optional producer handle
+    call efi_call
+    test rax,rax
+    jnz .absent
+    mov rax,[rsp+16]
+    test rax,rax
+    jz .absent
+    cmp byte [rax],3
+    jne .absent
+    cmp byte [rax+1],6
+    jb .absent
+    movzx edi,byte [rax+5]
+    and edi,0x7f                      ; bit 7 is the chassis lock
+    jmp .capture
+.absent:
+    xor edi,edi
+.capture:
+    mov [rsp+24],rdi
+    call guest_rm_set_chassis
+    say rm_chassis_label
+    mov rax,[rsp+24]
+    call hex
+    call nl
+    leave
+    ret
+
+align 4, db 0
+rm_smbios_protocol_guid:
+    dd 0x03583ff6
+    dw 0xcb36,0x4940
+    db 0x94,0x7e,0xb9,0xb3,0x9f,0x4a,0xfa,0xf7
+rm_chassis_label: db "QFN OpenRM SMBIOS chassis type=",0
