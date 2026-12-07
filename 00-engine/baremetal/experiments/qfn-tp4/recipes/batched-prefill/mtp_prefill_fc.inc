@@ -48,6 +48,7 @@
 
 ; All rows have been normalized on every rank. r12d holds the token count.
 pc_window:
+    push rbp
     push rbx
     push r12
     push r13
@@ -58,6 +59,7 @@ pc_window:
 .rank:
     mov edi,r15d
     call red_select
+%ifndef QFN_RESIDENT_DRAFT_FC
     xor r13d,r13d
 .upload:
     lea rsi,[pc_weights]
@@ -82,16 +84,25 @@ pc_window:
     add r13d,ebx
     cmp r13d,2*PC_WEIGHT
     jb .upload
+%endif
 
 %ifdef PC_REPLAY_FC
     call pc_replay
     test eax,eax
     jz .failed
 %else
+%ifdef QFN_RESIDENT_DRAFT_FC
+    fc_bind rbp,.failed
+    imul r13d,r14d,1
+    pc_w8a8 PW_EN,[rbp],[rbp+8],PC_EMBED_FC,0x504301
+    imul r13d,r14d,4
+    pc_w8a8 PW_HN,[rbp+16],[rbp+24],PC_HIDDEN_FC,0x504303
+%else
     imul r13d,r14d,1
     pc_w8a8 PW_EN,PC_EMBED_WEIGHT,(PC_EMBED_WEIGHT+PC_QBYTES),PC_EMBED_FC,0x504301
     imul r13d,r14d,4
     pc_w8a8 PW_HN,PC_HIDDEN_WEIGHT,(PC_HIDDEN_WEIGHT+PC_QBYTES),PC_HIDDEN_FC,0x504303
+%endif
     mp_merge PC_EMBED_FC,PC_HIDDEN_FC,PC_COMBINED,r14d,0x504305
 %endif
 %ifdef PC_SAMPLE_FC
@@ -201,6 +212,7 @@ pc_window:
     pop r13
     pop r12
     pop rbx
+    pop rbp
     ret
 
 %ifdef PC_REPLAY_FC

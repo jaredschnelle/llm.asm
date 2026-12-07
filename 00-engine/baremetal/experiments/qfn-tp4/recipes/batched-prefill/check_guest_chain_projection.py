@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from check_guest_draft_head import CALL, HOST_CALLS
 from check_prefill_gather import assemble
-from check_projection_replay import macro
+from check_projection_replay import fc_fixture_args, fc_fixture_source, macro
 
 BASE=0x2100000000
 CARRY=0x2000000000
@@ -60,6 +60,9 @@ def check(image,capture,nasm,second=False,*,followup=False,last=False,rolling=Fa
     driver=fw/"drivers/nvidia_ga10x"
     source=macro(driver/"ga10x_dn_rec.inc","rec_ptr")+macro(driver/"ga10x_dn_rec.inc","rec_launch_shape")
     source+=macro(driver/"projection_ops.inc","mp_merge")+macro(driver/"mtp_prefill_draft_head.inc","zh_sample")
+    resident_fc="draft_fc_bytes_per_rank" in config
+    if resident_fc:
+        source+=fc_fixture_source(driver)
     wrapper=WRAPPER
     if second:
         wrapper="%define S2_VERIFY_HEADS 1\n"+wrapper.replace("jmp zc_project","jmp z2_project")
@@ -168,7 +171,7 @@ qfn_text_embedding:""")
             for rank in range(4):
                 position_event=(3,4) if followup else (2,2)
                 expected.extend((rank,event,slot) for event,slot in
-                                [(0,0),(5,0),(6,0),(2,0),(2,1),position_event,(2,3)]+[(3,i) for i in range(4)])
+                                [(0,0),(5,0),(6,0),(2,0)]+([position_event] if resident_fc else [(2,1),position_event,(2,3)])+[(3,i) for i in range(4)])
                 if depth==49:
                     expected.extend((rank,4,d) for d in (range(first_field,first_field+4) if followup else range(96,105)))
             seen=[];samples=[];errors=[]
@@ -199,7 +202,9 @@ qfn_text_embedding:""")
                         ptr,n,reg,shared=struct.unpack_from("<QIII",d,0x30)
                         assert (reg,shared)==regs[slot] and struct.unpack_from("<6I",d)==shapes[slot]
                         assert n==len(programs[slot]) and ct.string_at(ptr,n)==programs[slot]
-                        assert all(struct.unpack_from("<Q",d,off)[0]==value for off,value in ptrs[slot].items())
+                        replacements = dict(zip((ew,ew+q,hw,hw+q,we,wh,ids),fc_fixture_args(rank))) if resident_fc else {}
+                        assert all(struct.unpack_from("<Q",d,off)[0]==replacements.get(value,value)
+                                   for off,value in ptrs[slot].items())
                         if slot==4:assert struct.unpack_from("<i",d,0x170)[0]==int(last)
                         if slot in (1,2):
                             assert all(struct.unpack_from("<I",d,off)[0]==2560 for off in (0x170,0x180,0x190))

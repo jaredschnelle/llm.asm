@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from check_guest_target_dn import image_symbols
 from check_prefill_gather import assemble
-from check_projection_replay import macro
+from check_projection_replay import fc_fixture_args, fc_fixture_source, macro
 from prefill_target_trunk import references
 
 WRAPPER = """
@@ -120,6 +120,9 @@ def check(image, nasm):
     symbols = image_symbols(image, {n:n for n in names + ["AP_"+f for f in fields]}, flags)
     a = {f:symbols["AP_"+f] for f in fields}
     prefix = "".join(f"%define {n} {symbols[n]}\n" for n in names)
+    resident_fc = "QFN_RESIDENT_DRAFT_FC" in flags
+    if resident_fc:
+        prefix += fc_fixture_source(driver)
     for file, macros in [("ga10x_dn_rec.inc", ["rec_ptr"]), ("ga10x_open_sparse.inc", ["qs_submit"]),
                          ("mtp_prefill_chain_projection.inc", ["zc_gemv"]), ("projection_ops.inc", ["mp_merge"]),
                          ("mtp_prefill_draft_head.inc", ["zh_sample"])]:
@@ -189,6 +192,10 @@ def check(image, nasm):
                             index = sum(event==(rank,3) for event in events)-1
                             shape,fmt,args,_ = kernels[index]
                             assert struct.unpack_from("<7I",packet)==(*shape,0x415001+index,sizes[index])
+                            if resident_fc:
+                                keys = (a["EW"],a["EW"]+width**2,a["HW"],a["HW"]+width**2,a["WE"],a["WH"],a["IDS"])
+                                mapped = dict(zip(keys,fc_fixture_args(rank)))
+                                args = tuple(mapped.get(value,value) for value in args)
                             assert struct.unpack_from(fmt,packet,0x160)==args
                         elif op==5:
                             assert successor and rank==3
@@ -201,7 +208,8 @@ def check(image, nasm):
                 success = lib.run(device,depth)
                 if errors:
                     raise errors[0]
-                sequence = [(rank,op) for rank in range(4) for op in [1,2,2,2,3,3,3,3,3]+([4] if depth==49 else [])]
+                uploads = [2] if resident_fc else [2,2,2]
+                sequence = [(rank,op) for rank in range(4) for op in [1]+uploads+[3]*5+([4] if depth==49 else [])]
                 if successor:
                     sequence.append((3,5))
                 if corrupt_rank is not None:

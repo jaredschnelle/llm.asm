@@ -96,7 +96,19 @@ def macro(path,name):
     return text[start:text.index("%endmacro",start)+9]+"\n"
 
 
-def expected(tile):
+def fc_fixture_args(rank):
+    # Deliberately nonadjacent values expose scratch operands, wrong ranks and
+    # accidentally deriving a scale or norm from another published pointer.
+    return tuple(((128+rank*8+i)<<32) for i in range(7))
+
+
+def fc_fixture_source(driver):
+    entries = ["    dq "+",".join(map(str,fc_fixture_args(rank))) for rank in range(4)]
+    return ("%define QFN_RESIDENT_DRAFT_FC 1\n"+macro(driver/"resident_draft_fc.inc","fc_bind")
+            +"section .data\nalign 8\nfc_rank_args:\n"+"\n".join(entries)+"\nsection .text\n")
+
+
+def expected(tile, resident=False):
     base=tile["position"]%512
     ops=tile["launches"]
     for i,op in enumerate(ops[1:],1):
@@ -110,10 +122,14 @@ def expected(tile):
             row=base*(1 if embed else 4)+mat["first_row"]
             src=BASE["PW_EN" if embed else "PW_HN"]+row*5120
             w=BASE["PC_EMBED_WEIGHT" if embed else "PC_HIDDEN_WEIGHT"]
+            scale=w+6553600
+            if resident:
+                args=fc_fixture_args(tile["rank"])
+                w,scale=args[:2] if embed else args[2:4]
             dst=BASE["PC_EMBED_FC" if embed else "PC_HIDDEN_FC"]+row*10240
             pack,scales=BASE["PC_PACK"],BASE["PC_SCALES"]
             if "gemv_w8_kernel" in name:
-                args=(w,w+6553600,2560,src,2560,dst,2560,mat["rows"])
+                args=(w,scale,2560,src,2560,dst,2560,mat["rows"])
                 code,regs,shared,fmt="pc_gemv.sass",40,4096,"QQI4xQI4xQII"
             elif "xpack_kernel" in name:
                 nt=(mat["rows"]+7)//8
@@ -121,13 +137,13 @@ def expected(tile):
                 code,regs,shared,fmt="pc_xpack.sass",16,0,"QIIIIQB"
             elif "gemv_w8p_kernel" in name:
                 nt=(mat["rows"]+7)//8
-                args=(w,w+6553600,2560,pack,dst,2560,mat["rows"])
+                args=(w,scale,2560,pack,dst,2560,mat["rows"])
                 code,regs,shared,fmt=f"pc_packed{nt}.sass",20+16*nt,4096*nt,"QQI4xQQII"
             elif "k_rows_gemm" in name:
-                args=(w,w+6553600,2560,2560,src,2560,dst,2560,mat["rows"])
+                args=(w,scale,2560,2560,src,2560,dst,2560,mat["rows"])
                 code,regs,shared,fmt="pc_w8_gemm.sass",93,18432,"QQIIQI4xQII"
             elif "k_rows_q" in name:
-                args=(w,w+6553600,2560,2560,pack,scales,dst,2560,mat["rows"])
+                args=(w,scale,2560,2560,pack,scales,dst,2560,mat["rows"])
                 code,regs,shared,fmt="bp_router.sass",230,102400,"QQIIQQQII"
             elif "k_x_to_r8" in name:
                 args=(src,2560,2560,pack,scales)
@@ -176,6 +192,9 @@ def check(image,capture,nasm):
             src+=macro(driver/"ga10x_dn_rec.inc",name)
         src+=macro(driver/"ga10x_batch_deltanet.inc","bd_max_shared")
         src+=macro(driver/"mtp_prefill_fc.inc","pc_w8a8")
+        resident="draft_fc_bytes_per_rank" in config
+        if resident:
+            src+=fc_fixture_source(driver)
         (root/"run.asm").write_text(src+WRAPPER)
         subprocess.run([nasm,"-Wall","-Werror","-felf64",root/"run.asm","-o",root/"run.o"],check=True,cwd=fw)
         subprocess.run(["cc","-shared","-Wl,-Bsymbolic",root/"run.o","-o",root/"run.so"],check=True)
@@ -211,7 +230,7 @@ def check(image,capture,nasm):
             for pos in range(0,config["length"],512):
                 for rank in range(4):
                     out=[launch for tile in receipt["tiles"] if tile["rank"]==rank and tile["position"]//512==pos//512
-                         for launch in expected(tile)]
+                         for launch in expected(tile,resident)]
                     for launch in out:
                         first_job.setdefault(launch[0],(case,pos,rank,out))
                     queue=iter(out)

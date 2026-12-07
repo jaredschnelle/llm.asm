@@ -20,10 +20,14 @@
 %error "Chained draft projection exceeds rank-local VRAM"
 %endif
 
-%macro zc_gemv 5
+%macro zc_gemv 5-6
     hc_launch zh_gemv,zh_gemv_end,40,4096,160,1,160,%5
     rec_ptr 0x160,%1
+%if %0 == 6
+    rec_ptr 0x168,%6
+%else
     rec_ptr 0x168,%1+PC_QBYTES
+%endif
     mov dword [rdi+0x170],2560
     rec_ptr 0x178,%2
     mov dword [rdi+0x180],2560
@@ -112,12 +116,16 @@
     jz .failed
     ; The packed normalization parameters end immediately before the local
     ; identity token table. The first entry selects row zero of ZC_EM.
+%ifdef QFN_RESIDENT_DRAFT_FC
+    fc_bind rbp,.failed
+%else
     mov rdi,ZC_WE
     lea rsi,[pw_config]
     mov edx,25600+8
     call pm_upload
     test eax,eax
     jz .failed
+%endif
 %if %0 >= 6
     hc_launch zc_setpos,zc_setpos_end,10,0,1,1,1,%4
     rec_ptr 0x160,ZC_POS
@@ -132,23 +140,45 @@
     test eax,eax
     jz .failed
 %endif
+%ifndef QFN_RESIDENT_DRAFT_FC
     mov rdi,ZC_EW
     lea rsi,[pc_weights]
     mov edx,2*PC_WEIGHT
     call pm_upload
     test eax,eax
     jz .failed
+%endif
     hc_launch pw_code,pw_code_end,32,128,1,5,256,%4+1
     rec_ptr 0x160,ZC_EM
+%ifdef QFN_RESIDENT_DRAFT_FC
+    rec_ptr 0x168,[rbp+48]
+%else
     rec_ptr 0x168,ZC_IDS
+%endif
     rec_ptr 0x170,EC_CARRY
+%ifdef QFN_RESIDENT_DRAFT_FC
+    rec_ptr 0x178,[rbp+32]
+%else
     rec_ptr 0x178,ZC_WE
+%endif
+%ifdef QFN_RESIDENT_DRAFT_FC
+    rec_ptr 0x180,[rbp+40]
+%else
     rec_ptr 0x180,ZC_WH
+%endif
     rec_ptr 0x188,ZC_EN
     rec_ptr 0x190,ZC_HN
     qs_submit
+%ifdef QFN_RESIDENT_DRAFT_FC
+    zc_gemv [rbp],ZC_EN,ZC_FE,1,%4+2,[rbp+8]
+%else
     zc_gemv ZC_EW,ZC_EN,ZC_FE,1,%4+2
+%endif
+%ifdef QFN_RESIDENT_DRAFT_FC
+    zc_gemv [rbp+16],ZC_HN,ZC_FH,4,%4+3,[rbp+24]
+%else
     zc_gemv ZC_HW,ZC_HN,ZC_FH,4,%4+3
+%endif
     mp_merge ZC_FE,ZC_FH,ZC_SUM,1,%4+4
 %if %0 >= 6
 %if %0 == 7

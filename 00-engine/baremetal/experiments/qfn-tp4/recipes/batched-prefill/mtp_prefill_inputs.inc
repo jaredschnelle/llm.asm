@@ -13,6 +13,10 @@
 %error "Prefill input preparation exceeds retired target mixer scratch"
 %endif
 
+%ifdef QFN_RESIDENT_DRAFT_FC
+%include "drivers/nvidia_ga10x/resident_draft_fc.inc"
+%endif
+
 pw_prepare_window:
     push rbx
     push rbp
@@ -78,10 +82,12 @@ pw_prepare_window:
 .rank:
     mov edi,r15d
     call red_select
+%ifndef QFN_RESIDENT_DRAFT_FC
     test r14d,r14d
     jnz .dispatch
     qs_upload PW_WE,[pw_config],pw_config_end-pw_config
 .dispatch:
+%endif
     mov rdi,PW_EM
     mov rsi,0x1100000000
     imul edx,r13d,CK_EMB_WIDTH*2
@@ -121,17 +127,33 @@ pw_prepare_window:
 
 pw_dispatch:
     push r12
+%ifdef QFN_RESIDENT_DRAFT_FC
+    push rbp
+    fc_bind rbp,.failed
+%endif
     hc_launch pw_code,pw_code_end,32,128,1,5,256,0x4d5057
     mov [rbx+12*4],r13d
     mov [rdi+0x0c],r13d
     rec_ptr 0x160,PW_EM
+%ifdef QFN_RESIDENT_DRAFT_FC
+    rec_ptr 0x168,[rbp+48]
+%else
     rec_ptr 0x168,PW_IDS
+%endif
     imul ecx,r14d,HC_ROW
     mov rax,BP_R
     add rax,rcx
     mov [rdi+0x170],rax
+%ifdef QFN_RESIDENT_DRAFT_FC
+    rec_ptr 0x178,[rbp+32]
+%else
     rec_ptr 0x178,PW_WE
+%endif
+%ifdef QFN_RESIDENT_DRAFT_FC
+    rec_ptr 0x180,[rbp+40]
+%else
     rec_ptr 0x180,PW_WH
+%endif
     imul ecx,r14d,CK_EMB_WIDTH*2
     mov rax,PW_EN
     add rax,rcx
@@ -141,10 +163,16 @@ pw_dispatch:
     mov [rdi+0x190],rax
     qs_submit
     mov eax,1
+%ifdef QFN_RESIDENT_DRAFT_FC
+    pop rbp
+%endif
     pop r12
     ret
 .failed:
     xor eax,eax
+%ifdef QFN_RESIDENT_DRAFT_FC
+    pop rbp
+%endif
     pop r12
     ret
 
@@ -171,6 +199,9 @@ pw_config:
 %assign pw_i pw_i+1
 %endrep
 pw_config_end:
+%ifdef QFN_RESIDENT_DRAFT_FC
+    times -(($-pw_config)!=FC_CONFIG_BYTES) db 0
+%endif
 align 128,db 0
 pw_code: incbin "build/pw_prep.sass"
 pw_code_end:

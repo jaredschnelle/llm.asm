@@ -1,0 +1,132 @@
+{
+  "rank_uuids": [
+    "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7",
+    "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+    "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d",
+    "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c"
+  ],
+  "preload_bytes": 53354496,
+  "postload_fc_weight_upload_bytes": 0,
+  "gemv_launches": 32,
+  "fp32_values_bitwise_matched": 204800,
+  "checked_preload_failures": 2,
+  "backend": "Assembled guest preload and FC launch arguments with the pinned Linux Chevron GEMV.",
+  "resident_uefi_decode_tokens_per_second": null,
+  "guest_firmware_sha256": "f25384ff04ea3e2f39dc86c7bda3a34df67fc95aa37fca84caeec6f1fcf7f390",
+  "resident_pool_bytes_by_rank": [
+    16204592640,
+    16179755520,
+    16179755520,
+    16179755520
+  ],
+  "draft_fc_bytes_per_rank": 13338624,
+  "prefill_arguments": {
+    "prompt_tokens": 1094,
+    "requests": 2,
+    "windows": 6,
+    "rank_tile_dispatches": 40,
+    "w8a8_fc_dispatches": 120,
+    "staged_embedding_bytes": 44810240,
+    "device_execution": "pending"
+  },
+  "prefill_replay": {
+    "prompt_rows": 1094,
+    "launches": {
+      "bp_r8.sass": 24,
+      "bp_router.sass": 24,
+      "pw_fc_combine.sass": 16,
+      "pc_xpack.sass": 8,
+      "pc_packed3.sass": 8
+    },
+    "rejected_plans": 4,
+    "rejected_small_geometries": 107,
+    "failed_dispatch_kinds": 5,
+    "physical_execution": false
+  },
+  "decode_arguments": {
+    "chain": {
+      "rank_seed_reads": 4,
+      "rank_embeddings": 4,
+      "kernel_dispatches": 16,
+      "samples_per_case": 36,
+      "checked_sequences": 6,
+      "failure_cases": 68,
+      "rank_disagreements": 3,
+      "invalid_id_cases": 1,
+      "physical_execution": false
+    },
+    "accepted": {
+      "prompt_tokens": 1094,
+      "ranks": 4,
+      "rows": 4,
+      "kernel_dispatches_per_case": 20,
+      "diagnostic_bytes_per_rank": 163840,
+      "rejected_failures": 132,
+      "samples": [
+        [
+          1094,
+          179,
+          0
+        ],
+        [
+          1094,
+          179,
+          1
+        ],
+        [
+          1094,
+          179,
+          2
+        ],
+        [
+          1094,
+          179,
+          3
+        ]
+      ]
+    },
+    "following": {
+      "rank_seed_reads": 4,
+      "rank_embeddings": 4,
+      "kernel_dispatches": 20,
+      "samples_per_case": 16,
+      "checked_sequences": 0,
+      "failure_cases": 48,
+      "rank_disagreements": 3,
+      "invalid_id_cases": 1,
+      "physical_execution": false,
+      "seed_read_bytes": 52,
+      "position_disagreements": 3,
+      "invalid_positions": 2
+    },
+    "last": {
+      "rank_seed_reads": 4,
+      "rank_embeddings": 4,
+      "kernel_dispatches": 20,
+      "samples_per_case": 16,
+      "checked_sequences": 0,
+      "failure_cases": 48,
+      "rank_disagreements": 3,
+      "invalid_id_cases": 1,
+      "physical_execution": false,
+      "seed_read_bytes": 56,
+      "position_disagreements": 3,
+      "invalid_positions": 2
+    }
+  },
+  "ple_host_pages": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "no_device_boot_passes": 2,
+  "physical_uefi_resident_decode": "Pending hardware allocation and other layer weights."
+}

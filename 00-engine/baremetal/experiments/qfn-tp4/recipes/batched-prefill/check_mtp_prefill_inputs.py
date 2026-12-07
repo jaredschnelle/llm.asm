@@ -8,6 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from pack_qfn_deltanet import Tensors
+from check_projection_replay import fc_fixture_args
 
 WRAPPER = '''
 default rel
@@ -102,7 +103,8 @@ def check(image, model, archive, nasm):
     length=cfg["length"]
     assert cfg["mtp_prefill_inputs"]
     # check_projection_replay covers the capture-specific launches separately.
-    fc=cfg.get("mtp_prefill_fc",False) and not cfg.get("mtp_replay_fc",False)
+    resident_fc="draft_fc_bytes_per_rank" in cfg
+    fc=cfg.get("mtp_prefill_fc",False) and (resident_fc or not cfg.get("mtp_replay_fc",False))
     with TemporaryDirectory() as tmp:
         scratch=Path(tmp)
         src=scratch/"check.asm"
@@ -124,6 +126,12 @@ def check(image, model, archive, nasm):
             delta=(fw/"drivers/nvidia_ga10x/ga10x_batch_deltanet.inc").read_text()
             lo=delta.index("%macro bd_max_shared ")
             layout+=delta[lo:delta.index("%endmacro",lo)+9]+"\n"
+        if resident_fc:
+            # The CUDA preload test checks publication. Exercise both normal window
+            # dispatches here with deliberately nonadjacent rank-specific pointers.
+            layout += "%define QFN_RESIDENT_DRAFT_FC 1\nsection .data\nfc_rank_args:\n"
+            layout += "".join("    dq "+",".join(map(str,fc_fixture_args(rank)))+"\n" for rank in range(4))
+            layout += "section .text\npm_upload:\n    xor eax,eax\n    ret\n"
         src.write_text(f"%define PW_LENGTH {length}\n"+layout+WRAPPER+lookup+guest+STORAGE)
         subprocess.run([nasm,"-felf64","-Wall","-Werror",src,"-o",scratch/"input.o"],cwd=fw,check=True)
         subprocess.run(["cc","-shared","-Wl,-Bsymbolic",scratch/"input.o","-o",scratch/"input.so"],check=True)
@@ -173,7 +181,8 @@ def check(image, model, archive, nasm):
                         assert struct.unpack_from("<III",args,12)==(rows,5,256)
                         assert ct.c_uint32.from_address(address("descriptor")+48).value==rows
                         params=list(struct.unpack_from("<7Q",args,352))
-                        assert params==[slots[0],slots[3],slots[4]+offset*40960,slots[1],slots[2],
+                        we,wh,ids=fc_fixture_args(rank)[4:] if resident_fc else (slots[1],slots[2],slots[3])
+                        assert params==[slots[0],ids,slots[4]+offset*40960,we,wh,
                                         slots[5]+offset*5120,slots[6]+offset*20480]
                     if tag==4:
                         assert (dst,src,size)==(ew+offset,0x1100000000,rows)
@@ -188,7 +197,11 @@ def check(image, model, archive, nasm):
                         elif tag in (6,8):
                             shape=((rows+127)//128,20,256)
                             w,out=(ew,fe) if tag==6 else (hw,fh)
-                            assert values("QQIIQQQII",0x160)==(w,w+2560**2,2560,2560,pack,scales,out,2560,rows)
+                            scale=w+2560**2
+                            if resident_fc:
+                                operands=fc_fixture_args(rank)
+                                w,scale=operands[:2] if tag==6 else operands[2:4]
+                            assert values("QQIIQQQII",0x160)==(w,scale,2560,2560,pack,scales,out,2560,rows)
                             for index,shift in ((17,18),(20,17)):
                                 field=ct.c_uint32.from_address(address("descriptor")+4*index).value
                                 assert ((field>>shift)&63)==26
@@ -214,11 +227,12 @@ def check(image, model, archive, nasm):
                     ct.c_ubyte.in_dll(lib,"bp_short").value=int(n<512)
                     shifted=(prompt[1:]+[prediction])[pos:pos+n]
                     expected=[(op,rank,off,min(256,n-off)) for off in range(0,n,256)
-                              for rank in range(4) for op in ((1,2,3) if not off else (2,3))]
+                              for rank in range(4) for op in ((1,2,3) if not off and not resident_fc else (2,3))]
                     if fc:
                         for rank in range(4):
-                            expected.extend((4,rank,off,min(capacity,len(weight_bytes)-off))
-                                            for off in range(0,len(weight_bytes),capacity))
+                            if not resident_fc:
+                                expected.extend((4,rank,off,min(capacity,len(weight_bytes)-off))
+                                                for off in range(0,len(weight_bytes),capacity))
                             expected.extend((tag,rank,0,n*(4 if tag in (7,8) else 1)) for tag in range(5,10))
                     calls.clear()
                     assert lib.pw_prepare_window()==1 and not errors,errors
@@ -226,9 +240,9 @@ def check(image, model, archive, nasm):
                     passes+=1
                     dispatches+=sum(op==3 for op,rank in calls)
                     fc_dispatches+=sum(5<=op<=9 for op,rank in calls)
-            failures=[(1,1),(2,2),(3,3)]
+            failures=[(2,2),(3,3)] if resident_fc else [(1,1),(2,2),(3,3)]
             if fc:
-                failures.extend((tag,tag%4) for tag in range(4,10))
+                failures.extend((tag,tag%4) for tag in range(5 if resident_fc else 4,10))
             for fault in failures:
                 calls.clear()
                 assert lib.pw_prepare_window()==0 and not errors and calls[-1]==fault

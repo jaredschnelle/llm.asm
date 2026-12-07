@@ -26,6 +26,7 @@
     qs_submit
 %endmacro
 pc_replay:
+    push r14
     push rbp
     lea rbp,[pc_replay_plan]
 .next:
@@ -41,6 +42,27 @@ pc_replay:
     cmp r15d,[rbp+8]
     jne .skip
     mov r13d,[rbp+16]
+    cmp dword [rbp+12],3
+    je .combine
+%ifdef QFN_RESIDENT_DRAFT_FC
+    fc_bind r14,.failed
+    mov rax,PC_EMBED_WEIGHT
+    cmp rax,[rbp+32]
+    je .check_scale
+    mov rax,PC_HIDDEN_WEIGHT
+    cmp rax,[rbp+32]
+    jne .failed
+    add r14,16
+.check_scale:
+    add rax,PC_QBYTES
+    cmp rax,[rbp+40]
+    jne .failed
+    %define pc_replay_weight [r14]
+    %define pc_replay_scale [r14+8]
+%else
+    %define pc_replay_weight [rbp+32]
+    %define pc_replay_scale [rbp+40]
+%endif
 %ifdef PC_USE_GEMV
     cmp dword [rbp+12],4
     je .gemv
@@ -49,24 +71,22 @@ pc_replay:
     cmp dword [rbp+12],5
     jae .packed
 %endif
-    cmp dword [rbp+12],3
-    je .combine
     cmp dword [rbp+12],2
     je .w8a8
     cmp dword [rbp+12],1
     jne .failed
     ; k_rows_gemm<true,32>. The stock SM86 cubin uses 93 registers,
     ; 17 KiB static shared memory, and a 0x198-byte constant buffer.
-    pc_gemm_rows [rbp+24],[rbp+32],[rbp+40],[rbp+48],PC_WIDTH,0x504311
+    pc_gemm_rows [rbp+24],pc_replay_weight,pc_replay_scale,[rbp+48],PC_WIDTH,0x504311
     jmp .skip
 .w8a8:
-    pc_w8a8 [rbp+24],[rbp+32],[rbp+40],[rbp+48],0x504312
+    pc_w8a8 [rbp+24],pc_replay_weight,pc_replay_scale,[rbp+48],0x504312
     jmp .skip
 %ifdef PC_USE_GEMV
 .gemv:
     hc_launch pc_gemv,pc_gemv_end,40,4096,160,1,160,0x504315
-    rec_ptr 0x160,[rbp+32]
-    rec_ptr 0x168,[rbp+40]
+    rec_ptr 0x160,pc_replay_weight
+    rec_ptr 0x168,pc_replay_scale
     mov dword [rdi+0x170],PC_WIDTH
     rec_ptr 0x178,[rbp+24]
     mov dword [rdi+0x180],PC_WIDTH
@@ -110,8 +130,8 @@ pc_replay:
 %endif
     jmp .failed
 .packed_params:
-    rec_ptr 0x160,[rbp+32]
-    rec_ptr 0x168,[rbp+40]
+    rec_ptr 0x160,pc_replay_weight
+    rec_ptr 0x168,pc_replay_scale
     mov dword [rdi+0x170],PC_WIDTH
     rec_ptr 0x178,PC_PACK
     rec_ptr 0x180,[rbp+48]
@@ -128,11 +148,16 @@ pc_replay:
 .failed:
     xor eax,eax
     pop rbp
+    pop r14
     ret
 .done:
     mov eax,1
     pop rbp
+    pop r14
     ret
+
+%undef pc_replay_weight
+%undef pc_replay_scale
 
 align 128,db 0
 pc_w8_gemm: incbin "build/pc_w8_gemm.sass"
