@@ -1,0 +1,34 @@
+{
+  "path": "bp_decode_row -> ct_finish -> ct_sparse; one target row, 12 sparse layers, four ranks",
+  "scope": "EFI assembly and modeled argument bindings. Hardware resident decode and post-preload traffic remain unmeasured.",
+  "resident_efi_before": "4e105b14a198ae8dac821a7728ac458cb53f3b0c7483709aa6fb9ee5c663ebe9",
+  "resident_efi_after": "eec57a707720e89e93834375ed971c4b4f1845190da2c4ad3844ee020cc963fd",
+  "streaming_efi_before_and_after": "846eefd0a8f884cacd392988768f1147a100df71ae9f4397b5f66a241fdcaceb",
+  "verification": "Both resident binaries rebuilt byte for byte with their recorded flags. The emitted ct_sparse routine has six red_upload sites before and one after. The remaining upload writes four bytes of mutable attention state. Both encoded matrix calls resolved to the respective rank-local address helpers.",
+  "former_immutable_upload_bytes_per_rank_and_sparse_layer": {
+    "mixer": 6894080,
+    "qkv": 10649600,
+    "index": 3276800,
+    "norm": 1536,
+    "output": 3993600
+  },
+  "former_immutable_upload_bytes_per_four_rank_target_traversal": 1191149568,
+  "modeled_sparse_kernel_checks": {
+    "sites": 15,
+    "sparse_layers": 12,
+    "ranks": 4,
+    "verified_argument_writes": 1056,
+    "dense_layer_calls_rejected": 2160,
+    "draft_output_row_counts": [
+      4,
+      1
+    ]
+  },
+  "modeled_mixer_checks": {
+    "decode_window_matrix_arguments": 288,
+    "source_call_sites": 11,
+    "checked_mixer_weight_arguments": 7460,
+    "missing_context_dispatches_rejected": 9
+  },
+  "pending": "Supported UEFI allocation and address mapping, ordinary DeltaNet bindings, packet metadata, measured traffic and correct warm decode."
+}

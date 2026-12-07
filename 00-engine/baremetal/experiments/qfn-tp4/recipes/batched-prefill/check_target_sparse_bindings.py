@@ -18,6 +18,16 @@ def controls(fw):
         (driver/"mtp_prefill_target_sparse_prepare.inc", "0x515306", "QS_NORM", {0x168:1024}),
         (driver/"target_output_kernels.inc", "0x51530b", "QS_OUT", {0x160:0, 0x168:1536*2560}),
     ]
+    ops = driver / "ga10x_continuation_ops.inc"
+    ordinary = ops.read_text().split("ct_sparse:\n", 1)[1].split("ct_head:\n", 1)[0]
+    boundary = (driver / "ga10x_sparse_boundary.inc").read_text()
+    has_ordinary = "%macro bs_w8 5-6\n" in boundary
+    if has_ordinary:
+        sites[-1:-1] = [
+            (ops, "0x425302", "QS_INDEX", {0x160:0}),
+            (ops, "0x425303", "QS_NORM", {0x168:0}),
+            (ops, "0x425304", "QS_NORM", {0x168:1024}),
+        ]
     asm = """
 %define QSA_QBYTES (4096*2560)
 %define QS_OUT_BYTES (1536*2560)
@@ -57,6 +67,14 @@ section .text
     for name, params in ((f"sparse_{len(sites)-1}", ",4,1"), ("draft_one", ",1"), ("draft_four", "")):
         asm += (f"global {name}\n{name}:\n    mov [tr_slab+12],edi\n    to_project_heads S2_GATED{params}\n"
                 "    mov eax,1\n    ret\n.failed:\n    xor eax,eax\n    ret\n")
+    if has_ordinary:
+        start = boundary.index("%macro bs_w8 ")
+        asm += boundary[start:boundary.index("%endmacro", start)] + "%endmacro\n"
+        for kernel, field, delta in (("0x425301", "QS_QKV", 4096*2560), ("0x42530c", "QS_OUT", 1536*2560)):
+            call, = re.findall(r"^    bs_w8 .*," + kernel + r",tt_\w+_address$", ordinary, re.M)
+            asm += (f"global sparse_{len(sites)}\nsparse_{len(sites)}:\n    mov [tr_slab+12],edi\n"
+                    + call + "\n    mov eax,1\n    ret\n.failed:\n    xor eax,eax\n    ret\n")
+            sites.append((ops, kernel, field, {0x160:0, 0x168:delta}))
     assert "to_project_heads S2_GATED,4,1" in (driver/"mtp_prefill_target_output.inc").read_text()
     accepted = (driver/"mtp_prefill_accepted_output.inc").read_text()
     assert re.findall(r"^    to_project_heads (.*)$", accepted, re.M) == [

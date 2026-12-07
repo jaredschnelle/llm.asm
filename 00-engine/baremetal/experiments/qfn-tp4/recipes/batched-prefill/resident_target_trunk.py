@@ -171,10 +171,13 @@ def install_mixers(fw, driver, write, once):
     dispatch_with_base(batch, "bp_dispatch", "tt_bp_dispatch")
     dispatch_with_base(hc, "ffn_dispatch", "tt_ffn_dispatch")
     source = hc.read_text()
-    mixer = "hc_decode_mixer:\n    push r14\n    mov r14,HC_W\n"
-    source = once(source, mixer, "hc_decode_mixer:\n" + variant(
-        "    mov rax,HC_W\ntt_hc_decode_mixer:\n    test rax,rax\n    jnz .bound\n"
-        "    ret\n.bound:\n    push r14\n    mov r14,rax\n", "    push r14\n    mov r14,HC_W\n"))
+    def mixer_entry(source, label):
+        original = "    push r14\n    mov r14,HC_W\n"
+        return once(source, label + ":\n" + original, label + ":\n" + variant(
+            f"    mov rax,HC_W\ntt_{label}:\n    test rax,rax\n    jnz .bound\n"
+            "    ret\n.bound:\n    push r14\n    mov r14,rax\n", original))
+
+    source = mixer_entry(source, "hc_decode_mixer")
     window = "hc_decode_window:\n    push rbx\n    push r12\n    call hc_decode_mixer\n"
     source = once(source, window, "hc_decode_window:\n%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
                   "    mov rax,HC_W\ntt_hc_decode_window:\n%endif\n    push rbx\n    push r12\n"
@@ -185,6 +188,10 @@ def install_mixers(fw, driver, write, once):
                   "    call red_upload\n    test eax,eax\n    jz .failed\n")
     use_resident(fw / "target_layer0_forward.inc", ffn_upload, "ffn_dispatch", "ffn", "r13d")
     ordinary = driver / "ga10x_continuation_ops.inc"
+    feedback = driver / "ga10x_feedback_dn.inc"
+    write(feedback, mixer_entry(feedback.read_text(), "dc_hc_mixer"))
+    use_resident(ordinary, "    qs_upload HC_W,[tr_slab+TR_ATTN_MIX],6894080\n",
+                 "dc_hc_mixer", "attn", "[tr_slab+12]")
     dispatch_with_base(ordinary, "ct_ffn", "tt_ct_ffn")
     use_resident(ordinary, ffn_upload, "ct_ffn", "ffn", "r13d")
     dn_upload = ("    mov rdi,HC_W\n    lea rsi,[od_desc]\n    add rsi,[r14]\n"

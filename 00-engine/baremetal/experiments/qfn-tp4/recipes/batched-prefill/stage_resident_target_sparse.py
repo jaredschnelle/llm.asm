@@ -1,4 +1,4 @@
-"""Bind the prefill and four-row target sparse-attention kernels to the preloaded fields."""
+"""Bind the prefill and decode target sparse-attention kernels to the preloaded fields."""
 
 
 def install(fw, driver, write, once):
@@ -27,6 +27,37 @@ def install(fw, driver, write, once):
     def matrix(source, marker, scratch, scale, field, condition="%ifdef QFN_RESIDENT_TARGET_TRUNK"):
         args = f"    rec_ptr 0x160,{scratch}\n    rec_ptr 0x168,{scratch}+{scale}\n"
         return bind(source, marker, args, field, [("0x160", None), ("0x168", scale)], condition)
+
+    path = driver / "ga10x_sparse_boundary.inc"
+    source = once(path.read_text(), "%macro bs_w8 5\n", "%macro bs_w8 5-6\n")
+    args = "    rec_ptr 0x160,HC_W\n    rec_ptr 0x168,HC_W+(%1*%2)\n"
+    source = once(source, args, "%if %0 = 6\n    mov ecx,[tr_slab+12]\n    call %6\n"
+                  "    test rax,rax\n    jz .failed\n    mov [rdi+0x160],rax\n"
+                  "    lea rdx,[rax+(%1*%2)]\n    mov [rdi+0x168],rdx\n%else\n" + args + "%endif\n")
+    write(path, source)
+
+    path = driver / "ga10x_continuation_ops.inc"
+    prefix, body = path.read_text().split("ct_sparse:\n", 1)
+    source, suffix = body.split("ct_head:\n", 1)
+    for section, size, launch, field in (
+        ("QKV", "QSA_QBYTES+QSA_SBYTES", "2560,4096,HC_X,QSA_QY,0x425301", "qkv"),
+        ("OUT", "QS_OUT_BYTES+QS_OUT_BYTES/64", "1536,2560,QS_AB,OD_PART,0x42530c", "sparse_out"),
+    ):
+        upload = (f"    imul eax,r13d,{size}\n    lea r14,[tr_slab+TR_QS_{section}]\n"
+                  f"    add r14,rax\n    qs_upload HC_W,[r14],{size}\n")
+        call = "    bs_w8 " + launch
+        source = once(source, upload + call + "\n", "%ifdef QFN_RESIDENT_TARGET_TRUNK\n"
+                      + call + f",tt_{field}_address\n%else\n" + upload + call + "\n%endif\n")
+    source = skip_upload(source, "    qs_upload QS_NORM,[tr_slab+TR_QS_NORM],1536\n")
+    source = skip_upload(source, "    qs_upload HC_W,[tr_slab+TR_QS_INDEX],640*2560*2\n")
+    for kernel, original, field, slot, offset in (
+        ("gate_sass", "HC_W", "index", "0x160", 0),
+        ("bs_prep", "QS_NORM", "norm", "0x168", 0),
+        ("bs_index", "QS_NORM+1024", "norm", "0x168", 1024),
+    ):
+        source = bind(source, "hc_launch " + kernel + ",", f"    rec_ptr {slot},{original}\n",
+                      field, [(slot, offset)])
+    write(path, prefix + "ct_sparse:\n" + source + "ct_head:\n" + suffix)
 
     path = driver / "ga10x_batch_sparse.inc"
     source = skip_upload(path.read_text(), ranked_upload("ebp","QSA_QBYTES+QSA_SBYTES","QKV","BR_WORK","red_upload"))
