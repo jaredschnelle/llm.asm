@@ -31,6 +31,12 @@ edge_calibrate:
 ; ebx = directed edge; edi = 0 initialize source, 1 poison destination,
 ; 2 verify destination. Within one edge every source word is different.
 edge_data:
+    mov esi,EDGE_BULK
+; esi = checked length in bytes, a positive multiple of four.
+edge_data_bytes:
+    push r13
+    push r14
+    mov r13d,esi
     push rbp
     push r12
     mov ebp,edi
@@ -44,17 +50,23 @@ edge_data:
     call red_select
     xor r12d,r12d                       ; byte offset
 .page:
+    mov r14d,r13d
+    sub r14d,r12d
+    mov eax,PAIR_BYTES
+    cmp r14d,eax
+    cmova r14d,eax
     cmp ebp,2
     jne .fill
     gpu_addr rdi,m2_qmd_buf+PAIR_OUTPUT
     mov eax,0xdeadcafe
-    mov ecx,PAIR_WORDS
+    mov ecx,r14d
+    shr ecx,2
     rep stosd
     sfence
     mov rdi,M2_VA_QMD+PAIR_OUTPUT
     mov rsi,EDGE_VRAM
     add rsi,r12
-    mov edx,PAIR_BYTES
+    mov edx,r14d
     call m2_dma_copy
     test eax,eax
     jz .done
@@ -70,7 +82,8 @@ edge_data:
     jne .words
     gpu_addr rdi,m2_qmd_buf+PAIR_OUTPUT
 .words:
-    mov ecx,PAIR_WORDS
+    mov ecx,r14d
+    shr ecx,2
 .word:
     cmp ebp,2
     je .check
@@ -95,18 +108,20 @@ edge_data:
     mov rdi,EDGE_VRAM
     add rdi,r12
     mov rsi,M2_VA_QMD+PAIR_INPUT
-    mov edx,PAIR_BYTES
+    mov edx,r14d
     call m2_dma_copy
     test eax,eax
     jz .done
 .next:
-    add r12d,PAIR_BYTES
-    cmp r12d,EDGE_BULK
+    add r12d,r14d
+    cmp r12d,r13d
     jb .page
     mov eax,1
 .done:
     pop r12
     pop rbp
+    pop r14
+    pop r13
     ret
 .bad:
     xor eax,eax
@@ -195,9 +210,65 @@ ga10x_measure_edges:
     inc ebx
     cmp ebx,16
     jb .edge
+%ifdef GA10X_DECODE_EDGE_TIMING
+    xor ebx,ebx
+.decode_edge:
+    mov eax,ebx
+    shr eax,2
+    mov ecx,ebx
+    and ecx,3
+    cmp eax,ecx
+    je .next_decode_edge
+    mov ebp,RED_ROW_BYTES
+    call edge_decode_width
+    test eax,eax
+    jz .done
+    mov ebp,4*RED_ROW_BYTES
+    call edge_decode_width
+    test eax,eax
+    jz .done
+.next_decode_edge:
+    inc ebx
+    cmp ebx,16
+    jb .decode_edge
+%endif
     mov eax,1
 .done:
     ret
+
+%ifdef GA10X_DECODE_EDGE_TIMING
+; Time only red_exchange. Initialization, poisoning and verification sit
+; outside the timed interval. Each width starts with a fresh destination.
+edge_decode_width:
+    xor edi,edi
+    mov esi,ebp
+    call edge_data_bytes
+    test eax,eax
+    jz .done
+    mov edi,1
+    mov esi,ebp
+    call edge_data_bytes
+    test eax,eax
+    jz .done
+    mov r14d,11
+    call edge_samples
+    test eax,eax
+    jz .done
+    mov edi,2
+    mov esi,ebp
+    call edge_data_bytes
+    test eax,eax
+    jz .done
+    show32 edge_decode_verified,ebx
+    show32 edge_bytes,ebp
+    say edge_decode_pass
+    mov eax,1
+.done:
+    ret
+
+edge_decode_verified: db "FOUR decode verified edge=",0
+edge_decode_pass: db " PASS",13,10,0
+%endif
 
 edge_cal_cycles: db "FOUR calibration cycles=",0
 edge_cal_ticks: db " pm_ticks=",0

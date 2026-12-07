@@ -132,7 +132,11 @@ def main():
     parser.add_argument("--tcg", action="store_true", help="use software emulation for the no-GPU control")
     parser.add_argument("--reduction", action="store_true",
                         help="require all eight width/rank comparisons on each physical boot")
+    parser.add_argument("--decode-edges", action="store_true",
+                        help="verify both decode widths on all directed edges of a decode-edge-media boot")
     args = parser.parse_args()
+    if args.decode_edges and not (args.four and args.gpus):
+        parser.error("--decode-edges requires --four and four assigned GPUs")
     if args.dn_conv and (not args.qfn or args.ple_table):
         parser.error("--dn-conv requires --four --qfn and its dedicated diagnostic image")
     if args.ple_table and (not args.qfn or args.ple_table.stat().st_size != 64 << 30):
@@ -189,6 +193,13 @@ def main():
             if guest.proc.poll() is None:
                 guest.proc.kill()
                 guest.proc.wait(timeout=10)
+    if args.decode_edges:
+        from check_decode_edge_timings import summarize
+        for index, boot in enumerate(summarize(args.log.read_bytes())["boots"], 1):
+            for width, result in boot["width_bytes"].items():
+                elapsed = result["estimated_exchange_ms_for_96_target_collectives"]
+                print(f"Boot {index}, {width} bytes per edge: estimated {elapsed:.2f} ms "
+                      "in host-staged exchanges across 96 target collectives")
     if args.ple_table:
         print("PASS full host-RAM PLE on both boots: all 128 shards and 512 token positions")
     if args.gpus:

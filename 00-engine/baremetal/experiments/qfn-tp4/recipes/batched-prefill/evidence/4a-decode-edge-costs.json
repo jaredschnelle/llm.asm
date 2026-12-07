@@ -1,0 +1,126 @@
+{
+  "decode_result": {
+    "resident_uefi_committed_tokens_per_second": null,
+    "resident_timed_intervals": 0,
+    "best_verified_streaming_committed_tokens_per_second": 0.07911
+  },
+  "linked_reduction_control": {
+    "method": "Executed the linked ct_reduce, fm_reduce and red_exchange x86 code. Intercepted GPU selection, CE submissions, clear uploads and the final sum dispatch as successful. No GPU latency is measured by this control.",
+    "firmware_sha256": "f9e5285072ba0ac3d79d4008b452fb4d2800cb51e50bf69f51e07d7f37e20f94",
+    "per_collective": {
+      "ct_reduce": {
+        "width_bytes": 10240,
+        "exchanges_per_collective": 12,
+        "copy_submissions_for_exchange": 72,
+        "copied_bytes_for_exchange": 245760,
+        "additional_rank_local_copies": 4,
+        "additional_zero_fill_upload_bytes": 40960,
+        "additional_rank_sum_dispatches": 4
+      },
+      "fm_reduce": {
+        "width_bytes": 40960,
+        "exchanges_per_collective": 12,
+        "copy_submissions_for_exchange": 240,
+        "copied_bytes_for_exchange": 983040,
+        "additional_rank_local_copies": 4,
+        "additional_zero_fill_upload_bytes": 163840,
+        "additional_rank_sum_dispatches": 4
+      }
+    },
+    "target_collectives_per_opening": 96,
+    "copy_submissions_on_12_directed_edges_per_target_opening": {
+      "ct_reduce": 6912,
+      "fm_reduce": 23040
+    },
+    "copy_budget_ms_for_96_target_collectives": 5,
+    "scope": "Two reductions per layer times 48 layers. Extra local copies, zero fills, rank reduction kernels, other exchanges and the draft are additional."
+  },
+  "historical_physical_calibration": {
+    "source": "/home/jafa/llm/experiments/dhd-uefi-3090/runs/pair-vfio-qdV2BR/boot-1.serial",
+    "sha256": "1c3a26009e1b389b0659903b5425fb778a9fce8db3641cd43aec3cf1665a0013",
+    "model": "Linear interpolation in number of staged chunks from the measured 64-byte and 1-MiB endpoints. The exact decode widths were not timed.",
+    "boots": [
+      {
+        "tsc_hz": 2849830751.9960723,
+        "sum_of_12_measured_edge_medians_ms": {
+          "64": 0.10188534873400094,
+          "1048576": 28.916427034230267
+        },
+        "estimated_exchange_only_ms_for_96_target_collectives": {
+          "10240": 31.476648394602456,
+          "40960": 107.41144060108672
+        }
+      },
+      {
+        "tsc_hz": 2849861702.5266924,
+        "sum_of_12_measured_edge_medians_ms": {
+          "64": 0.10152492654063801,
+          "1048576": 28.968196220471427
+        },
+        "estimated_exchange_only_ms_for_96_target_collectives": {
+          "10240": 31.481298392743255,
+          "40960": 107.55346744969029
+        }
+      }
+    ]
+  },
+  "physical_exact_width_diagnostic": {
+    "sizes_bytes": [
+      10240,
+      40960
+    ],
+    "sample_count_after_warmup": 11,
+    "attempts": [
+      {
+        "session": "pair-vfio-xmcYN9",
+        "invocation": "0f35ea3224054fec8297bf724d30b32d",
+        "firmware_sha256": "bcd14f72a5d304ddf37c0061eabdc05ce02bd7e61e7179e88f766cf099e5ffec",
+        "serial_sha256": "f9c37044778df00ce4ea997c8e1b0da93b2a821319aa6b43f60e5b0b7ee1b576",
+        "rank_map": [
+          "0\t0000:00:05.0\t0000:c2:00.0",
+          "1\t0000:00:06.0\t0000:81:00.0",
+          "2\t0000:00:07.0\t0000:83:00.0",
+          "3\t0000:00:08.0\t0000:82:00.0"
+        ],
+        "stopped_before_timing": true,
+        "failure": "Rank 0, GPU 8bb7 at c2:00.0, returned framebuffer geometry status 4 before any measured copy."
+      },
+      {
+        "session": "pair-vfio-w1K3kW",
+        "invocation": "1ff9890f55f244d4a092515021b78085",
+        "firmware_sha256": "748ef0155d75e5723db175473516a9cb559fac5ad00f5db61ee1b8abd5c934a6",
+        "serial_sha256": "f9c37044778df00ce4ea997c8e1b0da93b2a821319aa6b43f60e5b0b7ee1b576",
+        "rank_map": [
+          "0\t0000:00:05.0\t0000:c2:00.0",
+          "1\t0000:00:06.0\t0000:81:00.0",
+          "2\t0000:00:07.0\t0000:83:00.0",
+          "3\t0000:00:08.0\t0000:82:00.0"
+        ],
+        "stopped_before_timing": true,
+        "failure": "Rank 0, GPU 8bb7 at c2:00.0, returned framebuffer geometry status 4 before any measured copy."
+      }
+    ],
+    "valid_boots": 0,
+    "payload_verifier_control": "Both exact widths, two directed edges: poisoned and final-byte-corrupt results rejected, correct data and trailing guards passed (emulated copies)."
+  },
+  "host_restoration": {
+    "boot_before": "e1d8e075-15c8-4e93-83f4-33488cc71232",
+    "first_recovery": "dc733459-3c53-4736-b350-990d3458df3c",
+    "second_recovery": "ae94e00b-9489-4960-9ab6-2204f8868980",
+    "gpus": [
+      "GPU-05487b3a-94ae-a8e6-d1dd-a585eb5ad09c, 00000000:82:00.0, Enabled, 225.00 W",
+      "GPU-55521bd6-e1d2-5c8e-d0d6-d47a8d708bb7, 00000000:C2:00.0, Enabled, 225.00 W",
+      "GPU-74ebdbba-df5b-7fd8-5d5c-82c1847dc77d, 00000000:83:00.0, Enabled, 225.00 W",
+      "GPU-9fd9a2b5-c57c-762f-45ce-10db47c86369, 00000000:C1:00.0, Enabled, 225.00 W",
+      "GPU-b658ef60-e095-82d4-624d-215071cd8c4c, 00000000:81:00.0, Enabled, 225.00 W"
+    ],
+    "display_manager": "active",
+    "desktop_uuid_suffix": "6369",
+    "desktop_driver": "nvidia",
+    "headless_driver": "nvidia",
+    "ple_payload_bytes_rebuilt_and_compared": 51840267624,
+    "ple_bar_bytes": 68719476736,
+    "previous_image_selection_restored": true
+  },
+  "next": "Continue the supported single-card owner and transfer prerequisite. Before a further four-card timing run, diagnose rank 0 discovery using the live framebuffer geometry and known-good guest and host configuration. Compare the cost of serial 4-KiB fencing with batching or reducing exchange count against measured Chevron."
+}

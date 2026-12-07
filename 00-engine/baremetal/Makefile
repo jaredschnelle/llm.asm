@@ -57,7 +57,7 @@ build/BOOTX64_REDUCTION.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* t
 pair-reduction-media: build/BOOTX64_REDUCTION.EFI
 	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-reduction.iso
 
-.PHONY: four-reduction-media
+.PHONY: four-reduction-media decode-edge-media
 build/four_vectors.bin: tests/pack_pair_vectors.py $(CHEVRON_VECTORS) | build
 	python3 $< "$(CHEVRON_VECTORS)" $@ 4
 
@@ -68,8 +68,12 @@ build/four_reduce.sass: build/four_reduce.cubin
 	objcopy -I elf64-little -O binary --only-section=.text.reduce_four $< $@
 	test -s $@
 
-build/BOOTX64_FOUR.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc build/four_reduce.sass build/four_vectors.bin
+build/BOOTX64_DECODE_EDGES.EFI: private NASMFLAGS += -DGA10X_DECODE_EDGE_TIMING
+build/BOOTX64_FOUR.EFI build/BOOTX64_DECODE_EDGES.EFI: loader.asm $(wildcard *.inc ui/*.inc $(DRV_DIR)/* tests/*.inc) $(NET_DEPS) build/manifest.inc build/ga102_blobs.inc build/four_reduce.sass build/four_vectors.bin
 	nasm -Wall -Werror $(NASMFLAGS) -DGA10X_PAIR -DGA10X_FOUR -DGA10X_REDUCTION -DFAST_DEV -f bin $< -o $@
+
+decode-edge-media: build/BOOTX64_DECODE_EDGES.EFI
+	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-decode-edges.iso
 
 four-reduction-media: build/BOOTX64_FOUR.EFI
 	bash tests/pair_media.sh "$(FIRMWARE)" $< build/ga10x-four.iso
