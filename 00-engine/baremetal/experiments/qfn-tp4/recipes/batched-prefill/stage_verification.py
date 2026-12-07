@@ -1183,6 +1183,7 @@ pma_data:
         errors = [b"QFN PMA FAILED", b"QFN OpenRM clock FAILED", b"QFN OpenRM object tree FAILED", b"m0> "]
         for milestone in ([b"QFN OpenRM metadata ready after ExitBootServices",
                            b"QFN OpenRM clock PASS elapsed ns=",
+                           b"QFN OpenRM TLS and debug lock lifecycle PASS",
                            b"QFN OpenRM object tree PASS after ExitBootServices",
                            b"QFN stock NVPort CPU memory PASS after ExitBootServices"]
                           + [b"Rank frame list and release verified"] * 4):

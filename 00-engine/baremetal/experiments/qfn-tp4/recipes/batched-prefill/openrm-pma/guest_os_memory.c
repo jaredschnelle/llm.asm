@@ -2,6 +2,8 @@
  * services exit. The arena belongs to the guest for its entire lifetime. */
 #include "os-interface.h"
 #include "nvport/nvport.h"
+#include "tls/tls.h"
+#include "core/printf.h"
 
 extern void *probe_alloc(NvLength size);
 extern void probe_free(void *pointer);
@@ -69,6 +71,30 @@ static int check_buffers(void)
     return ok;
 }
 
+/* Run the real TLS and debug lock lifetimes used by RM startup. The TLS
+ * client keeps working after a second client releases its reference. */
+static int check_tls_and_debug(void)
+{
+    if (tlsInitialize() != NV_OK)
+        return 0;
+    if (tlsInitialize() != NV_OK) {
+        tlsShutdown();
+        return 0;
+    }
+    NvU64 first = tlsEntryAlloc();
+    tlsShutdown();
+    NvU64 second = tlsEntryAlloc();
+    int ok = first == TLS_ENTRY_ID_DYNAMIC + 1 && second == first + 1;
+    if (nvDbgInit()) {
+        ok = ok && nvDbgInit();
+        nvDbgDestroy();
+    }
+    else
+        ok = 0;
+    tlsShutdown();
+    return ok && portIsInitialized();
+}
+
 /* Release internal tracking allocations before checking the whole arena. */
 int guest_port_object_control(void)
 {
@@ -83,9 +109,12 @@ int guest_port_object_control(void)
         return 0;
     }
     portShutdown();
-    int ok = portIsInitialized() && check_buffers() && guest_object_control();
+    int ok = portIsInitialized() && check_tls_and_debug() && check_buffers() && guest_object_control();
     portShutdown();
-    return ok && !portIsInitialized() && guest_metadata_empty();
+    if (!ok || portIsInitialized() || !guest_metadata_empty())
+        return 0;
+    probe_message("QFN OpenRM TLS and debug lock lifecycle PASS");
+    return 1;
 }
 
 int guest_port_pma_control(void)

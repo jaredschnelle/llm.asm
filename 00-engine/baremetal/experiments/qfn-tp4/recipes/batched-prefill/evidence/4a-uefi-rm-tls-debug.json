@@ -1,0 +1,64 @@
+{
+  "scope": "CPU-side TLS and debug-lock prerequisites of stock RM initialization, after ExitBootServices in a single-vCPU OVMF guest on DHD.",
+  "openrm_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "archive_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-log-final-6iSUWF",
+  "verification_efi_sha256": "a1f171ed8a03791d651eb806e844b9a3f62863580d898be9ab664eb4d3c9ba95",
+  "serial_sha256": "558ebcd6c5c825e57676e0b2f41c3fd54d6bdfead3334a076221c323f1e8c84f",
+  "vendor_sources": {
+    "src/libraries/tls/tls.c": "93616683de4ac1c51d458c7c3f25f7ecee3ddae06e3c22e2bae7a84fd61c8f9c",
+    "src/libraries/containers/map.c": "40c3f3906053a4f13dd43bd9d03a079428d8c5346fabd7f399c9402dd9d2d77c",
+    "src/kernel/diagnostics/nvlog_printf.c": "c7d22d4e7f756c08dd45ffed3abc97a8bdcefc34f247c85fea06f26c93aec226"
+  },
+  "linked_guest_functions": [
+    "tlsEntryAlloc",
+    "tlsInitialize",
+    "tlsShutdown",
+    "nvDbgInit",
+    "nvDbgDestroy",
+    "portSyncSpinlockCreate",
+    "mapInitIntrusive_IMPL",
+    "mapDestroyIntrusive_IMPL"
+  ],
+  "no_device_boots": 2,
+  "code_checks": [
+    "TLS acquired two references. Dropping one retained the entry-ID sequence through the next allocation. Both IDs matched the stock sequence.",
+    "Repeated debug initialization and one destruction released its allocator-owned lock. TLS shutdown left the outer port initialized; its final release reclaimed the entire guest arena.",
+    "Both boots retained the clock, NVOC object and synthetic four-rank PMA controls."
+  ],
+  "standalone_control_log_sha256": "8a6fdf21f4c4814f175df7bc19c0ae6d521871f60c0a5a8b40c0a2038d1a5609",
+  "ple": {
+    "payload_bytes": 51840267624,
+    "page_size": 4096,
+    "payload_pages": 12656316,
+    "pages_before_warmup": 12656316,
+    "pages_at_start": 12656316,
+    "pages_at_end": 12656316,
+    "host_swap_pages": {
+      "pswpin": 0,
+      "pswpout": 0
+    },
+    "continuously_resident_verified": true
+  },
+  "logger_link_check": {
+    "directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/rm-log-runtime-mkf5ME",
+    "method": "The stock NVLOG object linked against guest services and full vendor sync wrappers, without the PMA-only mutex and reader/writer lock substitutes. Report counts only unresolved symbols with retained relocations. Conditional paths are included.",
+    "unresolved": {
+      "init": [
+        "os_alloc_mutex",
+        "os_alloc_rwlock"
+      ],
+      "destroy": [
+        "osDeleteRecordForCrashLog",
+        "os_acquire_mutex",
+        "os_dbg_breakpoint",
+        "os_free_mutex",
+        "os_free_rwlock",
+        "os_release_mutex",
+        "out_string"
+      ]
+    }
+  },
+  "remaining": "Supply the guest mutex and reader/writer lock services required by the stock logger, complete its teardown path, and continue to the RM system object and per-card heap.",
+  "physical_gpu_ownership_verified_by_this_run": false,
+  "resident_uefi_decode_tokens_per_second": null
+}

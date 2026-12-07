@@ -51,6 +51,15 @@ def build_module(root, efi, sizes, out):
         dest = out/(source.stem+".o")
         run("cc", *common, *extra, "-c", source, "-o", dest)
         objects.append(dest)
+    def keep_exports(source, entries):
+        # A vendor translation unit can also define facilities that the guest
+        # does not use yet. Link only the named entry points and dependencies.
+        compile_file(source, config)
+        compiled = objects.pop()
+        retained = out/(source.stem + "_selected.o")
+        roots = [arg for entry in entries for arg in ("-u", entry)]
+        run("ld", "-r", "--gc-sections", *roots, compiled, "-o", retained)
+        objects.append(retained)
     for name in MODULES:
         compile_file(PMA/(name+".c"), config)
     compile_file(HERE/"resident_pool.c", config)
@@ -60,14 +69,13 @@ def build_module(root, efi, sizes, out):
     if efi is None:
         # Keep the stock spinlock implementation. The PMA control still
         # supplies its own single-threaded mutex and read/write lock.
-        compile_file(Path("src/libraries/nvport/sync/sync_unix_kernel_os.c"), config)
-        vendor_sync = objects.pop()
-        spinlock = out/"nvport_spinlock.o"
-        operations = ("Size", "Initialize", "Destroy", "Acquire", "Release")
-        roots = ["-u", "portSyncInitialize", "-u", "portSyncShutdown"]
-        roots += [arg for op in operations for arg in ("-u", "portSyncSpinlock" + op)]
-        run("ld", "-r", "--gc-sections", *roots, vendor_sync, "-o", spinlock)
-        objects.append(spinlock)
+        operations = ("Size", "Initialize", "Create", "Destroy", "Acquire", "Release")
+        keep_exports(Path("src/libraries/nvport/sync/sync_unix_kernel_os.c"),
+                     ["portSyncInitialize", "portSyncShutdown",
+                      *("portSyncSpinlock" + action for action in operations)])
+        keep_exports(Path("src/kernel/diagnostics/nvlog_printf.c"), ["nvDbgInit", "nvDbgDestroy"])
+        compile_file(Path("src/libraries/tls/tls.c"), config)
+        compile_file(Path("src/libraries/containers/map.c"), config)
         compile_file(HERE/"guest_metadata.c", [])
         memory = Path("src/libraries/nvport/memory")
         compile_file(memory/"memory_tracking.c", config)
