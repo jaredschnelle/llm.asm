@@ -1,0 +1,22 @@
+{
+  "scope": "Read the live guest confidential-computing attribute via the supported PCD get service on the stock OVMF firmware used by DHD.",
+  "distribution": "Ubuntu edk2 source 2024.02-2ubuntu0.10, obtained through signed noble archive metadata",
+  "stock_firmware_sha256": "ad23261d43116abc3747d59a7837fbf578c9586a8993f4eeba064cd07eccb083",
+  "method": "Generated the PCD metadata from the distribution source using its normal 4 MiB X64 release configuration and package flags. Compared the full PEI and DXE database blobs byte for byte against the corresponding raw sections of the installed firmware. The platform-generated uint64 getter identifies the correct token for this exact image. A software-only EFI application checked the live token type and size before invoking Get64. The tests did not write PCD values.",
+  "matched_database_sha256": {
+    "PEI": "68e67de1cfd7f2311089e992b4a298899ba0e95a3b0f8120d81b118d38663893",
+    "DXE": "9d43f7aa3f71212e5c6266de1f35ab0010e0dba1c496e22f3f1704cf81e0794d"
+  },
+  "checked_attribute": "gEfiMdePkgTokenSpaceGuid.PcdConfidentialComputingGuestAttr",
+  "efi_protocol_status": 0,
+  "q35_tcg_boot_values": [
+    0,
+    0
+  ],
+  "diagnostic_efi_sha256": "379691985b8433256d346acffbec1517763f64800a64726af149f4ec1e171dab",
+  "interpretation": "The two software-only boots report CCAttrNotEncrypted. The result applies to those guests. It does not establish the attributes of an assigned-GPU KVM guest or every OpenRM OS flag.",
+  "followup": "Read the matched attribute inside the live inference guest with firmware identity validation. Preserve unknown and protected configurations and resolve the Linux OS-specific flags from their actual platform inputs before resuming stock CPU RM startup.",
+  "staging_directory": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/ovmf-pcd-source-rizS5l",
+  "uefi_gpu_mapping": false,
+  "resident_decode_tokens_per_second": null
+}
