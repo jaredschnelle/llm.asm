@@ -1,0 +1,97 @@
+{
+  "model": "Qwen3.8-Flash-Next-QEngine",
+  "linux_library_sha256": "32f03d3f29b273acafa904a7473b4c90a0eab4a35d8ed21dc4444b8ddd5a54ae",
+  "linux_source_sha256": {
+    "flash.cu": "ce0e2b46aa39bf23865ee84f535c44ec86235069adc17a0ef8a6cb3e0102f83a",
+    "flash_capi.cpp": "1b5855d98356e79516a953cbf9c626e51c502eb14d91f77ebc9a2ba71d7eb951",
+    "flash_main.cpp": "5a071853a47a65b336526db2b9166ebea436ea6c0f69adce061169863ba60695"
+  },
+  "november_3201": {
+    "auto": {
+      "log_sha256": "108b65ad18824f0003e40d5335e8ac6c691f8ce9f020ff29a0365bdbbcf14552",
+      "launch_sha256": "74009644af7f5f46a8736f34fd6d8ade9d3e88a274ed83fb1caa228203f2fa35",
+      "target_routed_groups_per_rank": 30720,
+      "reported_host_expert_gb": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reported_weight_and_state_gb": [
+        19.6,
+        19.57,
+        19.57,
+        19.57
+      ],
+      "remaining_gib": [
+        4.5,
+        4.6,
+        4.6,
+        4.6
+      ],
+      "ple_preload": {
+        "bytes": 51840267624,
+        "pages": 12656316,
+        "resident_pages": 12656316,
+        "resident_fraction": 1.0
+      }
+    },
+    "ce": {
+      "log_sha256": "363992bed59aa79efd4cf35bd8c25c5fdbda25bc26e600b9bdbeef6ad46815f4",
+      "launch_sha256": "7f58f717a71fefe800f3b3990f7f6bd134f4bece9025be9e729efc80301712bd",
+      "target_routed_groups_per_rank": 30720,
+      "reported_host_expert_gb": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reported_weight_and_state_gb": [
+        19.81,
+        19.79,
+        19.79,
+        19.79
+      ],
+      "remaining_gib": [
+        4.29,
+        4.38,
+        4.38,
+        4.38
+      ],
+      "ple_preload": {
+        "bytes": 51840267624,
+        "pages": 12656316,
+        "resident_pages": 12656316,
+        "resident_fraction": 1.0
+      }
+    }
+  },
+  "matched_linux_trials_all_device_experts": 10,
+  "linux_planner": {
+    "group_owners_sha256": "3014b85fc8eb9a5ed356cdad911fbe0a3351af92248203e2041930f9754487d3",
+    "verified_expert_groups": 125685,
+    "method": "Called the pinned libqflash.so make_plan for four equal ranks with no visible CUDA devices. Compared every local slot and every nonowner against the 48 target maps and the draft map."
+  },
+  "resident_ple": {
+    "host_check": {
+      "prompt_tokens": [
+        1094,
+        1094
+      ],
+      "verified_bf16_words": 5601280,
+      "verified_row_lookups": 35008,
+      "shards_gathered": 128,
+      "shard_bounds_checked": 128,
+      "invalid_bindings_rejected": 4,
+      "matched_sha256": "0bc2ba012ec82a56d7ccf1c235841a75d57fb54d8d32fc3a8fdde95bbde2bdda",
+      "physical_gpu_execution": false
+    },
+    "full_build_efi_sha256": "451a0e0fae039fb7d45e5ef503bed355f3339e4185669b7fc785adfab72161fc",
+    "identical_to_control_boot_efi": true,
+    "control_boot_iso_sha256": "89b2f5cfd6997607c1393fabd33a8b99f75c0e9057c8c073fd89ca91f3f9bc68",
+    "tcg_serial_sha256": "09a02ff3c1776a39a92153eeda44a24d548a0da53d40ba17aba3f61548a3d105",
+    "tcg_boots": 2,
+    "physical_gpus_assigned": 0,
+    "scope": "Two boot-time post-ExitBootServices lookup checks on the read-only RAM table. Complete prompt BF16 comparison was performed with the assembled lookup on the host. Full resident GPU decoding remains unmeasured."
+  }
+}
