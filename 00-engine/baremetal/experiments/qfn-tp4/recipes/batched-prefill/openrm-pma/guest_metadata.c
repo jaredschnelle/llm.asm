@@ -86,6 +86,22 @@ void probe_free(void *ptr)
     probe_stop("invalid PMA metadata release");
 }
 
+/* A no-device control can exercise OpenRM's normal out-of-memory unwind on
+ * the live allocator. Release all reserved metadata before returning. */
+int guest_test_full_arena(int (*check)(void))
+{
+    if (!first || live || !check)
+        return 0;
+    size_t previous_peak = peak;
+    void *space = probe_alloc(capacity);
+    if (!space)
+        return 0;
+    int passed = check();
+    probe_free(space);
+    peak = previous_peak;  /* Exclude the deliberate exhaustion from PMA usage. */
+    return passed && !live && first->size == capacity && first->next == NULL;
+}
+
 extern int check_pma(void);
 
 size_t guest_metadata_control(void)

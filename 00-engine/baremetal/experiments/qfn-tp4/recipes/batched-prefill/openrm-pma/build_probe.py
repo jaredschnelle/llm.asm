@@ -1,9 +1,12 @@
 """Build the single-vCPU x86-64 UEFI PMA probe from an existing OpenRM and GNU-EFI tree."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
+
+from guest_pe import pe_include, relative_pointers
 
 HERE = Path(__file__).resolve().parent
 PMA = Path("src/kernel/gpu/mem_mgr/phys_mem_allocator")
@@ -52,6 +55,9 @@ def build_module(root, efi, sizes, out):
     compile_file(HERE/"pma_probe.c", [*config, "-I", out])
     if efi is None:
         compile_file(HERE/"guest_metadata.c", [])
+        compile_file(Path("generated/g_object_nvoc.c"), config)
+        compile_file(Path("src/libraries/nvoc/src/runtime.c"), config)
+        compile_file(HERE/"guest_object.c", config)
     else:
         inc = efi/"include/efi"
         compile_file(HERE/"efi_probe.c", ["-DGNU_EFI_USE_MS_ABI","-I",inc,"-I",inc/"x86_64"])
@@ -68,9 +74,7 @@ def build_module(root, efi, sizes, out):
         image = out/"guest.elf"
         run("ld", "-nostdlib", "-pie", "--no-dynamic-linker", "--no-undefined", "-z", "text",
             "-T", HERE/"guest_layout.ld", *objects, "-o", image)
-        relocs = subprocess.check_output(["readelf","-Wr",image],text=True)
-        if "There are no relocations" not in relocs:
-            raise ValueError("Guest module requires runtime relocations")
+        relocs = subprocess.check_output(["readelf","-Wr",image],text=True,env={**os.environ,"LC_ALL":"C"})
         offsets = {}
         symbols = subprocess.check_output(["nm","-n",image],text=True)
         for line in symbols.splitlines():
@@ -79,7 +83,12 @@ def build_module(root, efi, sizes, out):
                 offsets[word[2]]=int(word[0],16)
         for name in ("text","data"):
             run("objcopy","-O","binary","-j",".guest_"+name,image,out/("pma-"+name+".bin"))
-        entries = ("guest_metadata_init", "guest_metadata_control")
+        data_start = offsets["pma_data_start"]
+        text_bytes = (out/"pma-text.bin").stat().st_size
+        data_bytes = (out/"pma-data.bin").stat().st_size
+        pairs = relative_pointers(relocs,text_bytes,data_start,data_bytes)
+        (out/"pma-pe.inc").write_text(pe_include(pairs,data_start,data_bytes))
+        entries = ("guest_metadata_init", "guest_metadata_control", "guest_object_control")
         (out/"pma-symbols.inc").write_text("".join(f"{e} equ pma_text + {offsets[e]}\n" for e in entries)
                                             +f"PMA_DATA_OFFSET equ {offsets['pma_data_start']}\n")
         return

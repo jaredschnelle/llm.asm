@@ -1022,9 +1022,14 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
 align 4096, db 0
 pma_text: incbin "build/pma-text.bin"
 """)
+            patch(loader, "    dd data_page,12\n    dw 0xa000,0\n",
+                  "    pma_pe_relocations\npma_reloc_end:\n")
+            patch(fw/"efi_header.inc", "    dd reloc_page-image,12\n",
+                  "    dd reloc_page-image,pma_reloc_end-reloc_page\n")
             patch(loader, "    dq PREFERRED_BASE+entry\n", """    dq PREFERRED_BASE+entry
 align 64, db 0
-pma_data: incbin "build/pma-data.bin"
+pma_data:
+    pma_pe_data
 %if pma_data - pma_text != PMA_DATA_OFFSET
     %error "OpenRM code/data layout differs from the linked guest module"
 %endif

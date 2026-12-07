@@ -1,0 +1,32 @@
+{
+  "stock_sources": {
+    "generated/g_object_nvoc.c": "8b3ee660e4df30db7c8204e451c35e208d2e469189fe9caccbbab2373336bfc1",
+    "src/libraries/nvoc/src/runtime.c": "baab7fd811a558c4ccdf49569980982267258c0053693f8426ba34bcec5103ba"
+  },
+  "efi_sha256": "b66747988964c7993aad35ba1fcea6d445257258a35ce4aa442a576c2bf7b6d2",
+  "internal_pointers": 8,
+  "pe_relocations_including_entry": 9,
+  "verified_rebased_image_addresses": [
+    "0x30000000",
+    "0x180000000",
+    "0x279000000"
+  ],
+  "metadata_text_bytes": 60872,
+  "scope": "Stock OpenRM Object lifecycle and EFI base relocations. No GPUs assigned.",
+  "source_revision": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "boot_object_passes": 2,
+  "boot_ple_passes": 2,
+  "peak_pma_host_bytes": [
+    11693888,
+    11693888
+  ],
+  "object_checks": [
+    "Stock constructor returned NV_ERR_NO_MEMORY with the guest metadata arena full and no object published",
+    "Reused the released arena for a root and two child Object instances",
+    "Resolved the dynamic constructor and destructor through EFI-relocated class metadata",
+    "Verified class ID, runtime cast, parent, first child, sibling, and unlink after deletion"
+  ],
+  "serial_sha256": "fdcb87572cef77cd21b9130878bc6fc429a6d5932432204932ec6d3bdd79f599",
+  "physical_vram_allocation": false,
+  "resident_uefi_decode_tokens_per_second": null
+}

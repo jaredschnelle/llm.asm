@@ -1,4 +1,5 @@
 %include "build/pma-symbols.inc"
+%include "build/pma-pe.inc"
 %define PMA_ARENA_BYTES (32 << 20)
 
 ; The existing loader has exited boot services, selected its own stack and
@@ -17,6 +18,10 @@ pma_post_exit:
     ; No simulated region is registered on a machine with an assigned card.
     cmp dword [ga102_count],0
     jne .done
+    call guest_object_control
+    test eax,eax
+    jz .object_failed
+    say object_ready
     call guest_metadata_control
     test rax,rax
     jz .failed
@@ -28,6 +33,9 @@ pma_post_exit:
 .done:
     leave
     ret
+.object_failed:
+    say object_failed
+    jmp halt
 .failed:
     say pma_failed
     jmp halt
@@ -36,6 +44,8 @@ pma_console_line:
     call puts
     jmp nl
 
+object_ready: db "QFN OpenRM object tree PASS after ExitBootServices",13,10,0
+object_failed: db "QFN OpenRM object tree FAILED",13,10,0
 pma_ready: db "QFN OpenRM metadata ready after ExitBootServices",13,10,0
 pma_checked: db "QFN no-device PMA control PASS peak host bytes=",0
 pma_failed: db "QFN PMA FAILED metadata control",13,10,0

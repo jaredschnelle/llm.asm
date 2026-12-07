@@ -16,5 +16,5 @@ if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         directory = Path(tmp)
         build_module(args.openrm.resolve(), None, args.pool_bytes, directory)
-        for name in ("pma-text.bin", "pma-data.bin", "pma-symbols.inc"):
+        for name in ("pma-text.bin", "pma-data.bin", "pma-symbols.inc", "pma-pe.inc"):
             shutil.copyfile(directory/name,args.output/name)
