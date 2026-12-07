@@ -950,6 +950,13 @@ def build(parent, out, refs, length, outputs, atol, rtol, mtp_prefill=None, mtp_
     env=dict(os.environ,PATH=f"{ROOT}/sysroot/usr/bin:"+os.environ["PATH"],LD_LIBRARY_PATH=str(ROOT/"sysroot/usr/lib/x86_64-linux-gnu"))
     if target_dn:
         (fw/"build/s2_target_flags.json").write_text(json.dumps(opts))
+    if resident_ple and draft_head:
+        from plan_expert_residency import plan
+        plan(out, fw/"build/re_preload.bin")
+        pair = driver/"ga10x_pair.inc"
+        write(pair, pair.read_text() + "\n" + (HERE/"resident_experts.inc").read_text())
+        state = fw/"state.inc"
+        write(state, state.read_text() + "\nreserve_align 8\nre_bound: resq 4\n")
     efi=fw/"build/BOOTX64_BATCH.EFI"
     subprocess.run(["nasm","-Wall","-Werror",f"-I{BASE}/",*("-D"+o for o in opts),"-f","bin","loader.asm","-o",efi],cwd=fw,env=env,check=True)
     gsp=Path("/lib/firmware/nvidia/610.43.02/gsp_ga10x.bin")

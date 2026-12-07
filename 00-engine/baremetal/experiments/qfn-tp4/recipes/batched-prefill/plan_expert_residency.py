@@ -4,9 +4,29 @@ import json
 import re
 import struct
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 
-def plan(image):
+def check_expert_extents(media, stems, layer_sectors):
+    # vb_group addresses sector 1 followed by all target layers and then MTP.
+    extents = iter(line for line in (media / "deltanet.vmdk").read_text().splitlines()
+                   if line.split()[:1] in (["RW"], ["RDONLY"], ["NOACCESS"]))
+    if next(extents, "") != 'RW 1 FLAT "header.bin" 0':
+        raise ValueError("unexpected expert disk header")
+    for stem in stems:
+        offset = 0
+        while offset < layer_sectors:
+            row = next(extents, "").split()
+            if (len(row) != 5 or row[0] not in ("RW", "RDONLY") or row[2] != "FLAT"
+                    or row[3] != f'"{stem}.bin"' or int(row[4]) != offset):
+                raise ValueError(f"unexpected disk extent for {stem} at sector {offset}")
+            length = int(row[1])
+            if not 0 < length <= layer_sectors - offset:
+                raise ValueError(f"invalid disk extent length for {stem}")
+            offset += length
+
+
+def plan(image, preload_index=None):
     build = image / "firmware" / "build"
     media = image / "media"
     constants = (build / "tr_constants.inc").read_text()
@@ -20,8 +40,11 @@ def plan(image):
 
     totals = [0] * 4
     starts = []
-    for layer in range(49):
-        stem = f"L{layer:02}" if layer < 48 else "mtp"
+    stems = [f"L{layer:02}" for layer in range(48)] + ["mtp"]
+    if preload_index is not None:
+        check_expert_extents(media, stems, count * group_bytes // 512)
+    keys_by_rank = [[] for _ in totals]
+    for layer, stem in enumerate(stems):
         if (media / f"{stem}.bin").stat().st_size != count * group_bytes:
             raise ValueError(f"{stem} expert file has incorrect length")
         if layer < 48:
@@ -44,10 +67,28 @@ def plan(image):
                 raise ValueError(f"invalid expert placement in {stem} rank {rank}")
             if layer < 48 and any(inverse[slot] != key for key, slot in local.items()):
                 raise ValueError(f"invalid inverse placement in {stem} rank {rank}")
+            if preload_index is not None:
+                keys_by_rank[rank].extend(sorted(local, key=local.get))
             owners.update(local)
             totals[rank] += size * group_bytes
         if len(owners) != count:
             raise ValueError(f"{stem} is missing experts")
+    if preload_index is not None:
+        # Each rank has 49 layer starts and a sentinel, in local-slot order.
+        offsets, keys = [], []
+        for rank, rank_keys in enumerate(keys_by_rank):
+            offsets.extend(len(keys) + row[rank] // group_bytes for row in starts)
+            keys.extend(rank_keys)
+            offsets.append(len(keys))
+        data = struct.pack(f"<{len(offsets)}I{len(keys)}H", *offsets, *keys)
+        with NamedTemporaryFile(dir=preload_index.parent, delete=False) as temp:
+            temp_path = Path(temp.name)
+            try:
+                temp.write(data)
+                temp.flush()
+                temp_path.replace(preload_index)
+            finally:
+                temp_path.unlink(missing_ok=True)
     return {
         "group_bytes": group_bytes, "groups_per_layer": count,
         "layer_indices": "0 through 47 are target layers, 48 is the draft layer",
@@ -61,4 +102,6 @@ def plan(image):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
-    print(json.dumps(plan(parser.parse_args().image), indent=2))
+    parser.add_argument("--write-preload-index", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(plan(args.image, args.write_preload_index), indent=2))

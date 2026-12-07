@@ -93,5 +93,17 @@
     "tcg_boots": 2,
     "physical_gpus_assigned": 0,
     "scope": "Two boot-time post-ExitBootServices lookup checks on the read-only RAM table. Complete prompt BF16 comparison was performed with the assembled lookup on the host. Full resident GPU decoding remains unmeasured."
+  },
+  "uefi_expert_preload": {
+    "checked_layers": 49,
+    "checked_transfers": 125685,
+    "planned_bytes": 63707212800,
+    "repeated_transfers_on_rebind": 0,
+    "compared_model_staging_bytes": 3041280,
+    "linux_owners_sha256": "3014b85fc8eb9a5ed356cdad911fbe0a3351af92248203e2041930f9754487d3",
+    "preload_index_sha256": "d7554764b9d2bbc926daf66785cb282bfcfa9e6b997fc2c3284f76e5c93fedd4",
+    "physical_gpu_execution": false,
+    "efi_sha256": "0afb2eff2fc70d074fed7b5462e1b912b60db4f0c09b785fbc50136fbcc9f363",
+    "scope": "The assembled rank loader and layer lookup ran with emulated disk requests, GPU rank selection and copy completion. Six real packed model groups also matched the CPU staging buffer byte for byte. No physical VRAM pool allocation, device upload or resident decode was measured."
   }
 }
