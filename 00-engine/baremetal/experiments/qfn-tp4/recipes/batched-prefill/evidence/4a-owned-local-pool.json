@@ -1,0 +1,93 @@
+{
+  "pinned_driver": "57130a2702d565be81200ea2e114abcb0455e8bb",
+  "device": "GPU-b658ef60-e095-82d4-624d-215071cd8c4c",
+  "pci": "0000:81:00.0",
+  "firmware_entry": "resident_local_va_allocate",
+  "owner": "A live caller supplies its RM client, device and compute address space. The shared function requests local framebuffer memory using NV01_MEMORY_LOCAL_USER, reserves a driver-selected VA, and maps it. Closing releases the GPU map, virtual reservation and owned memory in order.",
+  "compiled_object_sha256": "aa7a8209f7fce710ccd2c79d89a9d9da08eb47739dcf36ec69e2a2dcd4f56df6",
+  "inference_efi_sha256": "1bb384941eaf941f47d43c7f23b0cbb7fb53bcb1ac211e8b435824a000f9b53f",
+  "module_verification": "Text, data, symbol offsets and PE relocations of the separately rebuilt portable driver module matched the inference EFI inputs byte for byte. The Linux test linked the same compiler object to the stock local RM ioctl transport.",
+  "linux_trials": [
+    {
+      "requested_bytes": 2097152,
+      "gpu_va": "0x120000000",
+      "rm_status": 0,
+      "cpu_views": [
+        {
+          "offset": 0,
+          "bytes": 4096,
+          "write": true
+        },
+        {
+          "offset": 2093056,
+          "bytes": 4096,
+          "write": true
+        },
+        {
+          "offset": 0,
+          "bytes": 4096,
+          "write": false
+        },
+        {
+          "offset": 2093056,
+          "bytes": 4096,
+          "write": false
+        }
+      ],
+      "object_allocations": 2,
+      "gpu_maps": 1,
+      "gpu_unmaps": 1,
+      "object_releases": 2
+    },
+    {
+      "requested_bytes": 17418394112,
+      "gpu_va": "0x120000000",
+      "rm_status": 0,
+      "cpu_views": [
+        {
+          "offset": 0,
+          "bytes": 4096,
+          "write": true
+        },
+        {
+          "offset": 17418391552,
+          "bytes": 2560,
+          "write": true
+        },
+        {
+          "offset": 0,
+          "bytes": 4096,
+          "write": false
+        },
+        {
+          "offset": 17418391552,
+          "bytes": 2560,
+          "write": false
+        }
+      ],
+      "object_allocations": 2,
+      "gpu_maps": 1,
+      "gpu_unmaps": 1,
+      "object_releases": 2
+    }
+  ],
+  "readback": "Two distinct patterns were written and verified through freshly opened, driver-authorized CPU views of the same allocation, at the first and last bytes. No kernel or copy engine was submitted at the returned GPU VA.",
+  "negative_controls": "The test injected reservation failure, mapping failure, and mapping failure followed by a failed backing release. The retry case kept the backing owned, rejected a second open, and completed cleanup on retry. Earlier borrowed-object controls for map failure, unmap retry and release retry also passed.",
+  "host_restoration": "All five PCI functions remained NVIDIA-bound. GPU inventory, persistence, power limits and compute process list matched before and after. Desktop 6369 was excluded.",
+  "next_blocker": "The assigned UEFI guest lacks an initialized stock CPU RM resource server, registered client/device and local compute VA space. The shared owner requires those live objects. The current UEFI run has no observed map status. An earlier separate UEFI full-size allocation request returned NV_ERR_NO_MEMORY (0x51).",
+  "uefi_physical_run": false,
+  "uefi_mapped_va": null,
+  "uefi_resident_committed_tokens_s": null,
+  "archive": "/home/jafa/llm/experiments/dhd-uefi-3090/staging/qfn-resident-ple-bP2ys7/owned-local-rank-A5h0K5",
+  "archive_hashes": {
+    "owned.c": "279c62a3223ec8806104927565efecde5e45f3c319135ebcfc8bfb4a4edceffb",
+    "small.log": "9e494c454756d5b00a4e4147a053920f2935f5ec43467e9f1e35999efc9b0c1b",
+    "model.log": "cbbf5b937cd36556e69f494a292e5265c6c0349c003da15cada44fc2ee8426b3",
+    "reserve.log": "fb26aa14429d3059b619d89ae6ec6e3b780b4d49413c5267f09b4bc4f986ae67",
+    "map.log": "a2d3e824742e8de6f67d8b208888c0a0ef381df0fedd351bd129bf3fe0633d11",
+    "retry.log": "d0fc38dc0dde9260e2765cdb70b26394f4cb7c41f7c84b080eebd0b63288b026",
+    "borrowed-shared.log": "54269111e5679a958335a17297874a3c11b3fe88eaf6d7c55fb59272d7c60de5",
+    "borrowed-mapfail.log": "fcc4152f9c080d8783073b33b1baa9ba223381f89d26eacb057986273b367a10",
+    "borrowed-retry.log": "436df1a838aaaae7cb76a6f5359d78f34b7b8c619a86fe86ec757d250767e9e6"
+  }
+}
